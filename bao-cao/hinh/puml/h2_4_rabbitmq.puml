@@ -1,0 +1,63 @@
+@startuml
+
+!pragma layout smetana
+skinparam dpi 180
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam ArrowColor #2F2F2F
+skinparam ArrowFontSize 13
+skinparam roundCorner 8
+skinparam actorBorderColor #2F2F2F
+skinparam actorBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #2F2F2F
+skinparam usecaseBackgroundColor #F2F7FC
+skinparam rectangleBorderColor #2F2F2F
+skinparam rectangleBackgroundColor #FFFFFF
+skinparam componentBorderColor #2F2F2F
+skinparam componentBackgroundColor #F2F7FC
+skinparam databaseBorderColor #2F2F2F
+skinparam databaseBackgroundColor #FFF7E6
+skinparam queueBorderColor #2F2F2F
+skinparam queueBackgroundColor #EEF7EE
+skinparam nodeBorderColor #2F2F2F
+skinparam nodeBackgroundColor #FAFAFA
+skinparam packageBorderColor #555555
+skinparam packageBackgroundColor #FCFCFC
+skinparam classBorderColor #2F2F2F
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #E4EDF7
+skinparam classAttributeFontSize 13
+skinparam noteBorderColor #999999
+skinparam noteBackgroundColor #FFFDE7
+skinparam sequenceLifeLineBorderColor #666666
+skinparam sequenceParticipantBorderColor #2F2F2F
+skinparam sequenceParticipantBackgroundColor #E4EDF7
+skinparam sequenceGroupBorderColor #777777
+skinparam sequenceArrowFontSize 13
+skinparam sequenceMessageAlign left
+
+left to right direction
+rectangle "project-svc" as P1
+rectangle "quality-svc" as P3
+rectangle "ledger-svc" as P2
+rectangle "Exchange datn.events\n(kiểu topic)" as EX
+queue "quality-svc.attempt-submitted" as Q1
+queue "ledger-svc.project-graded" as Q2
+queue "project-svc.escrow-reserved" as Q3
+queue "Hàng đợi lỗi (.dlq)" as DLQ
+rectangle "quality-svc\n(consumer)" as C1
+rectangle "ledger-svc\n(consumer)" as C2
+rectangle "project-svc\n(consumer)" as C3
+P1 --> EX : attempt.submitted
+P3 --> EX : project.graded
+P2 --> EX : escrow.reserved
+EX --> Q1
+EX --> Q2
+EX --> Q3
+Q1 --> C1
+Q2 --> C2
+Q3 --> C3
+Q2 ..> DLQ : lỗi lặp lại
+@enduml

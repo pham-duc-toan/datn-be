@@ -1,0 +1,105 @@
+@startuml
+
+!pragma layout smetana
+skinparam dpi 180
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam ArrowColor #2F2F2F
+skinparam ArrowFontSize 13
+skinparam roundCorner 8
+skinparam actorBorderColor #2F2F2F
+skinparam actorBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #2F2F2F
+skinparam usecaseBackgroundColor #F2F7FC
+skinparam rectangleBorderColor #2F2F2F
+skinparam rectangleBackgroundColor #FFFFFF
+skinparam componentBorderColor #2F2F2F
+skinparam componentBackgroundColor #F2F7FC
+skinparam databaseBorderColor #2F2F2F
+skinparam databaseBackgroundColor #FFF7E6
+skinparam queueBorderColor #2F2F2F
+skinparam queueBackgroundColor #EEF7EE
+skinparam nodeBorderColor #2F2F2F
+skinparam nodeBackgroundColor #FAFAFA
+skinparam packageBorderColor #555555
+skinparam packageBackgroundColor #FCFCFC
+skinparam classBorderColor #2F2F2F
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #E4EDF7
+skinparam classAttributeFontSize 13
+skinparam noteBorderColor #999999
+skinparam noteBackgroundColor #FFFDE7
+skinparam sequenceLifeLineBorderColor #666666
+skinparam sequenceParticipantBorderColor #2F2F2F
+skinparam sequenceParticipantBackgroundColor #E4EDF7
+skinparam sequenceGroupBorderColor #777777
+skinparam sequenceArrowFontSize 13
+skinparam sequenceMessageAlign left
+
+set separator none
+hide circle
+hide empty methods
+skinparam classAttributeIconSize 0
+
+entity project_gradings {
+  * project_id : uuid <<PK>>
+  --
+  requested_at, graded_at : timestamptz
+  majority_used : bool
+  freetext_state : varchar
+  ds_at, reputation_at : timestamptz
+}
+entity pending_attempts {
+  * attempt_id : uuid <<PK>>
+  --
+  project_id : uuid
+  queued_at, fraud_checked_at : timestamptz
+}
+entity sample_majorities {
+  * project_id : uuid <<PK>>
+  * sample_id : uuid <<PK>>
+  --
+  status : varchar
+  final : jsonb
+  label_count : int
+}
+entity project_metrics {
+  * project_id : uuid <<PK>>
+  * tool : varchar <<PK>>
+  --
+  alpha, kappa : real
+  metric : varchar
+}
+entity ds_skills {
+  * labeler_id : uuid <<PK>>
+  * project_id : uuid <<PK>>
+  * tool : varchar <<PK>>
+  --
+  skill : real
+  label_count : int
+}
+entity reputations {
+  * labeler_id : uuid <<PK>>
+  --
+  reputation : int
+  gold_total, gold_correct : int
+  agree_total, agree_count : int
+  ds_skill : real
+}
+entity fraud_cases {
+  * id : uuid <<PK>>
+  --
+  type, status : varchar
+  user_ids : uuid[]
+  evidence : jsonb
+  blocked : bool
+}
+project_gradings ||-down-o{ sample_majorities
+project_gradings ||-down-o{ project_metrics
+reputations ||-down-o{ ds_skills
+project_gradings -[hidden]right- pending_attempts
+pending_attempts -[hidden]right- reputations
+ds_skills -[hidden]right- fraud_cases
+@enduml

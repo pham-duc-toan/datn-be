@@ -1,0 +1,72 @@
+@startuml
+
+!pragma layout smetana
+skinparam dpi 180
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam ArrowColor #2F2F2F
+skinparam ArrowFontSize 13
+skinparam roundCorner 8
+skinparam actorBorderColor #2F2F2F
+skinparam actorBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #2F2F2F
+skinparam usecaseBackgroundColor #F2F7FC
+skinparam rectangleBorderColor #2F2F2F
+skinparam rectangleBackgroundColor #FFFFFF
+skinparam componentBorderColor #2F2F2F
+skinparam componentBackgroundColor #F2F7FC
+skinparam databaseBorderColor #2F2F2F
+skinparam databaseBackgroundColor #FFF7E6
+skinparam queueBorderColor #2F2F2F
+skinparam queueBackgroundColor #EEF7EE
+skinparam nodeBorderColor #2F2F2F
+skinparam nodeBackgroundColor #FAFAFA
+skinparam packageBorderColor #555555
+skinparam packageBackgroundColor #FCFCFC
+skinparam classBorderColor #2F2F2F
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #E4EDF7
+skinparam classAttributeFontSize 13
+skinparam noteBorderColor #999999
+skinparam noteBackgroundColor #FFFDE7
+skinparam sequenceLifeLineBorderColor #666666
+skinparam sequenceParticipantBorderColor #2F2F2F
+skinparam sequenceParticipantBackgroundColor #E4EDF7
+skinparam sequenceGroupBorderColor #777777
+skinparam sequenceArrowFontSize 13
+skinparam sequenceMessageAlign left
+
+skinparam responseMessageBelowArrow true
+autonumber "0."
+skinparam maxMessageSize 120
+skinparam ParticipantPadding 2
+
+participant "project-svc\n(outbox)" as P
+queue "Rabbit\nMQ" as MQ
+participant "MoneyFlow\nService" as MF
+database "Ledger\nDb" as LDB
+participant "Escrow\nReserved\nProcessor" as EP
+participant "Labeling\nProject" as LP
+actor "Quản trị\nviên" as AD
+P -> MQ : publish_requested
+MQ -> MF : DatKyQuyAsync()
+MF -> LDB : khoá sổ cái
+MF -> LDB : SoDuAsync()
+alt đủ tiền
+  MF -> LDB : GhiAsync(DatKyQuy)
+  MF -> LDB : ProjectEscrow,\nescrow.reserved
+  LDB -> MQ : escrow.reserved
+  MQ -> EP : XuLyAsync()
+  EP -> LP : XacNhanDaKyQuy()
+  LP -> LP : → Chờ duyệt
+  AD -> LP : approve → Duyet()
+  LP -> LP : → Đang chạy
+  LP -> MQ : project.published
+else thiếu tiền
+  MF -> LDB : escrow.rejected
+  LDB -> MQ : escrow.rejected
+  MQ -> LP : về Nháp + lý do
+end
+@enduml

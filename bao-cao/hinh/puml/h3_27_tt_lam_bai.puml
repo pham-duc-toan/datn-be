@@ -1,0 +1,77 @@
+@startuml
+
+!pragma layout smetana
+skinparam dpi 180
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam ArrowColor #2F2F2F
+skinparam ArrowFontSize 13
+skinparam roundCorner 8
+skinparam actorBorderColor #2F2F2F
+skinparam actorBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #2F2F2F
+skinparam usecaseBackgroundColor #F2F7FC
+skinparam rectangleBorderColor #2F2F2F
+skinparam rectangleBackgroundColor #FFFFFF
+skinparam componentBorderColor #2F2F2F
+skinparam componentBackgroundColor #F2F7FC
+skinparam databaseBorderColor #2F2F2F
+skinparam databaseBackgroundColor #FFF7E6
+skinparam queueBorderColor #2F2F2F
+skinparam queueBackgroundColor #EEF7EE
+skinparam nodeBorderColor #2F2F2F
+skinparam nodeBackgroundColor #FAFAFA
+skinparam packageBorderColor #555555
+skinparam packageBackgroundColor #FCFCFC
+skinparam classBorderColor #2F2F2F
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #E4EDF7
+skinparam classAttributeFontSize 13
+skinparam noteBorderColor #999999
+skinparam noteBackgroundColor #FFFDE7
+skinparam sequenceLifeLineBorderColor #666666
+skinparam sequenceParticipantBorderColor #2F2F2F
+skinparam sequenceParticipantBackgroundColor #E4EDF7
+skinparam sequenceGroupBorderColor #777777
+skinparam sequenceArrowFontSize 13
+skinparam sequenceMessageAlign left
+
+skinparam responseMessageBelowArrow true
+autonumber "0."
+skinparam maxMessageSize 150
+skinparam ParticipantPadding 4
+
+actor "Người\ngán nhãn" as LB
+participant "Client\n(ExamPage)" as FE
+participant "Attempt\nDraft" as DR
+participant "Tasks\nController" as TC
+participant "LamBai\nService" as LS
+participant "Attempt" as AT
+database "Project\nDbContext" as DB
+LB -> FE : Bắt đầu làm bài
+FE -> TC : POST /tasks/projects/{p}/attempt
+TC -> LS : BatDauAsync()
+LS -> LS : kiểm điều kiện\n(gRPC identity)
+LS -> AT : BatDau(câu thật\n+ câu vàng)
+LS -> DB : SaveChanges()
+LS --> FE : danh sách câu, tập nhãn
+loop mỗi câu hỏi
+  LB -> FE : gán nhãn
+  FE -> DR : writeDraftAnswer()
+end
+LB -> FE : Nộp bài
+FE -> DR : readDraft()
+FE -> TC : POST /tasks/attempts/{a}/submit
+TC -> LS : NopAsync(answers)
+LS -> DB : BEGIN, khoá đợt\nvà bài (FOR UPDATE)
+LS -> LS : LabelPayload.Tao()\nkiểm từng câu
+LS -> LS : KhopDapAn()\nchấm câu vàng
+LS -> DB : thêm LabelAnnotation
+LS -> AT : Nop()
+LS -> DB : outbox attempt.submitted,\nCOMMIT
+LS --> FE : 200 đã nộp
+FE -> DR : clearDraft()
+FE --> LB : thông báo đã nộp bài
+@enduml

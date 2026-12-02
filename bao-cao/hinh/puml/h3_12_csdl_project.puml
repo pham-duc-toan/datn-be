@@ -1,0 +1,150 @@
+@startuml
+
+!pragma layout smetana
+skinparam dpi 180
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam ArrowColor #2F2F2F
+skinparam ArrowFontSize 13
+skinparam roundCorner 8
+skinparam actorBorderColor #2F2F2F
+skinparam actorBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #2F2F2F
+skinparam usecaseBackgroundColor #F2F7FC
+skinparam rectangleBorderColor #2F2F2F
+skinparam rectangleBackgroundColor #FFFFFF
+skinparam componentBorderColor #2F2F2F
+skinparam componentBackgroundColor #F2F7FC
+skinparam databaseBorderColor #2F2F2F
+skinparam databaseBackgroundColor #FFF7E6
+skinparam queueBorderColor #2F2F2F
+skinparam queueBackgroundColor #EEF7EE
+skinparam nodeBorderColor #2F2F2F
+skinparam nodeBackgroundColor #FAFAFA
+skinparam packageBorderColor #555555
+skinparam packageBackgroundColor #FCFCFC
+skinparam classBorderColor #2F2F2F
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #E4EDF7
+skinparam classAttributeFontSize 13
+skinparam noteBorderColor #999999
+skinparam noteBackgroundColor #FFFDE7
+skinparam sequenceLifeLineBorderColor #666666
+skinparam sequenceParticipantBorderColor #2F2F2F
+skinparam sequenceParticipantBackgroundColor #E4EDF7
+skinparam sequenceGroupBorderColor #777777
+skinparam sequenceArrowFontSize 13
+skinparam sequenceMessageAlign left
+
+set separator none
+hide circle
+hide empty methods
+skinparam classAttributeIconSize 0
+
+left to right direction
+entity projects {
+  * id : uuid <<PK>>
+  --
+  owner_id : uuid
+  name, description : varchar
+  modality, status, visibility : varchar
+  label_schema : jsonb
+  slots, reward_vnd, platform_fee_percent : int
+  pass_threshold_percent, question_count : int
+  allow_link_gateway : bool
+  gate_unit_price_vnd, gate_budget_vnd : bigint
+  require_entrance_test : bool
+  deadline, published_at, closed_at : timestamptz
+}
+entity samples {
+  * project_id : uuid <<PK, FK>>
+  * id : uuid <<PK>>
+  --
+  modality : varchar
+  storage_key : varchar
+  content : jsonb
+  sha256 : varchar
+  metadata : jsonb
+  ingest_state : varchar
+  question : varchar
+  excluded_at : timestamptz
+}
+entity gold_items {
+  * id : uuid <<PK>>
+  --
+  project_id, sample_id : uuid <<FK>>
+  purpose : varchar
+  expected_payload : jsonb
+}
+entity project_members {
+  * project_id : uuid <<PK, FK>>
+  * user_id : uuid <<PK>>
+  --
+  role, state : varchar
+  joined_at : timestamptz
+}
+entity project_collections {
+  * project_id : uuid <<PK, FK>>
+  --
+  paused_at, graded_at : timestamptz
+  finish_reason : varchar
+  appeal_deadline, settled_at : timestamptz
+  passed_count : int
+}
+entity attempts {
+  * id : uuid <<PK>>
+  --
+  project_id, labeler_id : uuid
+  state : varchar
+  started_at, expires_at, submitted_at : timestamptz
+  question_order : uuid[]
+  gold_total, gold_correct : int
+  comparable_count, matched_count : int
+  agreement_percent : int
+  passed, rewarded : bool
+  appeal_state : varchar
+}
+entity annotations {
+  * project_id : uuid <<PK>>
+  * attempt_id : uuid <<PK, FK>>
+  * sample_id : uuid <<PK, FK>>
+  --
+  labeler_id : uuid
+  source : varchar
+  payload : jsonb (lz4)
+}
+entity sample_results {
+  * project_id : uuid <<PK>>
+  * sample_id : uuid <<PK, FK>>
+  --
+  tools : jsonb
+  fingerprint : varchar
+}
+entity entrance_attempts {
+  * id : uuid <<PK>>
+  --
+  project_id, user_id : uuid
+  score_percent : int
+  passed : bool
+}
+entity export_jobs {
+  * id : uuid <<PK>>
+  --
+  project_id : uuid <<FK>>
+  format, state : varchar
+  storage_key : varchar
+}
+projects ||--o{ samples
+projects ||--o{ gold_items
+samples ||--o| gold_items
+projects ||--|{ project_members
+projects ||--o| project_collections
+projects ||--o{ attempts
+attempts ||--o{ annotations
+samples ||--o{ annotations
+samples ||--o| sample_results
+projects ||--o{ entrance_attempts
+projects ||--o{ export_jobs
+@enduml

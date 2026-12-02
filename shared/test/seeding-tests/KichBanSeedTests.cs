@@ -15,6 +15,13 @@ namespace Crowd.Seeding.Tests
     /// </summary>
     public sealed class KichBanSeedTests
     {
+        /// <summary>Phia cua cau tra loi tot hon trong mau cap.</summary>
+        private static readonly string[] HaiPhia = new string[] { "a", "b" };
+
+        private static readonly string[] TiengViet = new string[] { "vi" };
+
+        private static readonly string[] TiengAnh = new string[] { "en" };
+
         [Fact]
         public void SeedIds_cung_ten_cung_id_khac_ten_khac_id()
         {
@@ -185,21 +192,72 @@ namespace Crowd.Seeding.Tests
         }
 
         [Fact]
-        public void Anh_png_tat_dinh_va_khong_trung_trong_mot_du_an()
+        public void Du_lieu_that_doc_duoc_va_khong_trung_dau_van_tay_trong_mot_du_an()
         {
-            byte[] lan1 = AnhMauPng.Tao(10, 20, 30, 64);
-            byte[] lan2 = AnhMauPng.Tao(10, 20, 30, 64);
-
-            Assert.Equal(lan1, lan2);
-            Assert.Equal(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, lan1.Take(8).ToArray());
-
-            // project-svc UNIQUE (project_id, sha256): hai mau trung dau van tay → loi luc
-            // seed. Cung cong thuc voi ProjectSeeder.
             foreach (SeedProject p in KichBanSeed.Projects)
             {
+                foreach (SeedSample s in p.Samples.Where(x => Modalities.LaFile(x.Modality)))
+                {
+                    Assert.NotNull(s.DataFile);
+                    Assert.NotNull(s.ContentType);
+                    byte[] b = DuLieuThat.DocTep(s.DataFile!);
+
+                    if (s.Modality == Modalities.Image)
+                    {
+                        // JPEG bat dau bang FF D8 FF; khoa MinIO mang duoi .jpg nhu anh nap tu ZIP.
+                        Assert.Equal("image/jpeg", s.ContentType);
+                        Assert.Equal(new byte[] { 0xFF, 0xD8, 0xFF }, b.Take(3).ToArray());
+                        Assert.EndsWith(".jpg", s.StorageKey, StringComparison.Ordinal);
+                    }
+                    else
+                    {
+                        Assert.Equal("audio/wav", s.ContentType);
+                        Assert.Equal("RIFF", Encoding.ASCII.GetString(b, 0, 4));
+                        Assert.Equal("WAVE", Encoding.ASCII.GetString(b, 8, 4));
+                    }
+                }
+
+                // project-svc UNIQUE (project_id, sha256): hai mau trung dau van tay → loi luc
+                // seed. Cung cong thuc voi ProjectSeeder.
                 List<string> sha = p.Samples.Select(DauVanTay).ToList();
                 Assert.Equal(sha.Count, sha.Distinct().Count());
             }
+        }
+
+        [Fact]
+        public void Nhan_goc_cua_bo_du_lieu_nam_trong_tap_nhan_cua_du_an()
+        {
+            foreach (SeedProject p in KichBanSeed.Projects)
+            {
+                LabelSchema tapNhan = p.TapNhan();
+
+                foreach (SeedSample s in p.Samples)
+                {
+                    if (s.Modality == Modalities.Image)
+                    {
+                        // Anh phan loai (P1, P2, P4): nhan goc phai la mot lop cua cong cu phan loai dau tien.
+                        ToolDefinition dau = tapNhan.Tools[0];
+                        if (dau.Kind == ToolKinds.Classification)
+                        {
+                            Assert.True(dau.CoLop(s.TrueLabel!), p.Key + ": lop '" + s.TrueLabel + "' khong co trong tap nhan");
+                        }
+
+                        Assert.True(s.Metadata.Width > 0 && s.Metadata.Height > 0, p.Key + ": thieu kich thuoc anh");
+                    }
+
+                    if (s.Modality == Modalities.Pair)
+                    {
+                        Assert.Contains(s.TrueLabel, HaiPhia);
+                        Assert.False(string.IsNullOrWhiteSpace(s.Question), p.Key + ": cap thieu yeu cau");
+                    }
+                }
+            }
+
+            // Danh muc du lieu that du cho kich ban va moi nhan deu la ma lop hop le (a-z, 0-9, _).
+            Assert.Equal(29, DuLieuThat.RacThai.Count);
+            Assert.Equal(9, DuLieuThat.LaDau.Count);
+            Assert.All(DuLieuThat.RacThai.Concat(DuLieuThat.LaDau), a => Assert.Matches("^[a-z][a-z0-9_]*$", a.Label));
+            Assert.All(DuLieuThat.TieuDeBao.Concat(DuLieuThat.BinhLuan), v => Assert.False(string.IsNullOrWhiteSpace(v.Text)));
         }
 
         [Fact]
@@ -251,21 +309,41 @@ namespace Crowd.Seeding.Tests
                 Assert.True(s.Metadata.SegmentEnd <= s.FileSeconds);
             }
 
-            byte[] wav = AmThanhMau.TaoWav(440, 1);
-            Assert.Equal("RIFF", Encoding.ASCII.GetString(wav, 0, 4));
-            Assert.Equal(44 + 16000 * 2, wav.Length);
+            // Do dai trong danh muc khop file WAV that (16 kHz, mono, 16 bit: 32.000 byte / giay, header 44 byte).
+            foreach (GhiAmThat g in DuLieuThat.GhiAm)
+            {
+                byte[] wav = DuLieuThat.DocTep(g.File);
+                double giay = (wav.Length - 44) / 32000.0;
+                Assert.InRange(giay, g.Seconds - 0.01, g.Seconds + 0.01);
+            }
+        }
+
+        [Fact]
+        public void The_ngon_ngu_khop_du_lieu_cap_tra_loi_giu_nguyen_ban_goc_tieng_Anh()
+        {
+            Dictionary<string, SeedProject> duAn = KichBanSeed.Projects.ToDictionary(p => p.Key);
+            Assert.Equal(TiengAnh, duAn["p7"].Languages);
+            Assert.Equal(TiengViet, duAn["p3"].Languages);
+            Assert.Equal(TiengViet, duAn["p5"].Languages);
+            Assert.Equal(TiengViet, duAn["p6"].Languages);
+            Assert.Empty(duAn["p1"].Languages);
+
+            foreach (CapThat cap in DuLieuThat.CapTraLoi)
+            {
+                Assert.StartsWith("Intel/orca_dpo_pairs", cap.Source, StringComparison.Ordinal);
+            }
         }
 
         private static string DauVanTay(SeedSample s)
         {
             if (s.Modality == Modalities.Image)
             {
-                return Bam(AnhMauPng.Tao(s.R, s.G, s.B, 32));
+                return Bam(DuLieuThat.DocTep(s.DataFile!));
             }
 
             if (s.Modality == Modalities.Audio)
             {
-                string sha = Bam(AmThanhMau.TaoWav(s.ToneHz, s.FileSeconds));
+                string sha = Bam(DuLieuThat.DocTep(s.DataFile!));
                 return s.Metadata.SegmentStart.HasValue
                     ? Bam(Encoding.UTF8.GetBytes(sha + "#" + s.Metadata.SegmentStart.Value.ToString("0.###", CultureInfo.InvariantCulture)))
                     : sha;

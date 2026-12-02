@@ -1,0 +1,263 @@
+{
+ "e2e": [
+  [
+   "du_an_trung_tam",
+   "Vòng đời dự án: ngưỡng đạt, ký quỹ theo suất, nộp bài, chấm đa số và câu vàng, trả thưởng, khiếu nại, hoàn suất thừa",
+   52
+  ],
+  [
+   "cau_tra_loi_mo",
+   "Chấm câu trả lời mở theo nghĩa bằng vector nhúng, dự phòng so chữ khi ml-svc tắt",
+   16
+  ],
+  [
+   "tong_the",
+   "Luồng tổng thể nhiều vai trò; kiểm tra nhãn theo từng công cụ trên mọi loại dữ liệu",
+   157
+  ],
+  [
+   "p2_cong_link_perClick",
+   "Cổng vượt link: rút gọn, giải câu vàng, chống trùng IP, chi trả theo lượt",
+   77
+  ],
+  [
+   "modality",
+   "Dữ liệu mẫu thật (ảnh, văn bản NER, ghi âm, cặp câu trả lời) và dự án mới nhiều công cụ",
+   95
+  ],
+  [
+   "bao_mat_tai_khoan",
+   "Đăng ký, xác thực email, xác thực hai lớp, quên mật khẩu, thu hồi phiên",
+   50
+  ],
+  [
+   "cong_thanh_toan",
+   "Nạp tiền qua cổng thanh toán thử nghiệm, webhook có chữ ký, chống ghi trùng",
+   32
+  ],
+  [
+   "hoa_don",
+   "Lập hoá đơn VAT, đánh số liên tục, xuất HTML/XML",
+   27
+  ],
+  [
+   "watermark_av",
+   "Watermark nổi trên ảnh, video và watermark chìm trong âm thanh",
+   53
+  ],
+  [
+   "hang_doi_duyet",
+   "Duyệt hồ sơ doanh nghiệp, duyệt dự án, duyệt rút tiền",
+   40
+  ],
+  [
+   "grpc_phu_thuoc",
+   "Hành vi đúng khi dịch vụ được gọi qua gRPC tạm ngừng",
+   17
+  ],
+  [
+   "goi_y",
+   "Feed chợ dự án cá nhân hoá, thích dự án, phạt mềm dự án đã lướt qua",
+   71
+  ]
+ ],
+ "tong_hop": [
+  [
+   "Kiểm thử đơn vị .NET (xUnit)",
+   "15 project kiểm thử: quy tắc miền của các dịch vụ C#, thư viện dùng chung, hợp đồng sự kiện, dữ liệu mẫu",
+   "656/656 ca đạt"
+  ],
+  [
+   "Kiểm thử đơn vị Python (pytest)",
+   "quality-svc, ml-svc, media-svc",
+   "274 ca đạt, 1 ca bỏ qua (cần tải mô hình nhúng thật)"
+  ],
+  [
+   "Kiểm thử đầu-cuối (E2E)",
+   "35 bộ kịch bản qua API Gateway trên hệ thống Docker Compose",
+   "1.555 kiểm tra đạt, 0 không đạt"
+  ],
+  [
+   "Kiểm chứng hình thức",
+   "Đặc tả TLA+ dòng tiền khi đóng dự án, 10 bất biến, kiểm bằng TLC",
+   "Mô hình đúng: không vi phạm bất biến nào (293.889 trạng thái phân biệt); 5/5 biến thể lỗi bị phát hiện"
+  ]
+ ],
+ "bo": [
+  [
+   "du_an_trung_tam",
+   52,
+   0
+  ],
+  [
+   "suat_thuong",
+   19,
+   0
+  ],
+  [
+   "cau_tra_loi_mo",
+   16,
+   0
+  ],
+  [
+   "tong_the",
+   157,
+   0
+  ],
+  [
+   "settings",
+   41,
+   0
+  ],
+  [
+   "p2_cong_link_perClick",
+   77,
+   0
+  ],
+  [
+   "modality",
+   95,
+   0
+  ],
+  [
+   "ep_race_quality",
+   2,
+   0
+  ],
+  [
+   "ep_race_uy_tin",
+   3,
+   0
+  ],
+  [
+   "dong_cho_chi",
+   13,
+   0
+  ],
+  [
+   "kyb_thong_bao",
+   66,
+   0
+  ],
+  [
+   "hoan_thien",
+   109,
+   0
+  ],
+  [
+   "bao_ve_du_lieu",
+   22,
+   0
+  ],
+  [
+   "luu_tru",
+   57,
+   0
+  ],
+  [
+   "cong_cu",
+   77,
+   0
+  ],
+  [
+   "thanh_vien",
+   103,
+   0
+  ],
+  [
+   "bao_mat_tai_khoan",
+   50,
+   0
+  ],
+  [
+   "cong_thanh_toan",
+   32,
+   0
+  ],
+  [
+   "hoa_don",
+   27,
+   0
+  ],
+  [
+   "bao_ve_du_an",
+   54,
+   0
+  ],
+  [
+   "nhap_nguon_ngoai",
+   28,
+   0
+  ],
+  [
+   "du_an_quan_tri",
+   29,
+   0
+  ],
+  [
+   "log_elasticsearch",
+   15,
+   0
+  ],
+  [
+   "ba_loai_loi",
+   27,
+   0
+  ],
+  [
+   "xuat_mo_rong",
+   20,
+   0
+  ],
+  [
+   "viec_nen",
+   22,
+   0
+  ],
+  [
+   "chi_so_chat_luong",
+   21,
+   0
+  ],
+  [
+   "watermark_av",
+   53,
+   0
+  ],
+  [
+   "hang_doi_duyet",
+   40,
+   0
+  ],
+  [
+   "thong_bao_realtime",
+   15,
+   0
+  ],
+  [
+   "grpc_phu_thuoc",
+   17,
+   0
+  ],
+  [
+   "cho_du_an",
+   18,
+   0
+  ],
+  [
+   "cau_hoi",
+   30,
+   0
+  ],
+  [
+   "goi_y",
+   71,
+   0
+  ],
+  [
+   "p2_cong_link_batched",
+   77,
+   0
+  ]
+ ]
+}

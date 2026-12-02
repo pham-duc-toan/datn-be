@@ -1,0 +1,72 @@
+@startuml
+
+!pragma layout smetana
+skinparam dpi 180
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam ArrowColor #2F2F2F
+skinparam ArrowFontSize 13
+skinparam roundCorner 8
+skinparam actorBorderColor #2F2F2F
+skinparam actorBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #2F2F2F
+skinparam usecaseBackgroundColor #F2F7FC
+skinparam rectangleBorderColor #2F2F2F
+skinparam rectangleBackgroundColor #FFFFFF
+skinparam componentBorderColor #2F2F2F
+skinparam componentBackgroundColor #F2F7FC
+skinparam databaseBorderColor #2F2F2F
+skinparam databaseBackgroundColor #FFF7E6
+skinparam queueBorderColor #2F2F2F
+skinparam queueBackgroundColor #EEF7EE
+skinparam nodeBorderColor #2F2F2F
+skinparam nodeBackgroundColor #FAFAFA
+skinparam packageBorderColor #555555
+skinparam packageBackgroundColor #FCFCFC
+skinparam classBorderColor #2F2F2F
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #E4EDF7
+skinparam classAttributeFontSize 13
+skinparam noteBorderColor #999999
+skinparam noteBackgroundColor #FFFDE7
+skinparam sequenceLifeLineBorderColor #666666
+skinparam sequenceParticipantBorderColor #2F2F2F
+skinparam sequenceParticipantBackgroundColor #E4EDF7
+skinparam sequenceGroupBorderColor #777777
+skinparam sequenceArrowFontSize 13
+skinparam sequenceMessageAlign left
+
+actor "Người gán nhãn" as LB
+rectangle "Module Làm bài gán nhãn" {
+  usecase "Đăng nhập" as DNH
+  usecase "Làm bài gán nhãn" as LBN
+  usecase "Lướt chợ dự án\n(gợi ý cá nhân hoá)" as U1
+  usecase "Xem chi tiết và\nmẫu xem trước" as U2
+  usecase "Tham gia dự án\n(công khai, mã mời, xin duyệt)" as U3
+  usecase "Ký cam kết NDA" as U4
+  usecase "Làm bài kiểm tra đầu vào" as U5
+  usecase "Bắt đầu bài làm" as U6
+  usecase "Gán nhãn từng câu\n(phân loại, khung, span,\nchép lời, so sánh cặp...)" as U7
+  usecase "Lưu nháp, bỏ qua câu" as U8
+  usecase "Báo lỗi mẫu" as U9
+  usecase "Nộp bài" as U10
+  usecase "Xem kết quả bài" as U11
+  usecase "Khiếu nại bài" as U12
+}
+LB --> LBN
+LBN ..> DNH : <<include>>
+U1 ..> LBN : <<extend>>
+U2 ..> LBN : <<extend>>
+U3 ..> LBN : <<extend>>
+U6 ..> LBN : <<extend>>
+U11 ..> LBN : <<extend>>
+U3 ..> U4 : <<include>>
+U5 ..> U3 : <<extend>>
+U7 ..> U6 : <<include>>
+U8 ..> U7 : <<extend>>
+U9 ..> U7 : <<extend>>
+U10 ..> U6 : <<include>>
+U12 ..> U11 : <<extend>>
+@enduml

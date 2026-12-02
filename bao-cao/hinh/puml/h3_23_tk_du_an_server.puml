@@ -1,0 +1,133 @@
+@startuml
+
+!pragma layout smetana
+skinparam dpi 180
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam ArrowColor #2F2F2F
+skinparam ArrowFontSize 13
+skinparam roundCorner 8
+skinparam actorBorderColor #2F2F2F
+skinparam actorBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #2F2F2F
+skinparam usecaseBackgroundColor #F2F7FC
+skinparam rectangleBorderColor #2F2F2F
+skinparam rectangleBackgroundColor #FFFFFF
+skinparam componentBorderColor #2F2F2F
+skinparam componentBackgroundColor #F2F7FC
+skinparam databaseBorderColor #2F2F2F
+skinparam databaseBackgroundColor #FFF7E6
+skinparam queueBorderColor #2F2F2F
+skinparam queueBackgroundColor #EEF7EE
+skinparam nodeBorderColor #2F2F2F
+skinparam nodeBackgroundColor #FAFAFA
+skinparam packageBorderColor #555555
+skinparam packageBackgroundColor #FCFCFC
+skinparam classBorderColor #2F2F2F
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #E4EDF7
+skinparam classAttributeFontSize 13
+skinparam noteBorderColor #999999
+skinparam noteBackgroundColor #FFFDE7
+skinparam sequenceLifeLineBorderColor #666666
+skinparam sequenceParticipantBorderColor #2F2F2F
+skinparam sequenceParticipantBackgroundColor #E4EDF7
+skinparam sequenceGroupBorderColor #777777
+skinparam sequenceArrowFontSize 13
+skinparam sequenceMessageAlign left
+
+set separator none
+hide empty members
+hide circle
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam packageStyle rectangle
+
+top to bottom direction
+package "project-svc" {
+  class ProjectsController <<controller>> {
+    +Tao(CreateProjectRequest)
+    +CapNhat(id, PatchProjectRequest)
+    +SanSang(id)
+    +Publish(id)
+  }
+  class MauController <<controller>> {
+    +XinLinkUpload(projectId, body)
+    +ThemMau(projectId, body)
+    +NapZip(projectId, body)
+  }
+  class AdminProjectsController <<controller>> {
+    +DanhSachChoDuyet()
+    +Duyet(id)
+    +TuChoi(id, lyDo)
+  }
+  class ProjectService <<service>> {
+    +TaoAsync(body, caller)
+    +CapNhatAsync(id, body, caller)
+    +KiemTraSanSangAsync(id, caller)
+    +YeuCauPublishAsync(id, caller)
+    +DuyetAsync(id, caller)
+  }
+  class ProjectAccessService <<service>> {
+    +LayDeQuanLyAsync(id, caller)
+  }
+  class SampleIngestor <<service>> {
+    +NapAsync(sample)
+  }
+  class LabelingProject <<aggregate>> {
+    +Tao()
+    +DatLabelSchema()
+    +DatCauHinhGia()
+    +YeuCauPublish()
+    +XacNhanDaKyQuy()
+    +Duyet()
+  }
+  class ProjectEventPublisher {
+    +Phat(caller, payload)
+  }
+  class EscrowReservedProcessor <<consumer>> {
+    +XuLyAsync(envelope)
+  }
+  class ProjectDbContext <<persistence>>
+}
+package "ledger-svc" {
+  class ProjectPublishRequestedProcessor <<consumer>> {
+    +XuLyAsync(envelope)
+  }
+  class MoneyFlowService <<service>> {
+    +DatKyQuyAsync(payload, caller)
+    +GhiDieuKhoanAsync(payload, caller)
+  }
+  class LedgerWriter {
+    +KhoaAsync()
+    +SoDuAsync(account): long
+    +GhiAsync(entry): bool
+  }
+  class Postings <<static>> {
+    +DatKyQuy(projectId, ownerId, amount, at)
+  }
+  class ProjectEscrow <<aggregate>> {
+    +Tao(projectId, ownerId, amount, at)
+  }
+  class LedgerEventPublisher {
+    +Phat(caller, payload)
+  }
+}
+ProjectsController --> ProjectService
+AdminProjectsController --> ProjectService
+MauController --> SampleIngestor
+ProjectService --> ProjectAccessService
+ProjectService --> LabelingProject
+ProjectService --> ProjectEventPublisher
+ProjectService --> ProjectDbContext
+EscrowReservedProcessor --> LabelingProject
+ProjectPublishRequestedProcessor --> MoneyFlowService
+MoneyFlowService --> LedgerWriter
+MoneyFlowService --> Postings
+MoneyFlowService --> ProjectEscrow
+MoneyFlowService --> LedgerEventPublisher
+ProjectEventPublisher ..> ProjectPublishRequestedProcessor : project.publish_requested\n(RabbitMQ)
+LedgerEventPublisher ..> EscrowReservedProcessor : escrow.reserved\n(RabbitMQ)
+@enduml

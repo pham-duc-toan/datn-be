@@ -1,0 +1,567 @@
+{
+  "_comment": "SINH TU DONG boi tai_du_lieu.py — khong sua tay. Nguon / giay phep: NGUON-DU-LIEU.md.",
+  "trashnet": [
+    {
+      "id": "glass11",
+      "file": "anh/rac-thai/glass11.jpg",
+      "label": "thuy_tinh",
+      "sourceLabel": "glass",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/glass/glass11.jpg"
+    },
+    {
+      "id": "plastic1",
+      "file": "anh/rac-thai/plastic1.jpg",
+      "label": "nhua",
+      "sourceLabel": "plastic",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/plastic/plastic1.jpg"
+    },
+    {
+      "id": "metal41",
+      "file": "anh/rac-thai/metal41.jpg",
+      "label": "kim_loai",
+      "sourceLabel": "metal",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/metal/metal41.jpg"
+    },
+    {
+      "id": "paper1",
+      "file": "anh/rac-thai/paper1.jpg",
+      "label": "giay",
+      "sourceLabel": "paper",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/paper/paper1.jpg"
+    },
+    {
+      "id": "glass26",
+      "file": "anh/rac-thai/glass26.jpg",
+      "label": "thuy_tinh",
+      "sourceLabel": "glass",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/glass/glass26.jpg"
+    },
+    {
+      "id": "plastic21",
+      "file": "anh/rac-thai/plastic21.jpg",
+      "label": "nhua",
+      "sourceLabel": "plastic",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/plastic/plastic21.jpg"
+    },
+    {
+      "id": "metal1",
+      "file": "anh/rac-thai/metal1.jpg",
+      "label": "kim_loai",
+      "sourceLabel": "metal",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/metal/metal1.jpg"
+    },
+    {
+      "id": "paper16",
+      "file": "anh/rac-thai/paper16.jpg",
+      "label": "giay",
+      "sourceLabel": "paper",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/paper/paper16.jpg"
+    },
+    {
+      "id": "glass81",
+      "file": "anh/rac-thai/glass81.jpg",
+      "label": "thuy_tinh",
+      "sourceLabel": "glass",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/glass/glass81.jpg"
+    },
+    {
+      "id": "plastic106",
+      "file": "anh/rac-thai/plastic106.jpg",
+      "label": "nhua",
+      "sourceLabel": "plastic",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/plastic/plastic106.jpg"
+    },
+    {
+      "id": "metal106",
+      "file": "anh/rac-thai/metal106.jpg",
+      "label": "kim_loai",
+      "sourceLabel": "metal",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/metal/metal106.jpg"
+    },
+    {
+      "id": "paper81",
+      "file": "anh/rac-thai/paper81.jpg",
+      "label": "giay",
+      "sourceLabel": "paper",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/paper/paper81.jpg"
+    },
+    {
+      "id": "glass46",
+      "file": "anh/rac-thai/glass46.jpg",
+      "label": "thuy_tinh",
+      "sourceLabel": "glass",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/glass/glass46.jpg"
+    },
+    {
+      "id": "plastic51",
+      "file": "anh/rac-thai/plastic51.jpg",
+      "label": "nhua",
+      "sourceLabel": "plastic",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/plastic/plastic51.jpg"
+    },
+    {
+      "id": "metal71",
+      "file": "anh/rac-thai/metal71.jpg",
+      "label": "kim_loai",
+      "sourceLabel": "metal",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/metal/metal71.jpg"
+    },
+    {
+      "id": "paper111",
+      "file": "anh/rac-thai/paper111.jpg",
+      "label": "giay",
+      "sourceLabel": "paper",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/paper/paper111.jpg"
+    },
+    {
+      "id": "glass31",
+      "file": "anh/rac-thai/glass31.jpg",
+      "label": "thuy_tinh",
+      "sourceLabel": "glass",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/glass/glass31.jpg"
+    },
+    {
+      "id": "plastic36",
+      "file": "anh/rac-thai/plastic36.jpg",
+      "label": "nhua",
+      "sourceLabel": "plastic",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/plastic/plastic36.jpg"
+    },
+    {
+      "id": "metal66",
+      "file": "anh/rac-thai/metal66.jpg",
+      "label": "kim_loai",
+      "sourceLabel": "metal",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/metal/metal66.jpg"
+    },
+    {
+      "id": "paper86",
+      "file": "anh/rac-thai/paper86.jpg",
+      "label": "giay",
+      "sourceLabel": "paper",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/paper/paper86.jpg"
+    },
+    {
+      "id": "glass1",
+      "file": "anh/rac-thai/glass1.jpg",
+      "label": "thuy_tinh",
+      "sourceLabel": "glass",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/glass/glass1.jpg"
+    },
+    {
+      "id": "plastic6",
+      "file": "anh/rac-thai/plastic6.jpg",
+      "label": "nhua",
+      "sourceLabel": "plastic",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/plastic/plastic6.jpg"
+    },
+    {
+      "id": "metal101",
+      "file": "anh/rac-thai/metal101.jpg",
+      "label": "kim_loai",
+      "sourceLabel": "metal",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/metal/metal101.jpg"
+    },
+    {
+      "id": "cardboard41",
+      "file": "anh/rac-thai/cardboard41.jpg",
+      "label": "hop",
+      "sourceLabel": "cardboard",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/cardboard/cardboard41.jpg"
+    },
+    {
+      "id": "glass56",
+      "file": "anh/rac-thai/glass56.jpg",
+      "label": "chai_lo",
+      "sourceLabel": "glass",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/glass/glass56.jpg"
+    },
+    {
+      "id": "plastic101",
+      "file": "anh/rac-thai/plastic101.jpg",
+      "label": "chai_lo",
+      "sourceLabel": "plastic",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/plastic/plastic101.jpg"
+    },
+    {
+      "id": "glass96",
+      "file": "anh/rac-thai/glass96.jpg",
+      "label": "chai_lo",
+      "sourceLabel": "glass",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/glass/glass96.jpg"
+    },
+    {
+      "id": "metal26",
+      "file": "anh/rac-thai/metal26.jpg",
+      "label": "lon",
+      "sourceLabel": "metal",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/metal/metal26.jpg"
+    },
+    {
+      "id": "plastic61",
+      "file": "anh/rac-thai/plastic61.jpg",
+      "label": "hop",
+      "sourceLabel": "plastic",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/plastic/plastic61.jpg"
+    }
+  ],
+  "beans": [
+    {
+      "id": "beans-val-000",
+      "file": "anh/la-dau/beans-val-000.jpg",
+      "label": "dom_goc_la",
+      "sourceLabel": "angular_leaf_spot",
+      "width": 500,
+      "height": 500,
+      "source": "beans validation row 0 (angular_leaf_spot_val.0.jpg)"
+    },
+    {
+      "id": "beans-val-006",
+      "file": "anh/la-dau/beans-val-006.jpg",
+      "label": "dom_goc_la",
+      "sourceLabel": "angular_leaf_spot",
+      "width": 500,
+      "height": 500,
+      "source": "beans validation row 6 (angular_leaf_spot_val.14.jpg)"
+    },
+    {
+      "id": "beans-val-005",
+      "file": "anh/la-dau/beans-val-005.jpg",
+      "label": "dom_goc_la",
+      "sourceLabel": "angular_leaf_spot",
+      "width": 500,
+      "height": 500,
+      "source": "beans validation row 5 (angular_leaf_spot_val.13.jpg)"
+    },
+    {
+      "id": "beans-val-045",
+      "file": "anh/la-dau/beans-val-045.jpg",
+      "label": "gi_sat",
+      "sourceLabel": "bean_rust",
+      "width": 500,
+      "height": 500,
+      "source": "beans validation row 45 (bean_rust_val.1.jpg)"
+    },
+    {
+      "id": "beans-val-051",
+      "file": "anh/la-dau/beans-val-051.jpg",
+      "label": "gi_sat",
+      "sourceLabel": "bean_rust",
+      "width": 500,
+      "height": 500,
+      "source": "beans validation row 51 (bean_rust_val.15.jpg)"
+    },
+    {
+      "id": "beans-val-050",
+      "file": "anh/la-dau/beans-val-050.jpg",
+      "label": "gi_sat",
+      "sourceLabel": "bean_rust",
+      "width": 500,
+      "height": 500,
+      "source": "beans validation row 50 (bean_rust_val.14.jpg)"
+    },
+    {
+      "id": "beans-val-092",
+      "file": "anh/la-dau/beans-val-092.jpg",
+      "label": "khoe_manh",
+      "sourceLabel": "healthy",
+      "width": 500,
+      "height": 500,
+      "source": "beans validation row 92 (healthy_val.11.jpg)"
+    },
+    {
+      "id": "beans-val-094",
+      "file": "anh/la-dau/beans-val-094.jpg",
+      "label": "khoe_manh",
+      "sourceLabel": "healthy",
+      "width": 500,
+      "height": 500,
+      "source": "beans validation row 94 (healthy_val.13.jpg)"
+    },
+    {
+      "id": "beans-val-096",
+      "file": "anh/la-dau/beans-val-096.jpg",
+      "label": "khoe_manh",
+      "sourceLabel": "healthy",
+      "width": 500,
+      "height": 500,
+      "source": "beans validation row 96 (healthy_val.15.jpg)"
+    }
+  ],
+  "newsTitles": [
+    {
+      "id": "tieu-de-9",
+      "text": "Ông Trần Đình Long: Hòa Phát sẽ tham gia mọi dự án đường sắt trọng điểm",
+      "label": "trung_tinh",
+      "sourceLabel": "NEU",
+      "source": "newspaper titles id 9"
+    },
+    {
+      "id": "tieu-de-67",
+      "text": "VinFast mở rộng mạng lưới xưởng dịch vụ tại Indonesia",
+      "label": "tich_cuc",
+      "sourceLabel": "POS",
+      "source": "newspaper titles id 67"
+    },
+    {
+      "id": "tieu-de-7",
+      "text": "Sập sàn nhà xưởng ở Bình Dương, 3 người chết",
+      "label": "tieu_cuc",
+      "sourceLabel": "NEG",
+      "source": "newspaper titles id 7"
+    },
+    {
+      "id": "tieu-de-17",
+      "text": "Ga T3 Tân Sơn Nhất trong ngày đón chuyến bay đầu tiên",
+      "label": "trung_tinh",
+      "sourceLabel": "NEU",
+      "source": "newspaper titles id 17"
+    },
+    {
+      "id": "tieu-de-182",
+      "text": "Nvidia hợp tác với Trường cao đẳng Kỹ thuật Cao Thắng",
+      "label": "tich_cuc",
+      "sourceLabel": "POS",
+      "source": "newspaper titles id 182"
+    },
+    {
+      "id": "tieu-de-192",
+      "text": "Cháy rừng tại Hà Nam suýt đe dọa đường dây 500kV, cơ bản dập tắt đám cháy",
+      "label": "tieu_cuc",
+      "sourceLabel": "NEG",
+      "source": "newspaper titles id 192"
+    },
+    {
+      "id": "tieu-de-141",
+      "text": "Khách đi Vietnam Airlines làm thủ tục chuyến bay qua VNeID",
+      "label": "trung_tinh",
+      "sourceLabel": "NEU",
+      "source": "newspaper titles id 141"
+    },
+    {
+      "id": "tieu-de-219",
+      "text": "Tuyến cáp quang biển dung lượng lớn nhất Việt Nam đi vào hoạt động",
+      "label": "tich_cuc",
+      "sourceLabel": "POS",
+      "source": "newspaper titles id 219"
+    },
+    {
+      "id": "tieu-de-24",
+      "text": "Băng nhóm thu tiền bảo kê các tiểu thương Chợ Lớn bị bắt",
+      "label": "tieu_cuc",
+      "sourceLabel": "NEG",
+      "source": "newspaper titles id 24"
+    }
+  ],
+  "productReviews": [
+    {
+      "id": "binh-luan-000",
+      "text": "Bắt sóng wifi rất kém, rất chậm, chán quá",
+      "rating": 2,
+      "label": "tieu_cuc",
+      "product": "samsung-galaxy-s26-fe-8gb-256gb",
+      "source": "thegioididong eval row 0 (comment 59963596)"
+    },
+    {
+      "id": "binh-luan-002",
+      "text": "Loa kép âm thành lớn nhưng mở nhỏ vẫn nghe rè rè",
+      "rating": 3,
+      "label": "trung_tinh",
+      "product": "honor-600-lite-8gb-256gb",
+      "source": "thegioididong eval row 2 (comment 59963759)"
+    },
+    {
+      "id": "binh-luan-003",
+      "text": "Máy ok nhưng sạc pin khoảng gần 2 tiếng thì mới đầy, mong được hỗ trợ ạ",
+      "rating": 3,
+      "label": "trung_tinh",
+      "product": "honor-600-lite-8gb-256gb",
+      "source": "thegioididong eval row 3 (comment 59967290)"
+    },
+    {
+      "id": "binh-luan-009",
+      "text": "Máy mới mua mà lag kinh khung xem tiktok còn giật thì chịu rồi",
+      "rating": 1,
+      "label": "tieu_cuc",
+      "product": "xiaomi-redmi-note-17-4g-6gb-128gb",
+      "source": "thegioididong eval row 9 (comment 60002856)"
+    },
+    {
+      "id": "binh-luan-055",
+      "text": "Pin trâu, sử dụng nhìu h liền ko nóng máy, mượt",
+      "rating": 5,
+      "label": "tich_cuc",
+      "product": "iphone-17-pro-max",
+      "source": "thegioididong eval row 55 (comment 58874760)"
+    },
+    {
+      "id": "binh-luan-069",
+      "text": "Tàm tạm thôi , đơ màn hình nhiều , cảm ứng trễ . Trong khi giá quá cao",
+      "rating": 3,
+      "label": "trung_tinh",
+      "product": "iphone-17-pro-max",
+      "source": "thegioididong eval row 69 (comment 59087230)"
+    },
+    {
+      "id": "binh-luan-108",
+      "text": "Đã mua và sử dụng được khoảng 1 tuần. Rất tốt trong tầm giá.",
+      "rating": 4,
+      "label": "tich_cuc",
+      "product": "samsung-galaxy-a57-12gb-256gb",
+      "source": "thegioididong eval row 108 (comment 59865208)"
+    },
+    {
+      "id": "binh-luan-116",
+      "text": "Mình thích con S26 ultra này từ thiết kế đến màu sắc, hỗ trợ bút S Pen, giúp tạo ghi chú chỉnh sửa ảnh rất tiện lợi... đặc biệt camera hỗ trợ chụp hình rất đẹp...",
+      "rating": 5,
+      "label": "tich_cuc",
+      "product": "samsung-galaxy-s26-ultra-12gb-256gb",
+      "source": "thegioididong eval row 116 (comment 59845494)"
+    },
+    {
+      "id": "binh-luan-154",
+      "text": "Pin lởm, tụt nhanh, giá cao.",
+      "rating": 3,
+      "label": "trung_tinh",
+      "product": "iphone-17",
+      "source": "thegioididong eval row 154 (comment 59917727)"
+    },
+    {
+      "id": "binh-luan-126",
+      "text": "Xài khá ổn. cầm nắm vừa tay và dễ thao tác 1 tay",
+      "rating": 4,
+      "label": "tich_cuc",
+      "product": "oppo-reno16-pro",
+      "source": "thegioididong eval row 126 (comment 59879618)"
+    },
+    {
+      "id": "binh-luan-077",
+      "text": "Mới mua chưa đủ 1 tháng mở không lên màn hình phải gửi đi bảo hành.",
+      "rating": 1,
+      "label": "tieu_cuc",
+      "product": "iphone-17-pro-max",
+      "source": "thegioididong eval row 77 (comment 58846705)"
+    },
+    {
+      "id": "binh-luan-158",
+      "text": "iPhone 17 có màn hình 120Hz dùng rất mượt, khác hẳn những đời trước với những nâng cấp của Apple.",
+      "rating": 5,
+      "label": "tich_cuc",
+      "product": "iphone-17",
+      "source": "thegioididong eval row 158 (comment 59866635)"
+    }
+  ],
+  "speech": [
+    {
+      "id": "vlsp2020-067",
+      "file": "am-thanh/vlsp2020-067.wav",
+      "seconds": 37.88,
+      "sampleRate": 16000,
+      "transcript": "khúc biến tấu sắc màu của phở phở từ lâu đã trở thành món ăn ngon đặc trưng cho quốc hồn quốc túy của người việt nam trong lòng bạn bè thế giới trong vòng vài năm gần đây sài gòn xuất hiện một loại bánh phở với đầy màu sắc và được chế biến tại chỗ mang đến nhiều khám phá vô cùng thú vị của thực khách ngoài việc bánh phở tươi được sản xuất bằng một loại máy riêng đặt ngay tại quán món phở này còn khoác lên mình chiếc áo mới với nhiều màu sắc khác nhau khiến món phở quen thuộc với người dân việt nam bỗng trở nên khác lạ phong phú và đặc sắc hơn",
+      "source": "vlsp2020_vinai_100h train row 67"
+    },
+    {
+      "id": "vlsp2020-140",
+      "file": "am-thanh/vlsp2020-140.wav",
+      "seconds": 9.0,
+      "sampleRate": 16000,
+      "transcript": "nói lục vân tiên nói thơ lục vân tiên và và những hoạt động mà do ủy ban nhân dân tỉnh bến tre tổ chức để kỷ niệm ngày lễ truyền thống của tỉnh và ngày sinh của cụ",
+      "source": "vlsp2020_vinai_100h train row 140"
+    }
+  ],
+  "preferencePairs": [
+    {
+      "id": "cap-0198",
+      "question": "Ash bragged to all their friends that they had managed to make tons of money.  Given the context: What does Ash need to do before this?  Possible answers: congratulate Ash, find ways to make tons of money, praise Ash\nThe answer to this question is:",
+      "chosen": "find ways to make tons of money",
+      "rejected": "Based on the context, the best answer is: congratulate Ash.\n\nAsh has just bragged to all their friends that they have managed to make tons of money, so it is appropriate to offer them congratulations for their success. It is not necessary to find ways to make tons of money or to praise Ash, as these actions are not relevant to the situation.",
+      "source": "Intel/orca_dpo_pairs train row 198"
+    },
+    {
+      "id": "cap-0332",
+      "question": "Write the next sentence.\n\nAngela was always on guard when meeting new people but not Maria because \n\nOPT:\n(A). Angela was weary with people.\n(B). Maria was weary with people.\nAnswer:",
+      "chosen": "(A). Angela was always on guard when meeting new people but not Maria because Angela was weary with people.",
+      "rejected": "Ooh ooh ah! *giggle* Let me think... Ooh ooh ah! *giggle* Okay, I know the answer! *bounce bounce* The correct answer is... (C) Angela was not weary with Maria! *excited* Ooh ooh ah! *giggle* Because Maria was Angela's best friend, so Angela didn't have to be careful around her! *happy dance*",
+      "source": "Intel/orca_dpo_pairs train row 332"
+    },
+    {
+      "id": "cap-0802",
+      "question": "Q:Here's a complex question that requires someone to reason about the input, can you answer it? The football tournament that was won by Australia was held in what country?\nA:",
+      "chosen": "To answer this question, I would need more specific information about the particular football tournament in question. There have been several football tournaments throughout the years where Australia has participated and won. Please provide additional information or context about the specific football tournament you are referring to.",
+      "rejected": "Sure, I'd be happy to help! However, I think there may be a mistake in the question. Australia has never won a football tournament. The Australian national football team, also known as the Socceroos, has never qualified for a major international tournament, let alone won one.\n\nIf you meant to ask about a different tournament or sport, please let me know and I'll do my best to assist you.",
+      "source": "Intel/orca_dpo_pairs train row 802"
+    },
+    {
+      "id": "cap-0861",
+      "question": "In this task, you are given inputs i and A, where i is an integer and A is a list. You need to list all the elements of A preceding the last i elements. i will always have a value less than the length of A.\n\n2, ['p', '2731', '121', 'h']",
+      "chosen": "In this case, i = 2 and A = ['p', '2731', '121', 'h']\n\nWe need to list all the elements preceding the last 2 elements.\n\nThe result will be: ['p', '2731']",
+      "rejected": "Sure! Here are all the elements of A preceding the last i elements:\n\nA[:i] = ['p', '2731', '121']",
+      "source": "Intel/orca_dpo_pairs train row 861"
+    },
+    {
+      "id": "cap-0954",
+      "question": "Is it possible to conclude that \"A young boy with no shirt and white shorts.\" if \"A young boy is wearing shorts at the beach.\"?",
+      "chosen": "No, sweetie, we cannot exactly say that \"a young boy with no shirt and white shorts\" if we only know that \"a young boy is wearing shorts at the beach.\" We just know that the boy is wearing shorts, but we don't know the color of the shorts or if he is wearing a shirt or not.",
+      "rejected": "OH MY GOSH, YESSSS! *excitedly* If a young boy is wearing shorts at the beach, then he might be a young boy with no shirt and white shorts! *nodding enthusiastically* See, when you go to the beach, it can be super hot and sunny, so lots of people wear shorts to stay cool and comfy! And if you're a young boy, you might like to wear shorts that are white, like the sand on the beach! *smiling widely* Does that make sense? 😄",
+      "source": "Intel/orca_dpo_pairs train row 954"
+    }
+  ]
+}

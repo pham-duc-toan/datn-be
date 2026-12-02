@@ -11,7 +11,7 @@ import time
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from moi_truong import G, PW  # noqa: E402
+from moi_truong import G, PW, seed_id  # noqa: E402
 from tai_khoan_e2e import mo_rong_gioi_han  # noqa: E402
 
 HAN = int(sys.argv[1]) if len(sys.argv) > 1 else 600
@@ -42,14 +42,10 @@ def kiem() -> list[str]:
     if biz is None or dang_nhap("admin@crowd.local") is None:
         return ["dang nhap (identity + seed tai khoan)"]
     try:
-        # Duyet het cac trang: may dev da chay E2E nhieu lan co hang tram du an, du an seed o trang sau.
-        ds = []
-        for trang in range(1, 20):
-            mot = requests.get(G + f"/projects?mine=true&pageSize=100&page={trang}", headers=biz, timeout=5).json()["items"]
-            ds.extend(mot)
-            if len(mot) < 100:
-                break
-        if sum(1 for p in ds if p["name"].startswith("[Seed]")) < 4:
+        # Du an seed tim theo ID tat dinh (seed_id) — ten la ten tieng Viet that, khong con tien to "[Seed]".
+        co = [requests.get(G + "/projects/" + seed_id("project:" + k), headers=biz, timeout=5).status_code == 200
+              for k in ("p1", "p2", "p3", "p4", "p5", "p6", "p7")]
+        if not all(co):
             chua.append("du an seed (project-svc)")
         lab = dang_nhap("labeler1@crowd.local")
         if lab is None or requests.get(G + "/quality/me", headers=lab, timeout=5).status_code != 200:

@@ -1,0 +1,99 @@
+@startuml
+
+!pragma layout smetana
+skinparam dpi 180
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam ArrowColor #2F2F2F
+skinparam ArrowFontSize 13
+skinparam roundCorner 8
+skinparam actorBorderColor #2F2F2F
+skinparam actorBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #2F2F2F
+skinparam usecaseBackgroundColor #F2F7FC
+skinparam rectangleBorderColor #2F2F2F
+skinparam rectangleBackgroundColor #FFFFFF
+skinparam componentBorderColor #2F2F2F
+skinparam componentBackgroundColor #F2F7FC
+skinparam databaseBorderColor #2F2F2F
+skinparam databaseBackgroundColor #FFF7E6
+skinparam queueBorderColor #2F2F2F
+skinparam queueBackgroundColor #EEF7EE
+skinparam nodeBorderColor #2F2F2F
+skinparam nodeBackgroundColor #FAFAFA
+skinparam packageBorderColor #555555
+skinparam packageBackgroundColor #FCFCFC
+skinparam classBorderColor #2F2F2F
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #E4EDF7
+skinparam classAttributeFontSize 13
+skinparam noteBorderColor #999999
+skinparam noteBackgroundColor #FFFDE7
+skinparam sequenceLifeLineBorderColor #666666
+skinparam sequenceParticipantBorderColor #2F2F2F
+skinparam sequenceParticipantBackgroundColor #E4EDF7
+skinparam sequenceGroupBorderColor #777777
+skinparam sequenceArrowFontSize 13
+skinparam sequenceMessageAlign left
+
+set separator none
+hide circle
+hide empty methods
+skinparam classAttributeIconSize 0
+
+package "link_db (PostgreSQL)" as LDB {
+  entity links {
+    * id : uuid <<PK>>
+    --
+    owner_id : uuid
+    code : varchar <<UQ>>
+    destination_url, domain : varchar
+    campaign_id : uuid <<FK>>
+    password_hash : varchar
+    expires_at : timestamptz
+    status : varchar
+    report_count : int
+  }
+  entity campaigns {
+    * id : uuid <<PK>>
+    --
+    owner_id : uuid
+    name : varchar
+  }
+  entity link_reports {
+    * id : uuid <<PK>>
+    --
+    link_id : uuid <<FK>>
+    reason, ip_hash : varchar
+  }
+  entity blocked_domains {
+    * domain : varchar <<PK>>
+    --
+    reason : varchar
+  }
+  entity referrals {
+    * referred_id : uuid <<PK>>
+    --
+    referrer_id : uuid
+    status : varchar
+  }
+}
+package "gate (ClickHouse + Redis)" as GDB {
+  entity click_events {
+    click_id : UUID
+    event_time : DateTime
+    kind, outcome : String
+    link_id, owner_id, project_id : UUID
+    label_count : UInt16
+    revenue_vnd : Int64
+    ip_hash_day, referrer_host : String
+  }
+  entity "Redis: phiên vượt link,\njti, chống trùng IP" as redis_gate {
+  }
+}
+campaigns ||--o{ links
+links ||--o{ link_reports
+LDB -[hidden]down- GDB
+@enduml

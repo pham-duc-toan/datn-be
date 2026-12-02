@@ -1,0 +1,157 @@
+@startuml
+
+!pragma layout smetana
+skinparam dpi 180
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam ArrowColor #2F2F2F
+skinparam ArrowFontSize 13
+skinparam roundCorner 8
+skinparam actorBorderColor #2F2F2F
+skinparam actorBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #2F2F2F
+skinparam usecaseBackgroundColor #F2F7FC
+skinparam rectangleBorderColor #2F2F2F
+skinparam rectangleBackgroundColor #FFFFFF
+skinparam componentBorderColor #2F2F2F
+skinparam componentBackgroundColor #F2F7FC
+skinparam databaseBorderColor #2F2F2F
+skinparam databaseBackgroundColor #FFF7E6
+skinparam queueBorderColor #2F2F2F
+skinparam queueBackgroundColor #EEF7EE
+skinparam nodeBorderColor #2F2F2F
+skinparam nodeBackgroundColor #FAFAFA
+skinparam packageBorderColor #555555
+skinparam packageBackgroundColor #FCFCFC
+skinparam classBorderColor #2F2F2F
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #E4EDF7
+skinparam classAttributeFontSize 13
+skinparam noteBorderColor #999999
+skinparam noteBackgroundColor #FFFDE7
+skinparam sequenceLifeLineBorderColor #666666
+skinparam sequenceParticipantBorderColor #2F2F2F
+skinparam sequenceParticipantBackgroundColor #E4EDF7
+skinparam sequenceGroupBorderColor #777777
+skinparam sequenceArrowFontSize 13
+skinparam sequenceMessageAlign left
+
+set separator none
+hide empty methods
+hide circle
+skinparam classFontStyle bold
+skinparam classAttributeIconSize 0
+
+class LabelingProject {
+  -Id: Guid
+  -OwnerId: Guid
+  -Name, Description: string
+  -Modality: string
+  -Status: ProjectStatus
+  -Visibility: ProjectVisibility
+  -LabelSchema: LabelSchema
+  -Slots: int
+  -RewardVnd: long
+  -PlatformFeePercent: int
+  -PassThresholdPercent: int
+  -Deadline: DateTimeOffset?
+  -RequireEntranceTest: bool
+  -AllowLinkGateway: bool
+  --
+  +Tao()
+  +DatLabelSchema()
+  +DatCauHinhGia()
+  +YeuCauPublish()
+  +XacNhanDaKyQuy()
+  +Duyet() / TuChoiDuyet()
+  +TamDung() / TiepTuc()
+  +YeuCauKetThucSom()
+  +BatDauCham() / HoanThanh() / Huy()
+  +ChiPhiUocTinhVnd()
+}
+class LabelSchema <<value object>> {
+  -Modality: string
+  -SegmentSeconds: int?
+  -Tools: List<ToolDefinition>
+}
+class Sample {
+  -ProjectId: Guid
+  -Id: Guid
+  -Modality: string
+  -StorageKey: string?
+  -Content: json?
+  -Sha256: string?
+  -Metadata: SampleMetadata
+  -IngestState: string
+  -Question: string?
+  -ExcludedAt: DateTimeOffset?
+  --
+  +TaoTuFile() / TaoTuNoiDung()
+  +HoanTatNap() / NapLoi()
+  +LoaiBo()
+}
+class GoldItem {
+  -Id: Guid
+  -SampleId: Guid
+  -Purpose: GoldPurpose
+  -ExpectedPayload: LabelPayload
+  --
+  +Tao()
+}
+class ProjectMember {
+  -ProjectId: Guid
+  -UserId: Guid
+  -Role: MemberRole
+  -State: MemberState
+  -JoinedAt: DateTimeOffset
+}
+class ProjectInvitation {
+  -Id: Guid
+  -Email: string
+  -Status: string
+  -ExpiresAt: DateTimeOffset
+}
+class InviteCode {
+  -Id: Guid
+  -Code: string
+  -MaxUses: int?
+  -UsedCount: int
+}
+class JoinRequest {
+  -Id: Guid
+  -UserId: Guid
+  -Status: string
+  -ScorePercent: int?
+}
+class EntranceAttempt {
+  -Id: Guid
+  -UserId: Guid
+  -ScorePercent: int?
+  -Passed: bool?
+}
+class ZipImport {
+  -Id: Guid
+  -StorageKey: string
+  -State: string
+  -ImageCount: int
+}
+class ExportJob {
+  -Id: Guid
+  -Format: string
+  -State: string
+  -StorageKey: string?
+}
+LabelingProject *-left- LabelSchema
+LabelingProject "1" -down- "0..*" Sample
+LabelingProject "1" -down- "0..*" GoldItem
+Sample "1" -right- "0..1" GoldItem
+LabelingProject "1" -down- "0..*" ZipImport
+LabelingProject "1" -down- "0..*" ExportJob
+LabelingProject "1" -up- "1..*" ProjectMember
+LabelingProject "1" -up- "0..*" ProjectInvitation
+LabelingProject "1" -up- "0..*" InviteCode
+LabelingProject "1" -up- "0..*" JoinRequest
+LabelingProject "1" -right- "0..*" EntranceAttempt
+@enduml

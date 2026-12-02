@@ -318,27 +318,31 @@ tài khoản   dự án, ảnh   task,      nhãn +          ký quỹ,     lệ
 
 biz1 và biz2 đã được **xác minh KYB** sẵn (hồ sơ `verified`), nên publish được ngay. Doanh nghiệp đăng ký mới phải nộp hồ sơ và chờ admin duyệt (mục 6.18).
 
-### 4.3 Dự án (tên bắt đầu bằng `[Seed]`, chủ là biz1)
+### 4.3 Dự án (dữ liệu thật, chủ là biz1)
+
+Ảnh, ghi âm và văn bản của mọi dự án seed là **dữ liệu thật** lấy từ các bộ dữ liệu công khai (TrashNet, Beans, VLSP 2020, tiêu đề báo tiếng Việt, bình luận Thế Giới Di Động, cặp câu trả lời Orca DPO bản gốc tiếng Anh). Script [tai_du_lieu.py](../shared/seeding/du-lieu-that/tai_du_lieu.py) tải một lần, file được commit trong `shared/seeding/du-lieu-that/` (~2,6 MB) và **nhúng vào assembly** `Crowd.Seeding`, nên seed chạy được khi không có mạng. Nguồn, giấy phép và cách chọn mẫu: [NGUON-DU-LIEU.md](../shared/seeding/du-lieu-that/NGUON-DU-LIEU.md). Đáp án của câu vàng và bài làm của labeler seed lấy từ **nhãn gốc** của bộ dữ liệu.
+
+Tên dự án là tên tiếng Việt thật (không còn tiền tố `[Seed]`); E2E tìm dự án seed theo ID tất định (`seed_id("project:p1")` trong [moi_truong.py](../tests/e2e/moi_truong.py)).
 
 Từ đợt **dự án làm trung tâm** (kiến trúc mục 3.18) mỗi dự án có tiền thưởng **mỗi suất** (`R`), **số suất** (`S`) và **ngưỡng đạt** `t`; ký quỹ = `S × (R + 30% phí)`. Mỗi labeler làm **một bài** gồm mọi câu của dự án.
 
 | Key | ID | Trạng thái | Loại | Thưởng × suất | `t` | Ký quỹ | Đặc điểm |
 |---|---|---|---|---|---|---|---|
-| **P1** | `3d904a1a-3920-530b-b055-793baae64f1b` | `running` | ảnh | 50.000 × 3 | 80% | 195.000 | 7 câu + 1 câu vàng. lab1 **đã nộp bài**, lab2 **đang làm dở** (3/7 câu), rev1 là thành viên chưa làm — còn 1 suất trống (lab2 đang giữ một suất) |
-| **P2** | `2ae9dc42-5b32-518d-b24f-cdd7da800a96` | `pendingApproval` | ảnh | 20.000 × 3 | 80% | 78.000 | Chờ admin duyệt. **Tự hủy sau 72 giờ** nếu không ai duyệt |
-| **P3** | `32cdcbe6-837a-5c7c-929d-607db130deba` | `draft` | ảnh | 30.000 × 3 | 80% | — | Đã cấu hình đủ, `readiness` = ready. Dùng để test saga publish |
-| **P4** | `2fde6d4c-ee31-57ae-8632-b2e6e0721217` | `running` | ảnh | 40.000 × 3 | 80% | 156.000 | **Bắt buộc test đầu vào**: 3 câu, đậu khi đúng ≥ 60% |
-| **P5** | `8dc63fe1-e23e-5097-b891-51fe72b61245` | `running` | văn bản | 20.000 × 3 | 80% | 78.000 | `cam_xuc` (classification) + `thuc_the` (span). lab1 đang làm dở |
-| **P6** | `8309618e-25b2-5b99-a301-0632197c96e1` | `running` | âm thanh | 25.000 × 3 | 70% | 97.500 | `loi_noi` (transcription) + `doan` (temporalSegment), cắt đoạn 10 giây |
-| **P7** | `12d52faa-09b4-5cd1-b21d-16984c952fec` | `completed` | cặp | 30.000 × 3 | 80% | 117.000 | Đã chấm 4 ngày trước, hoàn thành 1 ngày trước: lab1, lab2 **đạt** (100%), rev1 **trượt** (0%) → 2 bài được trả 30.000, suất thứ ba hoàn về ví |
+| **P1** | `3d904a1a-3920-530b-b055-793baae64f1b` | `running` | ảnh | 50.000 × 3 | 80% | 195.000 | *Phân loại rác thải sinh hoạt tại nguồn* — 12 ảnh TrashNet (11 câu + 1 câu vàng). lab1 **đã nộp bài**, lab2 **đang làm dở** (3/11 câu), rev1 là thành viên chưa làm — còn 1 suất trống (lab2 đang giữ một suất) |
+| **P2** | `2ae9dc42-5b32-518d-b24f-cdd7da800a96` | `pendingApproval` | ảnh | 20.000 × 3 | 80% | 78.000 | *Nhận diện bệnh trên lá cây đậu* — 9 ảnh Beans (`khoe_manh`, `dom_goc_la`, `gi_sat`). Chờ admin duyệt. **Tự hủy sau 72 giờ** nếu không ai duyệt |
+| **P3** | `32cdcbe6-837a-5c7c-929d-607db130deba` | `draft` | văn bản | 30.000 × 3 | 80% | — | *Đánh giá cảm xúc bình luận điện thoại* — 12 bình luận Thế Giới Di Động; `cam_xuc` (chọn một) + `khia_canh` (chọn nhiều). Đã cấu hình đủ, `readiness` = ready. Dùng để test saga publish |
+| **P4** | `2fde6d4c-ee31-57ae-8632-b2e6e0721217` | `running` | ảnh | 40.000 × 3 | 80% | 156.000 | *Phân loại rác thải – yêu cầu bài kiểm tra đầu vào* — 8 ảnh + 3 ảnh test. **Bắt buộc test đầu vào**: 3 câu, đậu khi đúng ≥ 60% |
+| **P5** | `8dc63fe1-e23e-5097-b891-51fe72b61245` | `running` | văn bản | 20.000 × 3 | 80% | 78.000 | *Gán nhãn cảm xúc và thực thể cho tiêu đề báo* — 9 tiêu đề; `cam_xuc` (classification) + `thuc_the` (span). lab1 đang làm dở |
+| **P6** | `8309618e-25b2-5b99-a301-0632197c96e1` | `running` | âm thanh | 25.000 × 3 | 70% | 97.500 | *Chép lời và đánh dấu đoạn ghi âm tiếng Việt* — ghi âm VLSP 2020 37,88 giây cắt 4 đoạn 10 giây + một ghi âm 9 giây; `loi_noi` (transcription) + `doan` (temporalSegment) |
+| **P7** | `12d52faa-09b4-5cd1-b21d-16984c952fec` | `completed` | cặp | 30.000 × 3 | 80% | 117.000 | *So sánh câu trả lời của trợ lý AI* — 5 cặp Orca DPO tiếng Anh, thẻ ngôn ngữ `en` (câu tốt hơn xen kẽ ở A/B). Đã chấm 4 ngày trước, hoàn thành 1 ngày trước: lab1, lab2 **đạt** (100%), rev1 **trượt** (0%) → 2 bài được trả 30.000, suất thứ ba hoàn về ví |
 
-**P8** (`00ed5dcd-3888-5f15-a4d8-ab7c5692f5ad`, chủ là **biz2**, `draft`, 40.000 × 3 suất, `t` = 75%): tập nhãn hình học — `khung` (bbox **xoay được**), `vung` (polygon), `diem` (keypoint). Bấm publish để thử cả luồng với khung xoay và các định dạng xuất mới. Ở chế độ dev, admin-svc seed sẵn 4 mẫu bài toán (`GET /templates`).
+**P8** (`00ed5dcd-3888-5f15-a4d8-ab7c5692f5ad`, chủ là **biz2**, `draft`, 40.000 × 3 suất, `t` = 75%): *Khoanh vùng vật thể rác thải* — 6 ảnh TrashNet có vật thể nằm chéo; tập nhãn hình học `khung` (bbox **xoay được**, lớp `chai_lo` / `lon` / `hop`), `vung` (polygon), `diem` (keypoint). Bấm publish để thử cả luồng với khung xoay và các định dạng xuất mới. Ở chế độ dev, admin-svc seed sẵn 4 mẫu bài toán (`GET /templates`).
 
-P1–P4 là dự án **ảnh**, tập nhãn có một công cụ phân loại tên `label` với các lớp `do`, `xanh_la`, `xanh_duong`, `vang`. Ảnh mẫu là PNG một màu 256×256 có viền sáng, nên nhìn ảnh là biết đáp án đúng.
+P1 và P4 dùng tập nhãn có một công cụ phân loại tên `label` với các lớp `giay`, `nhua`, `kim_loai`, `thuy_tinh`. Tên file hiển thị là tên trung tính (`rac-thai-01.jpg`) — tên gốc của TrashNet (`glass11.jpg`) để lộ đáp án.
 
 ### 4.4 Bài làm và nhãn lúc vừa seed
 
-- **P1**: bài của lab1 đã nộp → bảng `annotations` (project-svc) có nhãn `submitted` (chờ chấm) cho 7 câu; bài của lab2 `inProgress`. Dự án chưa đóng thu bài (còn suất) — muốn xem chấm điểm thì cho rev1 làm và nộp bài (đủ 3 suất là tự đóng) hoặc doanh nghiệp bấm **Kết thúc sớm**.
+- **P1**: bài của lab1 đã nộp → bảng `annotations` (project-svc) có nhãn `submitted` (chờ chấm) cho 11 câu; bài của lab2 `inProgress`. Dự án chưa đóng thu bài (còn suất) — muốn xem chấm điểm thì cho rev1 làm và nộp bài (đủ 3 suất là tự đóng) hoặc doanh nghiệp bấm **Kết thúc sớm**.
 - **P7**: đã chấm và chốt — nhãn của lab1, lab2 `accepted` (vào kết quả gộp), của rev1 `excluded`; quality-svc có kết quả chấm từng bài.
 
 ### 4.5 Tiền lúc vừa seed
@@ -358,7 +362,7 @@ docker compose -f docker-compose.infra.yml --profile p0 --profile p1 up -d
 # rồi chạy lại các service
 ```
 
-- **Sửa kịch bản:** sửa [KichBanSeed.cs](../shared/seeding/KichBanSeed.cs), chạy `dotnet test shared/test/seeding-tests`, rồi seed lại từ đầu như trên. Seed chỉ chạy trên DB chưa có bản ghi mốc, nên sửa kịch bản mà không xóa dữ liệu thì không có tác dụng.
+- **Sửa kịch bản:** sửa [KichBanSeed.cs](../shared/seeding/KichBanSeed.cs) (đổi mẫu thì sửa danh sách chọn trong [tai_du_lieu.py](../shared/seeding/du-lieu-that/tai_du_lieu.py) và chạy lại script trước), chạy `dotnet test shared/test/seeding-tests`, rồi seed lại từ đầu như trên. Seed chỉ chạy trên DB chưa có bản ghi mốc, nên sửa kịch bản mà không xóa dữ liệu thì không có tác dụng.
 
 ---
 
@@ -412,7 +416,7 @@ curl -s -X POST http://localhost:8080/auth/logout  -H "Content-Type: application
 ### 6.2 Xem dữ liệu seed
 
 ```bash
-curl -s "http://localhost:8080/projects?mine=true" -H "Authorization: Bearer <token-biz1>"        # 7 dự án [Seed]
+curl -s "http://localhost:8080/projects?mine=true" -H "Authorization: Bearer <token-biz1>"        # 7 dự án seed (P1–P7)
 curl -s http://localhost:8080/projects/3d904a1a-3920-530b-b055-793baae64f1b -H "Authorization: Bearer <token-biz1>"
 curl -s http://localhost:8080/projects/32cdcbe6-837a-5c7c-929d-607db130deba/readiness -H "Authorization: Bearer <token-biz1>"   # ready: true
 
@@ -593,20 +597,20 @@ curl -s -X POST http://localhost:8080/projects/2fde6d4c-ee31-57ae-8632-b2e6e0721
 curl -s -X POST http://localhost:8080/projects/2fde6d4c-ee31-57ae-8632-b2e6e0721217/entrance-test/attempts -H "Authorization: Bearer <token-lab3>"
 ```
 
-Đáp án của 3 câu (xem ảnh cũng thấy):
+Đáp án của 3 câu (ảnh TrashNet: chai thủy tinh, chai nhựa, lon kim loại — nhìn ảnh cũng thấy):
 
 | sampleId | Đáp án |
 |---|---|
-| `25bb3dd9-5900-5e1c-9d57-f84ed2c72645` | `do` |
-| `4a1785a8-3058-5313-a0e8-017d9070854d` | `xanh_la` |
-| `cf021f75-a9f0-5f11-be77-fc81779763de` | `vang` |
+| `ed26c67c-4ce3-59be-8e22-da5c33930211` | `thuy_tinh` |
+| `411232ac-2d62-57e5-bfc5-35930a30f704` | `nhua` |
+| `ac7fef6d-3443-5da1-bfeb-4da218e54f6f` | `kim_loai` |
 
 ```bash
 curl -s -X POST http://localhost:8080/projects/2fde6d4c-ee31-57ae-8632-b2e6e0721217/entrance-test/attempts/<attemptId>/submit \
   -H "Authorization: Bearer <token-lab3>" -H "Content-Type: application/json" -d '{"answers":[
-    {"sampleId":"25bb3dd9-5900-5e1c-9d57-f84ed2c72645","payload":{"label":{"labelIds":["do"]}}},
-    {"sampleId":"4a1785a8-3058-5313-a0e8-017d9070854d","payload":{"label":{"labelIds":["xanh_la"]}}},
-    {"sampleId":"cf021f75-a9f0-5f11-be77-fc81779763de","payload":{"label":{"labelIds":["vang"]}}}]}'
+    {"sampleId":"ed26c67c-4ce3-59be-8e22-da5c33930211","payload":{"label":{"labelIds":["thuy_tinh"]}}},
+    {"sampleId":"411232ac-2d62-57e5-bfc5-35930a30f704","payload":{"label":{"labelIds":["nhua"]}}},
+    {"sampleId":"ac7fef6d-3443-5da1-bfeb-4da218e54f6f","payload":{"label":{"labelIds":["kim_loai"]}}}]}'
 # → scorePercent 100, passed true, joinedProject true
 # Câu trả lời sai định dạng → 400 nhan_sai_dinh_dang, bài CHƯA bị tính là đã nộp.
 

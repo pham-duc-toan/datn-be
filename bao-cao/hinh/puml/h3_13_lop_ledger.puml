@@ -1,0 +1,123 @@
+@startuml
+
+!pragma layout smetana
+skinparam dpi 180
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam ArrowColor #2F2F2F
+skinparam ArrowFontSize 13
+skinparam roundCorner 8
+skinparam actorBorderColor #2F2F2F
+skinparam actorBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #2F2F2F
+skinparam usecaseBackgroundColor #F2F7FC
+skinparam rectangleBorderColor #2F2F2F
+skinparam rectangleBackgroundColor #FFFFFF
+skinparam componentBorderColor #2F2F2F
+skinparam componentBackgroundColor #F2F7FC
+skinparam databaseBorderColor #2F2F2F
+skinparam databaseBackgroundColor #FFF7E6
+skinparam queueBorderColor #2F2F2F
+skinparam queueBackgroundColor #EEF7EE
+skinparam nodeBorderColor #2F2F2F
+skinparam nodeBackgroundColor #FAFAFA
+skinparam packageBorderColor #555555
+skinparam packageBackgroundColor #FCFCFC
+skinparam classBorderColor #2F2F2F
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #E4EDF7
+skinparam classAttributeFontSize 13
+skinparam noteBorderColor #999999
+skinparam noteBackgroundColor #FFFDE7
+skinparam sequenceLifeLineBorderColor #666666
+skinparam sequenceParticipantBorderColor #2F2F2F
+skinparam sequenceParticipantBackgroundColor #E4EDF7
+skinparam sequenceGroupBorderColor #777777
+skinparam sequenceArrowFontSize 13
+skinparam sequenceMessageAlign left
+
+set separator none
+hide empty methods
+hide circle
+skinparam classFontStyle bold
+skinparam classAttributeIconSize 0
+
+class Account {
+  -Code: string
+  -Balance: long
+}
+class JournalEntry {
+  -Id: Guid
+  -Seq: long
+  -Type: string
+  -Reference: string
+  -Description: string
+  -PrevHash: string
+  -Hash: string
+  --
+  +Tao()
+  +NoiChuoi()
+  +HashKhop()
+}
+class JournalLine {
+  -AccountCode: string
+  -AmountVnd: long
+}
+class ProjectEscrow {
+  -ProjectId: Guid
+  -OwnerId: Guid
+  -State: EscrowState
+  -Slots: int
+  -RewardVnd: long
+  -PlatformFeeVnd: long
+  -ReservedVnd: long
+  -GateBudgetVnd, GateSpentVnd: long
+  -ExpectedPaidAttempts: int?
+  --
+  +Tao()
+  +GhiDieuKhoan()
+  +VuotSoSuat()
+  +BatDauDong() / Dong()
+}
+class FundsHold {
+  -Id: Guid
+  -Kind: HoldKind
+  -State: HoldState
+  -SourceId: Guid
+  -ProjectId: Guid
+  -LabelerId: Guid
+  -AmountVnd: long
+  -ReleaseAt: DateTimeOffset?
+  --
+  +TaoChoBaiDat()
+  +TaoChoCongLink()
+  +GiaiPhong() / GiuLai()
+}
+class Withdrawal {
+  -Id: Guid
+  -LabelerId: Guid
+  -AmountVnd, TaxVnd, NetVnd: long
+  -BankAccount: string
+  -State: WithdrawalState
+  --
+  +Tao()
+  +TinhThue()
+  +Duyet() / TuChoi()
+  +HoanTat() / ThatBai()
+}
+class Invoice {
+  -Id: Guid
+  -BusinessId: Guid
+  -Number, Serial: string
+  -TotalNetVnd, TotalVatVnd, TotalVnd: long
+  -Items: json
+}
+JournalEntry "1" *-down- "2..*" JournalLine
+Account "1" -right- "0..*" JournalLine
+ProjectEscrow "1" -down- "0..*" FundsHold
+Account -[hidden]down- ProjectEscrow
+JournalEntry -[hidden]down- Withdrawal
+Withdrawal -[hidden]right- Invoice
+@enduml

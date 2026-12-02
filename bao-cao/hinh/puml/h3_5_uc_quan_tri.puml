@@ -1,0 +1,75 @@
+@startuml
+
+!pragma layout smetana
+skinparam dpi 180
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam ArrowColor #2F2F2F
+skinparam ArrowFontSize 13
+skinparam roundCorner 8
+skinparam actorBorderColor #2F2F2F
+skinparam actorBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #2F2F2F
+skinparam usecaseBackgroundColor #F2F7FC
+skinparam rectangleBorderColor #2F2F2F
+skinparam rectangleBackgroundColor #FFFFFF
+skinparam componentBorderColor #2F2F2F
+skinparam componentBackgroundColor #F2F7FC
+skinparam databaseBorderColor #2F2F2F
+skinparam databaseBackgroundColor #FFF7E6
+skinparam queueBorderColor #2F2F2F
+skinparam queueBackgroundColor #EEF7EE
+skinparam nodeBorderColor #2F2F2F
+skinparam nodeBackgroundColor #FAFAFA
+skinparam packageBorderColor #555555
+skinparam packageBackgroundColor #FCFCFC
+skinparam classBorderColor #2F2F2F
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #E4EDF7
+skinparam classAttributeFontSize 13
+skinparam noteBorderColor #999999
+skinparam noteBackgroundColor #FFFDE7
+skinparam sequenceLifeLineBorderColor #666666
+skinparam sequenceParticipantBorderColor #2F2F2F
+skinparam sequenceParticipantBackgroundColor #E4EDF7
+skinparam sequenceGroupBorderColor #777777
+skinparam sequenceArrowFontSize 13
+skinparam sequenceMessageAlign left
+
+left to right direction
+actor "Quản trị viên" as AD
+rectangle "Module Quản trị hệ thống" {
+  usecase "Đăng nhập" as DNH
+  usecase "Quản trị hệ thống" as QT
+  usecase "Duyệt dự án trước khi chạy" as A1
+  usecase "Duyệt hồ sơ doanh nghiệp (KYB)" as A2
+  usecase "Duyệt xác minh danh tính" as A3
+  usecase "Khoá / mở tài khoản, gỡ 2FA" as A4
+  usecase "Phân xử khiếu nại bài làm" as A5
+  usecase "Xử lý hồ sơ nghi gian lận" as A6
+  usecase "Quản lý cài đặt hệ thống" as A7
+  usecase "Quản lý mẫu bài toán và thẻ" as A8
+  usecase "Xử lý việc cần làm tay" as A9
+  usecase "Xem nhật ký, thống kê" as A10
+  usecase "Gửi thông báo toàn hệ thống" as A11
+  usecase "Kiểm duyệt link, tên miền cấm" as A12
+  usecase "Giải mã watermark tìm nguồn rò rỉ" as A13
+}
+AD --> QT
+QT ..> DNH : <<include>>
+A1 ..> QT : <<extend>>
+A2 ..> QT : <<extend>>
+A3 ..> QT : <<extend>>
+A4 ..> QT : <<extend>>
+A5 ..> QT : <<extend>>
+A6 ..> QT : <<extend>>
+A7 ..> QT : <<extend>>
+A8 ..> QT : <<extend>>
+A9 ..> QT : <<extend>>
+A10 ..> QT : <<extend>>
+A11 ..> QT : <<extend>>
+A12 ..> QT : <<extend>>
+A13 ..> QT : <<extend>>
+@enduml

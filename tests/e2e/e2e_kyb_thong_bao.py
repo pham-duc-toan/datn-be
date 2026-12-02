@@ -103,8 +103,8 @@ try:
     kiem("khong token → 401", requests.get(G + "/notifications/me").status_code == 401)
 
     tc = requests.get(G + "/notifications/me/preferences", headers=biz["h"]).json()
-    kiem("14 loai, rut_tien bat buoc, ket_qua_bai co email, tien_kha_dung mac dinh tat email",
-         len(tc) == 14 and next(x for x in tc if x["type"] == "rut_tien")["mandatory"]
+    kiem("15 loai, rut_tien bat buoc, ket_qua_bai co email, tien_kha_dung mac dinh tat email",
+         len(tc) == 15 and next(x for x in tc if x["type"] == "rut_tien")["mandatory"]
          and next(x for x in tc if x["type"] == "ket_qua_bai")["emailEnabled"]
          and not next(x for x in tc if x["type"] == "tien_kha_dung")["emailEnabled"], tc)
     r = requests.put(G + "/notifications/me/preferences", headers=biz["h"], json={"items": [{"type": "rut_tien", "emailEnabled": False}]})

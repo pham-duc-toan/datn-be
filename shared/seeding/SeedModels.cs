@@ -56,8 +56,8 @@ namespace Crowd.Seeding
     }
 
     /// <summary>
-    /// Mot mau. File (anh PNG mot mau, am thanh WAV mot tan so) duoc SINH luc
-    /// seed; text / pair thi noi dung nam san trong ContentJson.
+    /// Mot mau. Anh / am thanh la file THAT tai tu bo du lieu cong khai (DataFile, xem DuLieuThat);
+    /// text / pair thi noi dung nam san trong ContentJson.
     /// </summary>
     public sealed class SeedSample
     {
@@ -71,7 +71,7 @@ namespace Crowd.Seeding
         public required string Modality { get; init; }
 
         /// <summary>
-        /// Khoa trong bucket datasets. Anh: "{projectId}/{sampleId}.png" (cung cong thuc
+        /// Khoa trong bucket datasets. Anh: "{projectId}/{sampleId}.jpg" (cung cong thuc
         /// Sample.TaoAnhTrongZip). Doan audio cat tu mot file: CAC DOAN DUNG CHUNG khoa.
         /// null voi text / pair.
         /// </summary>
@@ -85,18 +85,19 @@ namespace Crowd.Seeding
 
         public required SampleMetadata Metadata { get; init; }
 
-        /// <summary>Anh: mau dung (do / xanh_la ...) — dap an de doc kich ban.</summary>
+        /// <summary>
+        /// Dap an dung theo bo du lieu goc: anh — ma lop (thuy_tinh, gi_sat...); cap — phia cau tra loi tot hon
+        /// ("a" / "b"). Kich ban dung de sinh bai lam va cau vang.
+        /// </summary>
         public string? TrueLabel { get; init; }
 
-        public byte R { get; init; }
+        /// <summary>Anh / audio: file du lieu that (duong dan trong du-lieu-that/, vd "anh/rac-thai/glass11.jpg").</summary>
+        public string? DataFile { get; init; }
 
-        public byte G { get; init; }
+        /// <summary>Anh / audio: MIME cua file du lieu that (image/jpeg, audio/wav).</summary>
+        public string? ContentType { get; init; }
 
-        public byte B { get; init; }
-
-        /// <summary>Audio: tan so am (Hz) va do dai CA FILE (giay) de sinh WAV.</summary>
-        public double ToneHz { get; init; }
-
+        /// <summary>Audio: do dai CA FILE (giay) — cac doan cat tu cung mot file khong vuot qua moc nay.</summary>
         public double FileSeconds { get; init; }
     }
 
@@ -197,6 +198,9 @@ namespace Crowd.Seeding
         public required string LabelSchemaJson { get; init; }
 
         public required SeedStage Stage { get; init; }
+
+        /// <summary>Ma the ngon ngu cua du lieu (danh muc admin: "vi", "en"...). Rong = khong gan the.</summary>
+        public IReadOnlyList<string> Languages { get; init; } = Array.Empty<string>();
 
         public required bool IsPrivate { get; init; }
 

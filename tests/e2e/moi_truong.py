@@ -6,7 +6,9 @@ Tung gia tri van ghi de duoc rieng: E2E_GATEWAY, E2E_LINK_URL,
 E2E_GATE_URL, E2E_RABBIT_MGMT, E2E_MAILPIT, E2E_CONTAINER_PREFIX.
 """
 
+import hashlib
 import os
+import uuid
 
 GOC_REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
@@ -32,6 +34,19 @@ TIEN_TO_CONTAINER = os.environ.get("E2E_CONTAINER_PREFIX", _TIEN_TO)
 
 # Mat khau chung cua moi tai khoan seed va tai khoan E2E tu tao.
 PW = "Matkhau@123"
+
+
+def seed_id(ten: str) -> str:
+    """ID tat dinh cua du lieu seed — CUNG cong thuc shared/seeding/SeedIds.cs (vd seed_id("project:p5")).
+
+    Du an seed mang ten tieng Viet that (khong con tien to "[Seed]"), nen E2E tim du an seed theo ID nay.
+    SHA-256("crowd-seed-v1:" + ten) lay 16 byte dau, dat bit version 5 + variant RFC 4122; .NET doc mang byte
+    theo thu tu little-endian cho 3 truong dau (Guid(byte[])) nen dung uuid.UUID(bytes_le=...).
+    """
+    g = bytearray(hashlib.sha256(("crowd-seed-v1:" + ten).encode("utf-8")).digest()[:16])
+    g[7] = (g[7] & 0x0F) | 0x50
+    g[8] = (g[8] & 0x3F) | 0x80
+    return str(uuid.UUID(bytes_le=bytes(g)))
 
 
 def _doc_env(ten: str) -> str | None:

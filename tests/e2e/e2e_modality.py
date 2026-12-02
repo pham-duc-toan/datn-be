@@ -3,7 +3,7 @@ import hashlib, json, os, subprocess, sys, time
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from moi_truong import G, GOC_REPO, RABBIT_MGMT, URL_GATE, URL_LINK, dat_cau_hoi_cong_cu, rabbit_container, sql_container  # noqa: E402,F401
+from moi_truong import G, GOC_REPO, RABBIT_MGMT, URL_GATE, URL_LINK, dat_cau_hoi_cong_cu, rabbit_container, seed_id, sql_container  # noqa: E402,F401
 
 
 def xuat_file(h, pid, dinh_dang, giay=120):
@@ -101,18 +101,12 @@ def nop(h, aid, payload):
     return r
 
 
-def du_an_seed(ten_chua):
-    # Duyet het cac trang: E2E chay nhieu lan → doanh nghiep seed co hon 100 du an, du an seed (cu nhat) o trang sau.
-    trang = 1
-    while True:
-        r = requests.get(G + "/projects?mine=true&pageSize=100&page=%d" % trang, headers=biz1).json()
-        items = r["items"] if isinstance(r, dict) else r
-        for p in items:
-            if p["name"].startswith("[Seed]") and ten_chua in p["name"]:
-                return p
-        if len(items) < 100:
-            raise Exception("khong thay du an " + ten_chua)
-        trang += 1
+def du_an_seed(khoa):
+    # Du an seed (ten tieng Viet that) tim theo ID tat dinh cua kich ban — cung cong thuc SeedIds.Tu.
+    r = requests.get(G + "/projects/" + seed_id("project:" + khoa), headers=biz1)
+    if r.status_code != 200:
+        raise Exception("khong thay du an seed " + khoa + ": " + r.text[:200])
+    return r.json()
 
 
 # =====================================================================
@@ -129,7 +123,7 @@ kiem("danh sach nhan accepted doc duoc payload", r.status_code == 200 and r.json
 
 # =====================================================================
 print("\n[2] P5 van ban: cam xuc + NER (span)")
-p5 = du_an_seed("Van ban")
+p5 = du_an_seed("p5")
 t = nhan_task(lab1, p5["id"])
 if t is None:
     print("  SKIP P5 seed het task cho lab1 (cac ca kiem tra da phu bang du an moi: e2e_tong_the 11b, muc [6] ben duoi)")
@@ -148,7 +142,7 @@ if t:
 
 # =====================================================================
 print("\n[3] P6 am thanh: chep loi + doan thoi gian")
-p6 = du_an_seed("Am thanh")
+p6 = du_an_seed("p6")
 t = nhan_task(lab1, p6["id"])
 if t is None:
     print("  SKIP P6 seed het task cho lab1 (cac ca kiem tra da phu bang du an moi: e2e_tong_the 11b, muc [6] ben duoi)")
@@ -169,7 +163,7 @@ if t:
 
 # =====================================================================
 print("\n[4] P7 cap cau tra loi (pairwise)")
-p7 = du_an_seed("So sanh cap")
+p7 = du_an_seed("p7")
 t = nhan_task(lab1, p7["id"])
 if t is None:
     print("  SKIP P7 seed het task cho lab1 (cac ca kiem tra da phu bang du an moi: e2e_tong_the 11b, muc [6] ben duoi)")

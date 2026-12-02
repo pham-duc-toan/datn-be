@@ -1,0 +1,92 @@
+@startuml
+
+!pragma layout smetana
+skinparam dpi 180
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam ArrowColor #2F2F2F
+skinparam ArrowFontSize 13
+skinparam roundCorner 8
+skinparam actorBorderColor #2F2F2F
+skinparam actorBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #2F2F2F
+skinparam usecaseBackgroundColor #F2F7FC
+skinparam rectangleBorderColor #2F2F2F
+skinparam rectangleBackgroundColor #FFFFFF
+skinparam componentBorderColor #2F2F2F
+skinparam componentBackgroundColor #F2F7FC
+skinparam databaseBorderColor #2F2F2F
+skinparam databaseBackgroundColor #FFF7E6
+skinparam queueBorderColor #2F2F2F
+skinparam queueBackgroundColor #EEF7EE
+skinparam nodeBorderColor #2F2F2F
+skinparam nodeBackgroundColor #FAFAFA
+skinparam packageBorderColor #555555
+skinparam packageBackgroundColor #FCFCFC
+skinparam classBorderColor #2F2F2F
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #E4EDF7
+skinparam classAttributeFontSize 13
+skinparam noteBorderColor #999999
+skinparam noteBackgroundColor #FFFDE7
+skinparam sequenceLifeLineBorderColor #666666
+skinparam sequenceParticipantBorderColor #2F2F2F
+skinparam sequenceParticipantBackgroundColor #E4EDF7
+skinparam sequenceGroupBorderColor #777777
+skinparam sequenceArrowFontSize 13
+skinparam sequenceMessageAlign left
+
+left to right direction
+actor "Khách" as KHACH
+actor "Thành viên" as TV
+actor "Doanh nghiệp" as DN
+actor "Người gán nhãn" as LB
+actor "Người chia sẻ link" as SH
+actor "Quản trị viên" as AD
+actor "Khách vượt link" as KV
+actor "Cổng thanh toán" as CTT
+DN -|> TV
+LB -|> TV
+SH -|> TV
+AD -|> TV
+rectangle "Nền tảng gán nhãn dữ liệu cộng đồng" {
+  usecase "Đăng ký tài khoản" as UC1
+  usecase "Khôi phục mật khẩu" as UC3
+  usecase "Đăng nhập / đăng xuất" as UC2
+  usecase "Quản lý hồ sơ và bảo mật" as UC4
+  usecase "Xem thông báo" as UC5
+  usecase "Xác minh doanh nghiệp (KYB)" as UC6
+  usecase "Quản lý dự án gán nhãn" as UC7
+  usecase "Nạp tiền, ví và hoá đơn" as UC8
+  usecase "Xem kết quả, xuất dữ liệu" as UC9
+  usecase "Lướt chợ dự án" as UC10
+  usecase "Làm bài gán nhãn" as UC11
+  usecase "Khiếu nại kết quả bài" as UC12
+  usecase "Rút tiền" as UC13
+  usecase "Quản lý link rút gọn" as UC14
+  usecase "Vượt link (gán nhãn nhanh)" as UC15
+  usecase "Duyệt dự án, KYB, rút tiền,\nkhiếu nại" as UC16
+  usecase "Quản lý người dùng\nvà cài đặt hệ thống" as UC17
+}
+KHACH --> UC1
+KHACH --> UC3
+TV --> UC2
+TV --> UC4
+TV --> UC5
+DN --> UC6
+DN --> UC7
+DN --> UC8
+DN --> UC9
+LB --> UC10
+LB --> UC11
+LB --> UC12
+LB --> UC13
+SH --> UC14
+SH --> UC13
+KV --> UC15
+AD --> UC16
+AD --> UC17
+UC8 --> CTT
+@enduml

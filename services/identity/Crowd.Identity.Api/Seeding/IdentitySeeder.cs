@@ -144,7 +144,7 @@ namespace Crowd.Identity.Api.Seeding
                 }
 
                 string maSoThue = "010" + thuTu.ToString("D7", System.Globalization.CultureInfo.InvariantCulture);
-                _db.BusinessProfiles.Add(BusinessProfile.TaoDaXacMinh(su.Id, su.DisplayName, maSoThue, "Ha Noi", luc));
+                _db.BusinessProfiles.Add(BusinessProfile.TaoDaXacMinh(su.Id, su.DisplayName, maSoThue, "Hà Nội", luc));
                 soTao = soTao + 1;
             }
 

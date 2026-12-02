@@ -1,0 +1,83 @@
+@startuml
+
+!pragma layout smetana
+skinparam dpi 180
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam ArrowColor #2F2F2F
+skinparam ArrowFontSize 13
+skinparam roundCorner 8
+skinparam actorBorderColor #2F2F2F
+skinparam actorBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #2F2F2F
+skinparam usecaseBackgroundColor #F2F7FC
+skinparam rectangleBorderColor #2F2F2F
+skinparam rectangleBackgroundColor #FFFFFF
+skinparam componentBorderColor #2F2F2F
+skinparam componentBackgroundColor #F2F7FC
+skinparam databaseBorderColor #2F2F2F
+skinparam databaseBackgroundColor #FFF7E6
+skinparam queueBorderColor #2F2F2F
+skinparam queueBackgroundColor #EEF7EE
+skinparam nodeBorderColor #2F2F2F
+skinparam nodeBackgroundColor #FAFAFA
+skinparam packageBorderColor #555555
+skinparam packageBackgroundColor #FCFCFC
+skinparam classBorderColor #2F2F2F
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #E4EDF7
+skinparam classAttributeFontSize 13
+skinparam noteBorderColor #999999
+skinparam noteBackgroundColor #FFFDE7
+skinparam sequenceLifeLineBorderColor #666666
+skinparam sequenceParticipantBorderColor #2F2F2F
+skinparam sequenceParticipantBackgroundColor #E4EDF7
+skinparam sequenceGroupBorderColor #777777
+skinparam sequenceArrowFontSize 13
+skinparam sequenceMessageAlign left
+
+skinparam responseMessageBelowArrow true
+autonumber "0."
+skinparam maxMessageSize 120
+skinparam ParticipantPadding 2
+
+actor "Người\ndùng" as U
+participant "Client" as FE
+participant "Gateway" as GW
+participant "Auth\nController" as AC
+participant "Auth\nService" as AS
+participant "MatKhau\nService" as MK
+participant "Token\nIssuer" as TI
+database "Identity\nDb" as DB
+U -> FE : nhập email, mật khẩu
+FE -> GW : POST /auth/login
+GW -> GW : correlationId,\nhạn mức theo IP
+GW -> AC : chuyển tiếp
+AC -> AC : LaDangNhapHopLe()
+AC -> AS : DangNhapAsync()
+AS -> DB : tìm User
+DB --> AS : user
+AS -> MK : Kiem(user, mk)
+MK --> AS : kết quả
+alt sai thông tin
+  AS --> AC : SaiThongTin
+  AC --> FE : 401
+else bật 2FA
+  AS --> AC : CanHaiLop
+  AC --> FE : 200 challengeToken
+else hợp lệ
+  AS -> TI : TaoRefreshToken()
+  AS -> DB : thêm PhienDangNhap
+  AS -> TI : TaoAccessToken()
+  TI --> AS : JWT RS256
+  AS -> DB : SaveChanges()
+  AS --> AC : TokenResponse
+  AC --> FE : 200 token
+end
+FE -> FE : writeTokens()
+FE -> GW : GET /me
+GW --> FE : hồ sơ
+FE --> U : trang tổng quan
+@enduml

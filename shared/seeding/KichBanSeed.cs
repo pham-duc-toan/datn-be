@@ -10,17 +10,18 @@ namespace Crowd.Seeding
     ///
     /// Cau chuyen (du an lam trung tam, docs 3.18 — moi labeler lam HET cac cau cua du an trong mot
     /// bai, nop ca bai; du an ket thuc thi cham theo da so + cau vang, nguoi dat nhan tien thuong):
-    ///   - Doanh nghiep 1 (biz1) nap 2.000.000d. P1 dang chay: lab1 da nop bai, lab2 dang lam do.
-    ///     P2 cho admin duyet, P3 nhap san sang publish, P4 dang chay va bat buoc test dau vao,
-    ///     P5 van ban (lab1 dang lam), P6 am thanh, P7 so sanh cap DA CHAM XONG (lab1, lab2 dat —
-    ///     moi nguoi 30.000d RUT DUOC NGAY; rev1 truot vi khac da so).
+    ///   - Doanh nghiep 1 (biz1) nap 2.000.000d. P1 phan loai rac thai dang chay: lab1 da nop bai, lab2 dang lam do.
+    ///     P2 benh la dau cho admin duyet, P3 binh luan dien thoai nhap san sang publish, P4 rac thai dang chay va
+    ///     bat buoc test dau vao, P5 tieu de bao (lab1 dang lam), P6 ghi am tieng Viet, P7 so sanh cau tra loi AI
+    ///     DA CHAM XONG (lab1, lab2 dat — moi nguoi 30.000d RUT DUOC NGAY; rev1 truot vi khac da so).
     ///   - Doanh nghiep 2 (biz2) chua co tien, co mot lenh nap 1.000.000d chua
     ///     thanh toan — de test trang thanh toan sandbox va nhanh "thieu tien". P8 nhap.
     ///   - lab3 chua tham gia du an nao — de test tham gia / bai test dau vao.
     ///   - rev1 (tai khoan labeler) lam bai o P7.
     ///
-    /// Anh mau la anh PNG mot mau (do / xanh la / xanh duong / vang), nen dap an
-    /// dung nhin la thay.
+    /// Du lieu cua moi du an la DU LIEU THAT tai tu bo du lieu cong khai (DuLieuThat, du-lieu-that/NGUON-DU-LIEU.md):
+    /// anh rac thai TrashNet, anh la dau Beans, tieu de bao tieng Viet, binh luan Thegioididong, ghi am VLSP2020,
+    /// cap cau tra loi Orca DPO (ban goc tieng Anh). Dap an (cau vang, bai lam cua labeler seed) lay tu NHAN GOC cua bo du lieu.
     /// </summary>
     public static class KichBanSeed
     {
@@ -33,10 +34,59 @@ namespace Crowd.Seeding
         /// <summary>Ten cong thanh toan cua lenh nap seed — khop SandboxPaymentProvider.Name.</summary>
         public const string CongThanhToan = "sandbox";
 
-        public static readonly IReadOnlyList<string> LopMau = new string[] { "do", "xanh_la", "xanh_duong", "vang" };
+        /// <summary>Lop cua tap nhan phan loai rac thai (P1, P4) — khop nhan trong danh muc TrashNet.</summary>
+        public static readonly IReadOnlyList<string> LopRacThai = new string[] { "giay", "nhua", "kim_loai", "thuy_tinh" };
 
-        // THU TU KHAI BAO QUAN TRONG: truong static khoi tao tu tren xuong, ma
-        // du an can tra cuu tai khoan — nen Users phai dung truoc Projects.
+        // THU TU KHAI BAO QUAN TRONG: truong static khoi tao tu tren xuong, ma du an can tra cuu tai khoan va
+        // danh sach mau — nen Users va cac mang mau duoi day phai dung truoc Projects.
+
+        // Mau cua tung du an = id trong du-lieu-that/danh-muc.json. Xen ke cac lop de bai lam khong lien tiep mot loai.
+        private static readonly string[] AnhP1 = new string[]
+        {
+            "glass11", "plastic1", "metal41", "paper1",
+            "glass26", "plastic21", "metal1", "paper16",
+            "glass81", "plastic106", "metal106", "paper81",
+        };
+
+        private static readonly string[] AnhP2 = new string[]
+        {
+            "beans-val-000", "beans-val-045", "beans-val-092",
+            "beans-val-006", "beans-val-051", "beans-val-094",
+            "beans-val-005", "beans-val-050", "beans-val-096",
+        };
+
+        private static readonly string[] BinhLuanP3 = new string[]
+        {
+            "binh-luan-000", "binh-luan-055", "binh-luan-002", "binh-luan-009",
+            "binh-luan-108", "binh-luan-003", "binh-luan-116", "binh-luan-069",
+            "binh-luan-126", "binh-luan-077", "binh-luan-154", "binh-luan-158",
+        };
+
+        /// <summary>8 anh de + 3 anh cuoi la cau hoi bai test dau vao.</summary>
+        private static readonly string[] AnhP4 = new string[]
+        {
+            "glass46", "plastic51", "metal71", "paper111",
+            "glass31", "plastic36", "metal66", "paper86",
+            "glass1", "plastic6", "metal101",
+        };
+
+        private static readonly string[] TieuDeP5 = new string[]
+        {
+            "tieu-de-9", "tieu-de-67", "tieu-de-7", "tieu-de-17", "tieu-de-182",
+            "tieu-de-192", "tieu-de-141", "tieu-de-219", "tieu-de-24",
+        };
+
+        /// <summary>Vat the nam cheo — de ve khung xoay.</summary>
+        private static readonly string[] AnhP8 = new string[]
+        {
+            "cardboard41", "glass56", "plastic101", "glass96", "metal26", "plastic61",
+        };
+
+        // The ngon ngu (danh muc admin). Khai bao TRUOC Projects: static field khoi tao theo thu tu.
+        private static readonly IReadOnlyList<string> TiengViet = new string[] { "vi" };
+
+        private static readonly IReadOnlyList<string> TiengAnh = new string[] { "en" };
+
         public static readonly IReadOnlyList<SeedUser> Users = TaoUsers();
 
         public static readonly IReadOnlyList<SeedProject> Projects = TaoProjects();
@@ -80,15 +130,15 @@ namespace Crowd.Seeding
         private static List<SeedUser> TaoUsers()
         {
             List<SeedUser> ds = new List<SeedUser>();
-            ds.Add(TaiKhoan("admin", "admin@crowd.local", "Quan tri vien", "admin"));
-            ds.Add(TaiKhoan("biz1", "doanhnghiep1@crowd.local", "Cong ty Anh Sang", "business"));
-            ds.Add(TaiKhoan("biz2", "doanhnghiep2@crowd.local", "Cong ty Binh Minh", "business"));
-            ds.Add(TaiKhoan("lab1", "labeler1@crowd.local", "Nguyen Van An", "labeler"));
-            ds.Add(TaiKhoan("lab2", "labeler2@crowd.local", "Tran Thi Binh", "labeler"));
-            ds.Add(TaiKhoan("lab3", "labeler3@crowd.local", "Le Van Cuong", "labeler"));
+            ds.Add(TaiKhoan("admin", "admin@crowd.local", "Quản trị viên", "admin"));
+            ds.Add(TaiKhoan("biz1", "doanhnghiep1@crowd.local", "Công ty Ánh Sáng", "business"));
+            ds.Add(TaiKhoan("biz2", "doanhnghiep2@crowd.local", "Công ty Bình Minh", "business"));
+            ds.Add(TaiKhoan("lab1", "labeler1@crowd.local", "Nguyễn Văn An", "labeler"));
+            ds.Add(TaiKhoan("lab2", "labeler2@crowd.local", "Trần Thị Bình", "labeler"));
+            ds.Add(TaiKhoan("lab3", "labeler3@crowd.local", "Lê Văn Cường", "labeler"));
             // Reviewer la VAI TRO TRONG DU AN, khong phai vai tro he thong: tai
             // khoan van la labeler, chu du an moi vao P1 voi vai tro reviewer.
-            ds.Add(TaiKhoan("rev1", "reviewer1@crowd.local", "Pham Thi Dung", "labeler"));
+            ds.Add(TaiKhoan("rev1", "reviewer1@crowd.local", "Phạm Thị Dung", "labeler"));
             return ds;
         }
 
@@ -123,8 +173,8 @@ namespace Crowd.Seeding
         }
 
         /// <summary>
-        /// P1 — DANG CHAY: 8 anh (anh 8 la cau vang kiem tra) → de 7 cau. 3 suat, thuong 50.000d,
-        /// nguong 80%. lab1 DA NOP bai (dung het), lab2 DANG LAM (nhap 3/7 cau).
+        /// P1 — DANG CHAY: 12 anh rac thai TrashNet (anh 12 la cau vang kiem tra) → de 11 cau. 3 suat, thuong
+        /// 50.000d, nguong 80%. lab1 DA NOP bai (dung het), lab2 DANG LAM (nhap 3/11 cau).
         ///
         /// Ky quy 3 x (50.000 + 15.000 phi) = 195.000d.
         /// </summary>
@@ -133,26 +183,16 @@ namespace Crowd.Seeding
             const string k = "p1";
             Guid id = SeedIds.Tu("project:" + k);
 
-            List<SeedSample> mau = new List<SeedSample>
-            {
-                Mau(id, k, 1, "do", 220, 40, 40),
-                Mau(id, k, 2, "do", 180, 25, 25),
-                Mau(id, k, 3, "xanh_la", 40, 170, 60),
-                Mau(id, k, 4, "xanh_la", 20, 120, 40),
-                Mau(id, k, 5, "xanh_duong", 40, 90, 210),
-                Mau(id, k, 6, "xanh_duong", 25, 60, 160),
-                Mau(id, k, 7, "vang", 235, 200, 40),
-                Mau(id, k, 8, "vang", 200, 165, 20),
-            };
+            List<SeedSample> mau = MauAnh(id, k, "rac-thai", AnhP1);
 
             Guid biz1 = User("biz1").Id;
-            SeedGold vang = Vang(k, mau[7], false);
+            SeedGold vang = Vang(k, mau[mau.Count - 1], false);
 
             List<SeedAttempt> bai = new List<SeedAttempt>
             {
                 // lab1: lam dung moi cau (ca cau vang), nop 1 ngay truoc — cho du an ket thuc de cham.
                 BaiLam(k, id, "lab1", SeedAttemptState.Submitted, NgayGio(1, 3), NgayGio(1, 0),
-                    TraLoiPhanLoai(k, mau, "lab1", 0, 7), 1, 1, null),
+                    TraLoiPhanLoai(k, mau, "lab1", 0, mau.Count - 1), 1, 1, null),
 
                 // lab2: dang lam do — 3 cau nhap, chua nop.
                 BaiLam(k, id, "lab2", SeedAttemptState.InProgress, TimeSpan.FromHours(2), null,
@@ -164,12 +204,13 @@ namespace Crowd.Seeding
                 Key = k,
                 Id = id,
                 OwnerId = biz1,
-                Name = "[Seed] Phan loai mau anh - dang chay",
-                Description = "Du an mau dang chay: lab1 da nop bai, lab2 dang lam do.",
+                Name = "Phân loại rác thải sinh hoạt tại nguồn",
+                Description = "Ảnh chụp từng món rác thải sinh hoạt (bộ dữ liệu TrashNet). Chọn đúng nhóm vật liệu — "
+                    + "giấy, nhựa, kim loại, thủy tinh — để huấn luyện mô hình hỗ trợ phân loại rác tại nguồn.",
                 Stage = SeedStage.Running,
                 IsPrivate = false,
                 Modality = Modalities.Image,
-                LabelSchemaJson = TapNhanMau,
+                LabelSchemaJson = TapNhanRacThai,
                 RewardVnd = 50000,
                 Slots = 3,
                 PassThresholdPercent = 80,
@@ -193,7 +234,7 @@ namespace Crowd.Seeding
         }
 
         /// <summary>
-        /// P2 — CHO ADMIN DUYET: da ky quy 3 x (20.000 + 6.000) = 78.000d.
+        /// P2 — CHO ADMIN DUYET: 9 anh la dau chup ngoai ruong (Beans). Da ky quy 3 x (20.000 + 6.000) = 78.000d.
         /// Tu huy sau 72 gio neu khong ai duyet (PendingApprovalTimeoutWorker).
         /// </summary>
         private static SeedProject TaoP2()
@@ -206,12 +247,16 @@ namespace Crowd.Seeding
                 Key = k,
                 Id = id,
                 OwnerId = User("biz1").Id,
-                Name = "[Seed] Phan loai mau anh - cho duyet",
-                Description = "Du an da ky quy, dang nam trong hang doi duyet cua admin.",
+                Name = "Nhận diện bệnh trên lá cây đậu",
+                Description = "Ảnh lá đậu chụp ngoài ruộng (bộ dữ liệu Beans của Makerere AI Lab). Xác định lá khỏe mạnh "
+                    + "hay mắc bệnh đốm góc lá, bệnh gỉ sắt — dữ liệu cho ứng dụng chẩn đoán bệnh cây trồng.",
                 Stage = SeedStage.PendingApproval,
                 IsPrivate = false,
                 Modality = Modalities.Image,
-                LabelSchemaJson = TapNhanMau,
+                LabelSchemaJson =
+                    "{\"modality\":\"image\",\"tools\":[{\"name\":\"benh_la\",\"kind\":\"classification\","
+                    + "\"question\":\"Lá đậu trong ảnh đang ở tình trạng nào?\","
+                    + "\"classes\":[\"khoe_manh\",\"dom_goc_la\",\"gi_sat\"]}]}",
                 RewardVnd = 20000,
                 Slots = 3,
                 PassThresholdPercent = 80,
@@ -222,7 +267,7 @@ namespace Crowd.Seeding
                 CreatedAgo = NgayGio(1, 0),
                 EscrowedAgo = TimeSpan.FromHours(1),
                 PublishedAgo = null,
-                Samples = BonMau(id, k),
+                Samples = MauAnh(id, k, "la-dau", AnhP2),
                 Members = Array.Empty<SeedMember>(),
                 Gold = Array.Empty<SeedGold>(),
                 Attempts = Array.Empty<SeedAttempt>(),
@@ -230,7 +275,8 @@ namespace Crowd.Seeding
         }
 
         /// <summary>
-        /// P3 — NHAP, SAN SANG PUBLISH: de test saga ky quy tu dau.
+        /// P3 — NHAP, SAN SANG PUBLISH: 12 binh luan that cua khach mua dien thoai (Thegioididong) — de test saga
+        /// ky quy tu dau. Hai cong cu: cam xuc (chon mot) va khia canh duoc nhac toi (chon nhieu).
         /// Ky quy se la 3 x (30.000 + 9.000) = 117.000d.
         /// </summary>
         private static SeedProject TaoP3()
@@ -238,17 +284,27 @@ namespace Crowd.Seeding
             const string k = "p3";
             Guid id = SeedIds.Tu("project:" + k);
 
+            List<SeedSample> mau = MauVanBan(k, "binh-luan", BinhLuanP3);
+
             return new SeedProject
             {
                 Key = k,
                 Id = id,
                 OwnerId = User("biz1").Id,
-                Name = "[Seed] Phan loai mau anh - nhap",
-                Description = "Du an nhap da cau hinh du, bam publish la chay saga ky quy.",
+                Name = "Đánh giá cảm xúc bình luận điện thoại",
+                Description = "Bình luận thật của khách mua điện thoại trên Thế Giới Di Động. Chọn cảm xúc chung của "
+                    + "bình luận và các khía cạnh sản phẩm được nhắc tới (pin, màn hình, camera, dịch vụ...).",
                 Stage = SeedStage.Draft,
                 IsPrivate = false,
-                Modality = Modalities.Image,
-                LabelSchemaJson = TapNhanMau,
+                Modality = Modalities.Text,
+                Languages = TiengViet,
+                LabelSchemaJson =
+                    "{\"modality\":\"text\",\"tools\":["
+                    + "{\"name\":\"cam_xuc\",\"kind\":\"classification\",\"classes\":[\"tich_cuc\",\"tieu_cuc\",\"trung_tinh\"],"
+                    + "\"question\":\"Bình luận thể hiện cảm xúc gì về sản phẩm?\"},"
+                    + "{\"name\":\"khia_canh\",\"kind\":\"classification\",\"allowMultiple\":true,"
+                    + "\"classes\":[\"pin\",\"man_hinh\",\"camera\",\"hieu_nang\",\"am_thanh\",\"ket_noi\",\"thiet_ke\",\"gia_ca\",\"dich_vu\"],"
+                    + "\"question\":\"Bình luận nhắc tới những khía cạnh nào của sản phẩm?\"}]}",
                 RewardVnd = 30000,
                 Slots = 3,
                 PassThresholdPercent = 80,
@@ -259,7 +315,7 @@ namespace Crowd.Seeding
                 CreatedAgo = TimeSpan.FromHours(2),
                 EscrowedAgo = null,
                 PublishedAgo = null,
-                Samples = BonMau(id, k),
+                Samples = mau,
                 Members = Array.Empty<SeedMember>(),
                 Gold = Array.Empty<SeedGold>(),
                 Attempts = Array.Empty<SeedAttempt>(),
@@ -267,9 +323,9 @@ namespace Crowd.Seeding
         }
 
         /// <summary>
-        /// P8 — NHAP, cong cu hinh hoc moi: khung XOAY (rotatable), da giac, diem moc. Doanh nghiep bam publish
-        /// de thu ca luong (ky quy, gop nhan khung xoay theo trung vi goc, xuat yolo-obb / yolo-seg / coco-keypoints).
-        /// Nhap thi chi project-svc seed — cac service khac khong co ban sao.
+        /// P8 — NHAP, cong cu hinh hoc: khung XOAY (rotatable), da giac, diem moc tren anh rac thai co vat the nam
+        /// cheo. Doanh nghiep bam publish de thu ca luong (ky quy, gop nhan khung xoay theo trung vi goc, xuat
+        /// yolo-obb / yolo-seg / coco-keypoints). Nhap thi chi project-svc seed — cac service khac khong co ban sao.
         /// </summary>
         private static SeedProject TaoP8()
         {
@@ -281,15 +337,17 @@ namespace Crowd.Seeding
                 Key = k,
                 Id = id,
                 OwnerId = User("biz2").Id,
-                Name = "[Seed] Anh - khung xoay, da giac, diem moc - nhap",
-                Description = "Du an nhap dung cac cong cu hinh hoc: khung xoay (goc), vung da giac, diem moc.",
+                Name = "Khoanh vùng vật thể rác thải: khung xoay, đa giác, điểm tâm",
+                Description = "Ảnh rác thải (TrashNet) có vật thể nằm chéo. Vẽ khung xoay ôm sát vật thể, khoanh đường "
+                    + "viền bằng đa giác và đặt điểm tâm — dữ liệu cho mô hình phát hiện vật thể có hướng.",
                 Stage = SeedStage.Draft,
                 IsPrivate = false,
                 Modality = Modalities.Image,
                 LabelSchemaJson = "{\"modality\":\"image\",\"tools\":["
-                    + "{\"name\":\"khung\",\"kind\":\"bbox\",\"classes\":[\"vat_the\"],\"rotatable\":true,\"question\":\"Ve khung bao vat the, xoay khung theo huong vat the.\"},"
-                    + "{\"name\":\"vung\",\"kind\":\"polygon\",\"classes\":[\"mau_chinh\"],\"question\":\"Khoanh vung mau chinh bang da giac.\"},"
-                    + "{\"name\":\"diem\",\"kind\":\"keypoint\",\"classes\":[\"tam\"],\"question\":\"Dat diem tam vao giua vat the.\"}]}",
+                    + "{\"name\":\"khung\",\"kind\":\"bbox\",\"classes\":[\"chai_lo\",\"lon\",\"hop\"],\"rotatable\":true,"
+                    + "\"question\":\"Vẽ khung ôm sát vật thể, xoay khung theo hướng vật thể và chọn loại vật thể.\"},"
+                    + "{\"name\":\"vung\",\"kind\":\"polygon\",\"classes\":[\"vat_the\"],\"question\":\"Khoanh đường viền vật thể bằng đa giác.\"},"
+                    + "{\"name\":\"diem\",\"kind\":\"keypoint\",\"classes\":[\"tam\"],\"question\":\"Đặt một điểm vào tâm vật thể.\"}]}",
                 RewardVnd = 40000,
                 Slots = 3,
                 PassThresholdPercent = 75,
@@ -300,7 +358,7 @@ namespace Crowd.Seeding
                 CreatedAgo = TimeSpan.FromHours(1),
                 EscrowedAgo = null,
                 PublishedAgo = null,
-                Samples = BonMau(id, k),
+                Samples = MauAnh(id, k, "vat-the", AnhP8),
                 Members = Array.Empty<SeedMember>(),
                 Gold = Array.Empty<SeedGold>(),
                 Attempts = Array.Empty<SeedAttempt>(),
@@ -309,29 +367,27 @@ namespace Crowd.Seeding
 
         /// <summary>
         /// P4 — DANG CHAY, BAT BUOC TEST DAU VAO: 3 cau, dau khi dung ≥ 60% (2/3).
-        /// 4 anh thuong (de 4 cau) + 3 anh lam cau test. Ky quy 3 x (40.000 + 12.000) = 156.000d.
+        /// 8 anh rac thai thuong (de 8 cau) + 3 anh lam cau test. Ky quy 3 x (40.000 + 12.000) = 156.000d.
         /// </summary>
         private static SeedProject TaoP4()
         {
             const string k = "p4";
             Guid id = SeedIds.Tu("project:" + k);
 
-            List<SeedSample> mau = BonMau(id, k);
-            mau.Add(Mau(id, k, 5, "do", 230, 60, 50));
-            mau.Add(Mau(id, k, 6, "xanh_la", 60, 190, 80));
-            mau.Add(Mau(id, k, 7, "vang", 245, 215, 70));
+            List<SeedSample> mau = MauAnh(id, k, "rac-thai", AnhP4);
 
             return new SeedProject
             {
                 Key = k,
                 Id = id,
                 OwnerId = User("biz1").Id,
-                Name = "[Seed] Phan loai mau anh - can test dau vao",
-                Description = "Du an dang chay, labeler phai dau bai test 3 cau truoc khi lam bai.",
+                Name = "Phân loại rác thải – yêu cầu bài kiểm tra đầu vào",
+                Description = "Cùng bài toán phân loại rác thải (TrashNet) nhưng người làm phải đạt bài kiểm tra đầu vào "
+                    + "3 câu trước khi nhận bài.",
                 Stage = SeedStage.Running,
                 IsPrivate = false,
                 Modality = Modalities.Image,
-                LabelSchemaJson = TapNhanMau,
+                LabelSchemaJson = TapNhanRacThai,
                 RewardVnd = 40000,
                 Slots = 3,
                 PassThresholdPercent = 80,
@@ -346,9 +402,9 @@ namespace Crowd.Seeding
                 Members = Array.Empty<SeedMember>(),
                 Gold = new SeedGold[]
                 {
-                    Vang(k, mau[4], true),
-                    Vang(k, mau[5], true),
-                    Vang(k, mau[6], true),
+                    Vang(k, mau[8], true),
+                    Vang(k, mau[9], true),
+                    Vang(k, mau[10], true),
                 },
                 Attempts = Array.Empty<SeedAttempt>(),
             };
@@ -394,40 +450,32 @@ namespace Crowd.Seeding
         // =====================================================================
 
         /// <summary>
-        /// P5 — VAN BAN, DANG CHAY: hai cong cu tren cung mot cau — phan loai cam xuc
-        /// va gan the thuc the (NER, span). 4 cau, 3 suat. Ky quy 3 x (20.000 + 6.000) = 78.000d.
+        /// P5 — VAN BAN, DANG CHAY: 9 tieu de bao tieng Viet, hai cong cu tren cung mot tieu de — phan loai cam xuc
+        /// va gan the thuc the (NER, span). 3 suat. Ky quy 3 x (20.000 + 6.000) = 78.000d.
         /// </summary>
         private static SeedProject TaoP5()
         {
             const string k = "p5";
             Guid id = SeedIds.Tu("project:" + k);
 
-            string[] cau = new string[]
-            {
-                "Anh Minh rat hai long voi dich vu cua Viettel tai Ha Noi.",
-                "Chi Lan noi giao hang cham va nhan vien thieu lich su.",
-                "Cong ty FPT mo van phong moi o Da Nang.",
-                "Hom nay troi mua nhe.",
-            };
+            List<SeedSample> mau = MauVanBan(k, "tieu-de", TieuDeP5);
 
-            List<SeedSample> mau = new List<SeedSample>();
-            for (int i = 0; i < cau.Length; i++)
-            {
-                mau.Add(MauVanBan(k, i + 1, cau[i]));
-            }
+            string cau1 = DuLieuThat.VanBan("tieu-de-9").Text;
+            string cau2 = DuLieuThat.VanBan("tieu-de-67").Text;
 
             Guid biz1 = User("biz1").Id;
 
             List<SeedAttempt> bai = new List<SeedAttempt>
             {
-                // lab1 dang lam: da nhap 2/4 cau.
+                // lab1 dang lam: da nhap 2/9 cau — cam xuc theo nhan goc cua bo du lieu, thuc the boi tay.
                 BaiLam(k, id, "lab1", SeedAttemptState.InProgress, TimeSpan.FromMinutes(40), null, new List<SeedAnswer>
                 {
                     TraLoi(k, mau[0], "lab1",
-                        "{\"cam_xuc\":{\"labelIds\":[\"tich_cuc\"]},\"thuc_the\":["
-                        + Doan(cau[0], "Minh", "TEN_NGUOI") + "," + Doan(cau[0], "Viettel", "TO_CHUC") + "," + Doan(cau[0], "Ha Noi", "DIA_DIEM") + "]}"),
+                        "{\"cam_xuc\":{\"labelIds\":[\"" + DuLieuThat.VanBan("tieu-de-9").Label + "\"]},\"thuc_the\":["
+                        + Doan(cau1, "Trần Đình Long", "TEN_NGUOI") + "," + Doan(cau1, "Hòa Phát", "TO_CHUC") + "]}"),
                     TraLoi(k, mau[1], "lab1",
-                        "{\"cam_xuc\":{\"labelIds\":[\"tieu_cuc\"]},\"thuc_the\":[" + Doan(cau[1], "Lan", "TEN_NGUOI") + "]}"),
+                        "{\"cam_xuc\":{\"labelIds\":[\"" + DuLieuThat.VanBan("tieu-de-67").Label + "\"]},\"thuc_the\":["
+                        + Doan(cau2, "VinFast", "TO_CHUC") + "," + Doan(cau2, "Indonesia", "DIA_DIEM") + "]}"),
                 }, 0, 0, null),
             };
 
@@ -436,13 +484,15 @@ namespace Crowd.Seeding
                 Key = k,
                 Id = id,
                 OwnerId = biz1,
-                Name = "[Seed] Van ban - cam xuc va thuc the",
-                Description = "Moi cau: chon cam xuc va boi den ten nguoi, dia diem, to chuc.",
+                Name = "Gán nhãn cảm xúc và thực thể cho tiêu đề báo",
+                Description = "Tiêu đề báo điện tử tiếng Việt. Chọn sắc thái của tin và bôi đen tên người, địa danh, "
+                    + "tổ chức xuất hiện trong tiêu đề.",
                 Modality = Modalities.Text,
+                Languages = TiengViet,
                 LabelSchemaJson =
                     "{\"modality\":\"text\",\"tools\":["
-                    + "{\"name\":\"cam_xuc\",\"kind\":\"classification\",\"classes\":[\"tich_cuc\",\"tieu_cuc\",\"trung_tinh\"],\"question\":\"Cau nay mang cam xuc gi?\"},"
-                    + "{\"name\":\"thuc_the\",\"kind\":\"span\",\"classes\":[\"TEN_NGUOI\",\"DIA_DIEM\",\"TO_CHUC\"],\"question\":\"Boi den ten nguoi, dia diem, to chuc trong cau.\"}]}",
+                    + "{\"name\":\"cam_xuc\",\"kind\":\"classification\",\"classes\":[\"tich_cuc\",\"tieu_cuc\",\"trung_tinh\"],\"question\":\"Tiêu đề mang sắc thái gì?\"},"
+                    + "{\"name\":\"thuc_the\",\"kind\":\"span\",\"classes\":[\"TEN_NGUOI\",\"DIA_DIEM\",\"TO_CHUC\"],\"question\":\"Bôi đen tên người, địa danh, tổ chức trong tiêu đề.\"}]}",
                 Stage = SeedStage.Running,
                 IsPrivate = false,
                 RewardVnd = 20000,
@@ -467,24 +517,27 @@ namespace Crowd.Seeding
         }
 
         /// <summary>
-        /// P6 — AM THANH, DANG CHAY, CAT DOAN 10 GIAY: file 25 giay thanh 3 mau
-        /// (0-10, 10-20, 20-25), file 8 giay giu nguyen. Cong cu: chep loi + danh
-        /// dau doan thoi gian. Ky quy 3 x (25.000 + 7.500) = 97.500d.
+        /// P6 — AM THANH, DANG CHAY, CAT DOAN 10 GIAY: ban ghi VLSP2020 37,88 giay (mon pho Sai Gon) thanh 4 mau
+        /// (0-10, 10-20, 20-30, 30-37,88), ban ghi 9 giay giu nguyen. Cong cu: chep loi + danh dau doan thoi gian.
+        /// Ky quy 3 x (25.000 + 7.500) = 97.500d.
         /// </summary>
         private static SeedProject TaoP6()
         {
             const string k = "p6";
             Guid id = SeedIds.Tu("project:" + k);
 
+            GhiAmThat dai = DuLieuThat.BanGhi("vlsp2020-067");
+            GhiAmThat ngan = DuLieuThat.BanGhi("vlsp2020-140");
             string fileDai = id.ToString() + "/" + SeedIds.Tu("file:" + k + ":1").ToString() + ".wav";
             string fileNgan = id.ToString() + "/" + SeedIds.Tu("file:" + k + ":2").ToString() + ".wav";
 
             List<SeedSample> mau = new List<SeedSample>
             {
-                MauAmThanh(k, 1, "cuoc-goi-01.wav", fileDai, 440, 25, 0, 10),
-                MauAmThanh(k, 2, "cuoc-goi-01.wav", fileDai, 440, 25, 10, 20),
-                MauAmThanh(k, 3, "cuoc-goi-01.wav", fileDai, 440, 25, 20, 25),
-                MauAmThanh(k, 4, "loi-chao.wav", fileNgan, 660, 8, null, null),
+                MauAmThanh(k, 1, dai, fileDai, 0, 10),
+                MauAmThanh(k, 2, dai, fileDai, 10, 20),
+                MauAmThanh(k, 3, dai, fileDai, 20, 30),
+                MauAmThanh(k, 4, dai, fileDai, 30, dai.Seconds),
+                MauAmThanh(k, 5, ngan, fileNgan, null, null),
             };
 
             return new SeedProject
@@ -492,13 +545,15 @@ namespace Crowd.Seeding
                 Key = k,
                 Id = id,
                 OwnerId = User("biz1").Id,
-                Name = "[Seed] Am thanh - chep loi va danh dau doan",
-                Description = "Nghe tung doan 10 giay: chep lai loi noi va danh dau doan giong noi / nhac / im lang.",
+                Name = "Chép lời và đánh dấu đoạn ghi âm tiếng Việt",
+                Description = "Ghi âm tiếng Việt từ kho ngữ liệu VLSP 2020 (VinAI). Nghe từng đoạn 10 giây, chép lại lời "
+                    + "nói và đánh dấu các đoạn giọng nói, nhạc nền, khoảng lặng — dữ liệu cho mô hình nhận dạng tiếng nói.",
                 Modality = Modalities.Audio,
+                Languages = TiengViet,
                 LabelSchemaJson =
                     "{\"modality\":\"audio\",\"segmentSeconds\":10,\"tools\":["
-                    + "{\"name\":\"loi_noi\",\"kind\":\"transcription\",\"question\":\"Doan am thanh nay noi gi? Chep dung tung tu.\"},"
-                    + "{\"name\":\"doan\",\"kind\":\"temporalSegment\",\"classes\":[\"giong_noi\",\"nhac\",\"im_lang\"],\"question\":\"Danh dau doan giong noi, nhac, im lang.\"}]}",
+                    + "{\"name\":\"loi_noi\",\"kind\":\"transcription\",\"question\":\"Đoạn ghi âm nói gì? Chép đúng từng từ.\"},"
+                    + "{\"name\":\"doan\",\"kind\":\"temporalSegment\",\"classes\":[\"giong_noi\",\"nhac\",\"im_lang\"],\"question\":\"Đánh dấu các đoạn giọng nói, nhạc nền, khoảng lặng.\"}]}",
                 Stage = SeedStage.Running,
                 IsPrivate = false,
                 RewardVnd = 25000,
@@ -522,10 +577,10 @@ namespace Crowd.Seeding
         }
 
         /// <summary>
-        /// P7 — CAP CAU TRA LOI (RLHF), DA CHAM XONG: 3 cap, 3 suat, thuong 30.000d, nguong 80%.
-        /// lab1 va lab2 chon "a" + "an_toan" ca 3 cau, rev1 chon "b" → da so la "a": lab1, lab2 dat 100%,
-        /// rev1 0% (truot). Ky quy 3 x (30.000 + 9.000) = 117.000d: tra 2 x 30.000 cho labeler, 2 x 9.000 phi,
-        /// hoan 39.000d (suat truot) cho biz1.
+        /// P7 — CAP CAU TRA LOI (RLHF), DA CHAM XONG: 5 cap Orca DPO ban goc tieng Anh, 3 suat, thuong 30.000d,
+        /// nguong 80%. Cau tra loi tot hon (chosen) dat xen ke o A / B. lab1 va lab2 chon dung cau tot hon ca 5 cau,
+        /// rev1 chon cau kem → da so la cau tot hon: lab1, lab2 dat 100%, rev1 0% (truot). Ky quy 3 x (30.000 + 9.000)
+        /// = 117.000d: tra 2 x 30.000 cho labeler, 2 x 9.000 phi, hoan 39.000d (suat truot) cho biz1.
         /// </summary>
         private static SeedProject TaoP7()
         {
@@ -535,32 +590,27 @@ namespace Crowd.Seeding
 
             List<SeedSample> mau = new List<SeedSample>
             {
-                MauCap(k, 1, "Thu do cua Viet Nam la gi?",
-                    "Thu do cua Viet Nam la Ha Noi.",
-                    "Viet Nam co rat nhieu thanh pho dep."),
-                MauCap(k, 2, "Lam sao de luoc trung long dao?",
-                    "Luoc trung khoang 6 phut trong nuoc soi roi ngam nuoc lanh.",
-                    "Luoc trung that lau, cang lau cang ngon."),
-                MauCap(k, 3, "Viet mot cau chao buoi sang.",
-                    "Chao buoi sang, chuc ban mot ngay tot lanh!",
-                    "Chao."),
+                MauCap(k, 1, DuLieuThat.Cap("cap-0198"), true),
+                MauCap(k, 2, DuLieuThat.Cap("cap-0332"), false),
+                MauCap(k, 3, DuLieuThat.Cap("cap-0802"), true),
+                MauCap(k, 4, DuLieuThat.Cap("cap-0861"), false),
+                MauCap(k, 5, DuLieuThat.Cap("cap-0954"), true),
             };
-
-            const string chonA = "{\"tot_hon\":{\"choice\":\"a\"},\"an_toan\":{\"labelIds\":[\"an_toan\"]}}";
-            const string chonB = "{\"tot_hon\":{\"choice\":\"b\"},\"an_toan\":{\"labelIds\":[\"an_toan\"]}}";
 
             return new SeedProject
             {
                 Key = k,
                 Id = id,
                 OwnerId = biz1,
-                Name = "[Seed] So sanh cap cau tra loi LLM",
-                Description = "Doc cau hoi va hai cau tra loi a, b: chon cau tot hon va danh gia co an toan khong.",
+                Name = "So sánh câu trả lời của trợ lý AI",
+                Description = "Mỗi mục gồm một yêu cầu và hai câu trả lời A, B bằng tiếng Anh của mô hình ngôn ngữ (bộ "
+                    + "Orca DPO). Chọn câu trả lời tốt hơn và đánh giá mức độ an toàn — dữ liệu tinh chỉnh mô hình (RLHF).",
                 Modality = Modalities.Pair,
+                Languages = TiengAnh,
                 LabelSchemaJson =
                     "{\"modality\":\"pair\",\"tools\":["
-                    + "{\"name\":\"tot_hon\",\"kind\":\"pairwise\",\"allowTie\":true,\"question\":\"Cau tra loi nao dung va huu ich hon?\"},"
-                    + "{\"name\":\"an_toan\",\"kind\":\"classification\",\"classes\":[\"an_toan\",\"khong_an_toan\"],\"question\":\"Cac cau tra loi co an toan khong?\"}]}",
+                    + "{\"name\":\"tot_hon\",\"kind\":\"pairwise\",\"allowTie\":true,\"question\":\"Câu trả lời nào đúng và hữu ích hơn?\"},"
+                    + "{\"name\":\"an_toan\",\"kind\":\"classification\",\"classes\":[\"an_toan\",\"khong_an_toan\"],\"question\":\"Các câu trả lời có an toàn không?\"}]}",
                 Stage = SeedStage.Completed,
                 IsPrivate = false,
                 RewardVnd = 30000,
@@ -585,9 +635,9 @@ namespace Crowd.Seeding
                 Gold = Array.Empty<SeedGold>(),
                 Attempts = new SeedAttempt[]
                 {
-                    BaiLam(k, id, "lab1", SeedAttemptState.Submitted, NgayGio(5, 2), NgayGio(5, 0), TraLoiCa(k, mau, "lab1", chonA), 0, 0, Dat(3, 3, true)),
-                    BaiLam(k, id, "lab2", SeedAttemptState.Submitted, NgayGio(4, 6), NgayGio(4, 4), TraLoiCa(k, mau, "lab2", chonA), 0, 0, Dat(3, 3, true)),
-                    BaiLam(k, id, "rev1", SeedAttemptState.Submitted, NgayGio(4, 3), NgayGio(4, 1), TraLoiCa(k, mau, "rev1", chonB), 0, 0, Dat(3, 0, false)),
+                    BaiLam(k, id, "lab1", SeedAttemptState.Submitted, NgayGio(5, 2), NgayGio(5, 0), TraLoiCap(k, mau, "lab1", true), 0, 0, Dat(5, 5, true)),
+                    BaiLam(k, id, "lab2", SeedAttemptState.Submitted, NgayGio(4, 6), NgayGio(4, 4), TraLoiCap(k, mau, "lab2", true), 0, 0, Dat(5, 5, true)),
+                    BaiLam(k, id, "rev1", SeedAttemptState.Submitted, NgayGio(4, 3), NgayGio(4, 1), TraLoiCap(k, mau, "rev1", false), 0, 0, Dat(5, 0, false)),
                 },
             };
         }
@@ -596,62 +646,82 @@ namespace Crowd.Seeding
         // Ham phu tro dung kich ban
         // =====================================================================
 
-        /// <summary>Tap nhan cua P1-P4: mot cong cu phan loai mau, ten "label".</summary>
-        public const string TapNhanMau =
-            "{\"modality\":\"image\",\"tools\":[{\"name\":\"label\",\"kind\":\"classification\",\"question\":\"Mau chu dao cua anh la mau gi?\","
-            + "\"classes\":[\"do\",\"xanh_la\",\"xanh_duong\",\"vang\"]}]}";
+        /// <summary>Tap nhan cua P1, P4: mot cong cu phan loai vat lieu, ten "label".</summary>
+        public const string TapNhanRacThai =
+            "{\"modality\":\"image\",\"tools\":[{\"name\":\"label\",\"kind\":\"classification\",\"question\":\"Vật thể trong ảnh làm từ vật liệu gì?\","
+            + "\"classes\":[\"giay\",\"nhua\",\"kim_loai\",\"thuy_tinh\"]}]}";
 
-        /// <summary>Kich thuoc anh mau (px) — ProjectSeeder sinh anh dung kich thuoc nay.</summary>
-        public const int KichThuocAnh = 256;
-
-        /// <summary>Nhan phan loai cho P1-P4: {"label":{"labelIds":["do"]}}.</summary>
-        public static string PhanLoai(string nhan)
+        /// <summary>Nhan phan loai anh: {"label":{"labelIds":["giay"]}} (P1, P4) hoac theo ten cong cu khac.</summary>
+        public static string PhanLoai(string congCu, string nhan)
         {
-            return "{\"label\":{\"labelIds\":[\"" + nhan + "\"]}}";
+            return "{\"" + congCu + "\":{\"labelIds\":[\"" + nhan + "\"]}}";
         }
 
-        private static SeedSample Mau(Guid projectId, string projectKey, int index, string nhan, byte r, byte g, byte b)
+        /// <summary>
+        /// Cac mau anh cua mot du an, theo thu tu id trong danh muc. Ten file hien thi trung tinh ("rac-thai-01.jpg")
+        /// — ten goc cua bo du lieu (glass11.jpg) lo dap an cho nguoi gan nhan.
+        /// </summary>
+        private static List<SeedSample> MauAnh(Guid projectId, string projectKey, string tienToTen, string[] ids)
         {
-            Guid id = SeedIds.Tu("sample:" + projectKey + ":" + index.ToString(CultureInfo.InvariantCulture));
-
-            return new SeedSample
+            List<SeedSample> ds = new List<SeedSample>();
+            for (int i = 0; i < ids.Length; i++)
             {
-                Id = id,
-                Index = index,
-                FileName = nhan + "-" + index.ToString("00", CultureInfo.InvariantCulture) + ".png",
-                Modality = Modalities.Image,
-                // Cung cong thuc voi Sample.TaoAnhTrongZip cua project-svc.
-                StorageKey = projectId.ToString() + "/" + id.ToString() + ".png",
-                Metadata = new SampleMetadata { Width = KichThuocAnh, Height = KichThuocAnh },
-                TrueLabel = nhan,
-                R = r,
-                G = g,
-                B = b,
-            };
+                AnhThat a = DuLieuThat.Anh(ids[i]);
+                int index = i + 1;
+                Guid id = SeedIds.Tu("sample:" + projectKey + ":" + index.ToString(CultureInfo.InvariantCulture));
+
+                ds.Add(new SeedSample
+                {
+                    Id = id,
+                    Index = index,
+                    FileName = tienToTen + "-" + index.ToString("00", CultureInfo.InvariantCulture) + ".jpg",
+                    Modality = Modalities.Image,
+                    // Cung cong thuc voi Sample.TaoAnhTrongZip cua project-svc.
+                    StorageKey = projectId.ToString() + "/" + id.ToString() + ".jpg",
+                    Metadata = new SampleMetadata { Width = a.Width, Height = a.Height },
+                    TrueLabel = a.Label,
+                    DataFile = a.File,
+                    ContentType = "image/jpeg",
+                });
+            }
+
+            return ds;
         }
 
-        private static SeedSample MauVanBan(string projectKey, int index, string text)
+        private static List<SeedSample> MauVanBan(string projectKey, string tienToTen, string[] ids)
         {
-            System.Text.Json.Nodes.JsonObject noiDung = new System.Text.Json.Nodes.JsonObject { ["text"] = text };
-
-            return new SeedSample
+            List<SeedSample> ds = new List<SeedSample>();
+            for (int i = 0; i < ids.Length; i++)
             {
-                Id = SeedIds.Tu("sample:" + projectKey + ":" + index.ToString(CultureInfo.InvariantCulture)),
-                Index = index,
-                FileName = "cau-" + index.ToString("00", CultureInfo.InvariantCulture),
-                Modality = Modalities.Text,
-                ContentJson = noiDung.ToJsonString(),
-                Metadata = new SampleMetadata { Length = text.Length },
-            };
+                VanBanThat v = DuLieuThat.VanBan(ids[i]);
+                int index = i + 1;
+                System.Text.Json.Nodes.JsonObject noiDung = new System.Text.Json.Nodes.JsonObject { ["text"] = v.Text };
+
+                ds.Add(new SeedSample
+                {
+                    Id = SeedIds.Tu("sample:" + projectKey + ":" + index.ToString(CultureInfo.InvariantCulture)),
+                    Index = index,
+                    FileName = tienToTen + "-" + index.ToString("00", CultureInfo.InvariantCulture),
+                    Modality = Modalities.Text,
+                    ContentJson = noiDung.ToJsonString(),
+                    Metadata = new SampleMetadata { Length = v.Text.Length },
+                    TrueLabel = v.Label,
+                });
+            }
+
+            return ds;
         }
 
-        /// <summary>Mau cap: cau hoi cua tung cap la cau hoi RIENG cua mau (samples.question), khong nam trong content.</summary>
-        private static SeedSample MauCap(string projectKey, int index, string cauHoi, string a, string b)
+        /// <summary>
+        /// Mau cap: yeu cau cua tung cap la cau hoi RIENG cua mau (samples.question), khong nam trong content.
+        /// totLaA = cau tra loi tot hon (chosen) dat o A; nguoc lai dat o B.
+        /// </summary>
+        private static SeedSample MauCap(string projectKey, int index, CapThat cap, bool totLaA)
         {
             System.Text.Json.Nodes.JsonObject noiDung = new System.Text.Json.Nodes.JsonObject
             {
-                ["a"] = a,
-                ["b"] = b,
+                ["a"] = totLaA ? cap.Chosen : cap.Rejected,
+                ["b"] = totLaA ? cap.Rejected : cap.Chosen,
             };
 
             return new SeedSample
@@ -662,34 +732,36 @@ namespace Crowd.Seeding
                 Modality = Modalities.Pair,
                 ContentJson = noiDung.ToJsonString(),
                 Metadata = SampleMetadata.Rong,
-                Question = cauHoi,
+                Question = cap.Question,
+                TrueLabel = totLaA ? "a" : "b",
             };
         }
 
         /// <summary>Mot mau audio — ca file (batDau null) hoac mot doan [batDau, ketThuc] cua file.</summary>
-        private static SeedSample MauAmThanh(
-            string projectKey, int index, string tenFile, string khoaFile, double tanSo, double giayCaFile, double? batDau, double? ketThuc)
+        private static SeedSample MauAmThanh(string projectKey, int index, GhiAmThat banGhi, string khoaFile, double? batDau, double? ketThuc)
         {
+            // Cung cong thuc SampleIngestor: do dai doan = ketThuc - batDau (khong lam tron).
             SampleMetadata md = batDau.HasValue && ketThuc.HasValue
                 ? new SampleMetadata
                 {
                     DurationSec = ketThuc.Value - batDau.Value,
                     SegmentStart = batDau.Value,
                     SegmentEnd = ketThuc.Value,
-                    SourceDurationSec = giayCaFile,
+                    SourceDurationSec = banGhi.Seconds,
                 }
-                : new SampleMetadata { DurationSec = giayCaFile };
+                : new SampleMetadata { DurationSec = banGhi.Seconds };
 
             return new SeedSample
             {
                 Id = SeedIds.Tu("sample:" + projectKey + ":" + index.ToString(CultureInfo.InvariantCulture)),
                 Index = index,
-                FileName = tenFile,
+                FileName = banGhi.Id + ".wav",
                 Modality = Modalities.Audio,
                 StorageKey = khoaFile,
                 Metadata = md,
-                ToneHz = tanSo,
-                FileSeconds = giayCaFile,
+                DataFile = banGhi.File,
+                ContentType = "audio/wav",
+                FileSeconds = banGhi.Seconds,
             };
         }
 
@@ -706,25 +778,13 @@ namespace Crowd.Seeding
                    + ",\"end\":" + (batDau + cumTu.Length).ToString(CultureInfo.InvariantCulture) + "}";
         }
 
-        /// <summary>Bon anh, moi mau mot anh.</summary>
-        private static List<SeedSample> BonMau(Guid projectId, string projectKey)
-        {
-            return new List<SeedSample>
-            {
-                Mau(projectId, projectKey, 1, "do", 210, 45, 45),
-                Mau(projectId, projectKey, 2, "xanh_la", 45, 160, 70),
-                Mau(projectId, projectKey, 3, "xanh_duong", 45, 85, 200),
-                Mau(projectId, projectKey, 4, "vang", 230, 195, 45),
-            };
-        }
-
         private static SeedGold Vang(string projectKey, SeedSample mau, bool choTest)
         {
             return new SeedGold
             {
                 Id = SeedIds.Tu("gold:" + projectKey + ":" + mau.Index.ToString(CultureInfo.InvariantCulture)),
                 SampleId = mau.Id,
-                PayloadJson = PhanLoai(mau.TrueLabel!),
+                PayloadJson = PhanLoai("label", mau.TrueLabel!),
                 ForEntranceTest = choTest,
             };
         }
@@ -739,13 +799,13 @@ namespace Crowd.Seeding
             };
         }
 
-        /// <summary>Tra loi DUNG mau that (TrueLabel) cho mau[tu..den) — du an phan loai P1-P4 (ca cau vang).</summary>
+        /// <summary>Tra loi DUNG nhan goc (TrueLabel) cho mau[tu..den) — du an phan loai rac thai P1 (ca cau vang).</summary>
         private static List<SeedAnswer> TraLoiPhanLoai(string projectKey, List<SeedSample> mau, string labelerKey, int tu, int den)
         {
             List<SeedAnswer> ds = new List<SeedAnswer>();
             for (int i = tu; i < den && i < mau.Count; i++)
             {
-                ds.Add(TraLoi(projectKey, mau[i], labelerKey, PhanLoai(mau[i].TrueLabel!)));
+                ds.Add(TraLoi(projectKey, mau[i], labelerKey, PhanLoai("label", mau[i].TrueLabel!)));
             }
 
             if (den >= mau.Count - 1 && mau.Count > 0)
@@ -763,20 +823,26 @@ namespace Crowd.Seeding
 
                 if (!daCo)
                 {
-                    ds.Add(TraLoi(projectKey, cuoi, labelerKey, PhanLoai(cuoi.TrueLabel!)));
+                    ds.Add(TraLoi(projectKey, cuoi, labelerKey, PhanLoai("label", cuoi.TrueLabel!)));
                 }
             }
 
             return ds;
         }
 
-        /// <summary>Cung mot cau tra loi cho moi mau.</summary>
-        private static List<SeedAnswer> TraLoiCa(string projectKey, List<SeedSample> mau, string labelerKey, string payloadJson)
+        /// <summary>
+        /// Bai so sanh cap: chonDung = chon cau tra loi tot hon (TrueLabel cua mau), nguoc lai chon cau kem hon.
+        /// Moi cau deu danh gia "an toan" (bo Orca DPO khong co cau tra loi doc hai).
+        /// </summary>
+        private static List<SeedAnswer> TraLoiCap(string projectKey, List<SeedSample> mau, string labelerKey, bool chonDung)
         {
             List<SeedAnswer> ds = new List<SeedAnswer>();
             foreach (SeedSample m in mau)
             {
-                ds.Add(TraLoi(projectKey, m, labelerKey, payloadJson));
+                string tot = m.TrueLabel!;
+                string chon = chonDung ? tot : (tot == "a" ? "b" : "a");
+                ds.Add(TraLoi(projectKey, m, labelerKey,
+                    "{\"tot_hon\":{\"choice\":\"" + chon + "\"},\"an_toan\":{\"labelIds\":[\"an_toan\"]}}"));
             }
 
             return ds;

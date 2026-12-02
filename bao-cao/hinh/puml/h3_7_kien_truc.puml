@@ -1,0 +1,93 @@
+@startuml
+
+!pragma layout smetana
+skinparam dpi 180
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam ArrowColor #2F2F2F
+skinparam ArrowFontSize 13
+skinparam roundCorner 8
+skinparam actorBorderColor #2F2F2F
+skinparam actorBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #2F2F2F
+skinparam usecaseBackgroundColor #F2F7FC
+skinparam rectangleBorderColor #2F2F2F
+skinparam rectangleBackgroundColor #FFFFFF
+skinparam componentBorderColor #2F2F2F
+skinparam componentBackgroundColor #F2F7FC
+skinparam databaseBorderColor #2F2F2F
+skinparam databaseBackgroundColor #FFF7E6
+skinparam queueBorderColor #2F2F2F
+skinparam queueBackgroundColor #EEF7EE
+skinparam nodeBorderColor #2F2F2F
+skinparam nodeBackgroundColor #FAFAFA
+skinparam packageBorderColor #555555
+skinparam packageBackgroundColor #FCFCFC
+skinparam classBorderColor #2F2F2F
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #E4EDF7
+skinparam classAttributeFontSize 13
+skinparam noteBorderColor #999999
+skinparam noteBackgroundColor #FFFDE7
+skinparam sequenceLifeLineBorderColor #666666
+skinparam sequenceParticipantBorderColor #2F2F2F
+skinparam sequenceParticipantBackgroundColor #E4EDF7
+skinparam sequenceGroupBorderColor #777777
+skinparam sequenceArrowFontSize 13
+skinparam sequenceMessageAlign left
+
+top to bottom direction
+rectangle "Trình duyệt" as CL {
+  rectangle "Web app (Next.js)" as FE
+  rectangle "Trang vượt link (khách)" as KH
+}
+rectangle "API Gateway (Ocelot)\nJWT · giới hạn tần suất · thu hồi phiên" as GW
+database "redis-gateway" as RGW
+rectangle "Dịch vụ nghiệp vụ (mỗi dịch vụ một CSDL riêng)" as SVC {
+  rectangle "identity\n(C#)" as ID
+  rectangle "project\n(C#)" as PR
+  rectangle "ledger\n(C#)" as LE
+  rectangle "payment\n(C#)" as PA
+  rectangle "link\n(C#)" as LI
+  rectangle "gate\n(C#)" as GA
+  rectangle "notification\n(C#)" as NO
+  rectangle "admin\n(C#)" as AD
+  rectangle "reco\n(C#)" as RE
+  rectangle "quality\n(Python)" as QU
+  rectangle "ml\n(Python)" as ML
+  rectangle "media\n(Python)" as ME
+  ID -[hidden]right- PR
+  PR -[hidden]right- LE
+  LE -[hidden]right- PA
+  LI -[hidden]right- GA
+  GA -[hidden]right- NO
+  NO -[hidden]right- AD
+  RE -[hidden]right- QU
+  QU -[hidden]right- ML
+  ML -[hidden]right- ME
+  ID -[hidden]down- LI
+  LI -[hidden]down- RE
+}
+queue "RabbitMQ — exchange datn.events" as MQ
+rectangle "Lưu trữ" as ST {
+  database "PostgreSQL" as PG
+  database "Redis" as RD
+  database "ClickHouse" as CH
+  database "MinIO" as MI
+  PG -[hidden]right- RD
+  RD -[hidden]right- CH
+  CH -[hidden]right- MI
+}
+rectangle "Cổng thanh toán\nVNPay · MoMo · ZaloPay" as CTT
+rectangle "ELK\nFilebeat → Elasticsearch\n→ Kibana" as ELK
+CL -down-> GW
+GW .right.> RGW
+GW -down-> SVC
+SVC <-down-> MQ
+MQ -[hidden]down- ST
+SVC -down-> ST
+SVC <-right-> CTT
+SVC .left.> ELK : log JSON
+@enduml

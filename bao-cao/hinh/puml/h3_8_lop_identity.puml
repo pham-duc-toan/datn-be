@@ -1,0 +1,144 @@
+@startuml
+
+!pragma layout smetana
+skinparam dpi 180
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam ArrowColor #2F2F2F
+skinparam ArrowFontSize 13
+skinparam roundCorner 8
+skinparam actorBorderColor #2F2F2F
+skinparam actorBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #2F2F2F
+skinparam usecaseBackgroundColor #F2F7FC
+skinparam rectangleBorderColor #2F2F2F
+skinparam rectangleBackgroundColor #FFFFFF
+skinparam componentBorderColor #2F2F2F
+skinparam componentBackgroundColor #F2F7FC
+skinparam databaseBorderColor #2F2F2F
+skinparam databaseBackgroundColor #FFF7E6
+skinparam queueBorderColor #2F2F2F
+skinparam queueBackgroundColor #EEF7EE
+skinparam nodeBorderColor #2F2F2F
+skinparam nodeBackgroundColor #FAFAFA
+skinparam packageBorderColor #555555
+skinparam packageBackgroundColor #FCFCFC
+skinparam classBorderColor #2F2F2F
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #E4EDF7
+skinparam classAttributeFontSize 13
+skinparam noteBorderColor #999999
+skinparam noteBackgroundColor #FFFDE7
+skinparam sequenceLifeLineBorderColor #666666
+skinparam sequenceParticipantBorderColor #2F2F2F
+skinparam sequenceParticipantBackgroundColor #E4EDF7
+skinparam sequenceGroupBorderColor #777777
+skinparam sequenceArrowFontSize 13
+skinparam sequenceMessageAlign left
+
+set separator none
+hide empty methods
+hide circle
+skinparam classFontStyle bold
+skinparam classAttributeIconSize 0
+
+class User {
+  -Id: Guid
+  -Email: string
+  -Username: string
+  -DisplayName: string
+  -PasswordHash: string
+  -Roles: List<string>
+  -Status: UserStatus
+  -EmailVerifiedAt: DateTimeOffset?
+  -BlockedAt: DateTimeOffset?
+  -AvatarKey: string?
+  -Domains, Languages, Modalities: List<string>
+  --
+  +Tao()
+  +DatPasswordHash()
+  +XacThucEmail()
+  +CapNhatHoSo()
+  +Khoa() / MoKhoa()
+}
+class PhienDangNhap {
+  -Id: Guid
+  -UserId: Guid
+  -TokenHash: string
+  -Generation: int
+  -ExpiresAt: DateTimeOffset
+  -RevokedAt: DateTimeOffset?
+  --
+  +Mo()
+  +Xoay()
+  +ThuHoi()
+  +LaTokenHienTai()
+}
+class MaTaiKhoan {
+  -Id: Guid
+  -UserId: Guid
+  -Purpose: MucDichMa
+  -TokenHash: string
+  -FailedAttempts: int
+  -ExpiresAt: DateTimeOffset
+  -UsedAt: DateTimeOffset?
+  --
+  +DungDuoc()
+  +GhiSai()
+  +Dung()
+}
+class HaiLop {
+  -UserId: Guid
+  -SecretCipher: byte[]
+  -EnabledAt: DateTimeOffset?
+  -LastUsedStep: long
+  -RecoveryHashes: List<string>
+  --
+  +GhiBuocDaDung()
+  +DungMaDuPhong()
+}
+class BusinessProfile {
+  -UserId: Guid
+  -CompanyName: string
+  -TaxCode: string
+  -Address: string
+  -LicenseKey: string?
+  -Status: KybStatus
+  -ReviewedBy: Guid?
+  --
+  +Nop() / Duyet() / TuChoi()
+}
+class XacMinhDanhTinh {
+  -UserId: Guid
+  -FullName: string
+  -DateOfBirth: DateOnly
+  -IdNumberHash: string
+  -IdNumberLast4: string
+  -Status: KybStatus
+  --
+  +DuTuoi()
+}
+class ThongKeLabeler {
+  -UserId: Guid
+  -Level: int
+}
+class UserBadge {
+  -UserId: Guid
+  -Badge: string
+  -AwardedAt: DateTimeOffset
+}
+class MocThuHoiPhien {
+  -UserId: Guid
+  -RevokedAt: DateTimeOffset
+}
+User "1" -up- "0..*" PhienDangNhap
+User "1" -up- "0..*" MaTaiKhoan
+User "1" -up- "0..1" HaiLop
+User "1" -up- "0..1" MocThuHoiPhien
+User "1" -down- "0..1" BusinessProfile
+User "1" -down- "0..1" XacMinhDanhTinh
+User "1" -down- "0..1" ThongKeLabeler
+User "1" -down- "0..*" UserBadge
+@enduml

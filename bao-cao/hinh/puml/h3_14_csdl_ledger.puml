@@ -1,0 +1,120 @@
+@startuml
+
+!pragma layout smetana
+skinparam dpi 180
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam ArrowColor #2F2F2F
+skinparam ArrowFontSize 13
+skinparam roundCorner 8
+skinparam actorBorderColor #2F2F2F
+skinparam actorBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #2F2F2F
+skinparam usecaseBackgroundColor #F2F7FC
+skinparam rectangleBorderColor #2F2F2F
+skinparam rectangleBackgroundColor #FFFFFF
+skinparam componentBorderColor #2F2F2F
+skinparam componentBackgroundColor #F2F7FC
+skinparam databaseBorderColor #2F2F2F
+skinparam databaseBackgroundColor #FFF7E6
+skinparam queueBorderColor #2F2F2F
+skinparam queueBackgroundColor #EEF7EE
+skinparam nodeBorderColor #2F2F2F
+skinparam nodeBackgroundColor #FAFAFA
+skinparam packageBorderColor #555555
+skinparam packageBackgroundColor #FCFCFC
+skinparam classBorderColor #2F2F2F
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #E4EDF7
+skinparam classAttributeFontSize 13
+skinparam noteBorderColor #999999
+skinparam noteBackgroundColor #FFFDE7
+skinparam sequenceLifeLineBorderColor #666666
+skinparam sequenceParticipantBorderColor #2F2F2F
+skinparam sequenceParticipantBackgroundColor #E4EDF7
+skinparam sequenceGroupBorderColor #777777
+skinparam sequenceArrowFontSize 13
+skinparam sequenceMessageAlign left
+
+set separator none
+hide circle
+hide empty methods
+skinparam classAttributeIconSize 0
+
+entity accounts {
+  * code : varchar <<PK>>
+  --
+  balance : bigint
+  created_at : timestamptz
+}
+entity journal_entries {
+  * id : uuid <<PK>>
+  --
+  seq : bigint
+  type : varchar
+  reference : varchar
+  description : varchar
+  prev_hash, hash : varchar
+  created_at : timestamptz
+}
+entity journal_lines {
+  * entry_id : uuid <<PK, FK>>
+  * account_code : varchar <<PK, FK>>
+  --
+  amount_vnd : bigint
+}
+entity project_escrows {
+  * project_id : uuid <<PK>>
+  --
+  owner_id : uuid
+  state : varchar
+  slots : int
+  reward_vnd, platform_fee_vnd : bigint
+  reserved_vnd : bigint
+  gate_budget_vnd, gate_spent_vnd : bigint
+  expected_paid_attempts : int
+  closed_at : timestamptz
+}
+entity holds {
+  * id : uuid <<PK>>
+  --
+  kind, state : varchar
+  source_id : uuid
+  project_id, labeler_id : uuid
+  amount_vnd : bigint
+  held_at, release_at : timestamptz
+}
+entity withdrawals {
+  * id : uuid <<PK>>
+  --
+  labeler_id : uuid
+  amount_vnd, tax_vnd, net_vnd : bigint
+  bank_account : varchar
+  state : varchar
+  idempotency_key : varchar
+}
+entity gate_clicks {
+  * click_id : uuid <<PK>>
+  --
+  link_id, project_id, sharer_id : uuid
+  sharer_amount_vnd : bigint
+  state : varchar
+}
+entity invoices {
+  * id : uuid <<PK>>
+  --
+  business_id : uuid
+  number, serial, period : varchar
+  total_vnd : bigint
+  items : jsonb
+}
+journal_entries ||-right-|{ journal_lines
+accounts ||-left-o{ journal_lines
+project_escrows ||-down-o{ holds
+accounts -[hidden]down- project_escrows
+journal_entries -[hidden]down- withdrawals
+withdrawals -[hidden]down- gate_clicks
+project_escrows -[hidden]right- invoices
+@enduml

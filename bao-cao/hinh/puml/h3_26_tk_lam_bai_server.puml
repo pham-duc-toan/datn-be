@@ -1,0 +1,104 @@
+@startuml
+
+!pragma layout smetana
+skinparam dpi 180
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam ArrowColor #2F2F2F
+skinparam ArrowFontSize 13
+skinparam roundCorner 8
+skinparam actorBorderColor #2F2F2F
+skinparam actorBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #2F2F2F
+skinparam usecaseBackgroundColor #F2F7FC
+skinparam rectangleBorderColor #2F2F2F
+skinparam rectangleBackgroundColor #FFFFFF
+skinparam componentBorderColor #2F2F2F
+skinparam componentBackgroundColor #F2F7FC
+skinparam databaseBorderColor #2F2F2F
+skinparam databaseBackgroundColor #FFF7E6
+skinparam queueBorderColor #2F2F2F
+skinparam queueBackgroundColor #EEF7EE
+skinparam nodeBorderColor #2F2F2F
+skinparam nodeBackgroundColor #FAFAFA
+skinparam packageBorderColor #555555
+skinparam packageBackgroundColor #FCFCFC
+skinparam classBorderColor #2F2F2F
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #E4EDF7
+skinparam classAttributeFontSize 13
+skinparam noteBorderColor #999999
+skinparam noteBackgroundColor #FFFDE7
+skinparam sequenceLifeLineBorderColor #666666
+skinparam sequenceParticipantBorderColor #2F2F2F
+skinparam sequenceParticipantBackgroundColor #E4EDF7
+skinparam sequenceGroupBorderColor #777777
+skinparam sequenceArrowFontSize 13
+skinparam sequenceMessageAlign left
+
+set separator none
+hide empty members
+hide circle
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam packageStyle rectangle
+
+left to right direction
+package "project-svc" {
+  class TasksController <<controller>> {
+    +BatDau(projectId)
+    +Lay(attemptId)
+    +Nop(attemptId, body)
+    +BoBai(attemptId)
+  }
+  class LamBaiService <<service>> {
+    +BatDauAsync(projectId)
+    +LayAsync(attemptId)
+    +NopAsync(attemptId, body)
+    +BoBaiAsync(attemptId)
+  }
+  class LamBaiQueries <<helper>> {
+    +KhoaDotAsync()
+    +KhoaBaiAsync()
+  }
+  class IdentityDataClient <<gRPC client>> {
+    +LookupUsers(ids)
+  }
+  class Attempt <<aggregate>> {
+    +BatDau(...)
+    +Nop(...)
+    +HetHan()
+  }
+  class CollectionRound <<aggregate>> {
+    +ConNhanBai()
+  }
+  class LabelAnnotation <<entity>> {
+    +TaoTuBaiNop(...)
+  }
+  class ProjectEventPublisher {
+    +Phat(AttemptSubmitted)
+  }
+  class ProjectDbContext <<persistence>>
+}
+package "Crowd.Labeling" {
+  class LabelPayload {
+    +Tao(schema, json)
+    +KhopDapAn(...)
+  }
+  class LabelSchema {
+    +Tools
+  }
+}
+TasksController --> LamBaiService
+LamBaiService --> LamBaiQueries
+LamBaiService --> IdentityDataClient
+LamBaiService --> Attempt
+LamBaiService --> CollectionRound
+LamBaiService --> LabelAnnotation
+LamBaiService --> LabelPayload
+LamBaiService --> ProjectEventPublisher
+LamBaiService --> ProjectDbContext
+LabelPayload --> LabelSchema
+@enduml

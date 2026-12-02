@@ -1,0 +1,97 @@
+@startuml
+
+!pragma layout smetana
+skinparam dpi 180
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam ArrowColor #2F2F2F
+skinparam ArrowFontSize 13
+skinparam roundCorner 8
+skinparam actorBorderColor #2F2F2F
+skinparam actorBackgroundColor #FFFFFF
+skinparam usecaseBorderColor #2F2F2F
+skinparam usecaseBackgroundColor #F2F7FC
+skinparam rectangleBorderColor #2F2F2F
+skinparam rectangleBackgroundColor #FFFFFF
+skinparam componentBorderColor #2F2F2F
+skinparam componentBackgroundColor #F2F7FC
+skinparam databaseBorderColor #2F2F2F
+skinparam databaseBackgroundColor #FFF7E6
+skinparam queueBorderColor #2F2F2F
+skinparam queueBackgroundColor #EEF7EE
+skinparam nodeBorderColor #2F2F2F
+skinparam nodeBackgroundColor #FAFAFA
+skinparam packageBorderColor #555555
+skinparam packageBackgroundColor #FCFCFC
+skinparam classBorderColor #2F2F2F
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #E4EDF7
+skinparam classAttributeFontSize 13
+skinparam noteBorderColor #999999
+skinparam noteBackgroundColor #FFFDE7
+skinparam sequenceLifeLineBorderColor #666666
+skinparam sequenceParticipantBorderColor #2F2F2F
+skinparam sequenceParticipantBackgroundColor #E4EDF7
+skinparam sequenceGroupBorderColor #777777
+skinparam sequenceArrowFontSize 13
+skinparam sequenceMessageAlign left
+
+set separator none
+hide empty members
+hide circle
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam packageStyle rectangle
+
+left to right direction
+package "project-svc" as PS {
+  class ProjectService <<service>> {
+    +KetThucSomAsync()
+  }
+  class BaiLamWorker <<background>>
+  class ThuBaiService <<service>> {
+    +DongThuBaiAsync()
+    +GhiKetQuaChamAsync()
+    +ThuChotAsync()
+  }
+  class "ProjectGradedProcessor" as PGP <<consumer>>
+  class QualityDataService <<gRPC server>>
+}
+package "quality-svc (Python)" as QS {
+  class processors <<module>> {
+    +collection_finished()
+    +thu_cham()
+  }
+  class project_client <<gRPC client>>
+  class cham <<module>> {
+    +cham_du_an()
+    +chon_duoc_thuong()
+  }
+  class consensus <<module>> {
+    +danh_gia()
+  }
+}
+package "ledger-svc" as LS {
+  class "ProjectGradedProcessor " as LGP <<consumer>>
+  class MoneyFlowService <<service>> {
+    +ChiThuongDuAnAsync()
+  }
+  class FundsHold <<entity>> {
+    +TaoChoBaiDat()
+  }
+}
+ProjectService --> ThuBaiService
+BaiLamWorker --> ThuBaiService
+PGP --> ThuBaiService
+processors --> project_client
+processors --> cham
+cham --> consensus
+project_client ..> QualityDataService : gRPC
+LGP --> MoneyFlowService
+MoneyFlowService --> FundsHold
+ThuBaiService ..> processors : collection_finished
+processors ..> LGP : project.graded
+processors ..> PGP : project.graded
+@enduml

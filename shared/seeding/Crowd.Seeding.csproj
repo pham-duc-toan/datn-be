@@ -14,4 +14,12 @@
     <ProjectReference Include="../persistence/Crowd.BuildingBlocks.Persistence.csproj" />
   </ItemGroup>
 
+  <!-- DU LIEU THAT (anh, ghi am, danh muc) nhung vao assembly — xem DuLieuThat.cs. Ten tai nguyen giu
+       nguyen duong dan ("du-lieu-that/anh/rac-thai/glass11.jpg") de DuLieuThat.DocTep tim theo danh muc.
+       Script tai (.py) va tai lieu nguon (.md) khong nhung. -->
+  <ItemGroup>
+    <EmbeddedResource Include="du-lieu-that\**\*.jpg;du-lieu-that\**\*.wav;du-lieu-that\danh-muc.json"
+                      LogicalName="du-lieu-that/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

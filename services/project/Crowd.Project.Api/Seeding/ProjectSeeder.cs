@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
@@ -26,9 +27,9 @@ using Microsoft.Extensions.Logging;
 namespace Crowd.Project.Api.Seeding
 {
     /// <summary>
-    /// Seed DU AN cua kich ban: du an, thanh vien, dataset + mau (anh PNG / am
-    /// thanh WAV len MinIO that; van ban / cap luu noi dung), cau hoi vang, dot thu
-    /// bai, bai lam (nhap / da nop), nhan cua bai da nop va lich su bai.
+    /// Seed DU AN cua kich ban: du an, thanh vien, dataset + mau (anh JPEG / ghi am
+    /// WAV THAT tu bo du lieu cong khai len MinIO; van ban / cap luu noi dung), cau hoi
+    /// vang, dot thu bai, bai lam (nhap / da nop), nhan cua bai da nop va lich su bai.
     ///
     /// Truoc khi gop, task-svc va annotation-svc moi ben tu seed ban sao rieng (phat
     /// lai event vao processor) — nay cung database nen seed THANG bang goc.
@@ -42,9 +43,6 @@ namespace Crowd.Project.Api.Seeding
     /// </summary>
     public sealed class ProjectSeeder
     {
-        /// <summary>Anh mau 256 x 256 — du nhin ro tren giao dien, chi vai KB.</summary>
-        private const int KichThuocAnh = 256;
-
         private readonly ProjectDbContext _db;
         private readonly IObjectStorage _storage;
         private readonly TimeProvider _clock;
@@ -149,6 +147,10 @@ namespace Crowd.Project.Api.Seeding
                 sp.EntranceQuestionCount,
                 sp.EntrancePassPercent,
                 lucTao, QuyDinhTuSetting.DuAn(_settings));
+            if (sp.Languages.Count > 0)
+            {
+                duAn.DatNhan(null, sp.Languages, lucTao);
+            }
 
             _db.Projects.Add(duAn);
 
@@ -324,20 +326,21 @@ namespace Crowd.Project.Api.Seeding
             {
                 case Modalities.Image:
                 {
-                    byte[] png = AnhMauPng.Tao(s.R, s.G, s.B, KichThuocAnh);
-                    await _storage.LuuAsync(s.StorageKey!, png, AnhMauPng.ContentType, ct);
+                    // Anh THAT (JPEG) tu bo du lieu cong khai, nhung san trong Crowd.Seeding (DuLieuThat).
+                    byte[] anh = DuLieuThat.DocTep(s.DataFile!);
+                    await _storage.LuuAsync(s.StorageKey!, anh, s.ContentType!, ct);
 
                     return Sample.TaoAnhTrongZip(
-                        sp.Id, s.FileName, AnhMauPng.ContentType, ".png", png.Length, Bam(png), s.Metadata, luc, QuyDinhTuSetting.DuLieu(_settings));
+                        sp.Id, s.FileName, s.ContentType!, Path.GetExtension(s.StorageKey!), anh.Length, Bam(anh), s.Metadata, luc, QuyDinhTuSetting.DuLieu(_settings));
                 }
 
                 case Modalities.Audio:
                 {
-                    // Cac doan cat tu MOT file dung chung khoa — chi day file mot lan.
-                    byte[] wav = AmThanhMau.TaoWav(s.ToneHz, s.FileSeconds);
+                    // Ghi am THAT (WAV). Cac doan cat tu MOT file dung chung khoa — chi day file mot lan.
+                    byte[] wav = DuLieuThat.DocTep(s.DataFile!);
                     if (fileDaDay.Add(s.StorageKey!))
                     {
-                        await _storage.LuuAsync(s.StorageKey!, wav, AmThanhMau.ContentType, ct);
+                        await _storage.LuuAsync(s.StorageKey!, wav, s.ContentType!, ct);
                     }
 
                     // Dau van tay doan = bam(file + "#" + diem bat dau) — cung cong thuc SampleIngestor.
@@ -348,7 +351,7 @@ namespace Crowd.Project.Api.Seeding
                     }
 
                     return Sample.TaoTuFile(
-                        sp.Id, Modalities.Audio, s.StorageKey!, s.FileName, AmThanhMau.ContentType, wav.Length, sha, s.Metadata, luc, QuyDinhTuSetting.DuLieu(_settings));
+                        sp.Id, Modalities.Audio, s.StorageKey!, s.FileName, s.ContentType!, wav.Length, sha, s.Metadata, luc, QuyDinhTuSetting.DuLieu(_settings));
                 }
 
                 default:
