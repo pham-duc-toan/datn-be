@@ -1163,18 +1163,6 @@
     "description": "Hồ sơ đã xử lý (bỏ qua / xác nhận) thì không mở lại cùng khoá trong khoảng này."
   },
   {
-    "key": "quality.ds_min_labels",
-    "name": "Số nhãn tối thiểu để chấm độ tin cậy",
-    "group": "Chất lượng",
-    "type": "int",
-    "default": 5,
-    "min": 1,
-    "max": 10000,
-    "unit": "nhãn",
-    "effect": "newOperations",
-    "description": "Người làm cần tối thiểu bấy nhiêu nhãn trong dự án thì mới được chấm độ tin cậy."
-  },
-  {
     "key": "quality.reputation_gold_weight",
     "name": "Trọng số câu vàng trong uy tín",
     "group": "Chất lượng",
@@ -1199,16 +1187,64 @@
     "description": "Điểm uy tín (0–1) của người mới; điểm dần thay đổi theo kết quả làm bài."
   },
   {
-    "key": "quality.reputation_prior_strength",
-    "name": "Độ ổn định điểm người mới",
+    "key": "quality.reputation_alpha_small",
+    "name": "Mức thay đổi uy tín — bài ít câu",
     "group": "Chất lượng",
     "type": "double",
-    "default": 2,
+    "default": 0.1,
     "min": 0,
-    "max": 1000,
-    "unit": "nhãn",
+    "max": 1,
+    "unit": "",
     "effect": "newOperations",
-    "description": "Cần khoảng bấy nhiêu nhãn thì điểm uy tín của người mới mới rời xa điểm khởi đầu. Lớn = điểm thay đổi chậm hơn."
+    "description": "Bài có ít câu được tính: điểm mới = (1 − hệ số) × điểm cũ + hệ số × điểm của bài. Lớn = một bài ảnh hưởng nhiều hơn."
+  },
+  {
+    "key": "quality.reputation_alpha_medium",
+    "name": "Mức thay đổi uy tín — bài vừa",
+    "group": "Chất lượng",
+    "type": "double",
+    "default": 0.2,
+    "min": 0,
+    "max": 1,
+    "unit": "",
+    "effect": "newOperations",
+    "description": "Hệ số như trên, cho bài có số câu được tính từ mốc \"bài vừa\" trở lên."
+  },
+  {
+    "key": "quality.reputation_alpha_large",
+    "name": "Mức thay đổi uy tín — bài lớn",
+    "group": "Chất lượng",
+    "type": "double",
+    "default": 0.3,
+    "min": 0,
+    "max": 1,
+    "unit": "",
+    "effect": "newOperations",
+    "description": "Hệ số như trên, cho bài có số câu được tính từ mốc \"bài lớn\" trở lên."
+  },
+  {
+    "key": "quality.reputation_medium_from",
+    "name": "Mốc số câu của bài vừa",
+    "group": "Chất lượng",
+    "type": "int",
+    "default": 10,
+    "min": 1,
+    "max": 100000,
+    "unit": "câu",
+    "effect": "newOperations",
+    "description": "Bài có từ bấy nhiêu câu được tính (câu kiểm tra + câu so được với đa số) thì coi là bài vừa."
+  },
+  {
+    "key": "quality.reputation_large_from",
+    "name": "Mốc số câu của bài lớn",
+    "group": "Chất lượng",
+    "type": "int",
+    "default": 50,
+    "min": 1,
+    "max": 100000,
+    "unit": "câu",
+    "effect": "newOperations",
+    "description": "Bài có từ bấy nhiêu câu được tính thì coi là bài lớn."
   },
   {
     "key": "labeling.threshold.bbox",

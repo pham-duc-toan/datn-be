@@ -14,8 +14,8 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy import text
 
-from app import archive, ds_batch, project_client, reports
-from app.contracts import FraudCaseConfirmed
+from app import archive, processors, project_client, reports, reputation
+from app.contracts import FraudCaseConfirmed, ReputationPenalized
 from app.messaging import outbox
 from app.auth import NguoiGoi, can_vai_tro, nguoi_goi
 from app.db import session_factory
@@ -37,7 +37,7 @@ async def _kiem_chu_du_an(project_id: uuid.UUID, ng: NguoiGoi) -> None:
 
 @router.get("/projects/{project_id}/summary")
 async def tong_quan(project_id: uuid.UUID, ng: NguoiGoi = Depends(nguoi_goi)) -> dict:
-    """Giong da so + cau vang + Krippendorff alpha theo cong cu.
+    """Giong da so + cau vang.
     Du an da luu tru (archivedAt co gia tri): so lieu la ban chup, khong con doi."""
     await _kiem_chu_du_an(project_id, ng)
     async with session_factory()() as s:
@@ -46,7 +46,7 @@ async def tong_quan(project_id: uuid.UUID, ng: NguoiGoi = Depends(nguoi_goi)) ->
 
 @router.get("/projects/{project_id}/labelers")
 async def labeler_trong_du_an(project_id: uuid.UUID, ng: NguoiGoi = Depends(nguoi_goi)) -> list[dict]:
-    """Tung labeler trong du an: so nhan, ti le khop dong thuan, cau vang, do tin cay DS, uy tin."""
+    """Tung labeler trong du an: so nhan, ti le khop dong thuan, cau vang, uy tin."""
     await _kiem_chu_du_an(project_id, ng)
     async with session_factory()() as s:
         return await reports.labelers(s, project_id)
@@ -76,22 +76,6 @@ async def cua_toi(ng: NguoiGoi = Depends(can_vai_tro("labeler"))) -> dict:
     }
 
 
-@router.post("/admin/dawid-skene/run")
-async def chay_ds_ngay(full: bool = False, ng: NguoiGoi = Depends(can_vai_tro("admin"))) -> dict:
-    """Admin chay Dawid-Skene ngay (binh thuong worker viec_cho chay sau khi cham). Mac dinh chi du an da cham
-    ma chua chay DS; full=true tinh lai moi du an da cham, chua luu tru (cham: ~1 giay / du an) — dung sau khi
-    doi quality.ds_min_labels. Du an da co uy tin thi labeler bi anh huong duoc tinh lai uy tin."""
-    if full:
-        await ds_batch.yeu_cau_tinh_lai()
-    so = 0
-    while True:
-        lo = await ds_batch.chay_mot_lo()
-        so += lo
-        if lo < ds_batch.LO:
-            break
-    return {"computed": so, "full": full}
-
-
 # =====================================================================
 # CHONG GIAN LAN (FM-07) — ho so nghi van cho admin
 # =====================================================================
@@ -112,6 +96,8 @@ def _ho_so(r) -> dict:
         "resolvedAt": None if r.resolved_at is None else r.resolved_at.isoformat(),
         "note": r.note,
         "blocked": r.blocked,
+        # Tru uy tin luc xac nhan (3.44): [{userId, points, before, after}]; [] = khong tru.
+        "penalties": (r.penalties if isinstance(r.penalties, list) else json.loads(r.penalties)) if r.penalties else [],
     }
 
 
@@ -156,17 +142,30 @@ class XuLyHoSo(BaseModel):
     action: str
     note: str | None = None
     blockAccounts: bool = False
+    # 3.44: chi khi confirm. So diem tru (1-100); None = khong tru.
+    reputationPenalty: int | None = None
+    # Nguoi bi tru — tap con cua userIds cua ho so; None = moi nguoi trong ho so.
+    penalizedUserIds: list[uuid.UUID] | None = None
 
 
 @router.post("/admin/fraud-cases/{case_id}/resolve")
 async def xu_ly_ho_so(case_id: uuid.UUID, body: XuLyHoSo, ng: NguoiGoi = Depends(can_vai_tro("admin"))) -> dict:
-    """dismiss (khong gian lan) | confirm (gian lan; blockAccounts=true → identity khoa cac tai khoan)."""
+    """dismiss (khong gian lan) | confirm (gian lan; blockAccounts=true → identity khoa cac tai khoan;
+    reputationPenalty → tru uy tin nhung nguoi trong penalizedUserIds, kien truc 3.44)."""
     if body.action not in ("dismiss", "confirm"):
         raise LoiApi(400, "hanh_dong_khong_hop_le", "action: dismiss | confirm.")
     ghi_chu = (body.note or "").strip()
     if not ghi_chu or len(ghi_chu) > 1000:
         raise LoiApi(400, "thieu_ghi_chu", "Phải ghi lý do (tối đa 1000 ký tự).")
     khoa = body.action == "confirm" and body.blockAccounts
+    tru = body.reputationPenalty
+    if tru is not None:
+        if body.action != "confirm":
+            raise LoiApi(400, "chi_tru_khi_xac_nhan", "Chỉ trừ uy tín khi xác nhận có gian lận.")
+        if not 1 <= tru <= 100:
+            raise LoiApi(400, "diem_tru_khong_hop_le", "Số điểm trừ phải từ 1 đến 100.")
+    elif body.penalizedUserIds is not None:
+        raise LoiApi(400, "thieu_diem_tru", "Chọn người bị trừ thì phải nhập số điểm trừ.")
 
     async with session_factory()() as s, s.begin():
         r = (await s.execute(text("SELECT * FROM fraud_cases WHERE id = :id FOR UPDATE"), {"id": case_id})).first()
@@ -174,12 +173,31 @@ async def xu_ly_ho_so(case_id: uuid.UUID, body: XuLyHoSo, ng: NguoiGoi = Depends
             raise LoiApi(404, "khong_tim_thay", "Không tìm thấy hồ sơ.")
         if r.status != "open":
             raise LoiApi(409, "ho_so_da_xu_ly", "Hồ sơ đã được xử lý.")
+        bi_tru: list[uuid.UUID] = []
+        if tru is not None:
+            bi_tru = list(r.user_ids) if body.penalizedUserIds is None else list(dict.fromkeys(body.penalizedUserIds))
+            if not bi_tru:
+                raise LoiApi(400, "chua_chon_nguoi_bi_tru", "Chọn ít nhất một người để trừ uy tín.")
+            if any(u not in r.user_ids for u in bi_tru):
+                raise LoiApi(400, "nguoi_khong_thuoc_ho_so", "Chỉ trừ uy tín người có trong hồ sơ.")
         await s.execute(text(
             "UPDATE fraud_cases SET status = :st, resolved_at = :at, resolved_by = :by, note = :n, blocked = :b WHERE id = :id"),
             {"st": "confirmed" if body.action == "confirm" else "dismissed", "at": datetime.now(timezone.utc),
              "by": ng.user_id, "n": ghi_chu, "b": khoa, "id": case_id})
         if body.action == "confirm":
+            ma = uuid.uuid4()
             await outbox.ghi(s, FraudCaseConfirmed(case_id=case_id, user_ids=list(r.user_ids), reason=ghi_chu,
-                                                   block_accounts=khoa), uuid.uuid4(), None)
+                                                   block_accounts=khoa), ma, None)
+            # Thu tu co dinh: khoa dong reputations cung thu tu voi worker ap dung cham (khong khoa cheo).
+            phat = []
+            ts = reputation.tham_so_hien_tai()
+            for u in sorted(bi_tru, key=str):
+                truoc, sau = await processors.tru_uy_tin(s, u, tru, ts, ma)
+                phat.append({"userId": str(u), "points": tru, "before": truoc, "after": sau})
+                await outbox.ghi(s, ReputationPenalized(case_id=case_id, user_id=u, points=tru, reputation_before=truoc,
+                                                        reputation_after=sau, reason=ghi_chu), ma, None)
+            if phat:
+                await s.execute(text("UPDATE fraud_cases SET penalties = CAST(:p AS jsonb) WHERE id = :id"),
+                                {"p": json.dumps(phat), "id": case_id})
         moi = (await s.execute(text("SELECT * FROM fraud_cases WHERE id = :id"), {"id": case_id})).first()
     return _ho_so(moi)

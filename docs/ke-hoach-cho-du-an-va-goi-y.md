@@ -78,7 +78,7 @@ Làm trước vì đổi luật chấm và luồng tiền; các phần sau dựa
 - E2E: `e2e_du_an_trung_tam.py` (bỏ ca "hết suất / đủ người", thêm ca "bài nộp muộn nhưng giống đa số hơn vẫn được thưởng"), `ep_race_quality.py`.
 
 ### Rủi ro và cách đỡ
-- **Thao túng đa số bằng nhiều tài khoản** (trần cũ giới hạn việc này): giữ các tín hiệu gian lận chung IP / thiết bị. Ghi vào `van-de-can-giai-quyet.md`. Cân nhắc sau: tính đa số có trọng số theo uy tín (Dawid–Skene đã có).
+- **Thao túng đa số bằng nhiều tài khoản** (trần cũ giới hạn việc này): giữ các tín hiệu gian lận chung IP / thiết bị. Ghi vào `van-de-can-giai-quyet.md`. Cân nhắc sau: tính đa số có trọng số theo uy tín.
 - **Nhiều người làm mà không được thưởng:** vẫn được cộng uy tín. Tuỳ chọn sau: hiện "bạn đứng top x %" khi đã chấm xong.
 
 ---

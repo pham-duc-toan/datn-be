@@ -72,9 +72,9 @@ KHOI = [
     ("d", "Khi dự án đóng thu bài, hệ thống chấm tự động. Doanh nghiệp xem kết quả gộp của từng mẫu – ví dụ dự án so sánh câu trả lời "
           "tiếng Anh của trợ lý AI với lựa chọn của số đông ở mỗi cặp:"),
     ("img", "ss17_ket_qua.png", 6.3, "ss_ket_qua", "Giao diện Kết quả gộp của dự án"),
-    ("d", "Tab Chất lượng hiển thị số bài đạt, hệ số đồng thuận theo từng công cụ và kỹ năng của từng người gán nhãn. Ở dự án so sánh "
-          "câu trả lời, hệ số alpha của công cụ chọn câu tốt hơn mang giá trị âm vì một trong ba người làm chọn ngược số đông ở cả năm cặp "
-          "– bài của người này không đạt:"),
+    ("d", "Tab Chất lượng hiển thị số bài đạt, số câu có đa số / hoà phiếu, tỉ lệ đúng câu kiểm tra và kết quả từng bài: tỉ lệ giống "
+          "đa số, đạt hay chưa đạt, uy tín của người làm. Ở dự án so sánh câu trả lời, một trong ba người làm chọn ngược số đông ở cả năm "
+          "cặp nên bài của người này không đạt:"),
     ("img", "ss18_chat_luong.png", 6.3, "ss_chat_luong", "Giao diện Chất lượng dự án"),
     ("d", "Người gán nhãn xem kết quả các bài đã làm (tỉ lệ giống đa số, đạt hay trượt, tiền thưởng) ở trang Việc của tôi:"),
     ("img", "ss19_viec_cua_toi.png", 6.3, "ss_viec_cua_toi", "Giao diện Việc của tôi"),
@@ -122,8 +122,8 @@ KHOI = [
           "cơ sở dữ liệu riêng cho từng dịch vụ, Transactional Outbox, Idempotent Consumer, Saga, giao tiếp gRPC và RabbitMQ."),
     ("b", "Xây dựng thành công nền tảng gán nhãn dữ liệu cộng đồng gồm API Gateway và mười hai dịch vụ (chín dịch vụ C#, ba dịch vụ Python), "
           "giao diện web Next.js cho doanh nghiệp, người gán nhãn, người chia sẻ link và quản trị viên, đáp ứng các mục tiêu đặt ra ban đầu."),
-    ("b", "Hỗ trợ sáu loại dữ liệu và mười lăm công cụ gán nhãn; tự động chấm bài theo đa số kết hợp câu hỏi vàng, ước lượng kỹ năng bằng "
-          "Dawid–Skene, đo đồng thuận, chấm câu trả lời mở theo nghĩa, phát hiện gian lận."),
+    ("b", "Hỗ trợ sáu loại dữ liệu và mười lăm công cụ gán nhãn; tự động chấm bài theo đa số kết hợp câu hỏi vàng, tính uy tín từ "
+          "câu vàng và tỉ lệ giống đa số, chấm câu trả lời mở theo nghĩa, phát hiện gian lận."),
     ("b", "Quản lý tiền bằng sổ cái ghi kép bất biến có chuỗi băm và đối soát; ký quỹ theo dự án, trả thưởng tự động, hoàn tiền, rút tiền "
           "có khấu trừ thuế, xuất hoá đơn VAT; tích hợp cổng thanh toán VNPay, MoMo, ZaloPay ở môi trường thử nghiệm."),
     ("b", "Mở thêm kênh thu thập nhãn qua cổng vượt link với kho dữ liệu riêng (Redis, ClickHouse); bảo vệ dữ liệu bằng watermark nổi và "

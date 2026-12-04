@@ -205,9 +205,9 @@ try:
              and sql("quality", f"select closed_at is not null from project_archives where project_id='{P}'") == "t", 30))
 
     td_truoc = requests.get(G + f"/tasks/projects/{P}/progress", headers=biz["h"]).json()
-    # Cho Dawid-Skene (mot lan sau khi cham) + uy tin xong roi moi chup so lieu "truoc".
-    kiem("quality da chay DS va tinh uy tin cho du an",
-         cho(lambda: sql("quality", f"select ds_at is not null and reputation_at is not null from project_gradings "
+    # Cho uy tin tinh xong roi moi chup so lieu "truoc".
+    kiem("quality da tinh uy tin cho du an",
+         cho(lambda: sql("quality", f"select reputation_at is not null from project_gradings "
                                     f"where project_id='{P}'") == "t", 60))
     time.sleep(2)
     tq_truoc = requests.get(G + f"/quality/projects/{P}/summary", headers=biz["h"]).json()
@@ -216,7 +216,7 @@ try:
     uy_tin = "select string_agg(labeler_id||':'||reputation||':'||agree_total||':'||agree_count, ',' order by labeler_id) " \
              f"from reputations where labeler_id in ('{ids_lab}')"
     ut_truoc = sql("quality", uy_tin)
-    # Bang chung uy tin (so cau so duoc / giong / cau vang) nam tren project.attempts — quality doc qua gRPC.
+    # Ket qua cham tung bai nam tren project.attempts; uy tin cong don o quality.reputations (3.43).
     cham_truoc = sql("project", f"select count(*) from attempts where project_id='{P}' and graded_at is not null")
     kiem("truoc khi don: 3 bai nop, bao cao 9 nhan / 3 bai cham / 3 cau co da so",
          td_truoc["submitted"] == 3 and td_truoc["phase"] == "settled" and td_truoc.get("frozenAt") is None
@@ -260,13 +260,13 @@ try:
     r = requests.post(G + f"/quality/admin/projects/{P}/archive", headers=admin)
     kiem("luu tru lan hai → 200 purgedNow = false", r.status_code == 200 and r.json()["purgedNow"] is False, r.text)
 
-    kiem("du lieu tinh uy tin (bai da cham o project.attempts) KHONG bi xoa",
+    kiem("ket qua cham tung bai (project.attempts) KHONG bi xoa",
          sql("project", f"select count(*) from attempts where project_id='{P}' and graded_at is not null") == cham_truoc
          and int(cham_truoc) == 3, cham_truoc)
     kiem("uy tin 3 labeler KHONG doi ngay sau khi don", sql("quality", uy_tin) == ut_truoc, (ut_truoc, sql("quality", uy_tin)))
 
-    # Ep quality-svc TINH LAI uy tin bang mot du an moi: so cau so duoc phai CONG DON (3 cua du an da don + 1
-    # moi), khong tut ve 1 — tuc du lieu tinh uy tin cua du an da don con nguyen.
+    # Mot du an moi cap nhat tiep uy tin: so cau so duoc phai CONG DON (3 cua du an da don + 1 moi), khong
+    # tut ve 1 — luu tru khong dung vao du lieu uy tin.
     khop = "select string_agg(agree_total::text, ',' order by labeler_id) from reputations " \
            f"where labeler_id in ('{ids_lab}')"
     kiem("truoc du an moi: moi labeler co 3 cau so duoc", sql("quality", khop) == "3,3,3", sql("quality", khop))

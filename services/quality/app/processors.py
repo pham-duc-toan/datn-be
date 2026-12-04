@@ -4,17 +4,15 @@ KHONG BAN SAO (kien truc 3.22): de bai, bai nop va nhan doc thang tu project-svc
 Consumer chi ghi viec vao hang cho / moc cua chinh quality roi tra loi — attempt.submitted khong goi gRPC:
 project-svc tam sap thi message khong bi giao lai den het luot roi vao DLQ; worker (viec_cho.py) thu lai.
 
-  attempt.submitted (v2, chi la tin hieu) → pending_attempts (xet gian lan, nhung cau tra loi mo). KHONG dung
-      den DS: Dawid-Skene chay mot lan sau khi cham (project_gradings.ds_at, ds_batch.py) — luc nop bai chua du
-      bai cua moi labeler.
+  attempt.submitted (v2, chi la tin hieu) → pending_attempts (xet gian lan, nhung cau tra loi mo).
   project.collection_finished → project_gradings (yeu cau cham) roi thu cham ngay; chua cham duoc (gRPC loi,
       cho ml-svc) thi worker cham lai. Moi bai trong dot da commit o project-svc TRUOC event nay (outbox cung
       transaction dong thu bai) nen khong con phai doi attempt.submitted nhu truoc.
   project.completed / project.cancelled → project_archives.closed_at (dong ho luu tru).
 
-UY TIN khong tinh trong transaction cham: bang chung (so cau so duoc / giong / cau vang cua moi bai da cham) nam
-tren project.attempts — quality khong giu ban sao. Worker cho DS cua du an chay xong (ds_at) va project-svc ghi
-xong project.graded roi moi xep labeler vao reputation_dirty va doc tong qua gRPC (viec_cho.py).
+UY TIN khong tinh trong transaction cham: worker (viec_cho.ap_dung_cham) cho project-svc ghi xong project.graded,
+doc lai bai cua du an (ket qua sau cung project-svc giu) roi cap nhat uy tin theo TUNG bai (kien truc 3.43 —
+trung binh truot, khong doc lai lich su cua labeler).
 """
 
 import json
@@ -195,54 +193,71 @@ async def _tham_so_mo(s: AsyncSession, project_id: uuid.UUID, schema: dict, nhan
 # =====================================================================
 
 
-async def ds_skill_cua(s: AsyncSession, labeler_id: uuid.UUID) -> float | None:
-    """Do tin cay DS trung binh theo so nhan, tren moi du an / cong cu da chay DS."""
-    dong = (await s.execute(
-        text("SELECT SUM(skill * label_count) / NULLIF(SUM(label_count), 0) AS skill FROM ds_skills WHERE labeler_id = :l"),
-        {"l": labeler_id})).first()
-    return float(dong.skill) if dong is not None and dong.skill is not None else None
-
-
-async def xep_tinh_uy_tin(s: AsyncSession, labeler_ids, correlation_id: uuid.UUID | None) -> None:
-    """Xep labeler vao reputation_dirty (worker tinh lai). Thu tu co dinh: hai transaction xep chung nhieu
-    labeler khong khoa cheo nhau."""
-    for labeler in sorted(set(labeler_ids), key=str):
-        await s.execute(
-            text("INSERT INTO reputation_dirty (labeler_id, dirty_at, correlation_id) VALUES (:l, now(), :c) "
-                 "ON CONFLICT (labeler_id) DO UPDATE SET dirty_at = EXCLUDED.dirty_at, "
-                 "correlation_id = COALESCE(EXCLUDED.correlation_id, reputation_dirty.correlation_id)"),
-            {"l": labeler, "c": correlation_id})
-
-
-async def cap_nhat_uy_tin(s: AsyncSession, labeler_id: uuid.UUID, bang_chung: project_client.BangChung,
+async def cap_nhat_uy_tin(s: AsyncSession, bai: project_client.Bai, ts: reputation.ThamSo,
                           correlation_id: uuid.UUID | None = None) -> int | None:
-    """Tinh lai uy tin tu bang chung goc; doi thi luu va phat reputation.changed.
+    """Keo uy tin cua labeler ve phia diem cua MOT bai vua cham (kien truc 3.43); doi diem cong bo thi phat
+    reputation.changed. Tra diem cong bo moi, None neu bai khong co cau nao duoc tinh.
 
-    Bang chung = bai DA CHAM tren moi du an (project_client.bang_chung — doc tu project.attempts) + do tin cay
-    DS (ds_skills, cua quality). Noi goi giu dong reputation_dirty (FOR UPDATE SKIP LOCKED) nen moi labeler chi
-    mot worker tinh mot luc."""
-    ds = await ds_skill_cua(s, labeler_id)
-    b = bang_chung
-    moi = reputation.tinh(b.gold_correct, b.gold_total, b.matched_total, b.comparable_total, ds, reputation.tham_so_hien_tai())
-    if moi is None:
-        return None
-
+    Noi goi (viec_cho.ap_dung_cham) giu dong project_gradings FOR UPDATE va dat reputation_at trong CUNG
+    transaction → moi bai chi cong MOT lan. FOR UPDATE tren reputations xep hang hai du an cung cap nhat mot
+    labeler. Bon cot *_total / *_count chi la tong cong don de hien thi (GET /quality/me), khong dung de tinh."""
     cu = (await s.execute(
-        text("SELECT reputation FROM reputations WHERE labeler_id = :l FOR UPDATE"), {"l": labeler_id})).first()
+        text("SELECT reputation, score FROM reputations WHERE labeler_id = :l FOR UPDATE"), {"l": bai.labeler_id})).first()
+    diem_cu = None if cu is None else (cu.score if cu.score is not None else float(cu.reputation))
+
+    diem = reputation.cap_nhat(diem_cu, bai.gold_correct, bai.gold_total, bai.matched_count, bai.comparable_count, ts)
+    if diem is None:
+        return None
+    moi = reputation.cong_bo(diem)
 
     await s.execute(
         text(
-            "INSERT INTO reputations (labeler_id, reputation, gold_total, gold_correct, agree_total, agree_count, ds_skill, updated_at) "
-            "VALUES (:l, :r, :gt, :gd, :kt, :kd, :ds, now()) "
-            "ON CONFLICT (labeler_id) DO UPDATE SET reputation = EXCLUDED.reputation, gold_total = EXCLUDED.gold_total, "
-            "gold_correct = EXCLUDED.gold_correct, agree_total = EXCLUDED.agree_total, agree_count = EXCLUDED.agree_count, "
-            "ds_skill = EXCLUDED.ds_skill, updated_at = EXCLUDED.updated_at"
+            "INSERT INTO reputations (labeler_id, reputation, score, gold_total, gold_correct, agree_total, agree_count, updated_at) "
+            "VALUES (:l, :r, :d, :gt, :gd, :kt, :kd, now()) "
+            "ON CONFLICT (labeler_id) DO UPDATE SET reputation = EXCLUDED.reputation, score = EXCLUDED.score, "
+            "gold_total = reputations.gold_total + EXCLUDED.gold_total, "
+            "gold_correct = reputations.gold_correct + EXCLUDED.gold_correct, "
+            "agree_total = reputations.agree_total + EXCLUDED.agree_total, "
+            "agree_count = reputations.agree_count + EXCLUDED.agree_count, updated_at = EXCLUDED.updated_at"
         ),
-        {"l": labeler_id, "r": moi, "gt": b.gold_total, "gd": b.gold_correct, "kt": b.comparable_total, "kd": b.matched_total, "ds": ds},
+        {"l": bai.labeler_id, "r": moi, "d": diem, "gt": bai.gold_total, "gd": bai.gold_correct,
+         "kt": bai.comparable_count, "kd": bai.matched_count},
     )
 
     if cu is None or cu.reputation != moi:
-        await outbox.ghi(s, ReputationChanged(user_id=labeler_id, reputation=moi), correlation_id or uuid.uuid4(), None)
-        log.info("Labeler %s: uy tin %s → %s", labeler_id, None if cu is None else cu.reputation, moi)
+        await outbox.ghi(s, ReputationChanged(user_id=bai.labeler_id, reputation=moi), correlation_id or uuid.uuid4(), None)
+        log.info("Labeler %s: uy tin %s → %s (bai %s)", bai.labeler_id, None if cu is None else cu.reputation, moi,
+                 bai.attempt_id)
 
     return moi
+
+
+async def tru_uy_tin(s: AsyncSession, labeler_id: uuid.UUID, diem: int, ts: reputation.ThamSo,
+                     correlation_id: uuid.UUID) -> tuple[int, int]:
+    """Admin tru uy tin khi xac nhan gian lan (kien truc 3.44). Tra (diem cong bo truoc, sau).
+
+    Tru thang vao diem so thuc, thap nhat 0; cac bai lam tot sau do keo diem len dan theo trung binh truot.
+    Chua co uy tin → tinh tu diem khoi dau (nguoi moi vua lap tai khoan da gian lan van bi tru)."""
+    cu = (await s.execute(
+        text("SELECT reputation, score FROM reputations WHERE labeler_id = :l FOR UPDATE"), {"l": labeler_id})).first()
+    if cu is None:
+        diem_cu = 100 * ts.diem_khoi_dau
+    else:
+        diem_cu = cu.score if cu.score is not None else float(cu.reputation)
+    truoc = reputation.cong_bo(diem_cu)
+    moi = max(0.0, diem_cu - diem)
+    sau = reputation.cong_bo(moi)
+
+    await s.execute(
+        text(
+            "INSERT INTO reputations (labeler_id, reputation, score, gold_total, gold_correct, agree_total, agree_count, updated_at) "
+            "VALUES (:l, :r, :d, 0, 0, 0, 0, now()) "
+            "ON CONFLICT (labeler_id) DO UPDATE SET reputation = EXCLUDED.reputation, score = EXCLUDED.score, "
+            "updated_at = EXCLUDED.updated_at"
+        ),
+        {"l": labeler_id, "r": sau, "d": moi},
+    )
+    if cu is None or cu.reputation != sau:
+        await outbox.ghi(s, ReputationChanged(user_id=labeler_id, reputation=sau), correlation_id, None)
+    log.info("Labeler %s: tru %s diem uy tin (gian lan) %s → %s", labeler_id, diem, truoc, sau)
+    return truoc, sau

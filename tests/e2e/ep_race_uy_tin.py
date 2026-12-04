@@ -1,9 +1,8 @@
 # EP RACE UY TIN: quality-svc cham NHIEU du an cua cung cac labeler SONG SONG (kien truc 3.18).
 #
-# Uy tin tinh tu bang chung TOAN CUC cua labeler (moi du an). Tu 3.22 bang chung nam tren project.attempts,
-# quality doc tong qua gRPC (GetLabelerEvidence) — SAU khi project-svc ghi xong project.graded cua du an, trong
-# worker (reputation_dirty, FOR UPDATE SKIP LOCKED). Neu tinh ngay luc cham (nhu truoc) thi tong doc ve con
-# thieu chinh du an vua cham → agree_total thieu.
+# Uy tin cap nhat dan theo tung bai (kien truc 3.43): worker ap dung cham MOI du an MOT transaction, cong so cau
+# so duoc / giong cua tung bai vao reputations (FOR UPDATE dong labeler). Hai du an cung cap nhat mot labeler
+# ma khong xep hang → mat mot lan cong (agree_total thieu) hoac khoa cheo.
 #
 # Cach ep: K du an (moi du an 1 cau, 3 suat). l1, l2 nop truoc; l3 mo san K bai roi nop K bai CUNG LUC →
 # bai thu ba cua moi du an dong thu bai → K lan cham dong thoi cho cung ba labeler.
@@ -62,10 +61,9 @@ try:
 
         mong = ",".join([str(K)] * 3) + "|" + ",".join([str(K)] * 3)
         ds_p = ",".join(f"'{p}'" for p in du_an)
-        # Xong = moi du an da xep labeler vao hang tinh uy tin VA hang do da rong.
+        # Xong = moi du an da ap dung cham (cap nhat uy tin cung transaction dat reputation_at).
         du = cho(lambda: sql("quality", f"select count(*) from project_gradings where project_id in ({ds_p}) "
-                                        "and reputation_at is not null") == str(K)
-                 and sql("quality", f"select count(*) from reputation_dirty where labeler_id in ('{ids}')") == "0", 120)
+                                        "and reputation_at is not null") == str(K), 120)
         time.sleep(1.5)   # transaction cuoi cung commit xong
         kiem(f"vong {vong}: {K} du an cham song song, agree_total cua ca ba = {K} (khong dem thieu)",
              du is not None and khop() == mong, khop())

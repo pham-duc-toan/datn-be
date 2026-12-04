@@ -695,7 +695,7 @@ entity project_gradings {
   requested_at, graded_at : timestamptz
   majority_used : bool
   freetext_state : varchar
-  ds_at, reputation_at : timestamptz
+  reputation_at : timestamptz
 }
 entity pending_attempts {
   * attempt_id : uuid <<PK>>
@@ -711,28 +711,13 @@ entity sample_majorities {
   final : jsonb
   label_count : int
 }
-entity project_metrics {
-  * project_id : uuid <<PK>>
-  * tool : varchar <<PK>>
-  --
-  alpha, kappa : real
-  metric : varchar
-}
-entity ds_skills {
-  * labeler_id : uuid <<PK>>
-  * project_id : uuid <<PK>>
-  * tool : varchar <<PK>>
-  --
-  skill : real
-  label_count : int
-}
 entity reputations {
   * labeler_id : uuid <<PK>>
   --
   reputation : int
+  score : double
   gold_total, gold_correct : int
   agree_total, agree_count : int
-  ds_skill : real
 }
 entity fraud_cases {
   * id : uuid <<PK>>
@@ -743,11 +728,9 @@ entity fraud_cases {
   blocked : bool
 }
 project_gradings ||-down-o{ sample_majorities
-project_gradings ||-down-o{ project_metrics
-reputations ||-down-o{ ds_skills
 project_gradings -[hidden]right- pending_attempts
 pending_attempts -[hidden]right- reputations
-ds_skills -[hidden]right- fraud_cases
+reputations -[hidden]right- fraud_cases
 """
 
 # ============================================================== LINK + GATE

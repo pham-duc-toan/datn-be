@@ -2,9 +2,8 @@
 
 Kich ban seed nam o C# (KichBanSeed); test QualitySeedSnapshotTests xuat phan quality can ra JSON. De bai, bai
 nop va nhan da seed o project-svc — quality doc qua gRPC (kien truc 3.22), nen o day chi con: voi du an
-Completed, moc cham (project_gradings, ds_at NULL → worker viec_cho chay Dawid-Skene lan dau roi tinh lai uy
-tin labeler bi anh huong) + moc dong. Du an dang chay chua cham thi chua co DS. Bang chung uy tin (so cau so
-duoc / giong / cau vang) nam tren project.attempts da seed — khong chep ve day.
+Completed, moc cham (project_gradings, reputation_at NULL → worker viec_cho cap nhat uy tin theo tung bai cua du an,
+doc ket qua cham tren project.attempts da seed) + moc dong.
 Giong cac service C#: chi chay khi moi truong Development VA bat co seed; da co thi bo qua (chay lai an toan).
 """
 
@@ -49,10 +48,9 @@ async def _seed_ket_qua(s, p: dict) -> bool:
     """Du an Completed: ket qua cham dung so lieu kich ban C#. Da co thi bo qua."""
     r = await s.execute(
         text(
-            # reputation_at = graded_at: kich ban seed da co uy tin san (identity / labeler_cache) — khong tinh lai.
-            "INSERT INTO project_gradings (project_id, requested_at, correlation_id, graded_at, majority_used, reputation_at) "
-            "VALUES (:p, now() - make_interval(secs => :g), :c, now() - make_interval(secs => :g), :mj, "
-            "now() - make_interval(secs => :g)) "
+            # reputation_at NULL: worker viec_cho (ap dung cham) cap nhat uy tin theo tung bai cua du an, nhu du an that.
+            "INSERT INTO project_gradings (project_id, requested_at, correlation_id, graded_at, majority_used) "
+            "VALUES (:p, now() - make_interval(secs => :g), :c, now() - make_interval(secs => :g), :mj) "
             "ON CONFLICT (project_id) DO NOTHING"
         ),
         {"p": p["projectId"], "g": float(p["gradedAgoSeconds"]), "c": uuid.uuid5(KHONG_GIAN_SEED, p["projectId"]),

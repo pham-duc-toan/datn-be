@@ -2,8 +2,8 @@
 
 Nhan / bai nop KHONG nam o quality (doc qua gRPC tu project-svc, kien truc 3.22) nen khong co gi cua chung de xoa.
 XOA: freetext_vectors (vector cau tra loi mo), sample_majorities, pending_attempts con sot.
-GIU: ds_skills, project_metrics, staple_skills, project_gradings — uy tin labeler tinh TOAN CUC tu bang chung tren project.attempts
-     (gRPC) va ds_skills (processors.cap_nhat_uy_tin), xoa la doi diem cua nguoi ta; va chung nho (khong mang jsonb).
+GIU: project_gradings — moc cham cua du an, nho (khong mang jsonb). Uy tin labeler (reputations) cap nhat dan
+     luc ap dung cham (kien truc 3.43), khong doc lai bang nao bi xoa o day.
 
 BA BUOC, dung giua chung thi vong sau chay tiep:
   1. chup bao cao + dat archived_at (mot transaction, khoa dong du an). Tu day API doc ban chup,

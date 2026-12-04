@@ -108,20 +108,16 @@ Bài làm, nhãn và mẫu có **cùng vòng đời với dự án** nên nằm 
 
 ### 2.5 quality (`quality_db`, Python, migration `001`)
 
-**Không có bản sao dữ liệu của project-svc** (kiến trúc 3.22). Đề bài, bài nộp, nhãn, IP / thiết bị lúc nộp là dữ liệu của project-svc; quality đọc thẳng qua gRPC `QualityData` (`contracts/grpc/project/v1/quality_data.proto`) lúc chấm, lúc chạy Dawid–Skene (một lần sau khi chấm) và lúc xét gian lận. Ở đây chỉ còn kết quả quality tự tính ra và trạng thái công việc của chính nó.
+**Không có bản sao dữ liệu của project-svc** (kiến trúc 3.22). Đề bài, bài nộp, nhãn, IP / thiết bị lúc nộp là dữ liệu của project-svc; quality đọc thẳng qua gRPC `QualityData` (`contracts/grpc/project/v1/quality_data.proto`) lúc chấm, lúc tính uy tín và lúc xét gian lận. Ở đây chỉ còn kết quả quality tự tính ra và trạng thái công việc của chính nó.
 
 | Bảng | Cột chính | Ý nghĩa |
 |---|---|---|
 | `pending_attempts` | `attempt_id` PK; `project_id`; `queued_at`; `fraud_checked_at?`; `freetext_done_at?` | **Hàng chờ** (không phải bản sao): `attempt.submitted` chỉ ghi một dòng, worker đọc bài qua gRPC để xét gian lận và nhúng câu trả lời mở. Xong cả hai thì xoá dòng |
-| `project_gradings` | `project_id` PK; `requested_at`; `correlation_id`; `graded_at?`; `majority_used?` (false nếu < 3 bài); `freetext_state?` (`pending`/`done`), `freetext_method?`; `ds_at?`; `reputation_at?` | Chuỗi xử lý của dự án đã đóng thu bài: `requested_at` → `graded_at` → `ds_at` → `reputation_at`. `graded_at` null = chưa chấm xong (project-svc tạm không trả lời, hoặc chờ ml-svc) → worker chấm lại. `ds_at` = đã chạy Dawid–Skene + alpha / kappa / STAPLE **một lần, sau khi chấm** (kiến trúc 3.30). `reputation_at` = đã xếp labeler vào `reputation_dirty`, **sau khi** có `ds_at` và project-svc ghi xong `project.graded` (gRPC thấy mọi bài `graded`) |
-| `reputation_dirty` | `labeler_id` PK; `dirty_at`; `correlation_id?` | **Hàng chờ** tính lại uy tín (dự án vừa áp dụng, hoặc admin tính lại DS). Worker đọc bằng chứng cộng dồn qua gRPC `GetLabelerEvidence`, ghi `reputations`, xoá dòng |
+| `project_gradings` | `project_id` PK; `requested_at`; `correlation_id`; `graded_at?`; `majority_used?` (false nếu < 3 bài); `freetext_state?` (`pending`/`done`), `freetext_method?`; `reputation_at?` | Chuỗi xử lý của dự án đã đóng thu bài: `requested_at` → `graded_at` → `reputation_at`. `graded_at` null = chưa chấm xong (project-svc tạm không trả lời, hoặc chờ ml-svc) → worker chấm lại. `reputation_at` = đã cập nhật uy tín theo từng bài của dự án (cùng transaction), **sau khi** project-svc ghi xong `project.graded` (gRPC thấy mọi bài `graded`) |
 | `sample_majorities` | `(project_id, sample_id)` PK; `status`; `final` jsonb; `label_count` | Kết quả đa số của từng câu |
 | `freetext_vectors` | `(attempt_id, sample_id, tool)` PK; `project_id`; `model?`; `vector?` real[]; `created_at` | Embedding câu trả lời mở lấy từ ml-svc |
-| `ds_skills` | `(labeler_id, project_id, tool)` PK; `skill` (0–1); `label_count`; `computed_at` | Kỹ năng Dawid–Skene (bỏ câu bị loại; labeler < `quality.ds_min_labels` nhãn thì không có dòng) |
-| `project_metrics` | `(project_id, tool)` PK; `alpha?` (Krippendorff), `kappa?` (Fleiss), `metric?` (thang đo: nominal/interval/cer/kendall/set_f1); `item_count`, `label_count`; `computed_at` | Chỉ số đồng thuận theo công cụ, hiển thị ở tab Chất lượng |
-| `staple_skills` | `(labeler_id, project_id, tool)` PK; `sensitivity`, `specificity`; `sample_count`; `computed_at` | STAPLE cho mask. Chỉ tham khảo, không vào uy tín |
-| `reputations` | `labeler_id` PK; `reputation` (0–100); `gold_total`, `gold_correct`; `agree_total`, `agree_count`; `ds_skill?`; `updated_at` | Uy tín tổng hợp — quality là chủ. Các cột tổng là ảnh chụp bằng chứng lúc tính (nguồn: `project.attempts`). Thay đổi thì phát `reputation.changed` |
-| `fraud_cases` | `id` PK; `type`; `case_key`; `project_id?`; `user_ids` uuid[]; `evidence` jsonb; `status`; `created_at`, `updated_at`; `resolved_at?`, `resolved_by?`; `note?`; `blocked` | Hồ sơ nghi gian lận. Admin xác nhận thì phát `fraud.case_confirmed` |
+| `reputations` | `labeler_id` PK; `reputation` (0–100, số nguyên công bố); `score` (số thực 0–100); `gold_total`, `gold_correct`; `agree_total`, `agree_count`; `updated_at` | Uy tín — quality là chủ. Cập nhật dần theo từng bài đã chấm: `score` mới = (1 − α) × `score` cũ + α × điểm bài, α theo số câu được tính của bài (3.43). Các cột tổng cộng dồn từng bài, chỉ để hiển thị. `reputation` đổi thì phát `reputation.changed` |
+| `fraud_cases` | `id` PK; `type`; `case_key`; `project_id?`; `user_ids` uuid[]; `evidence` jsonb; `status`; `created_at`, `updated_at`; `resolved_at?`, `resolved_by?`; `note?`; `blocked`; `penalties?` jsonb | Hồ sơ nghi gian lận. Admin xác nhận thì phát `fraud.case_confirmed`; có trừ uy tín (3.44) thì `penalties` = `[{userId, points, before, after}]` và phát `reputation.penalized` cho từng người |
 | `project_archives` | `project_id` PK; `closed_at` (nhận `project.completed` / `cancelled`); `archived_at?`; `purged_at?` | Đồng hồ lưu trữ của quality (không phải bản sao trạng thái dự án) |
 | `project_reports` | `project_id` PK; `summary` jsonb; `labelers` jsonb; `created_at` | Báo cáo chốt khi lưu trữ dự án (sau đó xoá kết quả trung gian) |
 
@@ -262,7 +258,7 @@ Mọi API client đi qua **gateway** (`:8080`, ở demo là `:18080`). Gateway k
 
 **project — nhãn** (giữ tiền tố `/annotations` cũ) — `GET /annotations/mine`, `GET /annotations/projects/{p}`, `.../results` (kết quả gộp), `PUT` / `DELETE .../results/{sampleId}/override` (chủ dự án sửa kết quả cuối của mẫu sau khi chấm xong), `.../distribution`, tạo file kết quả **chạy nền** (3.41): `POST .../exports {format}` → 202, `GET .../exports`, `GET .../exports/{jobId}` (`queued → processing → ready | failed`), `GET .../exports/{jobId}/file` (tải, stream qua service) — `GET .../export?format=` đồng bộ đã bỏ, `GET /annotations/attempts/{attemptId}/history` (lịch sử theo bài — nhãn không có id riêng).
 
-**quality** — `GET /quality/projects/{p}/summary`, `GET /quality/projects/{p}/labelers`, `GET /quality/me`; admin `POST /quality/admin/projects/{p}/archive`, `POST /quality/admin/dawid-skene/run`, `GET /quality/admin/fraud-cases[/{id}]`, `POST .../fraud-cases/{id}/resolve`.
+**quality** — `GET /quality/projects/{p}/summary`, `GET /quality/projects/{p}/labelers`, `GET /quality/me`; admin `POST /quality/admin/projects/{p}/archive`, `GET /quality/admin/fraud-cases[/{id}]`, `POST .../fraud-cases/{id}/resolve`.
 
 **ledger** — `GET /ledger/me/balance|transactions|earnings`, `POST /ledger/withdrawals`, `GET /ledger/withdrawals/mine`, `GET /ledger/projects/{p}/cost`; hoá đơn `GET|POST /ledger/invoices`, `/preview`, `/{id}`, `/{id}/html`, `/{id}/xml`; admin `GET /ledger/admin/reconciliation`, `/admin/withdrawals`, `POST .../withdrawals/{id}/approve|reject`, `GET /ledger/invoices/admin`.
 
@@ -296,7 +292,7 @@ Mọi API client đi qua **gateway** (`:8080`, ở demo là `:18080`). Gateway k
 | ledger | identity | `POST /internal/users/lookup` | Kiểm tài khoản bị khoá **ngay lúc rút tiền** (thay bảng `blocked_users`). Identity lỗi → 503, không cho rút |
 | link | identity | `POST /internal/users/lookup` | Lấy `registeredAt` khi nhận mã giới thiệu (thay bảng `known_users`) |
 | ledger | identity | `GET /internal/businesses/{id}` | Lấy thông tin doanh nghiệp để lập hoá đơn |
-| quality | project | **gRPC** `QualityData` (`project:9102`, HTTP/2, metadata `x-internal-key`): `GetProject`, `ListSubmittedAttempts`, `StreamLabels` (stream), `FindSharedSubmitters`, `GetLabelerSubmissionStats`, `GetLabelerEvidence` | Đọc đề bài, bài nộp, nhãn lúc chấm / chạy DS sau khi chấm / xét gian lận, bằng chứng uy tín cộng dồn — thay các bảng bản sao (3.22). Chỉ worker và lần chấm gọi, không phải đường nóng; project-svc lỗi thì việc nằm trong hàng chờ, vòng sau làm tiếp. Báo cáo chất lượng gọi lúc chủ dự án mở (lỗi → 503) |
+| quality | project | **gRPC** `QualityData` (`project:9102`, HTTP/2, metadata `x-internal-key`): `GetProject`, `ListSubmittedAttempts`, `StreamLabels` (stream), `FindSharedSubmitters`, `GetLabelerSubmissionStats` | Đọc đề bài, bài nộp, nhãn lúc chấm / áp dụng chấm (kết quả từng bài để cập nhật uy tín) / xét gian lận — thay các bảng bản sao (3.22). Chỉ worker và lần chấm gọi, không phải đường nóng; project-svc lỗi thì việc nằm trong hàng chờ, vòng sau làm tiếp. Báo cáo chất lượng gọi lúc chủ dự án mở (lỗi → 503) |
 | gate | project, ledger, link | **đọc view** `v_gate_*` (role `gate_reader`) | Nạp bộ nhớ cổng link lúc khởi động (warm-up) và mỗi `gate.cache_refresh_interval` (3.32, thay gRPC `GateData`) |
 | quality | ml | `POST /internal/embeddings` | Nhúng câu trả lời mở để chấm theo nghĩa. Lỗi thì worker thử lại vòng sau, không làm hỏng việc chấm |
 | gate, link | (ngoài) | Turnstile, kiểm URL | Chống bot và kiểm link đích |
@@ -436,8 +432,9 @@ quality: ghi project_gradings rồi chấm ngay — đề bài, bài nộp, câu
                đạt khi % ≥ pass_threshold_percent VÀ đúng hết câu vàng (< 3 bài: chỉ xét câu vàng)
    có freetext: gọi ml-svc lấy embedding
    phát project.graded {từng bài: %, đạt/trượt}
-   uy tín: worker thấy project-svc đã ghi kết quả (gRPC: mọi bài graded) → reputation_dirty →
-           GetLabelerEvidence (cộng dồn trên project.attempts) → reputations, phát reputation.changed
+   uy tín: worker thấy project-svc đã ghi kết quả (gRPC: mọi bài graded) → với TỪNG bài:
+           score = (1 − α) × score cũ + α × điểm bài (α theo số câu của bài) → reputations,
+           phát reputation.changed nếu điểm công bố đổi
        ├─► ledger: trả thưởng R cho bài đạt (kind ProjectReward, vào số dư khả dụng); chặn vượt S suất
        ├─► project: ghi attempts.passed, agreement_percent (nhãn tự thành Accepted / Excluded — suy ra từ bài);
        │            mở hạn khiếu nại (3 ngày)

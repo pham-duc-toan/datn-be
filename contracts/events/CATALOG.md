@@ -59,7 +59,7 @@ Quy uoc: `<aggregate>.<qua_khu>`. Tat ca boc trong `envelope.schema.json`.
 |---|---|---|
 | `attempt.started` | reco | 3.39: labeler BAT DAU mot bai moi (mo lai bai dang lam khong phat). reco: hanh vi "bat dau" (a + 0,2) + nhan "co bat dau" cho mo hinh P(bat dau \| thay the) |
 | `attempt.abandoned` | reco | 3.39: bai dang lam ket thuc khong nop do CHINH labeler — `tu_bo` hoac `het_gio` (bai huy vi du an dong / bi chan KHONG phat). reco: b + 0,5 |
-| `attempt.submitted` **v2** | quality, reco | 3.18: labeler nop CA BAI; nhan `submitted` da ghi cung transaction trong project-svc. **v2 (3.22): chi la TIN HIEU** — bo `Answers` (cau tra loi + noi dung mau), them `AnsweredCount`; cau vang chi mang `GoldCorrect` / `GoldTotal`. quality: xep bai vao `pending_attempts`, worker doc bai + nhan qua gRPC de chong gian lan (FM-07: giay / cau, chuoi cung lop, chung IP / thiet bi) va nhung cau tra loi mo; danh dau du an can tinh lai DS. reco (3.39): loai du an khoi feed cua nguoi nop + hanh vi "nop" (a + 0,5) |
+| `attempt.submitted` **v2** | quality, reco | 3.18: labeler nop CA BAI; nhan `submitted` da ghi cung transaction trong project-svc. **v2 (3.22): chi la TIN HIEU** — bo `Answers` (cau tra loi + noi dung mau), them `AnsweredCount`; cau vang chi mang `GoldCorrect` / `GoldTotal`. quality: xep bai vao `pending_attempts`, worker doc bai + nhan qua gRPC de chong gian lan (FM-07: giay / cau, chuoi cung lop, chung IP / thiet bi) va nhung cau tra loi mo. reco (3.39): loai du an khoi feed cua nguoi nop + hanh vi "nop" (a + 0,5) |
 | `project.preview_requested` | media | 3.40: du an bat dau chay (duyet / tu duyet) hoac doanh nghiep bat lai xem truoc → media-svc tao SAN ban xem truoc DUNG CHUNG (anh 1080 / clip 15 giay, chu "nguồn: <doanh nghiep> - <domain>") luu MinIO `_preview/v1/`. Chi mau co file |
 | `project.collection_finished` | quality, reco | 3.18: dong thu bai (`het_han` / `ket_thuc_som`; `du_suat` da bo — 3.38), danh sach bai phai cham + cau bi loai (bao loi duoc chap nhan). Running → Grading cung transaction. quality (3.22): ghi yeu cau cham roi doc de bai / bai nop / nhan qua gRPC — moi bai da commit truoc event nay; project-svc khong tra loi thi worker cham lai |
 | `attempt.appeal_opened` | admin | 3.18: labeler truot khieu nai CA BAI (admin ghi audit; phan xu o `GET /tasks/admin/appeals` — 3.33) |
@@ -79,9 +79,10 @@ Quy uoc: `<aggregate>.<qua_khu>`. Tat ca boc trong `envelope.schema.json`.
 |---|---|---|
 | `project.graded` **v2** | project, ledger, notification, reco | 3.18: cham MOT lan ca du an. v2 them `OwnerId` (notification bao chu du an ma khong can ban sao). Moi bai: `ComparableCount`, `MatchedCount`, `AgreementPercent`, cau vang, `Passed` (= % >= t VA dung het cau vang), `AnsweredCount`; `MajorityUsed = false` khi < 3 bai (chi xet cau vang). ledger: tra thuong bai dat; project: ghi ket qua bai + nhan Accepted / Excluded. reco (3.39): dat / truot cong vao so thich + bo dem dat theo cong cu (nhan P(dat) cho mo hinh) |
 | ~~`consensus.reached`~~, ~~`redundancy.increase_requested`~~ | — | **DA BO (3.18)**: khong con dong thuan theo task / redundancy thich ung |
-| `reputation.changed` | identity | Uy tin 0-100 = cau vang + ti le cau giong da so (cong don qua cac bai da cham) / do tin cay Dawid-Skene. Tu 3.32 identity chi dung lam TIN HIEU tinh lai cap — diem doc view `v_reputations` cua quality |
+| `reputation.changed` | identity | Uy tin 0-100, cap nhat dan theo tung bai da cham (3.43): diem moi = (1 - alpha) x diem cu + alpha x diem bai (cau vang + ti le giong da so cua bai), alpha theo so cau cua bai. Chi phat khi diem lam tron doi. Tu 3.32 identity chi dung lam TIN HIEU tinh lai cap — diem doc view `v_reputations` cua quality |
 | `dispute.detected` | project, admin | *(chua lam)* Day len reviewer cap cao |
 | `gold_failed` | project, quality | *(chua lam)* Truot cau vang lien tuc -> nghi ngo |
+| `reputation.penalized` | notification | 3.44: admin xac nhan gian lan VA tru uy tin — MOT event cho MOT nguoi (`Points`, `ReputationBefore` / `After`, `Reason`). notification bao nguoi do (loai `tai_khoan`, bat buoc). Diem moi van di qua `reputation.changed` nhu moi lan doi uy tin |
 | `fraud.case_confirmed` | identity | FM-07: admin xac nhan ho so gian lan; `BlockAccounts = true` → identity khoa cac tai khoan (phat tiep `user.blocked`) |
 
 Chong gian lan (FM-07) gop vao quality-svc thay cho fraud-svc rieng: cung doc luong nop bai, tranh them mot service.
@@ -89,7 +90,7 @@ Chong gian lan (FM-07) gop vao quality-svc thay cho fraud-svc rieng: cung doc lu
 quality-svc viet bang Python: hop dong o [services/quality/app/contracts.py](../../services/quality/app/contracts.py)
 phai khop tung truong voi record C# (anh chup `payloads.snapshot.txt`); payload la → DLQ.
 
-Du lieu quality DOC DONG BO tu project-svc (de bai, bai nop, nhan, IP / thiet bi, bang chung uy tin) khong di
+Du lieu quality DOC DONG BO tu project-svc (de bai, bai nop kem ket qua cham, nhan, IP / thiet bi) khong di
 qua event ma qua gRPC noi bo: hop dong o [contracts/grpc/project/v1/quality_data.proto](../grpc/project/v1/quality_data.proto)
 (kien truc 3.22). gate KHONG dung gRPC nua: doc thang view `v_gate_*` cua project / ledger / link de nap bo nho
 (3.32, thay ban sao + `gate_data.proto` cua 3.23). Kien truc 3.24 them: identity phuc vu

@@ -26,10 +26,13 @@ log = logging.getLogger(__name__)
 CATALOG_MAC_DINH = Path(__file__).resolve().parents[3] / "shared" / "settings" / "catalog.json"
 
 # Khoa quality-svc dung (ten giong SettingKeys ben C#).
-DS_MIN_LABELS = "quality.ds_min_labels"
 REPUTATION_GOLD_WEIGHT = "quality.reputation_gold_weight"
 REPUTATION_PRIOR = "quality.reputation_prior"
-REPUTATION_PRIOR_STRENGTH = "quality.reputation_prior_strength"
+REPUTATION_ALPHA_SMALL = "quality.reputation_alpha_small"
+REPUTATION_ALPHA_MEDIUM = "quality.reputation_alpha_medium"
+REPUTATION_ALPHA_LARGE = "quality.reputation_alpha_large"
+REPUTATION_MEDIUM_FROM = "quality.reputation_medium_from"
+REPUTATION_LARGE_FROM = "quality.reputation_large_from"
 OUTBOX_POLL_INTERVAL = "outbox.poll_interval"
 OUTBOX_BATCH_SIZE = "outbox.batch_size"
 OUTBOX_PUBLISH_TIMEOUT = "outbox.publish_timeout"

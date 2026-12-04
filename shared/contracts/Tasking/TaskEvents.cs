@@ -10,7 +10,7 @@ namespace Crowd.Contracts.Tasking
     ///
     /// v2 (kien truc 3.22): KHONG con mang cau tra loi + thong tin mau. quality-svc doc de bai, bai nop va
     /// nhan thang tu project-svc qua gRPC (contracts/grpc/project/v1/quality_data.proto) luc can — event chi
-    /// la TIN HIEU "co bai moi" (xet gian lan, danh dau du an can tinh lai DS, xep hang nhung cau tra loi mo).
+    /// la TIN HIEU "co bai moi" (xet gian lan, xep hang nhung cau tra loi mo).
     ///
     /// Vi sao nop o project-svc: kiem "bai con hieu luc, chua nop" va "danh dau da nop" phai NGUYEN TU
     /// tren CUNG mot dong (VD-T-01) — bai lam la du lieu cua project-svc (truoc la task-svc).

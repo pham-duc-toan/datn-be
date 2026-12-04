@@ -193,6 +193,10 @@ try:
     # =================================================================================
     print("\n[4] Gioi han tan suat dung chung qua Redis (VD-S-12)")
     ten = f"{TIEN_TO_CONTAINER}redis-gateway"
+    # Khoa dem song MOT cua so (1 phut): lan goi /auth o dau bai co the da het han khi bai chay cham → goi lai
+    # mot lan ngay truoc khi quet (ca /auth lan duong thuong) de kiem ca hai nhom.
+    login_raw(u["email"])
+    requests.get(G + "/me", headers=admin)
     out = subprocess.run(["docker", "exec", ten, "redis-cli", "--scan", "--pattern", "rl:*"], capture_output=True, text=True).stdout
     kiem("gateway dem trong Redis (co khoa rl:*)", "rl:chung:" in out and "rl:auth:" in out, out[:300])
 finally:

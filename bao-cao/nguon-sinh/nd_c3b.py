@@ -26,7 +26,7 @@ KHOI = [
     ("b", "Giao tiếp với cổng thanh toán bên ngoài qua HTTP và webhook có chữ ký; phát deposit.confirmed, payout.completed, payout.failed."),
     ("lbi", "- Quality Service:"),
     ("b", "Kết nối PostgreSQL riêng; lắng nghe attempt.submitted, project.collection_finished; đọc dữ liệu chấm từ project-svc qua gRPC; "
-          "gọi ml-svc lấy vector nhúng câu; phát project.graded, reputation.changed, fraud.case_confirmed."),
+          "gọi ml-svc lấy vector nhúng câu; phát project.graded, reputation.changed, reputation.penalized, fraud.case_confirmed."),
     ("lbi", "- Gate Service:"),
     ("b", "Đường nóng chỉ dùng Redis và bộ nhớ: dự án, mẫu, câu vàng, ngân sách, link được đọc từ view của project, ledger, link vào bộ "
           "nhớ lúc khởi động; lượt click ghi vào ClickHouse; phát gate.solved và click.validated."),
@@ -127,9 +127,9 @@ KHOI = [
           "{H:csdl_payment}."),
     ("img", "h3_15_csdl_payment.png", 4.6, "csdl_payment", "Biểu đồ cơ sở dữ liệu cho Payment service"),
     ("p", "Quality service không giữ bản sao dữ liệu của project-svc; nó chỉ lưu kết quả tự tính và hàng chờ công việc của mình {H:csdl_quality}: "
-          "project_gradings theo dõi chuỗi chấm – Dawid–Skene – uy tín của từng dự án; sample_majorities lưu kết quả đa số của từng câu; "
-          "ds_skills lưu kỹ năng Dawid–Skene; project_metrics lưu hệ số alpha, kappa theo công cụ; reputations lưu điểm uy tín tổng hợp "
-          "tính theo công thức uy tín = 100 × (0,6 × điểm câu vàng + 0,4 × điểm đồng thuận); fraud_cases lưu hồ sơ nghi gian lận."),
+          "project_gradings theo dõi chuỗi chấm – uy tín của từng dự án; sample_majorities lưu kết quả đa số của từng câu; "
+          "reputations lưu điểm uy tín, cập nhật sau mỗi bài theo điểm mới = (1 − α) × điểm cũ + α × điểm bài (cột score giữ số "
+          "thực, cột reputation là số làm tròn công bố); fraud_cases lưu hồ sơ nghi gian lận."),
     ("img", "h3_16_csdl_quality.png", 6.0, "csdl_quality", "Biểu đồ cơ sở dữ liệu cho Quality service"),
 
     ("lbi", "e) Cơ sở dữ liệu của Link service, Gate service, Notification service và Admin service"),

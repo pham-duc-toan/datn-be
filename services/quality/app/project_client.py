@@ -1,7 +1,7 @@
 """Doc de bai / bai nop / nhan tu project-svc qua gRPC (kien truc 3.22, contracts/grpc/project/v1).
 
 quality-svc KHONG giu ban sao projects / attempts / labels nua: du lieu do la cua project-svc. Moi lan cham,
-lo Dawid-Skene, xet gian lan doc thang tu nguon. Khong co lan nao o duong nong cua nguoi dung: consumer chi
+xet gian lan, tinh uy tin doc thang tu nguon. Khong co lan nao o duong nong cua nguoi dung: consumer chi
 ghi hang cho, worker goi gRPC; project-svc tam sap thi worker thu lai vong sau (KhongGoiDuoc).
 
 Mot channel HTTP/2 dung chung ca tien trinh (grpc.aio da multiplex), tao luc goi dau tien.
@@ -207,27 +207,3 @@ async def thong_ke_labeler(labeler_ids: list[uuid.UUID]) -> dict[uuid.UUID, tupl
     except grpc.aio.AioRpcError as ex:
         raise _doi_loi(ex) from ex
     return {uuid.UUID(x.labeler_id): (x.submissions, x.median_seconds_per_question) for x in r.labelers}
-
-
-@dataclass(frozen=True)
-class BangChung:
-    """Bang chung uy tin cong don moi du an: bai project-svc DA ghi ket qua cham."""
-    graded_attempts: int = 0
-    gold_total: int = 0
-    gold_correct: int = 0
-    comparable_total: int = 0
-    matched_total: int = 0
-
-
-async def bang_chung(labeler_ids: list[uuid.UUID]) -> dict[uuid.UUID, BangChung]:
-    """{labeler: BangChung}. Labeler chua co bai nao duoc cham → khong co trong ket qua."""
-    if not labeler_ids:
-        return {}
-    stub, khoa = _stub_va_khoa()
-    try:
-        r = await stub.GetLabelerEvidence(pb.LabelerEvidenceRequest(labeler_ids=[str(x) for x in labeler_ids]),
-                                          metadata=khoa, timeout=HET_GIO_GOI)
-    except grpc.aio.AioRpcError as ex:
-        raise _doi_loi(ex) from ex
-    return {uuid.UUID(x.labeler_id): BangChung(x.graded_attempts, x.gold_total, x.gold_correct, x.comparable_total,
-                                               x.matched_total) for x in r.labelers}

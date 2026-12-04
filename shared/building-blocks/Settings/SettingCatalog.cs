@@ -116,10 +116,13 @@ namespace Crowd.BuildingBlocks.Settings
         public const string QualityFraudSharedWindow = "quality.fraud_shared_window";
         public const string QualityFraudIgnorePrivateIps = "quality.fraud_ignore_private_ips";
         public const string QualityFraudReopenCooldown = "quality.fraud_reopen_cooldown";
-        public const string QualityDsMinLabels = "quality.ds_min_labels";
         public const string QualityReputationGoldWeight = "quality.reputation_gold_weight";
         public const string QualityReputationPrior = "quality.reputation_prior";
-        public const string QualityReputationPriorStrength = "quality.reputation_prior_strength";
+        public const string QualityReputationAlphaSmall = "quality.reputation_alpha_small";
+        public const string QualityReputationAlphaMedium = "quality.reputation_alpha_medium";
+        public const string QualityReputationAlphaLarge = "quality.reputation_alpha_large";
+        public const string QualityReputationMediumFrom = "quality.reputation_medium_from";
+        public const string QualityReputationLargeFrom = "quality.reputation_large_from";
         public const string LabelingThresholdBbox = "labeling.threshold.bbox";
         public const string LabelingThresholdPolygon = "labeling.threshold.polygon";
         public const string LabelingThresholdSpan = "labeling.threshold.span";
@@ -525,8 +528,6 @@ namespace Crowd.BuildingBlocks.Settings
                 "Công cụ cần ít nhất bấy nhiêu nhãn mới bắt đầu cảnh báo lệch phân bố."));
 
             // ================= CHAT LUONG =================
-            // Dawid-Skene khong co chu ky rieng: chay mot lan sau khi cham, trong worker viec cho
-            // (quality.pending_work_interval).
 
             // Chong gian lan (FM-07) — quality-svc mo ho so nghi van, admin quyet dinh.
             ds.Add(Bool(SettingKeys.QualityFraudEnabled, NhomChatLuong, true,
@@ -547,14 +548,22 @@ namespace Crowd.BuildingBlocks.Settings
                 "Bỏ qua IP nội bộ / loopback khi xét chung IP (môi trường dev, mạng công ty dùng chung NAT)."));
             ds.Add(Seconds(SettingKeys.QualityFraudReopenCooldown, NhomChatLuong, 7 * Ngay, 0, 365 * Ngay,
                 "Hồ sơ đã xử lý (bỏ qua / xác nhận) thì không mở lại cùng khoá trong khoảng này."));
-            ds.Add(Int(SettingKeys.QualityDsMinLabels, NhomChatLuong, 5, 1, 10000, "nhãn",
-                "Người làm cần tối thiểu bấy nhiêu nhãn trong dự án thì mới được chấm độ tin cậy."));
             ds.Add(Double(SettingKeys.QualityReputationGoldWeight, NhomChatLuong, 0.6, 0, 1, "",
                 "Câu vàng chiếm bao nhiêu phần trong điểm uy tín (0–1); phần còn lại tính theo mức trả lời giống đa số."));
             ds.Add(Double(SettingKeys.QualityReputationPrior, NhomChatLuong, 0.7, 0, 1, "",
                 "Điểm uy tín (0–1) của người mới; điểm dần thay đổi theo kết quả làm bài."));
-            ds.Add(Double(SettingKeys.QualityReputationPriorStrength, NhomChatLuong, 2, 0, 1000, "nhãn",
-                "Cần khoảng bấy nhiêu nhãn thì điểm uy tín của người mới mới rời xa điểm khởi đầu. Lớn = điểm thay đổi chậm hơn."));
+            // Kien truc 3.43: moi bai da cham keo diem uy tin ve phia diem cua chinh bai do theo he so alpha;
+            // alpha chon theo so cau duoc tinh trong bai (cau vang + cau so duoc voi da so).
+            ds.Add(Double(SettingKeys.QualityReputationAlphaSmall, NhomChatLuong, 0.1, 0, 1, "",
+                "Bài có ít câu được tính: điểm mới = (1 − hệ số) × điểm cũ + hệ số × điểm của bài. Lớn = một bài ảnh hưởng nhiều hơn."));
+            ds.Add(Double(SettingKeys.QualityReputationAlphaMedium, NhomChatLuong, 0.2, 0, 1, "",
+                "Hệ số như trên, cho bài có số câu được tính từ mốc \"bài vừa\" trở lên."));
+            ds.Add(Double(SettingKeys.QualityReputationAlphaLarge, NhomChatLuong, 0.3, 0, 1, "",
+                "Hệ số như trên, cho bài có số câu được tính từ mốc \"bài lớn\" trở lên."));
+            ds.Add(Int(SettingKeys.QualityReputationMediumFrom, NhomChatLuong, 10, 1, 100000, "câu",
+                "Bài có từ bấy nhiêu câu được tính (câu kiểm tra + câu so được với đa số) thì coi là bài vừa."));
+            ds.Add(Int(SettingKeys.QualityReputationLargeFrom, NhomChatLuong, 50, 1, 100000, "câu",
+                "Bài có từ bấy nhiêu câu được tính thì coi là bài lớn."));
             ds.Add(Double(SettingKeys.LabelingThresholdBbox, NhomChatLuong, 0.5, 0, 1, "độ chồng (0–1)",
                 "Hai khung chữ nhật coi là khớp khi phần chồng lên nhau đạt mức này (1 = trùng hoàn toàn). Áp khi dự án không tự đặt ngưỡng."));
             ds.Add(Double(SettingKeys.LabelingThresholdPolygon, NhomChatLuong, 0.5, 0, 1, "độ chồng (0–1)",

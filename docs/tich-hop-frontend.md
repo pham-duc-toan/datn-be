@@ -228,7 +228,6 @@ Lưu ý: mốc thu hồi tính theo **giây** — token cấp trong cùng giây 
 | | Duyệt dự án | `GET /projects/pending-approval`, `POST /projects/{id}/approve` / `reject` |
 | | Khiếu nại | `GET /annotations/appeals`, `POST /annotations/{id}/appeal/resolve` |
 | | Đối soát sổ cái | `GET /ledger/admin/reconciliation` |
-| | Chạy Dawid–Skene ngay | `POST /quality/admin/dawid-skene/run` |
 | | Setting hệ thống (phí, tự duyệt, hạn mức…) | `GET /admin/settings`, `PUT /admin/settings/{key}`, `GET /admin/settings/{key}/history` |
 | | Duyệt rút tiền | `GET /ledger/admin/withdrawals`, `POST /ledger/admin/withdrawals/{id}/approve` / `reject` |
 | | Đối chiếu nạp chuyển khoản | `GET /payments/admin/deposits`, `POST /payments/admin/deposits/{id}/approve` / `reject` |
@@ -903,7 +902,6 @@ GET /quality/projects/{id}/summary
     "agreed": 7, "disputed": 0, "notApplicable": 0, "waitingMoreLabels": 0,
     "redundancyIncreases": 1,
     "goldAnswers": 2, "goldAccuracyPercent": 50,
-    "tools": [ { "tool": "cam_xuc", "krippendorffAlpha": 0.81, "itemCount": 7, "labelCount": 14, "computedAt": "..." } ],
     "archivedAt": null }
 ```
 
@@ -915,16 +913,15 @@ GET /quality/projects/{id}/summary
 | `redundancyIncreases` | Tổng số lần đã xin thêm người |
 | `goldAccuracyPercent` | Tỉ lệ trả lời đúng câu vàng kiểm tra của cả dự án; `null` khi chưa có câu nào |
 | `archivedAt` | `null` = số liệu sống. Có giá trị = dự án đã đóng lâu, nhãn thô đã được dọn; cả `summary` và `labelers` là **bản chụp lúc lưu trữ** (riêng `reputation` của labeler luôn là điểm hiện tại). Hiện ghi chú "số liệu chốt ngày …" |
-| `tools[].krippendorffAlpha` | Mức đồng thuận đã trừ phần trùng hợp ngẫu nhiên (1 = hoàn toàn nhất trí, ≤ 0 = như đoán bừa). Chỉ có cho công cụ phân loại một lớp và so sánh cặp; cập nhật theo lô (mặc định 15 phút) |
 
 ```http
 GET /quality/projects/{id}/labelers
 → [ { "labelerId", "labelCount": 7, "agreementPercent": 100, "agreementSampleCount": 7,
       "goldAnswers": 1, "goldAccuracyPercent": 100,
-      "dawidSkeneSkill": { "cam_xuc": 0.97 }, "reputation": 90 } ]
+      "reputation": 90 } ]
 ```
 
-`dawidSkeneSkill` theo từng công cụ (0–1); rỗng khi labeler có dưới 5 nhãn trong dự án. **Chỉ có sau khi dự án chấm xong** — cùng với `tools` (alpha / kappa) và `stapleMask` của `/summary`: Dawid–Skene và các chỉ số độ tin cậy chạy **một lần** sau khi chấm, khi đã đủ bài của mọi labeler (kiến trúc 3.30). Đang thu bài thì `tools: []` → hiện "Có sau khi dự án đóng thu bài và chấm xong"; đã có `gradedAt` mà `tools` còn rỗng (vài giây sau khi chấm) → "Đang tính". Admin chạy ngay phần còn chờ bằng `POST /quality/admin/dawid-skene/run` → `{ "computed": 3, "full": false }`. `?full=true` tính lại mọi dự án đã chấm, chưa lưu trữ — chậm (~1 giây / dự án), chỉ dùng sau khi đổi `quality.ds_min_labels`.
+Báo cáo không có chỉ số độ tin cậy (Krippendorff alpha / Fleiss kappa / Dawid–Skene / STAPLE): đã bỏ ở kiến trúc 3.42. Mức tin cậy của dự án đọc từ `agreed` / `disputed` và `goldAccuracyPercent`.
 
 ### 4.13 Task bị labeler báo lỗi (FL-07)
 
@@ -2073,14 +2070,21 @@ Ngưỡng là setting `quality.fraud_*` (mục 7.1).
 ```http
 GET  /quality/admin/fraud-cases?status=open|dismissed|confirmed&type=&page=1&pageSize=20   (mới cập nhật trước)
 → { "items": [ { "id", "type", "projectId", "userIds": ["..."], "evidence": { ... },
-                 "status": "open", "createdAt", "updatedAt", "resolvedAt": null, "note": null, "blocked": false } ], ... }
+                 "status": "open", "createdAt", "updatedAt", "resolvedAt": null, "note": null, "blocked": false,
+                 "penalties": [] } ], ... }
 GET  /quality/admin/fraud-cases/{id}
 → như trên + "users": [ { "userId", "submissions": 120, "medianWorkSeconds": 1.4, "reputation": 35 } ]
-POST /quality/admin/fraud-cases/{id}/resolve   { "action": "dismiss" | "confirm", "note": "...", "blockAccounts": true }
-→ hồ sơ sau khi xử lý   |   400 hanh_dong_khong_hop_le | thieu_ghi_chu   |   409 ho_so_da_xu_ly
+POST /quality/admin/fraud-cases/{id}/resolve
+     { "action": "dismiss" | "confirm", "note": "...", "blockAccounts": true,
+       "reputationPenalty": 15,                 // tuỳ chọn, chỉ với confirm: số điểm trừ 1–100
+       "penalizedUserIds": ["..."] }            // tuỳ chọn: tập con của userIds; bỏ trống = mọi người trong hồ sơ
+→ hồ sơ sau khi xử lý, "penalties": [ { "userId", "points": 15, "before": 62, "after": 47 } ]
+   |   400 hanh_dong_khong_hop_le | thieu_ghi_chu | chi_tru_khi_xac_nhan | diem_tru_khong_hop_le | thieu_diem_tru
+       | chua_chon_nguoi_bi_tru | nguoi_khong_thuoc_ho_so   |   409 ho_so_da_xu_ly
 ```
 
 - `confirm` + `blockAccounts: true` → mọi tài khoản trong `userIds` bị khoá (như mục 7.4, lý do = `note`).
+- `confirm` + `reputationPenalty` (kiến trúc 3.44) → trừ thẳng số điểm đó vào uy tín từng người được chọn (thấp nhất 0; người chưa có uy tín tính từ điểm khởi đầu 70). Khoá và trừ uy tín độc lập: chọn một, cả hai, hoặc không. Người bị trừ nhận thông báo loại `tai_khoan` (bắt buộc) kèm `note`. Uy tín tăng dần lại qua các bài làm tốt sau đó.
 - Hồ sơ cùng đối tượng (cùng người + dự án, cùng IP…) **cộng dồn** vào hồ sơ đang mở, không mở trùng. Hồ sơ vừa xử lý thì 7 ngày sau mới mở lại (`quality.fraud_reopen_cooldown`).
 
 ### 7.7 Nhật ký hệ thống và báo cáo (FP-06, FM-09)
@@ -2134,7 +2138,6 @@ Các service trao đổi với nhau qua hàng đợi sự kiện, nên một s�
 | Admin duyệt dự án, labeler `join` | `POST /tasks/.../next` hết trả 403 | Gặp 403 `khong_phai_thanh_vien` / `du_an_chua_san_sang` / `du_an_khong_chay` ngay sau hành động đó thì thử lại 2–3 lần, cách 1 giây |
 | Nộp nhãn | Nhãn xuất hiện trong `GET /annotations/...` | Thường < 1 giây |
 | Mẫu đủ người gán | `consensusAgrees` trên nhãn; mẫu tranh chấp được mở lại cho thêm người | Vài giây (đi qua quality-svc) |
-| Chạy Dawid–Skene | `krippendorffAlpha`, `dawidSkeneSkill`, uy tín cập nhật | Theo lô 15 phút, hoặc ngay khi admin chạy tay |
 | Duyệt nhãn | `GET /ledger/me/balance` của labeler tăng `pendingVnd` | Vài giây |
 | Thanh toán nạp tiền | `deposits/{id}` → `succeeded`, rồi số dư tăng | Mỗi 2–3 giây |
 | Rút tiền | `withdrawals/mine` → `completed` / `failed` | Mỗi vài giây. Lệnh `pendingApproval` chờ người duyệt: không polling, hỏi lại khi mở trang |
@@ -2793,15 +2796,7 @@ Server **liệt kê nguồn ngay trong request** (S3: liệt kê bucket + ký li
 
 ### 17.7 Chỉ số chất lượng mở rộng (FQ-02) — **(đổi)** mục 4.12
 
-`GET /quality/projects/{id}/summary` — mỗi phần tử `tools[]` thêm:
-
-```json
-{ "tool": "khung", "krippendorffAlpha": 0.87, "fleissKappa": null, "alphaMetric": "set_f1", "itemCount": 120, "labelCount": 360, "computedAt": "…" }
-```
-
-`alphaMetric`: `nominal` (phân loại, cặp — có thêm `fleissKappa`), `interval` (số), `cer` (chép lời), `kendall` (xếp hạng), `set_f1` (khung, đa giác, mặt nạ, span, điểm mốc, đường, quan hệ, đoạn thời gian, chuỗi khung). Trước đây chỉ công cụ phân loại / cặp có alpha. `freeText` không có chỉ số.
-
-`GET /quality/projects/{id}/labelers` — mỗi labeler thêm `stapleMask: { "<tên công cụ mask>": { sensitivity, specificity, sampleCount } }` (STAPLE: độ nhạy = tô được bao nhiêu phần vật thật, độ đặc hiệu = không tô lấn ra nền). Chỉ để chủ dự án xem, **không** vào điểm uy tín.
+*(Đã bỏ ở kiến trúc 3.42.)* Trước đây `GET /quality/projects/{id}/summary` có `tools[]` (Krippendorff alpha / Fleiss kappa theo công cụ) và `GET /quality/projects/{id}/labelers` có `stapleMask`, `dawidSkeneSkill`; nay không còn.
 
 ### 17.8 Âm thanh / video có watermark — **(đổi)** mục 16
 
@@ -2916,7 +2911,7 @@ PATCH /projects/{id}
 | `POST /projects/{id}/complete` | **Đã bỏ** — dự án tự hoàn thành khi hết hạn khiếu nại |
 | Kết quả, xuất file | như mục 4.11, nhưng chỉ gồm nhãn của **bài đạt** (và bài được chấp nhận khiếu nại) |
 | Nhãn của dự án | `GET /annotations/projects/{id}?status=accepted|excluded|submitted&attemptId=` — `status`: `submitted` (chờ chấm), `accepted` (vào kết quả), `excluded` (bài trượt) |
-| Chất lượng | `GET /quality/projects/{id}/summary` → `attemptsSubmitted`, `attemptsGraded`, `attemptsPassed`, `attemptsFailed`, `collectionReason`, `gradedAt`, `majorityUsed`, `samplesEvaluated`, `agreed`, `disputed`, `notApplicable`, `goldAnswers`, `goldAccuracyPercent`, `tools[]`; `GET /quality/projects/{id}/labelers` → mỗi **bài**: `attemptId`, `labelCount` (đã trả lời) / `questionCount`, `agreementPercent`, `agreementSampleCount`, `matchedCount`, `passed`, câu vàng, DS / STAPLE, uy tín |
+| Chất lượng | `GET /quality/projects/{id}/summary` → `attemptsSubmitted`, `attemptsGraded`, `attemptsPassed`, `attemptsFailed`, `collectionReason`, `gradedAt`, `majorityUsed`, `samplesEvaluated`, `agreed`, `disputed`, `notApplicable`, `goldAnswers`, `goldAccuracyPercent`; `GET /quality/projects/{id}/labelers` → mỗi **bài**: `attemptId`, `labelCount` (đã trả lời) / `questionCount`, `agreementPercent`, `agreementSampleCount`, `matchedCount`, `passed`, `rewarded`, câu vàng, uy tín |
 | Chi phí | `GET /ledger/projects/{id}/cost` → `reservedVnd`, `balanceVnd`, `spentRewardsVnd`, `spentGateVnd`, `returnedVnd`, `slots`, `rewardPerAttemptVnd`, `platformFeePerAttemptVnd`, `paidAttempts`, `heldVnd`, `escrowState` (`active` / `closing` / `closed`) |
 
 `phase`: `open` (đang nhận bài) → `finished` (đóng thu bài, đang chấm) → `graded` (đã chấm, trong hạn khiếu nại) → `settled` (đã chốt). `finishReason`: `het_han`, `ket_thuc_som` (`du_suat` đã bỏ — 3.38).

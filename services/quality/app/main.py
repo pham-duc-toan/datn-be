@@ -1,5 +1,5 @@
 """Diem vao quality-svc: FastAPI + consumer RabbitMQ + outbox + worker viec cho (gRPC project-svc: gian lan, cham
-lai, Dawid-Skene sau khi cham, uy tin) + gRPC LabelAggregation (project-svc nho gop nhan, 3.24).
+lai, uy tin) + gRPC LabelAggregation (project-svc nho gop nhan, 3.24).
 
 Chay dev:  .venv/Scripts/python -m app.main     (cong 8201 REST, 9201 gRPC)
 """
@@ -79,8 +79,7 @@ async def lifespan(app: FastAPI):
         asyncio.create_task(cleanup.vong_lap(dung), name="don-du-lieu-qua-han"),
         # Cau tra loi mo (3.19): nhung cau qua ml-svc.
         asyncio.create_task(phan_tich_mo.vong_lap(dung), name="phan-tich-cau-mo"),
-        # Viec can doc project-svc qua gRPC (3.22): xet gian lan, cham lai du an chua cham xong, Dawid-Skene
-        # (mot lan sau khi cham), uy tin.
+        # Viec can doc project-svc qua gRPC (3.22): xet gian lan, cham lai du an chua cham xong, uy tin.
         asyncio.create_task(viec_cho.vong_lap(dung), name="viec-cho"),
     ]
     may_grpc = await grpc_server.bat_dau()

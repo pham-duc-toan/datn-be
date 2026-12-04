@@ -274,47 +274,6 @@ namespace Crowd.Project.Api.Grpc
             return kq;
         }
 
-        public override async Task<LabelerEvidenceResponse> GetLabelerEvidence(LabelerEvidenceRequest request, ServerCallContext context)
-        {
-            List<Guid> ids = new List<Guid>();
-            foreach (string s in request.LabelerIds)
-            {
-                ids.Add(GrpcIds.Doc(s, "labeler_ids"));
-            }
-
-            // Bai DA CHAM = project.graded da ghi ket qua (GradedAt). Bon so nay chi dat mot lan luc cham, phan xu
-            // khieu nai khong doi chung — quality khong can giu ban sao (attempt_grades cu). Chi muc ix_attempts_labeler.
-            var tong = await _db.Attempts.AsNoTracking()
-                .Where(a => ids.Contains(a.LabelerId) && a.GradedAt != null)
-                .GroupBy(a => a.LabelerId)
-                .Select(g => new
-                {
-                    LabelerId = g.Key,
-                    SoBai = g.Count(),
-                    GoldTotal = g.Sum(a => (long)a.GoldTotal),
-                    GoldCorrect = g.Sum(a => (long)a.GoldCorrect),
-                    SoDuoc = g.Sum(a => (long)(a.ComparableCount ?? 0)),
-                    Giong = g.Sum(a => (long)(a.MatchedCount ?? 0)),
-                })
-                .ToListAsync(context.CancellationToken);
-
-            LabelerEvidenceResponse kq = new LabelerEvidenceResponse();
-            foreach (var t in tong)
-            {
-                kq.Labelers.Add(new LabelerEvidence
-                {
-                    LabelerId = t.LabelerId.ToString(),
-                    GradedAttempts = t.SoBai,
-                    GoldTotal = t.GoldTotal,
-                    GoldCorrect = t.GoldCorrect,
-                    ComparableTotal = t.SoDuoc,
-                    MatchedTotal = t.Giong,
-                });
-            }
-
-            return kq;
-        }
-
         /// <summary>So giay trung binh moi cau da tra loi — cung cong thuc quality-svc dung khi xet "qua nhanh".</summary>
         public static double GiayMoiCau(DateTimeOffset batDau, DateTimeOffset nop, int soCauDaTraLoi)
         {

@@ -257,8 +257,8 @@ Leader điều chỉnh ±20% kèm lý do, mọi điều chỉnh ghi log để la
 
 | Mã    | Chức năng                                                                |
 | ----- | ------------------------------------------------------------------------ |
-| FQ-01 | Ước lượng độ tin cậy từng labeler bằng **Dawid–Skene** / MACE            |
-| FQ-02 | Đo đồng thuận: Fleiss' kappa, Krippendorff's alpha, IoU matching, STAPLE |
+| FQ-01 | Ước lượng độ tin cậy từng labeler bằng **điểm uy tín** (câu vàng + tỉ lệ giống đa số của từng bài, cập nhật dần bằng trung bình trượt, hệ số theo số câu của bài) |
+| FQ-02 | Đo đồng thuận: gộp đa số theo từng loại công cụ (IoU matching, CER, Kendall…), tỉ lệ câu có đa số / hoà phiếu |
 | FQ-03 | **Redundancy thích ứng**                                                 |
 | FQ-04 | Trộn câu hỏi vàng giám sát liên tục                                      |
 
@@ -299,7 +299,7 @@ Tranh chấp              → tăng lên 5 người hoặc đẩy reviewer cấp
 | FM-04 | Cấu hình phí hoa hồng, đơn giá tối thiểu, ngưỡng rút tiền, thời gian treo ví           |
 | FM-05 | Duyệt lệnh nạp / rút, đối soát giao dịch                                               |
 | FM-06 | Xử lý tranh chấp giữa doanh nghiệp và labeler                                          |
-| FM-07 | Chống gian lận: làm quá nhanh, chọn một nhãn liên tục, trùng IP/thiết bị, đa tài khoản |
+| FM-07 | Chống gian lận: làm quá nhanh, chọn một nhãn liên tục, trùng IP/thiết bị, đa tài khoản; admin xác nhận thì khoá tài khoản và/hoặc trừ uy tín |
 | FM-08 | Kiểm duyệt link đích, blacklist domain                                                 |
 | FM-09 | Thống kê, báo cáo, log hệ thống, thông báo toàn hệ thống                               |
 
@@ -348,7 +348,7 @@ Hướng mở rộng biến nền tảng thành **nơi dữ liệu tiếp tục 
  Chủ dữ liệu · Labeler đã đóng góp (tùy chọn) · Nền tảng
 ```
 
-**Lợi thế so với Kaggle hay các kho dữ liệu khác:** nhãn ở đây **có chứng nhận chất lượng đo được**. Đó là độ đồng thuận (kappa), độ tin cậy từng labeler (Dawid–Skene) và tỉ lệ đúng trên câu vàng (mục 2.7). Thêm vào đó, nếu thiếu nhãn, người mua có thể **đặt thêm nhãn ngay trên cùng nền tảng**.
+**Lợi thế so với Kaggle hay các kho dữ liệu khác:** nhãn ở đây **có chứng nhận chất lượng đo được**. Đó là tỉ lệ câu có đa số, uy tín từng labeler và tỉ lệ đúng trên câu vàng (mục 2.7). Thêm vào đó, nếu thiếu nhãn, người mua có thể **đặt thêm nhãn ngay trên cùng nền tảng**.
 
 ## 3.2. Vai trò mới
 
@@ -381,7 +381,7 @@ Chủ dữ liệu chọn **một** chế độ cho mỗi phiên bản bộ dữ 
 | Mã | Chức năng |
 | --- | --- |
 | FD-01 | Đóng gói dự án đã hoàn thành thành **bộ dữ liệu có phiên bản** (v1, v2… khi gán thêm nhãn); mỗi phiên bản bất biến |
-| FD-02 | **Thẻ dữ liệu** (datasheet): nguồn gốc, tập nhãn, số mẫu, phân bố lớp, chỉ số chất lượng (kappa, tỉ lệ đúng câu vàng), giấy phép |
+| FD-02 | **Thẻ dữ liệu** (datasheet): nguồn gốc, tập nhãn, số mẫu, phân bố lớp, chỉ số chất lượng (tỉ lệ câu có đa số, tỉ lệ đúng câu vàng), giấy phép |
 | FD-03 | Chọn chế độ chia sẻ và giá cho từng phiên bản; chuyển chế độ (riêng tư → công khai…) có ghi log |
 | FD-04 | Trang khám phá: tìm kiếm, lọc theo loại bài toán / lĩnh vực / giấy phép / giá / điểm chất lượng; xếp hạng, đánh giá, bình luận |
 | FD-05 | **Xem trước** một phần mẫu có watermark (tái dùng FP-02), không tải được trước khi có quyền |

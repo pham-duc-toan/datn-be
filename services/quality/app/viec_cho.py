@@ -5,14 +5,11 @@ Consumer khong goi gRPC (processors.py) — chi ghi hang cho. Moi vong (quality.
   2. CHAM LAI du an da dong thu bai ma chua cham xong (project_gradings.graded_at NULL): lan dau project-svc
      khong tra loi, hoac dang cho ml-svc phan tich cau tra loi mo. thu_cham tu quyet: du vector → so nghia;
      qua han → so chu.
-  3. CHAY DAWID-SKENE + chi so do tin cay cho du an vua cham (project_gradings.ds_at NULL) — ds_batch.py.
-  4. AP DUNG CHAM: du an da cham, da chay DS (ds_at), ma project-svc da ghi xong project.graded (gRPC thay moi
-     bai graded) → xep labeler cua du an vao reputation_dirty. Truoc luc do tong bang chung doc tu project-svc
-     con thieu dung du an vua cham, nen khong tinh uy tin trong transaction cham. Doi ds_at de moi labeler chi
-     tinh lai MOT lan cho du an (du ca bang chung cham lan ds_skills).
-  5. TINH UY TIN cho labeler trong reputation_dirty: bang chung cong don moi du an doc qua gRPC
-     (GetLabelerEvidence — quality khong giu ban sao bai da cham) + ds_skills.
-  6. Xoa dong pending_attempts da xong ca hai viec (gian lan + cau mo).
+  3. AP DUNG CHAM: du an da cham ma project-svc da ghi xong project.graded (gRPC thay moi bai graded) → cap
+     nhat uy tin theo TUNG bai cua du an (kien truc 3.43: trung binh truot, he so theo so cau cua bai). Truoc luc
+     do ket qua tren bai co the chua ghi, nen khong tinh trong transaction cham. reputation_at dat cung transaction
+     → moi du an chi cong MOT lan.
+  4. Xoa dong pending_attempts da xong ca hai viec (gian lan + cau mo).
 
 project-svc khong tra loi (KhongGoiDuoc) → dung buoc do, vong sau lam tiep; khong mat viec vi dong cho chi
 danh dau xong SAU khi xu ly thanh cong (cung transaction). Nhieu instance: FOR UPDATE SKIP LOCKED / khoa du an.
@@ -25,13 +22,12 @@ from types import SimpleNamespace
 
 from sqlalchemy import text
 
-from app import ds_batch, fraud, processors, project_client, settings_store
+from app import fraud, processors, project_client, reputation, settings_store
 from app.db import session_factory
 
 log = logging.getLogger(__name__)
 
 LO = 50
-LO_UY_TIN = 200
 CHO_AP_DUNG_LAU = timedelta(minutes=10)  # du an cham xong qua lau ma project-svc chua ghi ket qua → canh bao
 
 
@@ -84,15 +80,20 @@ async def cham_lai() -> int:
 
 
 async def ap_dung_cham() -> int:
-    """Xep labeler cua du an da cham, da chay DS, ma project-svc da ghi ket qua vao reputation_dirty. Tra so du an."""
+    """Cap nhat uy tin theo tung bai cua du an da cham ma project-svc da ghi ket qua. Tra so du an.
+
+    MOT du an MOT transaction, bai xep theo labeler: hai worker ap dung hai du an chung labeler khoa dong
+    reputations cung thu tu, khong khoa cheo. Tham so doc mot lan cho ca du an."""
     xong = 0
-    async with session_factory()() as s, s.begin():
-        cho = (await s.execute(text(
-            "SELECT project_id, correlation_id, graded_at FROM project_gradings "
-            "WHERE graded_at IS NOT NULL AND ds_at IS NOT NULL AND reputation_at IS NULL "
-            "ORDER BY graded_at LIMIT :n FOR UPDATE SKIP LOCKED"),
-            {"n": LO})).all()
-        for d in cho:
+    bo_qua: list = []   # du an chua san sang trong vong nay (khong lay lai lien tuc)
+    for _ in range(LO):
+        async with session_factory()() as s, s.begin():
+            d = (await s.execute(text(
+                "SELECT project_id, correlation_id, graded_at FROM project_gradings "
+                "WHERE graded_at IS NOT NULL AND reputation_at IS NULL AND NOT (project_id = ANY(:bo)) "
+                "ORDER BY graded_at LIMIT 1 FOR UPDATE SKIP LOCKED"), {"bo": bo_qua})).first()
+            if d is None:
+                break
             try:
                 bai = await project_client.bai_da_nop(d.project_id)
             except project_client.KhongTimThay:
@@ -101,34 +102,15 @@ async def ap_dung_cham() -> int:
                 if datetime.now(timezone.utc) - d.graded_at > CHO_AP_DUNG_LAU:
                     log.warning("Du an %s: cham tu %s ma project-svc chua ghi project.graded — chua tinh uy tin",
                                 d.project_id, d.graded_at)
+                bo_qua.append(d.project_id)
                 continue
-            await processors.xep_tinh_uy_tin(s, {b.labeler_id for b in bai}, d.correlation_id)
+            ts = reputation.tham_so_hien_tai()
+            for b in sorted(bai, key=lambda x: (str(x.labeler_id), x.submitted_at)):
+                await processors.cap_nhat_uy_tin(s, b, ts, d.correlation_id)
             await s.execute(text("UPDATE project_gradings SET reputation_at = now() WHERE project_id = :p"),
                             {"p": d.project_id})
-            xong += 1
+        xong += 1
     return xong
-
-
-async def tinh_uy_tin() -> int:
-    """Tinh lai uy tin cho labeler trong reputation_dirty (tung lo). Tra so labeler."""
-    tong = 0
-    while True:
-        async with session_factory()() as s, s.begin():
-            dong = (await s.execute(text(
-                "SELECT labeler_id, correlation_id FROM reputation_dirty ORDER BY dirty_at LIMIT :n FOR UPDATE SKIP LOCKED"),
-                {"n": LO_UY_TIN})).all()
-            if not dong:
-                return tong
-            bang_chung = await project_client.bang_chung([d.labeler_id for d in dong])
-            for d in sorted(dong, key=lambda x: str(x.labeler_id)):
-                await processors.cap_nhat_uy_tin(
-                    s, d.labeler_id, bang_chung.get(d.labeler_id, project_client.BangChung()), d.correlation_id)
-            # Dong bi xep lai trong luc tinh (upsert cho khoa dong) → sau commit no chen lai, vong sau tinh tiep.
-            await s.execute(text("DELETE FROM reputation_dirty WHERE labeler_id = ANY(:l)"),
-                            {"l": [d.labeler_id for d in dong]})
-        tong += len(dong)
-        if len(dong) < LO_UY_TIN:
-            return tong
 
 
 async def don_xong() -> int:
@@ -138,8 +120,7 @@ async def don_xong() -> int:
 
 
 async def mot_vong() -> None:
-    for ten, viec in (("xet gian lan", xet_gian_lan), ("cham lai", cham_lai), ("dawid-skene", ds_batch.chay_mot_lo),
-                      ("ap dung cham", ap_dung_cham), ("tinh uy tin", tinh_uy_tin)):
+    for ten, viec in (("xet gian lan", xet_gian_lan), ("cham lai", cham_lai), ("ap dung cham", ap_dung_cham)):
         try:
             so = await viec()
             if so:

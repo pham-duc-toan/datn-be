@@ -667,7 +667,7 @@ project-svc ──[project.collection_finished]──► quality-svc
 | requested_at | 11:00:00.5 | Lúc nhận yêu cầu chấm |
 | graded_at | null → 11:00:01 | Lúc chấm xong. Nếu project-svc tạm không trả lời, cột này vẫn null và tiến trình nền sẽ thử chấm lại |
 | majority_used | true | Có dùng "số đông" không. Dưới 3 bài thì false: chỉ xét câu vàng |
-| ds_at, reputation_at | null | Điền ở bước 14 |
+| reputation_at | null | Điền ở bước 14 |
 
 **quality đọc dữ liệu qua gRPC** từ project-svc: cấu hình dự án (tập nhãn, ngưỡng 75%, 3 suất), danh sách 4 bài đã nộp, và 12 câu trả lời. quality **không lưu bản sao** những thứ này.
 
@@ -830,35 +830,36 @@ Bình được ghi y hệt: bút toán #5, #6 và khoản treo H2.
 
 ### 14a. Uy tín (quality-svc là chủ)
 
-Sau khi project ghi xong kết quả, quality tính lại **uy tín** (thang 0–100) cho cả 4 người. Bằng chứng được cộng dồn qua mọi dự án đã làm, đọc từ project qua gRPC. Công thức:
+Sau khi project ghi xong kết quả, quality đọc lại bài của dự án (4 con số mỗi bài) và **cập nhật dần** uy tín (thang 0–100) của từng người, không đọc lại các dự án cũ. Công thức (kiến trúc 3.43):
 
 ```
-làm_mượt(đúng, tổng) = (đúng + 1,4) / (tổng + 2)
-uy_tín = 100 × ( 0,6 × làm_mượt(câu vàng) + 0,4 × làm_mượt(giống số đông) )
+điểm_bài = 100 × ( 0,6 × câu vàng đúng / câu vàng + 0,4 × câu giống số đông / câu so được )
+điểm_mới = (1 − α) × điểm_cũ + α × điểm_bài
+α = 0,1 nếu bài có < 10 câu được tính (câu vàng + câu so được), 0,2 nếu từ 10, 0,3 nếu từ 50
 ```
 
-Phần "làm mượt" giúp người mới không nhảy vọt lên 100 chỉ vì làm đúng một câu, và cũng không rơi về 0 chỉ vì sai một câu.
+Cả 4 người đều mới nên điểm cũ = 70 (điểm khởi đầu). Mỗi bài có 1 câu vàng + 3 câu so được = 4 câu → α = 0,1. Bài ít câu chỉ kéo điểm một chút: một bài nhỏ làm hoàn hảo không đưa người mới lên 100, làm hỏng cũng không dìm xuống 0.
 
-| Người | Câu vàng | Giống số đông | Tính | `reputation` |
-|---|---|---|---|---|
-| An | 1/1 → 0,800 | 3/3 → 0,880 | 0,48 + 0,352 | **83** |
-| Bình | 1/1 → 0,800 | 3/3 → 0,880 | | **83** |
-| Chi | 1/1 → 0,800 | 2/3 → 0,680 | 0,48 + 0,272 | **75** |
-| Dũng | 0/1 → 0,467 | 3/3 → 0,880 | 0,28 + 0,352 | **63** |
+| Người | Câu vàng | Giống số đông | Điểm bài | Tính | `reputation` |
+|---|---|---|---|---|---|
+| An | 1/1 | 3/3 | 100 | 0,9 × 70 + 0,1 × 100 = 73 | **73** |
+| Bình | 1/1 | 3/3 | 100 | | **73** |
+| Chi | 1/1 | 2/3 | 86,7 | 63 + 8,67 = 71,67 | **72** |
+| Dũng | 0/1 | 3/3 | 40 | 63 + 4 = 67 | **67** |
 
 **quality_db.`reputations`** (dòng của An):
 
-| labeler_id | reputation | gold_total | gold_correct | agree_total | agree_count | ds_skill |
+| labeler_id | reputation | score | gold_total | gold_correct | agree_total | agree_count |
 |---|---|---|---|---|---|---|
-| L1 | 83 | 1 | 1 | 3 | 3 | null |
+| L1 | 73 | 73.0 | 1 | 1 | 3 | 3 |
 
-`ds_skill` là điểm tính theo phương pháp Dawid–Skene; nó chỉ có khi người làm có từ 5 nhãn trở lên.
+`score` giữ số thực để lần sau tính tiếp (làm tròn mỗi lần thì α nhỏ làm điểm đứng yên); bốn cột tổng chỉ cộng dồn để hiển thị.
 
-`project_gradings`: `ds_at = 11:00:01`, `reputation_at = 11:00:05`.
+`project_gradings`: `reputation_at = 11:00:05`.
 
 **Gửi đi:** `quality-svc ──[reputation.changed {userId, reputation}]──► identity-svc` (mỗi người một thư).
 
-**Uy tín dùng để làm gì?** Dự án sau đặt `min_reputation = 80` thì Chi (75) và Dũng (63) không vào được. identity đọc uy tín qua **view** `v_reputations`, một "cửa sổ chỉ đọc" vào database của quality, không chép điểm sang identity.
+**Uy tín dùng để làm gì?** Dự án sau đặt `min_reputation = 73` thì Chi (72) và Dũng (67) không vào được. identity đọc uy tín qua **view** `v_reputations`, một "cửa sổ chỉ đọc" vào database của quality, không chép điểm sang identity.
 
 ### 14b. Cấp độ (identity-svc)
 

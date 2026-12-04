@@ -1,9 +1,9 @@
 // project-svc phuc vu quality-svc qua gRPC (noi bo, cong rieng HTTP/2, metadata x-internal-key).
 //
 // VI SAO GRPC THAY BAN SAO (kien truc 3.22): de bai, bai nop va nhan la du lieu cua project-svc. quality-svc
-// chi CHAM / tinh DS / xet gian lan tren du lieu do — truoc day no chep lai ca ba (projects, attempts,
+// chi CHAM / xet gian lan tren du lieu do — truoc day no chep lai ca ba (projects, attempts,
 // labels: bang lon nhat he thong nam hai noi). Nay quality doc thang tu nguon khi can, chi giu KET QUA cua
-// chinh no (diem, da so, chi so, uy tin, ho so gian lan). Khong phai duong nong: moi lan cham / lo DS / xet
+// chinh no (diem, da so, uy tin, ho so gian lan). Khong phai duong nong: moi lan cham / ap dung cham / xet
 // mot bai nop goi vai RPC; nhan di theo STREAM nen du an lon khong phai nap mot cuc vao bo nho.
 //
 // Sua file nay → sinh lai stub Python (services/quality/sinh_grpc.py); C# tu sinh luc build (Grpc.Tools).
@@ -32,9 +32,6 @@ service QualityData {
   // Ho so gian lan cho admin: so bai nop + trung vi so giay moi cau cua tung labeler (moi du an).
   rpc GetLabelerSubmissionStats(LabelerStatsRequest) returns (LabelerStatsResponse);
 
-  // Bang chung uy tin cua tung labeler, cong don MOI du an: cac bai project-svc DA ghi ket qua cham
-  // (project.graded da ap dung). Labeler chua co bai nao duoc cham → khong co trong ket qua.
-  rpc GetLabelerEvidence(LabelerEvidenceRequest) returns (LabelerEvidenceResponse);
 }
 
 message ProjectRequest {
@@ -137,20 +134,3 @@ message LabelerStatsResponse {
   repeated LabelerStats labelers = 1;
 }
 
-message LabelerEvidenceRequest {
-  repeated string labeler_ids = 1;
-}
-
-message LabelerEvidence {
-  string labeler_id = 1;
-  int32 graded_attempts = 2;
-  int64 gold_total = 3;
-  int64 gold_correct = 4;
-  // Tong so cau so duoc / so cau giong da so tren moi bai da cham.
-  int64 comparable_total = 5;
-  int64 matched_total = 6;
-}
-
-message LabelerEvidenceResponse {
-  repeated LabelerEvidence labelers = 1;
-}

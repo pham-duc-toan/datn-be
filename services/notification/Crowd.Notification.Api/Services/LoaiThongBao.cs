@@ -31,7 +31,7 @@ namespace Crowd.Notification.Api.Services
         public static readonly IReadOnlyList<LoaiThongBao> TatCa = new List<LoaiThongBao>
         {
             new LoaiThongBao(KetQuaKyb, "Kết quả xác minh doanh nghiệp", true, true, false),
-            new LoaiThongBao(TaiKhoan, "Khoá / mở khoá tài khoản", true, true, false),
+            new LoaiThongBao(TaiKhoan, "Khoá / mở khoá tài khoản, trừ uy tín do vi phạm", true, true, false),
             new LoaiThongBao(RutTien, "Kết quả rút tiền", true, true, false),
             new LoaiThongBao(NapTien, "Nạp tiền thành công", false, true, false),
             new LoaiThongBao(DuAn, "Trạng thái dự án (duyệt, ký quỹ, hoàn tiền)", false, true, false),
@@ -285,6 +285,18 @@ namespace Crowd.Notification.Api.Services
         }
 
         // ---- cap do, huy hieu (FL-12) ----
+
+        /// <summary>Admin xac nhan gian lan va tru uy tin (3.44). sau co the tru it hon diem vi thap nhat la 0.</summary>
+        public static NoiDung TruUyTin(int diem, int truoc, int sau, string lyDo)
+        {
+            return new NoiDung("Uy tín bị trừ do vi phạm",
+                "Quản trị viên xác nhận vi phạm quy định làm bài và trừ " + diem + " điểm uy tín (" + truoc + " → " + sau + "). Lý do: "
+                + lyDo + ". Uy tín sẽ tăng dần trở lại khi bạn làm tốt các bài tiếp theo.",
+                "/me/level")
+                .En("Reputation reduced for a violation",
+                    "An administrator confirmed a violation of the task rules and deducted " + diem + " reputation points (" + truoc + " → " + sau
+                    + "). Reason: " + lyDo + ". Your reputation will recover as you complete further tasks well.");
+        }
 
         public static NoiDung CapDoMoi(int cap)
         {

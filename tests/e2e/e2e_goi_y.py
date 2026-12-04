@@ -41,6 +41,23 @@ def ch(q):
     return r.stdout.strip()
 
 
+def tra_lai_g1():
+    """Bo mo hinh thu, quay ve G1. Xoa manifest CHUA du: khong thay manifest thi reco GIU mo hinh dang chay
+    (MoHinhDangChay.KiemTraAsync — ml-svc sap khong duoc lam mat mo hinh), nen phai khoi dong lai reco de nap G1.
+    Thieu buoc nay thi lan chay sau cua bo kiem nay bat dau voi mo hinh "log-e2e" con sot."""
+    mc("mc rm l/ml-models/reco/manifest.json")
+    subprocess.run(["docker", "restart", f"{TIEN_TO_CONTAINER}reco"], check=True, capture_output=True)
+    nl = cho(lambda: (lambda r: r if r.get("productionModel") else None)(_thu(nap_lai_goi_y)), 90)
+    assert nl is not None and nl["productionModel"].lower() == "g1", nl
+
+
+def _thu(f):
+    try:
+        return f()
+    except Exception:  # noqa: BLE001 — reco dang khoi dong
+        return {}
+
+
 def mc(lenh, stdin=None):
     """Lenh mc trong container MinIO (bucket ml-models)."""
     goc = f"mc alias set l http://localhost:9000 datn {MINIO_PW} >/dev/null && " + lenh
@@ -324,8 +341,7 @@ try:
     kiem("feed van tra duoc voi mo hinh moi", tr["items"] != [], tr)
     kiem("the tra ghi phien ban mo hinh moi",
          cho(lambda: ch(f"SELECT count() FROM feed_served WHERE user_id = '{lab['id']}' AND model_version = 'log-e2e'") not in ("", "0"), 30))
-    mc("mc rm l/ml-models/reco/manifest.json")
-    nl = nap_lai_goi_y()
+    tra_lai_g1()
 
     # =================================================================================
     print("\n[9] Cho du phong (reco sap → frontend dung danh sach nay)")
@@ -340,8 +356,7 @@ except Exception:  # noqa: BLE001
 finally:
     # Tra lai G1 neu bo kiem dung giua chung.
     try:
-        mc("mc rm l/ml-models/reco/manifest.json")
-        nap_lai_goi_y()
+        tra_lai_g1()
     except Exception:  # noqa: BLE001
         pass
     print(f"\n== KET QUA: {KQ['pass']} PASS, {KQ['fail']} FAIL")

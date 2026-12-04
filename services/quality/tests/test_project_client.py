@@ -63,12 +63,6 @@ class GiaLap(pb_grpc.QualityDataServicer):
         self._ghi_khoa(context)
         await context.abort(grpc.StatusCode.UNAVAILABLE, "dang khoi dong")
 
-    async def GetLabelerEvidence(self, request, context):
-        self._ghi_khoa(context)
-        # Chi labeler co bai da cham moi co mat (giong QualityDataService).
-        return pb.LabelerEvidenceResponse(labelers=[pb.LabelerEvidence(
-            labeler_id=x, graded_attempts=2, gold_total=6, gold_correct=5, comparable_total=10, matched_total=7)
-            for x in request.labeler_ids if x == str(NGUOI)])
 
 
 @pytest.fixture
@@ -119,11 +113,3 @@ async def test_nhan_doc_theo_stream(may_chu):
 async def test_project_svc_tam_sap_thanh_khong_goi_duoc(may_chu):
     with pytest.raises(project_client.KhongGoiDuoc):
         await project_client.nguoi_nop_chung(client_ip="1.2.3.4", tu=LUC)
-
-
-async def test_bang_chung_uy_tin_cong_don(may_chu):
-    khac = uuid.uuid4()
-    bc = await project_client.bang_chung([NGUOI, khac])
-    assert bc[NGUOI] == project_client.BangChung(2, 6, 5, 10, 7)
-    assert khac not in bc  # chua co bai duoc cham → noi goi dung BangChung() (toan 0)
-    assert await project_client.bang_chung([]) == {}

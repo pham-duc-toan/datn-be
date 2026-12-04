@@ -340,6 +340,37 @@ try:
     kiem("access token cua labeler bi gateway chan", cho(lambda: code(requests.get(G + "/me", headers=lf["h"])) == "phien_da_bi_thu_hoi", 10))
     kiem("xu ly lan hai → 409", requests.post(G + f"/quality/admin/fraud-cases/{hs_nhanh['id']}/resolve", headers=admin,
                                              json={"action": "dismiss", "note": "x"}).status_code == 409)
+
+    # 3.44: xac nhan + TRU UY TIN (admin tu nhap so diem), chon tung nguoi trong ho so nhieu tai khoan.
+    hs_ip = ho_so("chung_ip", lf["id"])
+    url_ip = G + f"/quality/admin/fraud-cases/{hs_ip['id']}/resolve"
+    r = requests.post(url_ip, headers=admin, json={"action": "dismiss", "note": "x", "reputationPenalty": 10})
+    kiem("bo qua kem tru uy tin → 400 chi_tru_khi_xac_nhan", r.status_code == 400 and code(r) == "chi_tru_khi_xac_nhan", r.text)
+    r = requests.post(url_ip, headers=admin, json={"action": "confirm", "note": "x", "reputationPenalty": 0})
+    kiem("tru 0 diem → 400 diem_tru_khong_hop_le", r.status_code == 400 and code(r) == "diem_tru_khong_hop_le", r.text)
+    r = requests.post(url_ip, headers=admin, json={"action": "confirm", "note": "x", "reputationPenalty": 10,
+                                                   "penalizedUserIds": [str(uuid.uuid4())]})
+    kiem("tru nguoi ngoai ho so → 400", r.status_code == 400 and code(r) == "nguoi_khong_thuoc_ho_so", r.text)
+    r = requests.post(url_ip, headers=admin, json={"action": "confirm", "note": "x", "reputationPenalty": 10, "penalizedUserIds": []})
+    kiem("khong chon ai → 400", r.status_code == 400 and code(r) == "chua_chon_nguoi_bi_tru", r.text)
+    uy_tin_lx = sql("quality", f"select coalesce(max(score)::text, 'khong') from reputations where labeler_id = '{lx['id']}'")
+    truoc = sql("quality", f"select score from reputations where labeler_id = '{lf['id']}'")
+    r = requests.post(url_ip, headers=admin, json={"action": "confirm", "note": "Dung chung mang de nop thay",
+                                                   "reputationPenalty": 15, "penalizedUserIds": [lf["id"]]})
+    j = r.json() if r.status_code == 200 else {}
+    mong = max(0.0, float(truoc or 70) - 15)
+    kiem("xac nhan + tru 15 diem chi nguoi duoc chon, khong khoa", r.status_code == 200 and not j["blocked"]
+         and [(p["userId"], p["points"], p["after"]) for p in j["penalties"]] == [(lf["id"], 15, round(mong))], r.text)
+    kiem("uy tin cua nguoi bi tru giam dung 15 (so thuc)",
+         abs(float(sql("quality", f"select score from reputations where labeler_id = '{lf['id']}'")) - mong) < 1e-6, truoc)
+    kiem("nguoi khong duoc chon giu nguyen uy tin",
+         sql("quality", f"select coalesce(max(score)::text, 'khong') from reputations where labeler_id = '{lx['id']}'") == uy_tin_lx)
+    kiem("nguoi bi tru nhan thong bao (bat buoc, kem ly do)",
+         cho(lambda: sql("notification", f"select count(*) from notifications where user_id = '{lf['id']}' and title = 'Uy tín bị trừ do vi phạm' "
+                                         "and body like '%Dung chung mang de nop thay%'") == "1", 30))
+    kiem("chi tiet ho so hien so diem da tru",
+         requests.get(G + f"/quality/admin/fraud-cases/{hs_ip['id']}", headers=admin).json()["penalties"][0]["points"] == 15)
+
     requests.post(G + f"/users/admin/{lf['id']}/unblock", headers=admin).raise_for_status()
     lf2 = dang_nhap(lf["email"], PW)
     PU, _ = tao_du_an(biz, "MOKHOA", {"u1": "Mo khoa"}, thuong=THUONG, suat=3)

@@ -3,7 +3,7 @@
 Du lieu song = hai nguon (kien truc 3.22, khong ban sao):
   - project-svc qua gRPC: bai da nop (so cau, cau vang, thoi diem) va KET QUA CUOI cua bai (dat, duoc thuong —
     da tinh ca phan xu khieu nai), ly do / luc dong thu bai;
-  - quality: moc cham, da so tung cau, chi so do tin cay, DS / STAPLE (chi co SAU khi cham — ds_at), uy tin.
+  - quality: moc cham, da so tung cau, uy tin.
 
 Du an da dong qua project.closed_data_retention thi ket qua trung gian (sample_majorities, vector cau mo)
 bi xoa (archive.py). Truoc khi xoa, hai bao cao duoi day duoc CHUP vao project_reports, nen chu du an van xem duoc
@@ -25,7 +25,7 @@ def phan_tram(dung: int, tong: int) -> int | None:
 
 
 async def tinh_tong_quan(s: AsyncSession, project_id: uuid.UUID) -> dict[str, Any]:
-    """Ket qua cham ca du an (docs 3.18) + cau vang + Krippendorff alpha theo cong cu — tu du lieu song."""
+    """Ket qua cham ca du an (docs 3.18) + cau vang — tu du lieu song."""
     du_an = await project_client.du_an(project_id)
     bai = await project_client.bai_da_nop(project_id)
     cham = (await s.execute(text(
@@ -33,9 +33,6 @@ async def tinh_tong_quan(s: AsyncSession, project_id: uuid.UUID) -> dict[str, An
         {"p": project_id})).first()
     cau = (await s.execute(text(
         "SELECT status, COUNT(*) AS n FROM sample_majorities WHERE project_id = :p GROUP BY status"), {"p": project_id})).all()
-    chi_so = (await s.execute(text(
-        "SELECT tool, alpha, kappa, metric, item_count, label_count, computed_at FROM project_metrics WHERE project_id = :p ORDER BY tool"),
-        {"p": project_id})).all()
 
     da_cham = [b for b in bai if b.graded]
     dat = sum(1 for b in da_cham if b.passed)
@@ -63,37 +60,17 @@ async def tinh_tong_quan(s: AsyncSession, project_id: uuid.UUID) -> dict[str, An
         "notApplicable": dem.get("notApplicable", 0),
         "goldAnswers": vang_tong,
         "goldAccuracyPercent": phan_tram(sum(b.gold_correct for b in bai), vang_tong),
-        "tools": [
-            {"tool": r.tool, "krippendorffAlpha": r.alpha, "fleissKappa": r.kappa,
-             # Ham khoang cach cua alpha: nominal / interval / cer / kendall / set_f1 (null = ban tinh cu, nominal).
-             "alphaMetric": r.metric or "nominal",
-             "itemCount": r.item_count, "labelCount": r.label_count, "computedAt": r.computed_at.isoformat()}
-            for r in chi_so
-        ],
         # null = so lieu song; co gia tri = ban chup luc luu tru (du an da dong, ket qua trung gian da xoa).
         "archivedAt": None,
     }
 
 
 async def tinh_labelers(s: AsyncSession, project_id: uuid.UUID) -> list[dict[str, Any]]:
-    """Tung bai nop trong du an: so cau tra loi, ti le giong da so, cau vang, dat / truot, DS, uy tin — tu du lieu song."""
+    """Tung bai nop trong du an: so cau tra loi, ti le giong da so, cau vang, dat / truot, uy tin — tu du lieu song."""
     bai = await project_client.bai_da_nop(project_id)
     nguoi = list({b.labeler_id for b in bai})
     uy_tin = {r.labeler_id: r.reputation for r in (await s.execute(text(
         "SELECT labeler_id, reputation FROM reputations WHERE labeler_id = ANY(:u)"), {"u": nguoi})).all()} if nguoi else {}
-    ky_nang = (await s.execute(text(
-        "SELECT labeler_id, tool, skill, label_count FROM ds_skills WHERE project_id = :p"), {"p": project_id})).all()
-    staple = (await s.execute(text(
-        "SELECT labeler_id, tool, sensitivity, specificity, sample_count FROM staple_skills WHERE project_id = :p"),
-        {"p": project_id})).all()
-
-    ds: dict[uuid.UUID, dict] = {}
-    for k in ky_nang:
-        ds.setdefault(k.labeler_id, {})[k.tool] = round(k.skill, 3)
-    st: dict[uuid.UUID, dict] = {}
-    for k in staple:
-        st.setdefault(k.labeler_id, {})[k.tool] = {
-            "sensitivity": round(k.sensitivity, 3), "specificity": round(k.specificity, 3), "sampleCount": k.sample_count}
 
     # Ti le giong da so cao truoc (chua cham xuong cuoi), cung ti le thi nop som truoc.
     bai = sorted(bai, key=lambda b: (0 if b.graded else 1, -b.agreement_percent if b.graded else 0, b.submitted_at))
@@ -114,9 +91,6 @@ async def tinh_labelers(s: AsyncSession, project_id: uuid.UUID) -> list[dict[str
             "rewarded": b.rewarded if b.graded else None,
             "goldAnswers": b.gold_total,
             "goldAccuracyPercent": phan_tram(b.gold_correct, b.gold_total),
-            "dawidSkeneSkill": ds.get(b.labeler_id, {}),
-            # STAPLE (mat na): chi de chu du an xem, khong tinh vao uy tin.
-            "stapleMask": st.get(b.labeler_id, {}),
             "reputation": uy_tin.get(b.labeler_id),
         }
         for b in bai

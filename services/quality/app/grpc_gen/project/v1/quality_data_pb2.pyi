@@ -152,31 +152,3 @@ class LabelerStatsResponse(_message.Message):
     LABELERS_FIELD_NUMBER: _ClassVar[int]
     labelers: _containers.RepeatedCompositeFieldContainer[LabelerStats]
     def __init__(self, labelers: _Optional[_Iterable[_Union[LabelerStats, _Mapping]]] = ...) -> None: ...
-
-class LabelerEvidenceRequest(_message.Message):
-    __slots__ = ("labeler_ids",)
-    LABELER_IDS_FIELD_NUMBER: _ClassVar[int]
-    labeler_ids: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, labeler_ids: _Optional[_Iterable[str]] = ...) -> None: ...
-
-class LabelerEvidence(_message.Message):
-    __slots__ = ("labeler_id", "graded_attempts", "gold_total", "gold_correct", "comparable_total", "matched_total")
-    LABELER_ID_FIELD_NUMBER: _ClassVar[int]
-    GRADED_ATTEMPTS_FIELD_NUMBER: _ClassVar[int]
-    GOLD_TOTAL_FIELD_NUMBER: _ClassVar[int]
-    GOLD_CORRECT_FIELD_NUMBER: _ClassVar[int]
-    COMPARABLE_TOTAL_FIELD_NUMBER: _ClassVar[int]
-    MATCHED_TOTAL_FIELD_NUMBER: _ClassVar[int]
-    labeler_id: str
-    graded_attempts: int
-    gold_total: int
-    gold_correct: int
-    comparable_total: int
-    matched_total: int
-    def __init__(self, labeler_id: _Optional[str] = ..., graded_attempts: _Optional[int] = ..., gold_total: _Optional[int] = ..., gold_correct: _Optional[int] = ..., comparable_total: _Optional[int] = ..., matched_total: _Optional[int] = ...) -> None: ...
-
-class LabelerEvidenceResponse(_message.Message):
-    __slots__ = ("labelers",)
-    LABELERS_FIELD_NUMBER: _ClassVar[int]
-    labelers: _containers.RepeatedCompositeFieldContainer[LabelerEvidence]
-    def __init__(self, labelers: _Optional[_Iterable[_Union[LabelerEvidence, _Mapping]]] = ...) -> None: ...

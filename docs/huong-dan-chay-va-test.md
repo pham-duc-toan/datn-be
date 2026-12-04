@@ -135,7 +135,7 @@ python tests/e2e/e2e_tong_the.py                   # hoặc từng bộ riêng
 | `e2e_bao_ve_du_an.py` | Nội dung nhạy cảm / NDA / yêu cầu xác minh, ép nghỉ giải lao (429), rời dự án, lời mời (email chưa có tài khoản, cần đồng ý), danh sách ưu tiên / chặn, đánh giá, gợi ý dự án, đơn hết hạn, xoá file sau khi đóng, đơn giá tối thiểu |
 | `e2e_nhap_nguon_ngoai.py` | Nhập dữ liệu từ S3 (MinIO), danh sách URL, Google Drive; chặn SSRF |
 | `e2e_xuat_mo_rong.py` | Khung xoay, track ẩn / hiện lại, xuất yolo-obb / yolo-seg / voc / coco-keypoints / conll / mot, bộ đệm kết quả gộp |
-| `e2e_chi_so_chat_luong.py` | Krippendorff alpha mọi loại công cụ, Fleiss' kappa, STAPLE mặt nạ; quality không còn bảng bản sao, tắt project-svc lúc đóng thu bài → yêu cầu chấm nằm chờ, chạy lại thì worker chấm qua gRPC |
+| `e2e_cham_va_uy_tin.py` | Dự án nhiều loại công cụ chấm xong thì uy tín tính ngay (không còn Dawid–Skene / alpha, kiến trúc 3.42); quality không còn bảng bản sao, tắt project-svc lúc đóng thu bài → yêu cầu chấm nằm chờ, chạy lại thì worker chấm qua gRPC |
 | `e2e_watermark_av.py` | Watermark âm thanh (FLAC) / video (H.264): tua (Range 206), bộ đệm, admin giải mã ra đúng labeler, tắt bằng setting; video nhỏ (320×240, nhúng mọi khung) và video 720p (`clip-hd.mp4`, chỉ khung đầu + cuối). Cần ffmpeg |
 | `e2e_hang_doi_duyet.py` | Duyệt từng loại đơn ở API của service chủ (KYB, dự án, khiếu nại, link, giới thiệu nghi lạm dụng — hàng đợi chung đã bỏ, 3.33), audit lượt xem giấy tờ (S-07), cổng link chỉ cho công cụ làm nhanh, mẫu bài toán, audit chỉ-ghi-thêm ở mức CSDL, cảnh báo DLQ |
 | `e2e_cau_hoi.py` | Câu hỏi theo công cụ (3.34, 3.35): lưu nháp được khi công cụ thiếu câu hỏi nhưng chưa publish được (`chua_co_cau_hoi` + `toolsMissingQuestion`), gửi `labelSchema.question` / `tools[].hint` → 400, câu hỏi công cụ cắt khoảng trắng, nhóm `guideline` không còn, dòng nạp kèm `question` (ngữ cảnh riêng của mẫu), chống trùng theo (nội dung, câu hỏi), `PUT .../samples/{id}/question` (đặt / bỏ / trùng → 409 / sau publish → 409), có câu vàng vẫn sửa được câu hỏi công cụ nhưng không đổi được công cụ, bài làm trả câu riêng của mẫu (không gộp câu chung) + tập nhãn có câu hỏi công cụ, view `v_gate_samples` có cột `question` không còn COALESCE, mẫu bài toán seed có câu hỏi ở mọi công cụ |
@@ -219,7 +219,7 @@ Ví dụ mở psql: `docker exec -it datn-db-ledger psql -U ledger_user -d ledge
 cd services/quality
 python -m venv .venv
 .venv/Scripts/pip install -r requirements.txt      # Linux/macOS: .venv/bin/pip
-.venv/Scripts/python -m pytest -q                   # 111 test logic: đồng thuận, gộp nhãn (bộ ví dụ chung với C#), uy tín, Dawid-Skene, hợp đồng envelope, setting
+.venv/Scripts/python -m pytest -q                   # 111 test logic: đồng thuận, gộp nhãn (bộ ví dụ chung với C#), uy tín, hợp đồng envelope, setting
 ```
 
 **media-svc lần đầu** (phát file mẫu qua token + watermark chìm — **không có database**, chỉ cần RabbitMQ + MinIO):
@@ -233,7 +233,7 @@ python -m venv .venv
 
 Biến `MEDIA_*` chỉ giữ hạ tầng ([app/config.py](../services/media/app/config.py)): RabbitMQ, MinIO, `MEDIA_GRANT_KEY` (phải **trùng** `MediaLinks:GrantKey` của project / task / annotation / gate), `MEDIA_WATERMARK_KEY` (giữ nguyên mãi — đổi thì ảnh đã phát không giải mã được nữa).
 
-Biến môi trường tiền tố `QUALITY_` chỉ còn giữ phần hạ tầng (chuỗi kết nối, RabbitMQ, JWKS, môi trường — xem [app/config.py](../services/quality/app/config.py)). Production phải đặt `QUALITY_ENVIRONMENT=Production` (tắt seed). Trọng số uy tín, nhịp worker việc chờ… là **setting hệ thống** (mục 6.16). Dawid–Skene không có chu kỳ riêng: chạy một lần sau khi chấm, trong worker việc chờ (`quality.pending_work_interval`).
+Biến môi trường tiền tố `QUALITY_` chỉ còn giữ phần hạ tầng (chuỗi kết nối, RabbitMQ, JWKS, môi trường — xem [app/config.py](../services/quality/app/config.py)). Production phải đặt `QUALITY_ENVIRONMENT=Production` (tắt seed). Trọng số uy tín, nhịp worker việc chờ… là **setting hệ thống** (mục 6.16).
 
 - **Thứ tự không quan trọng.** Mỗi service tự migrate database của mình khi khởi động (VD-O-03), rồi tự seed (mục 4). Các service không gọi nhau lúc seed.
 - **Setting:** mỗi service nạp bản sao setting trong DB của mình rồi xin admin-svc phát lại toàn bộ. admin-svc chưa chạy thì service dùng giá trị mặc định của catalog, khi admin-svc lên sẽ tự đồng bộ (log `Setting: nap N gia tri tu ban sao, da xin admin-svc phat lai`).
@@ -898,7 +898,7 @@ task ──task.redundancy_reached──►      ├─ khớp      → consensu
 - **Đồng thuận:** khi task đủ người, quality gộp **từng công cụ** của tập nhãn: `classification` / `pairwise` theo đa số tuyệt đối; khung, đa giác, điểm mốc, đường, mặt nạ, đoạn thời gian, chuỗi khung theo ghép cụm; đoạn văn bản, quan hệ theo phần tử trùng hệt; bản chép, số, xếp hạng theo bản ở giữa / trung vị / Borda (mục 6.20). Công cụ `freeText` không gộp; tập nhãn chỉ có `freeText` thì trạng thái là `notApplicable`.
 - **Redundancy thích ứng:** tranh chấp mà chưa chạm trần `maxRedundancy` thì quality xin thêm **một** người. task-svc mở lại task, quality tính lại khi đủ người. Ký quỹ tối thiểu tính theo **trần**, nên lượt thêm luôn có tiền; phần không dùng được trả lại khi kết thúc dự án.
 - **Duyệt vẫn là việc của người:** đồng thuận chỉ đánh dấu nhãn khớp / lệch (`consensusAgrees`). Doanh nghiệp có nút duyệt hàng loạt các nhãn khớp.
-- **Uy tín 0–100** = 60% độ chính xác câu vàng + 40% mức khớp đồng thuận (có Dawid–Skene thì dùng độ tin cậy DS thay cho mức khớp thô), làm mượt Bayes cho người mới. Công thức: [services/quality/app/reputation.py](../services/quality/app/reputation.py).
+- **Uy tín 0–100** cập nhật dần theo từng bài: điểm bài = 60% độ chính xác câu vàng + 40% tỉ lệ giống đa số của bài đó; điểm mới = (1 − α) × điểm cũ + α × điểm bài, α = 0,1 / 0,2 / 0,3 cho bài dưới 10 / từ 10 / từ 50 câu được tính; người mới bắt đầu từ 70. Công thức: [services/quality/app/reputation.py](../services/quality/app/reputation.py).
 
 Dự án seed **P7** (cặp câu trả lời, `12d52faa-09b4-5cd1-b21d-16984c952fec`) có sẵn trần 3. Nhãn seed sẵn không đi qua quality-svc (seed không phát event), nên hãy thử trên **cặp 3** — cặp chưa ai làm trên DB vừa seed: lab1 chọn `a`, lab2 chọn `b` → tranh chấp → task cặp 3 lên redundancy 3 → lab3 tham gia P7 (`POST /projects/12d52faa-09b4-5cd1-b21d-16984c952fec/join`) rồi nhận đúng task đó và phá thế hòa. lab1 nhận phải cặp 2 thì gọi `release` rồi nhận lại (task được chọn ngẫu nhiên). Tự tạo dự án thì làm như sau:
 
@@ -928,9 +928,6 @@ curl -s http://localhost:8080/annotations/projects/<id-du-an-moi>/results -H "Au
 # Chỉ số chất lượng (chủ dự án / admin)
 curl -s http://localhost:8080/quality/projects/<id-du-an-moi>/summary  -H "Authorization: Bearer <token-biz1>"
 curl -s http://localhost:8080/quality/projects/<id-du-an-moi>/labelers -H "Authorization: Bearer <token-biz1>"
-
-# Chạy Dawid–Skene ngay cho dự án đã chấm còn chờ (bình thường worker tự chạy sau khi chấm) — admin
-curl -s -X POST http://localhost:8080/quality/admin/dawid-skene/run -H "Authorization: Bearer <token-admin>"
 
 # Labeler xem điểm của mình (không có số câu vàng — tránh đoán câu nào là câu vàng)
 curl -s http://localhost:8080/quality/me -H "Authorization: Bearer <token-lab1>"
@@ -1340,7 +1337,7 @@ curl -s http://localhost:18080/templates -H "Authorization: Bearer $TOKEN_BIZ"
 curl -s -X POST http://localhost:18080/payments/deposits -H "Authorization: Bearer $TOKEN_BIZ" \
   -H "Idempotency-Key: $(uuidgen)" -H "Content-Type: application/json" -d '{"amountVnd":200000,"provider":"vnpay"}'
 
-# Chỉ số chất lượng mở rộng của P1 (alphaMetric, fleissKappa)
+# Báo cáo chất lượng của P1
 curl -s http://localhost:18080/quality/projects/3d904a1a-3920-530b-b055-793baae64f1b/summary -H "Authorization: Bearer $TOKEN_BIZ"
 ```
 

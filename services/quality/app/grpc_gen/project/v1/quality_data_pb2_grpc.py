@@ -59,11 +59,6 @@ class QualityDataStub(object):
                 request_serializer=project_dot_v1_dot_quality__data__pb2.LabelerStatsRequest.SerializeToString,
                 response_deserializer=project_dot_v1_dot_quality__data__pb2.LabelerStatsResponse.FromString,
                 _registered_method=True)
-        self.GetLabelerEvidence = channel.unary_unary(
-                '/crowd.project.v1.QualityData/GetLabelerEvidence',
-                request_serializer=project_dot_v1_dot_quality__data__pb2.LabelerEvidenceRequest.SerializeToString,
-                response_deserializer=project_dot_v1_dot_quality__data__pb2.LabelerEvidenceResponse.FromString,
-                _registered_method=True)
 
 
 class QualityDataServicer(object):
@@ -104,14 +99,6 @@ class QualityDataServicer(object):
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
-    def GetLabelerEvidence(self, request, context):
-        """Bang chung uy tin cua tung labeler, cong don MOI du an: cac bai project-svc DA ghi ket qua cham
-        (project.graded da ap dung). Labeler chua co bai nao duoc cham → khong co trong ket qua.
-        """
-        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
-        context.set_details('Method not implemented!')
-        raise NotImplementedError('Method not implemented!')
-
 
 def add_QualityDataServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -139,11 +126,6 @@ def add_QualityDataServicer_to_server(servicer, server):
                     servicer.GetLabelerSubmissionStats,
                     request_deserializer=project_dot_v1_dot_quality__data__pb2.LabelerStatsRequest.FromString,
                     response_serializer=project_dot_v1_dot_quality__data__pb2.LabelerStatsResponse.SerializeToString,
-            ),
-            'GetLabelerEvidence': grpc.unary_unary_rpc_method_handler(
-                    servicer.GetLabelerEvidence,
-                    request_deserializer=project_dot_v1_dot_quality__data__pb2.LabelerEvidenceRequest.FromString,
-                    response_serializer=project_dot_v1_dot_quality__data__pb2.LabelerEvidenceResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -281,33 +263,6 @@ class QualityData(object):
             '/crowd.project.v1.QualityData/GetLabelerSubmissionStats',
             project_dot_v1_dot_quality__data__pb2.LabelerStatsRequest.SerializeToString,
             project_dot_v1_dot_quality__data__pb2.LabelerStatsResponse.FromString,
-            options,
-            channel_credentials,
-            insecure,
-            call_credentials,
-            compression,
-            wait_for_ready,
-            timeout,
-            metadata,
-            _registered_method=True)
-
-    @staticmethod
-    def GetLabelerEvidence(request,
-            target,
-            options=(),
-            channel_credentials=None,
-            call_credentials=None,
-            insecure=False,
-            compression=None,
-            wait_for_ready=None,
-            timeout=None,
-            metadata=None):
-        return grpc.experimental.unary_unary(
-            request,
-            target,
-            '/crowd.project.v1.QualityData/GetLabelerEvidence',
-            project_dot_v1_dot_quality__data__pb2.LabelerEvidenceRequest.SerializeToString,
-            project_dot_v1_dot_quality__data__pb2.LabelerEvidenceResponse.FromString,
             options,
             channel_credentials,
             insecure,

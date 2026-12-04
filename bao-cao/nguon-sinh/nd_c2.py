@@ -189,14 +189,13 @@ KHOI = [
     ("h3", "2.3.5. Ngôn ngữ Python và framework FastAPI"),
     ("p", "Python là ngôn ngữ có hệ sinh thái mạnh nhất cho xử lý dữ liệu và học máy. FastAPI [20] là framework xây dựng API hiệu năng "
           "cao trên chuẩn ASGI, khai báo kiểu dữ liệu bằng Pydantic và hỗ trợ lập trình bất đồng bộ (async/await). Đồ án dùng Python "
-          "3.12 và FastAPI cho ba dịch vụ: quality-svc (chấm bài, độ tin cậy, gian lận), ml-svc (nhúng câu, học mô hình gợi ý) và "
+          "3.12 và FastAPI cho ba dịch vụ: quality-svc (chấm bài, uy tín, gian lận), ml-svc (nhúng câu, học mô hình gợi ý) và "
           "media-svc (phát file mẫu có watermark)."),
     ("li", "Các đặc điểm chính của FastAPI:"),
     ("b", "Kiểm tra dữ liệu vào ra tự động theo kiểu khai báo, sinh tài liệu OpenAPI."),
     ("b", "Hỗ trợ bất đồng bộ đầy đủ, phù hợp với các worker đọc RabbitMQ (aio-pika) và cơ sở dữ liệu (SQLAlchemy, asyncpg)."),
     ("h3", "2.3.6. Các thư viện xử lý dữ liệu và học máy"),
-    ("b", "*NumPy và scikit-learn*: tính toán ma trận cho thuật toán gộp nhãn, độ đo đồng thuận; mô hình hồi quy logistic cho gợi ý dự án."),
-    ("b", "*Crowd-Kit* [22]: thư viện mã nguồn mở cài đặt các thuật toán gộp nhãn cộng đồng, trong đó có Dawid–Skene."),
+    ("b", "*NumPy và scikit-learn*: tính toán hình học cho thuật toán gộp nhãn (IoU đa giác, bỏ phiếu từng điểm ảnh của mặt nạ); mô hình hồi quy logistic cho gợi ý dự án."),
     ("b", "*LightGBM* [21]: mô hình cây tăng cường gradient học xác suất người gán nhãn bắt đầu và làm đạt một dự án, dùng xếp hạng chợ dự án."),
     ("b", "*fastembed*: chạy mô hình nhúng câu đa ngôn ngữ trên CPU để chấm câu trả lời mở theo nghĩa."),
     ("b", "*OpenCV, Pillow, PyAV*: xử lý ảnh, video và âm thanh để gắn watermark nổi và watermark chìm."),
@@ -255,18 +254,23 @@ KHOI = [
     ("p", "Hệ thống chấm mỗi bài làm theo công thức: tỉ lệ giống = ⌊100 × số câu giống đa số / số câu so được⌋; bài **đạt** khi tỉ lệ "
           "giống không nhỏ hơn ngưỡng t do doanh nghiệp chọn và trả lời đúng hết câu vàng kiểm tra. Khi dự án có ít hơn ba bài nộp, "
           "khái niệm đa số không còn ý nghĩa thống kê nên chỉ xét câu vàng."),
-    ("h3", "2.6.2. Mô hình Dawid–Skene"),
+    ("h3", "2.6.2. Điểm uy tín của người gán nhãn"),
+    ("p", "Mỗi người gán nhãn có một điểm uy tín thang 0–100, cập nhật dần sau mỗi bài được chấm bằng trung bình trượt có hệ số "
+          "(exponential moving average). Trước hết tính điểm của riêng bài vừa chấm từ hai nguồn bằng chứng: tỉ lệ đúng câu vàng "
+          "(đo trực tiếp) và tỉ lệ câu giống đa số; điểm bài = 100 × (w × tỉ lệ câu vàng + (1 − w) × tỉ lệ giống đa số) với w = 0,6, "
+          "thiếu một nguồn thì dùng nguồn còn lại. Câu bỏ trống được tính là không giống đa số, nên bỏ qua câu khó không làm tăng điểm."),
+    ("p", "Sau đó điểm mới = (1 − α) × điểm cũ + α × điểm bài; người mới bắt đầu từ điểm khởi đầu 70. Hệ số α phụ thuộc số câu được "
+          "tính trong bài (câu vàng cộng câu so được với đa số): bài dưới 10 câu α = 0,1, từ 10 câu α = 0,2, từ 50 câu α = 0,3. Bài ít "
+          "câu cho kết quả kém tin cậy nên chỉ kéo điểm một chút; bài nhiều câu kéo mạnh hơn; bài gần đây nặng hơn bài cũ nên điểm phản "
+          "ánh phong độ hiện tại. Cách cập nhật này chỉ cần điểm cũ và kết quả của bài vừa chấm, không phải đọc lại toàn bộ lịch sử bài "
+          "làm. Trọng số w, điểm khởi đầu, ba hệ số α và hai mốc số câu là cài đặt hệ thống quản trị viên chỉnh được."),
+    ("h3", "2.6.3. Các mô hình đã cân nhắc nhưng không dùng"),
     ("p", "Mô hình Dawid–Skene [31] ước lượng đồng thời nhãn đúng của từng mẫu và ma trận nhầm lẫn của từng người gán nhãn bằng thuật "
-          "toán Expectation–Maximization. Mỗi người j có ma trận π(j) với π(j)[k][l] là xác suất người j chọn lớp l khi lớp đúng là k. "
-          "Bước E tính xác suất hậu nghiệm của nhãn đúng cho từng mẫu từ các nhãn quan sát được; bước M cập nhật lại các ma trận nhầm "
-          "lẫn và phân bố tiên nghiệm của các lớp; hai bước lặp tới khi hội tụ. Khác với đa số đơn giản, Dawid–Skene cho phép người "
-          "tin cậy có trọng số lớn hơn và cho ra một điểm kỹ năng cho từng người, được hệ thống dùng làm một thành phần của điểm uy tín."),
-    ("h3", "2.6.3. Độ đo đồng thuận"),
-    ("p", "Độ đồng thuận giữa những người gán nhãn phản ánh độ khó của dự án và chất lượng hướng dẫn. Hệ thống tính hệ số Krippendorff's "
-          "alpha [32] α = 1 − Do / De, trong đó Do là mức bất đồng quan sát được và De là mức bất đồng kỳ vọng nếu nhãn được gán ngẫu "
-          "nhiên; α = 1 là đồng thuận hoàn toàn, α ≤ 0 là không tốt hơn ngẫu nhiên. Alpha hoạt động với số người gán nhãn khác nhau "
-          "trên từng mẫu và với nhiều thang đo (định danh, khoảng). Bên cạnh đó hệ thống tính thêm Fleiss' kappa cho công cụ phân loại "
-          "và hiển thị các chỉ số này ở tab Chất lượng của dự án."),
+          "toán Expectation–Maximization; thư viện Crowd-Kit [22] có sẵn cài đặt. Hệ số Krippendorff's alpha [32] α = 1 − Do / De đo mức "
+          "đồng thuận đã trừ phần trùng hợp ngẫu nhiên. Đồ án đã cài đặt thử cả hai cùng Fleiss' kappa và STAPLE, sau đó bỏ khỏi bản "
+          "cuối vì: (1) chúng không ảnh hưởng tới việc chấm và trả thưởng, chỉ để báo cáo; (2) Dawid–Skene chỉ áp dụng cho công cụ chọn "
+          "một giá trị và cần mỗi người có đủ nhãn mới ước lượng ổn định, trong khi một bài làm thường ngắn; (3) các con số này khó "
+          "giải thích cho doanh nghiệp và người gán nhãn so với tỉ lệ câu có đa số, tỉ lệ đúng câu vàng và tỉ lệ giống đa số."),
 
     ("h2", "2.7. Kết luận chương"),
     ("p", "Chương 2 đã trình bày các cơ sở lý thuyết và công nghệ để xây dựng nền tảng gán nhãn dữ liệu cộng đồng theo kiến trúc "
@@ -277,6 +281,6 @@ KHOI = [
           "và backend (C#, .NET 10, ASP.NET Core, Entity Framework Core, Ocelot, JWT, Python, FastAPI cùng các thư viện học máy). So với "
           "một hệ thống thông thường, đồ án sử dụng thêm nhiều loại kho dữ liệu theo đúng đặc điểm truy cập (PostgreSQL, Redis, "
           "ClickHouse, MinIO), các công cụ triển khai và vận hành (Docker, GitHub Actions, ELK) và kiểm chứng hình thức bằng TLA+. "
-          "Cuối cùng là cơ sở lý thuyết về đảm bảo chất lượng nhãn: gộp đa số, câu hỏi vàng, mô hình Dawid–Skene và các độ đo đồng "
-          "thuận. Đây là nền tảng để phân tích, thiết kế và cài đặt hệ thống ở chương tiếp theo."),
+          "Cuối cùng là cơ sở lý thuyết về đảm bảo chất lượng nhãn: gộp đa số, câu hỏi vàng, điểm uy tín trung bình trượt và các mô "
+          "hình đã cân nhắc. Đây là nền tảng để phân tích, thiết kế và cài đặt hệ thống ở chương tiếp theo."),
 ]

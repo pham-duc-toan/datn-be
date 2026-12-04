@@ -346,6 +346,14 @@ reputation.changed v1  (ReputationChanged)
     Reputation               Int32                required
     UserId                   Guid                 required
 
+reputation.penalized v1  (ReputationPenalized)
+    CaseId                   Guid                 required
+    Points                   Int32                required
+    Reason                   String               required
+    ReputationAfter          Int32                required
+    ReputationBefore         Int32                required
+    UserId                   Guid                 required
+
 samples.ingested v2  (SamplesIngested)
     ProjectId                Guid                 required
     Samples                  IReadOnlyList<IngestedSample> required

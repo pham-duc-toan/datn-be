@@ -266,6 +266,21 @@ namespace Crowd.Notification.Api.Consumers
         }
     }
 
+    /// <summary>reputation.penalized (3.44): bao nguoi bi tru uy tin — loai TaiKhoan (bat buoc, khong tat duoc).</summary>
+    public sealed class ReputationPenalizedProcessor : ThongBaoProcessor<ReputationPenalized>
+    {
+        public ReputationPenalizedProcessor(ThongBaoWriter writer, NotificationDbContext db)
+            : base(writer, db)
+        {
+        }
+
+        protected override Task XuLyPayloadAsync(ReputationPenalized p, CancellationToken ct)
+        {
+            return Writer.GhiAsync(p.UserId, LoaiThongBao.TaiKhoan,
+                NoiDungThongBao.TruUyTin(p.Points, p.ReputationBefore, p.ReputationAfter, p.Reason), ct);
+        }
+    }
+
     public sealed class HoldExpiredProcessor : ThongBaoProcessor<HoldExpired>
     {
         public HoldExpiredProcessor(ThongBaoWriter writer, NotificationDbContext db)

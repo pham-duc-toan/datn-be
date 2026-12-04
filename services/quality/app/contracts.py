@@ -118,6 +118,19 @@ class FraudCaseConfirmed(Payload):
     block_accounts: bool
 
 
+class ReputationPenalized(Payload):
+    """Admin xac nhan gian lan VA tru uy tin (kien truc 3.44) — mot event cho mot nguoi; notification bao nguoi do."""
+
+    EVENT_TYPE = "reputation.penalized"
+
+    case_id: uuid.UUID
+    user_id: uuid.UUID
+    points: int
+    reputation_before: int
+    reputation_after: int
+    reason: str
+
+
 class ReputationChanged(Payload):
     """Chu so huu diem uy tin: quality-svc (identity-svc chua luu diem nay)."""
 

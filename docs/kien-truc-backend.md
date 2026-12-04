@@ -19,7 +19,7 @@
 **Chọn ngôn ngữ theo lực đẩy, không theo sở thích:**
 
 - **C# (.NET 10 LTS)** — mặc định cho toàn bộ nghiệp vụ. Không dùng .NET 9: bản STS đã hết hỗ trợ từ 5/2026, sẽ bị Trivy báo CVE ở `NC-A-10`.
-- **Python** — `quality`, `ml`, `fraud`: Dawid–Skene, MACE, Krippendorff's alpha, STAPLE, SAM đều nằm sẵn trong hệ sinh thái numpy/scipy/PyTorch. Viết lại bằng C# là lãng phí.
+- **Python** — `quality`, `ml`, `fraud`: hình học gộp nhãn (numpy), nhúng câu trả lời mở, SAM đều nằm sẵn trong hệ sinh thái numpy/PyTorch. Viết lại bằng C# là lãng phí. (Dawid–Skene / Krippendorff alpha / STAPLE từng là lý do chọn Python — đã bỏ ở mục 3.42.)
 - **Node.js/TypeScript** — `collab`: cần CRDT (Yjs) để merge thao tác đồng thời và hàng đợi offline (FR-03, FR-08). .NET không có thư viện tương đương ở mức production.
 
 ---
@@ -81,7 +81,7 @@ quality_db   ml_db   fraud_db        ledger_db  payment_db  collab_db  admin_db
 | `media-svc` | 8109 | **không có** | **Python** | — (chữ watermark nằm trong token / event, setting giữ trong bộ nhớ) (**đã có**, mục 3.13, 3.37) | Phát file mẫu qua token: ảnh / video chữ nổi (video HLS theo đoạn mẫu), âm thanh watermark chìm (CPU); Python vì OpenCV / numpy / PyAV |
 | `notification-svc` | 8110 | notification_db | C# | notifications, email_preferences (**đã có**, mục 3.11; người nhận từng event đi trong payload — mục 3.21; địa chỉ liên lạc đọc view `v_contacts` của identity — mục 3.32) | Fan-out chậm không được chặn ai |
 | `admin-svc` | 8111 | admin_db | C# | **settings, setting_history** (đã có); review_queues, disputes, audit_log, requests_readmodel (P6) | Chủ của setting hệ thống (mục 3.10). Quyền cao nhất — giới hạn blast radius |
-| `quality-svc` | 8201 | quality_db | Python | sample_majorities, ds_skills, project_metrics, reputations, fraud_cases; hàng chờ pending_attempts, project_gradings, reputation_dirty. Đề bài / bài nộp / nhãn / bằng chứng uy tín đọc qua gRPC từ project-svc (mục 3.22) | Ngôn ngữ khác + tính batch nặng |
+| `quality-svc` | 8201 | quality_db | Python | sample_majorities, reputations, fraud_cases; hàng chờ pending_attempts, project_gradings. Đề bài / bài nộp / nhãn / kết quả chấm từng bài đọc qua gRPC từ project-svc (mục 3.22) | Ngôn ngữ khác + tính batch nặng |
 | `ml-svc` | 8202 | ml_db (pgvector) | Python | embedding_cache (**đã có**, mục 3.19: nhúng câu trả lời mở); models, predictions, uncertainty_scores (sau) | Nặng CPU / GPU, scale độc lập, sập vẫn chạy được hệ thống |
 | `fraud-svc` | 8203 | fraud_db | Python | signals, fingerprints, farm_clusters | Batch + ML |
 | `collab-svc` | 8301 | collab_db + redis-collab | Node | rooms, yjs_snapshots, op_log, contributions | **Stateful WebSocket**, sticky session, CRDT |
@@ -398,7 +398,7 @@ Các quyết định đã chốt khi làm P3:
 
 | # | Câu hỏi | Chọn | Lý do |
 |---|---|---|---|
-| P3-1 | Ngôn ngữ | **Python + crowd-kit** (FastAPI, aio-pika, SQLAlchemy) | Dawid–Skene, Krippendorff alpha, (sau này) GLAD/MACE/ROVER/Bradley–Terry có sẵn. Envelope, outbox, consumer quorum + DLQ, `processed_events` viết lại cho khớp từng chi tiết với bản C# |
+| P3-1 | Ngôn ngữ | **Python** (FastAPI, aio-pika, SQLAlchemy; crowd-kit bỏ ở mục 3.42) | Dawid–Skene, Krippendorff alpha, (sau này) GLAD/MACE/ROVER/Bradley–Terry có sẵn. Envelope, outbox, consumer quorum + DLQ, `processed_events` viết lại cho khớp từng chi tiết với bản C# |
 | P3-2 | Câu vàng kiểm tra | **task-svc trộn vào luồng task và tự chấm** (Crowd.Labeling), không trả tiền | Không nhân đôi luật chấm (IoU, CER…) sang Python. Response giống hệt task thật; chỉ trộn khi labeler còn task thật; mỗi câu một lần mỗi người (VD-Q-03) |
 | P3-3 | Đồng thuận dùng làm gì | **Gợi ý, vẫn duyệt tay** + nút duyệt hàng loạt nhãn khớp | Tiền chỉ chi khi có người chịu trách nhiệm bấm — tránh nhiều tài khoản cùng nhãn sai tự rút tiền (VD-Q-02) |
 | P3-4 | Redundancy thích ứng | **Có, ký quỹ tính theo trần** `maxRedundancy` | Lượt thêm luôn có tiền; ledger chặn chi theo trần mỗi task (VD-M-03); phần không dùng tự hoàn khi kết thúc. Trần chặn vòng lặp vô hạn (VD-Q-08) |
@@ -418,7 +418,7 @@ Hai chính sách mới áp cho công cụ chọn một (phân loại một lớp
 
 Đồng thuận tính trên **mọi công cụ** của tập nhãn trừ `freeText` (câu trả lời mở): phân loại và so sánh cặp theo đa số tuyệt đối; khung, đa giác, điểm mốc, đường, mặt nạ, đoạn thời gian, chuỗi khung theo ghép cụm; đoạn văn bản và quan hệ theo phần tử trùng hệt; bản chép, số, xếp hạng theo bản ở giữa / trung vị / Borda — xem mục 3.15. Tập nhãn chỉ có `freeText` thì task ở trạng thái `notApplicable`.
 
-Dawid–Skene / Krippendorff alpha chạy **ngoài request** trên các công cụ một giá trị (phân loại một lớp, so sánh cặp); labeler cần ≥ 5 nhãn trong dự án mới được chấm DS (VD-Q-07). Thiết kế cũ ở mục này chạy theo lô 15 phút, tính lại dần mỗi khi có bài nộp mới (`ds_state.dirty_at`). Từ mục **3.30** DS chạy **một lần cho mỗi dự án, sau khi chấm** (`project_gradings.ds_at`); bảng `ds_state` và setting `quality.ds_interval` đã bỏ. Tính lại mọi dự án vẫn tốn ~1 giây / dự án (EM của crowd-kit) — `POST /quality/admin/dawid-skene/run?full=true` chỉ dùng sau khi đổi `quality.ds_min_labels`.
+Dawid–Skene / Krippendorff alpha chạy **ngoài request** trên các công cụ một giá trị (phân loại một lớp, so sánh cặp); labeler cần ≥ 5 nhãn trong dự án mới được chấm DS (VD-Q-07). Thiết kế cũ ở mục này chạy theo lô 15 phút, tính lại dần mỗi khi có bài nộp mới (`ds_state.dirty_at`). Từ mục **3.30** DS chạy **một lần cho mỗi dự án, sau khi chấm** (`project_gradings.ds_at`); bảng `ds_state` và setting `quality.ds_interval` đã bỏ. Tính lại mọi dự án vẫn tốn ~1 giây / dự án (EM của crowd-kit) — `POST /quality/admin/dawid-skene/run?full=true` chỉ dùng sau khi đổi `quality.ds_min_labels`. **Mục 3.42 bỏ hẳn Dawid–Skene và các chỉ số độ tin cậy** (cùng bảng, setting, endpoint nói trên).
 
 Đề bài, bài nộp và nhãn quality-svc **không giữ bản sao**: đọc qua gRPC từ project-svc lúc chấm / chạy lô (mục 3.22), nên không còn trường hợp "dự án publish trước khi quality-svc chạy thì thiếu bản sao".
 
@@ -777,7 +777,7 @@ Trước khi đọc sẵn và nhớ theo cặp, C# mất 7,8 giây cho trường
 - Trang kết quả / file xuất gộp lại toàn bộ dự án ở mỗi lần gọi (bảng chi phí ở trên). Dự án lớn với đối tượng dày cần cache kết quả gộp theo mẫu (tính lại khi mẫu có nhãn được duyệt / bị loại) — chưa làm.
 - `track`: đối tượng biến mất rồi xuất hiện lại phải tách thành hai chuỗi (mất định danh); chưa có khung xoay.
 - Chưa xuất định dạng riêng cho `keypoint` (COCO keypoints cần bộ khung xương cố định), `track` (MOT), `relation` (CoNLL / BRAT): lấy qua JSON / CSV.
-- Dawid–Skene / Krippendorff alpha (mục 3.7) vẫn chỉ tính cho công cụ một giá trị rời rạc; chính sách `posterior` / `voi` cũng vậy.
+- Dawid–Skene / Krippendorff alpha (mục 3.7) vẫn chỉ tính cho công cụ một giá trị rời rạc (đã bỏ hẳn ở mục 3.42); chính sách `posterior` / `voi` cũng vậy.
 - Cổng vượt link (mục 3.6) vẫn chỉ nhận phân loại một lớp và so sánh cặp.
 - Dữ liệu seed chưa có dự án mẫu cho công cụ mới; frontend chưa có màn hình vẽ cho các công cụ này ([hợp đồng](tich-hop-frontend.md) mục 6.3, 6.6 ví dụ 11–18).
 
@@ -849,7 +849,7 @@ Trước bản này chỉ có hai đường: dự án **công khai** thì labele
 
 **Định dạng nhãn và xuất (FB-25) — annotation / labeling.** Khung xoay chỉ cho `bbox` có `rotatable`; IoU giữa hai khung xoay tính bằng giao đa giác (dùng chung với đa giác), gộp góc bằng trung vị. `track` thêm `visible` ở keyframe thay vì tách chuỗi. Kết quả gộp từng mẫu được **đệm** (`sample_results`) theo dấu vân tay = tập nhãn + mọi ngưỡng + danh sách nhãn đã duyệt: đổi bất cứ thứ gì thì dấu khác và tính lại, không cần xoá đệm thủ công. Vector gộp dùng chung C# / Python (`gop.vectors.json`) mở rộng cho hai dạng mới.
 
-**Chỉ số chất lượng (FQ-02) — quality.** Krippendorff alpha viết lại tổng quát theo hàm khoảng cách (đã khớp số liệu tham chiếu của Krippendorff và crowd-kit) thay vì chỉ dùng cho dữ liệu rời rạc; với công cụ dạng danh sách, khoảng cách = 1 − F1 giữa hai bộ đối tượng, **cùng phép ghép và ngưỡng** với gộp nhãn. STAPLE chạy trên cả ảnh nhưng gom pixel theo "kiểu phiếu" (tối đa 2ⁿ kiểu cho n người) nên nhanh như chỉ xét vùng tranh cãi mà vẫn tính đúng độ đặc hiệu — bản đầu chỉ xét vùng có người tô cho độ đặc hiệu sai bằng 0, E2E bắt được. STAPLE không vào uy tín: mặt nạ ít mẫu, ước lượng EM dao động. quality-svc đọc đề bài và nhãn qua gRPC từ project-svc (mục 3.22) nên không có trường hợp thiếu bản sao dự án.
+**Chỉ số chất lượng (FQ-02) — quality.** *(Đã bỏ ở mục 3.42.)* Krippendorff alpha viết lại tổng quát theo hàm khoảng cách (đã khớp số liệu tham chiếu của Krippendorff và crowd-kit) thay vì chỉ dùng cho dữ liệu rời rạc; với công cụ dạng danh sách, khoảng cách = 1 − F1 giữa hai bộ đối tượng, **cùng phép ghép và ngưỡng** với gộp nhãn. STAPLE chạy trên cả ảnh nhưng gom pixel theo "kiểu phiếu" (tối đa 2ⁿ kiểu cho n người) nên nhanh như chỉ xét vùng tranh cãi mà vẫn tính đúng độ đặc hiệu — bản đầu chỉ xét vùng có người tô cho độ đặc hiệu sai bằng 0, E2E bắt được. STAPLE không vào uy tín: mặt nạ ít mẫu, ước lượng EM dao động. quality-svc đọc đề bài và nhãn qua gRPC từ project-svc (mục 3.22) nên không có trường hợp thiếu bản sao dự án.
 
 **Watermark âm thanh / video (FP-02) — media.** *(Phần video dưới đây đã thay bằng HLS theo đoạn mẫu + chữ nổi — mục 3.37; phần âm thanh vẫn đúng.)* Âm thanh: QIM trên hệ số DCT khung 2048 mẫu, dải 1–5 kHz, cùng 168 bit + CRC-32 như ảnh, xuất FLAC (không mất thông tin). **Chỉ đoạn đầu và đoạn cuối** mang watermark (mỗi đoạn gấp đôi số khung tối thiểu cho 168 bit, ~1 giây ở 44,1 kHz); PCM chảy qua pipe từ bộ giải mã sang bộ mã hoá FLAC, phần giữa không xử lý và không nạp cả file vào RAM. Giải: đoạn đầu → đoạn cuối → cả file. Cắt bỏ cả hai đầu là mất watermark — cùng đánh đổi với video. Video (sửa 10/2026): **chỉ nhúng khung đầu tiên và khung cuối cùng**. Bản cũ nhúng mọi khung rồi mã hoá lại cả file cho từng người xem: đo trong container, 74 ms / khung 720p, video 10 giây mất 25 giây trước khi phát được byte đầu, video dài phải chờ hàng chục phút. Bản mới:
   1. **Bản chuẩn — một lần mỗi video, dùng chung mọi người xem**: H.264 CRF 18, không B-frame, keyframe mỗi giây, và **ép keyframe ngay sau khung đầu và ngay trước khung cuối**. Tạo **sẵn lúc nạp dữ liệu**: media-svc nghe `samples.ingested` (queue `media-svc.samples-ingested`), mỗi FILE video → một việc trong queue bền `media-svc.chuan-hoa` (`x-consumer-timeout` 4 giờ, khởi động lại không mất); worker làm lần lượt (prefetch 1): chuẩn hoá, ghi lên MinIO `<projectId>/_wm/chuan-v2/<phần còn lại>.mp4` (xoá dự án theo tiền tố `<projectId>/` là xoá luôn), rồi phát **`video.prepared`** (`succeeded`, `error` khi file hỏng). Lúc phát: bộ đệm đĩa → MinIO → chưa có (video nạp trước bản này) thì chuẩn hoá tại chỗ. Không có DB: việc giao lại thấy đã có trên MinIO thì chỉ phát lại `video.prepared`. Đo: video 8 phút 720p chuẩn hoá 32 s — trước đây người mở đầu tiên phải chờ chừng đó.
@@ -1045,7 +1045,7 @@ Giữ lại có chủ đích: `labeler_cache` (dữ liệu của identity/qualit
 | `attempt.submitted` **v2** chỉ là tín hiệu | Bỏ `Answers` (câu trả lời + nội dung mẫu): event nhỏ đi một bậc, không còn chở dữ liệu mà không ai lưu |
 | Chấm ngay khi nhận `collection_finished` | Đóng thu bài và outbox cùng transaction ở project-svc ⇒ mọi bài đã commit trước event; bỏ được cơ chế "chờ đủ bài" |
 | Kết quả của bài ở **một chỗ** | Số câu so được / giống đa số / câu vàng, đạt / được thưởng / khiếu nại đều nằm trên `project.attempts` (project-svc ghi khi nhận `project.graded`); báo cáo đọc qua gRPC (đúng cả sau phân xử khiếu nại). Bảng `attempt_grades` (chép lại 4 con số làm bằng chứng uy tín) cũng đã bỏ — xem "Uy tín" dưới đây |
-| **Uy tín** tính SAU khi project-svc ghi xong kết quả | Bằng chứng cộng dồn mọi dự án đọc qua `GetLabelerEvidence` (SUM trên `attempts`, chỉ mục `ix_attempts_labeler`). Chấm xong chưa tính ngay: lúc đó project-svc chưa nhận `project.graded`, tổng còn thiếu đúng dự án vừa chấm. Worker thấy mọi bài của dự án `graded` qua gRPC → xếp labeler vào `reputation_dirty` (`project_gradings.reputation_at`) → tính theo lô. Từ 3.30 việc áp dụng còn chờ DS của dự án chạy xong (`ds_at`), nên uy tín tính một lần với đủ cả hai. Mỗi labeler chỉ một worker tính một lúc (`FOR UPDATE SKIP LOCKED`), nên bỏ được khoá advisory theo labeler |
+| **Uy tín** tính SAU khi project-svc ghi xong kết quả | *(Mục 3.43 thay cách tính: cập nhật dần theo từng bài, bỏ `GetLabelerEvidence` / `reputation_dirty`.)* Bằng chứng cộng dồn mọi dự án đọc qua `GetLabelerEvidence` (SUM trên `attempts`, chỉ mục `ix_attempts_labeler`). Chấm xong chưa tính ngay: lúc đó project-svc chưa nhận `project.graded`, tổng còn thiếu đúng dự án vừa chấm. Worker thấy mọi bài của dự án `graded` qua gRPC → xếp labeler vào `reputation_dirty` (`project_gradings.reputation_at`) → tính theo lô. Từ 3.30 tới 3.41 việc áp dụng còn chờ DS của dự án chạy xong (`ds_at`); mục 3.42 bỏ DS nên áp dụng ngay khi project-svc ghi xong. Mỗi labeler chỉ một worker tính một lúc (`FOR UPDATE SKIP LOCKED`), nên bỏ được khoá advisory theo labeler |
 | Câu thật của bài tính lại từ `question_order` trừ câu vàng | Câu vàng khoá từ lúc rời Draft (`KiemTraCoTheSuaCauHoiVang`) nên kết quả luôn bằng lúc nộp — không cần lưu danh sách |
 | Index `attempts (client_ip, submitted_at)`, `(device_id, submitted_at)` ở project_db | Xét chung IP / thiết bị chạy trên nguồn thay cho index của `fraud_submissions` |
 
@@ -1223,6 +1223,8 @@ Message sai hợp đồng vẫn vào DLQ ngay (loại 3, không thử lại vô 
 - Persistence nay tham chiếu `Crowd.Contracts` (để phát `manual_action.required`).
 
 ### 3.30. Dawid–Skene chạy một lần sau khi chấm, không tính dần lúc thu bài (11/2026)
+
+> **Đã thay bằng mục 3.42**: Dawid–Skene và các chỉ số độ tin cậy bị bỏ hẳn; `ds_at` không còn.
 
 **Vấn đề.** Mục 3.18 đã chuyển sang "chấm **một lần** cả dự án", nhưng lô Dawid–Skene vẫn giữ kiểu tính dần của mô hình theo task cũ (mục 3.7): mỗi `attempt.submitted` đặt `ds_state.dirty_at`, cứ 15 phút lô tính lại dự án có bài mới **trong lúc vẫn đang thu bài**, ghi `ds_skills` rồi xếp tính lại uy tín. Lúc đó chưa có đủ bài của mọi labeler nên độ tin cậy dao động theo ai nộp trước. Ví dụ dự án 10 câu, 6 người (A…F) nộp lần lượt — độ tin cậy DS của B qua từng lô:
 
@@ -1479,7 +1481,7 @@ Kế hoạch đầy đủ (gồm phần feed và gợi ý làm sau): [ke-hoach-c
 - bài nộp cuối nhưng giống đa số 100 % được thưởng, bài nộp sớm hơn mà chỉ 80 % thì không.
 
 **Rủi ro còn lại** (ghi ở `van-de-can-giai-quyet.md`, Q-11):
-- Bỏ trần làm dễ dồn nhiều tài khoản vào kéo đa số. Đang có tín hiệu chung IP / thiết bị; về sau cân nhắc tính đa số có trọng số theo uy tín (Dawid–Skene đã có).
+- Bỏ trần làm dễ dồn nhiều tài khoản vào kéo đa số. Đang có tín hiệu chung IP / thiết bị; về sau cân nhắc tính đa số có trọng số theo uy tín.
 - Nhiều người làm mà không lọt suất thì không được trả tiền, nhưng vẫn được cộng uy tín.
 
 ### 3.39. reco-svc: feed chợ dự án cá nhân hoá theo khả năng kiếm tiền, mẫu xem trước, "xem như labeler" bằng dữ liệu thật, học máy cho gợi ý (11/2026)
@@ -1606,6 +1608,89 @@ ml-svc (mỗi đêm) ── ClickHouse reco (user ml_reader, chỉ SELECT) ─�
 **Hợp đồng.** Event mới `export.requested` v1 (`jobId`, `projectId`, `format`; project → chính project). API: thêm `POST /annotations/projects/{id}/exports`, `GET .../exports`, `GET .../exports/{jobId}`, `GET .../exports/{jobId}/file`; **bỏ** `GET .../export?format=`. `POST /projects/{id}/samples/zip` đổi từ multipart sang JSON `{key, name}` (202, trả phiếu). `GET /samples/status` thêm `zipImports`. Bảng mới `export_jobs`, `zip_imports` (migration `ViecNenZipVaFileXuat`). Setting mới `export.job_timeout`. Bucket `exports` khai trong hạ tầng vẫn không dùng: file kết quả nằm trong bucket `datasets` dưới thư mục dự án để mọi đường dọn theo tiền tố `{projectId}/` áp luôn.
 
 **Kiểm thử.** Unit project +17 (`ViecNenTests`: vòng đời phiếu ZIP, mã mẫu cố định, vòng đời lần xuất + quá hạn, chuẩn hoá / kiểm định dạng bằng exporter thật). E2E mới [e2e_viec_nen.py](../tests/e2e/e2e_viec_nen.py) (ZIP: 202 ngay, trùng ảnh, không phải ZIP, key dự án khác, đăng ký lặp, xoá phiếu lỗi, file ZIP xoá khỏi kho; xuất: 400 ngay, 409 khi chưa xong, tải đúng dung lượng, file nằm dưới `exports/`). Các bộ cũ chuyển sang helper `xuat_file` / `nap_zip` ([tro_giup.py](../tests/e2e/tro_giup.py)).
+
+### 3.42. Bỏ Dawid–Skene và các chỉ số độ tin cậy (Krippendorff alpha, Fleiss kappa, STAPLE) (12/2026)
+
+**Vấn đề.** Sau 3.30, quality chạy thêm một bước riêng sau khi chấm (`ds_batch.py`, `chi_so.py`): Krippendorff alpha + Fleiss kappa theo công cụ, STAPLE cho mặt nạ, Dawid–Skene cho công cụ một giá trị. Bước này:
+- **không ảnh hưởng chấm điểm hay tiền thưởng** — chỉ hiện ở tab Chất lượng và thay "tỉ lệ giống đa số" bằng độ tin cậy DS trong uy tín;
+- tốn một bước worker, ba bảng (`ds_skills`, `project_metrics`, `staple_skills`), cột `project_gradings.ds_at`, setting `quality.ds_min_labels`, endpoint admin chạy tay, thư viện crowd-kit (kéo theo pandas / scipy), và làm uy tín phải chờ thêm một nhịp;
+- khó giải thích với doanh nghiệp / labeler (hai con số alpha, kappa từ âm tới 1; "độ tin cậy DS" không đối chiếu được với bài làm);
+- có lỗi: người **không bao giờ chọn** một lớp bị bỏ qua ô đó trong ma trận nhầm lẫn thay vì tính 0, nên người spam một đáp án nhận độ tin cậy 1,0 — đúng loại người DS lẽ ra phải bắt.
+
+**Quyết định (người dùng chốt 02/12 — phương án A trong ba phương án: bỏ hết / giữ STAPLE / giữ alpha).** Bỏ **toàn bộ** bước này.
+
+| | Trước | Sau |
+|---|---|---|
+| Worker `viec_cho` | xét gian lận → chấm lại → **DS** → áp dụng chấm (cần `ds_at`) → tính uy tín | xét gian lận → chấm lại → áp dụng chấm → tính uy tín |
+| Uy tín — phần đồng thuận | độ tin cậy DS (trung bình theo số nhãn) nếu có, không thì tỉ lệ giống đa số làm mượt | **luôn** tỉ lệ giống đa số làm mượt (`(giống + 0,7×2) / (so được + 2)`) — mục 3.43 đổi tiếp sang trung bình trượt theo từng bài |
+| `GET /quality/projects/{id}/summary` | có mảng `tools` (alpha, kappa, thang đo) | bỏ `tools` |
+| `GET /quality/projects/{id}/labelers` | có `dawidSkeneSkill`, `stapleMask` | bỏ hai trường |
+| Admin | `POST /quality/admin/dawid-skene/run[?full=true]` | bỏ |
+
+Thứ thay thế trong báo cáo đã có sẵn: số câu **có đa số / hoà phiếu**, tỉ lệ đúng **câu vàng**, % giống đa số của từng bài.
+
+**Thay đổi CSDL.** Migration `004_bo_dawid_skene.sql`: bỏ `ds_skills`, `project_metrics`, `staple_skills`, cột `reputations.ds_skill`, cột `project_gradings.ds_at` (kéo theo chỉ mục `ix_project_gradings_ds`); dựng lại `ix_project_gradings_uy_tin` với điều kiện `graded_at IS NOT NULL AND reputation_at IS NULL`. Bỏ setting `quality.ds_min_labels` (catalog C# + `catalog.json`). `requirements.txt` bỏ `crowd-kit` (numpy vẫn giữ cho `gop.py`). Báo cáo đã chụp lúc lưu trữ (`project_reports`) của dữ liệu cũ có thể còn `tools` — DB chỉ chứa seed nên xoá và seed lại. Seed quality (`seeding.py`) trước ghi sẵn `reputation_at` và dựa vào lần chạy DS đầu tiên để xếp labeler vào hàng tính uy tín; nay để `reputation_at` trống, worker "áp dụng chấm" tính uy tín cho dự án seed như dự án thật.
+
+**Đánh đổi.** Mất câu trả lời bằng số cho "dữ liệu của dự án đáng tin tới đâu" (alpha) và "labeler giỏi tới đâu khi đã trừ may rủi" (DS); phiếu của mọi người vẫn nặng như nhau. Thí nghiệm NC-D-01 (`experiments/redundancy`) vẫn dùng crowd-kit làm công cụ đo — đó là mã thí nghiệm, không chạy trong hệ thống.
+
+**Kiểm thử.** Unit quality: bỏ `test_chi_so.py`, `test_reputation_ds.py` → `test_reputation.py` (uy tín không còn tham số DS), `test_settings_store.py` dùng `quality.fraud_fast_window` làm ví dụ. E2E `e2e_chi_so_chat_luong.py` → [e2e_cham_va_uy_tin.py](../tests/e2e/e2e_cham_va_uy_tin.py): dự án nhiều loại công cụ chấm xong thì uy tín tính ngay (`reputation_at >= graded_at`), báo cáo không còn `tools` / `dawidSkeneSkill` / `stapleMask`, ba bảng đã bỏ; phần "không bản sao, project-svc tắt lúc đóng thu bài" giữ nguyên. [e2e_luu_tru.py](../tests/e2e/e2e_luu_tru.py) chờ `reputation_at` thay vì `ds_at`.
+
+### 3.43. Uy tín cập nhật dần theo từng bài (trung bình trượt, hệ số theo số câu) (12/2026)
+
+**Vấn đề.** Tới 3.42, mỗi lần một dự án chấm xong, quality hỏi project-svc **tổng bằng chứng của labeler trên mọi dự án** (`GetLabelerEvidence` — SUM trên `attempts`) rồi tính lại từ đầu bằng làm mượt Bayes. Người dùng thấy hai chỗ không ổn:
+- mỗi lần tính lại phải quét toàn bộ lịch sử bài làm của labeler — càng làm lâu càng nặng;
+- muốn điểm phản ánh **từng bài** theo kiểu "điểm cũ + điểm bài này, có hệ số", bài nhiều câu thì nặng ký hơn bài ít câu.
+
+Câu hỏi "câu bỏ qua thì sao" đã được xử lý từ lúc chấm (3.18): câu có đa số tính "so được" cho mọi bài có câu đó trong đề, bài bỏ trống thì không khớp → bị tính sai, không được lợi.
+
+**Quyết định (người dùng chốt 03/12 — phương án B trong ba phương án: hệ số theo lượng câu cộng dồn / hệ số cố định / lai; B kèm hệ số theo khoảng số câu).**
+
+```
+điểm_bài = 100 × (w × vàng + (1 − w) × đồng_thuận)      tính trên RIÊNG bài vừa chấm (w = 0,6)
+điểm_mới = (1 − α) × điểm_cũ + α × điểm_bài
+α        = 0,1 nếu số câu được tính < 10;  0,2 nếu từ 10;  0,3 nếu từ 50
+           (số câu được tính = câu vàng + câu so được với đa số của bài)
+người mới: điểm_cũ = 70 (quality.reputation_prior × 100)
+```
+
+Thiếu một nguồn (bài không có câu vàng, hoặc dự án < 3 bài nên không có đa số) thì lấy nguồn còn lại; bài không có câu nào được tính thì không đổi điểm.
+
+| | Trước (3.42) | Sau |
+|---|---|---|
+| Công thức | làm mượt Bayes trên tổng mọi bài | trung bình trượt theo từng bài, α theo khoảng số câu |
+| Dữ liệu đọc | `GetLabelerEvidence` (SUM toàn bộ lịch sử) | 4 con số của từng bài trong `ListSubmittedAttempts` mà bước áp dụng chấm vốn đã gọi |
+| Worker `viec_cho` | … → áp dụng chấm (xếp `reputation_dirty`) → tính uy tín | … → áp dụng chấm (cập nhật uy tín ngay, cùng transaction đặt `reputation_at`) |
+| Setting | `quality.reputation_prior_strength` | bỏ; thêm `quality.reputation_alpha_small` (0,1), `_alpha_medium` (0,2), `_alpha_large` (0,3), `quality.reputation_medium_from` (10 câu), `quality.reputation_large_from` (50 câu) |
+
+**Chi tiết.**
+- Mỗi dự án **một transaction** (`project_gradings FOR UPDATE SKIP LOCKED` → cập nhật từng bài → `reputation_at`): mỗi bài chỉ cộng **một lần**, không cần bảng đánh dấu bài đã cộng. Trong dự án, bài xếp theo labeler nên hai worker áp dụng hai dự án chung labeler khoá dòng `reputations` cùng thứ tự, không khoá chéo; `FOR UPDATE` trên `reputations` xếp hàng hai lần cập nhật cùng một người.
+- `reputations.score` (số thực) giữ điểm để tính tiếp; `reputation` là bản làm tròn công bố (`reputation.changed`, view `v_reputations`). Làm tròn mỗi lần thì α nhỏ làm điểm kẹt (α 0,1, chênh 4 điểm → mỗi lần nhích 0,4, làm tròn mất hết).
+- Bốn cột `gold_total`, `gold_correct`, `agree_total`, `agree_count` giờ **cộng dồn** từng bài, chỉ để hiển thị (`GET /quality/me` → `agreementPercent`).
+
+**Thay đổi CSDL / hợp đồng.** Migration `005_uy_tin_trung_binh_truot.sql`: thêm `reputations.score`, bỏ bảng `reputation_dirty`. Bỏ RPC `GetLabelerEvidence` khỏi `quality_data.proto` (project-svc + stub Python).
+
+**Đánh đổi.**
+- Điểm **phụ thuộc thứ tự** các dự án được chấm, và **không tính lại được** khi admin đổi setting (setting mới chỉ áp cho các bài chấm sau) — chấp nhận, vì đổi lại không phải đọc lại lịch sử.
+- Bài gần đây nặng hơn bài cũ: người đang làm tệ đi bị phạt nhanh, người tiến bộ lên điểm nhanh — đúng ý đồ.
+- α nhỏ cho bài ít câu nên người mới làm vài dự án nhỏ vẫn quanh 70; dự án đặt `min_reputation` cao thì người mới cần vài bài lớn mới vào được.
+
+**Kiểm thử.** Unit [test_reputation.py](../services/quality/tests/test_reputation.py): điểm bài, α theo khoảng, người mới từ 70, bài nhiều câu kéo mạnh hơn, câu bỏ trống tính sai, giữ số thực không kẹt. E2E [e2e_cham_va_uy_tin.py](../tests/e2e/e2e_cham_va_uy_tin.py) so điểm thật với công thức; [ep_race_uy_tin.py](../tests/e2e/ep_race_uy_tin.py) vẫn kiểm 8 dự án áp dụng song song không mất lần cộng nào (`agree_total` = 8).
+
+### 3.44. Admin trừ uy tín khi xác nhận gian lận (12/2026)
+
+**Vấn đề.** Xử lý hồ sơ nghi gian lận chỉ có hai mức: **bỏ qua** hoặc **xác nhận** (kèm khoá tài khoản hay không). Xác nhận mà không khoá thì không có hậu quả gì; khoá thì quá nặng cho vi phạm nhẹ hoặc lần đầu.
+
+**Quyết định (người dùng chốt 03/12 — phương án A trong ba phương án: admin tự nhập số điểm / ba mức chọn sẵn qua setting / trừ theo tỉ lệ).** Khi **xác nhận**, admin có thể nhập số điểm trừ (1–100) và bỏ chọn từng người trong hồ sơ nhiều tài khoản (có thể có người vô tội dùng chung mạng). Khoá và trừ độc lập nhau.
+
+- Trừ thẳng vào `reputations.score` (thấp nhất 0); người chưa có uy tín tính từ điểm khởi đầu. Sau đó điểm tăng dần lại theo trung bình trượt (mục 3.43) — không có "án treo" riêng.
+- Cùng transaction với cập nhật hồ sơ: ghi `fraud_cases.penalties` = `[{userId, points, before, after}]`, outbox `reputation.changed` (identity tính lại cấp) và `reputation.penalized` (mới — notification báo người bị trừ, loại `tai_khoan` bắt buộc, kèm ghi chú của admin). Người bị trừ khoá dòng `reputations` theo thứ tự id, cùng thứ tự với worker áp dụng chấm.
+- Kiểm tra: chỉ trừ khi `confirm`; điểm 1–100; người bị trừ phải thuộc hồ sơ và không rỗng.
+
+**Thay đổi CSDL / hợp đồng.** Migration quality `006_tru_uy_tin_khi_gian_lan.sql` (`fraud_cases.penalties`). Event mới `reputation.penalized` v1 (`shared/contracts/Quality/FraudEvents.cs`, `app/contracts.py`, ảnh chụp `payloads.snapshot.txt`). Màn hình admin "Hồ sơ nghi gian lận": hộp xác nhận có ô "Trừ uy tín (số điểm)" và ô chọn từng người; chi tiết hồ sơ hiện số điểm đã trừ.
+
+**Đánh đổi.** Admin nhập tự do nên hai admin có thể phạt cùng lỗi khác nhau — đổi lại linh hoạt theo mức độ vi phạm; số điểm, người trừ và lý do đều lưu trong hồ sơ để đối chiếu. Không hoàn tác tự động: trừ nhầm thì chỉ hồi lại được qua các bài làm sau.
+
+**Kiểm thử.** E2E [e2e_hoan_thien.py](../tests/e2e/e2e_hoan_thien.py) mục [8]: bỏ qua kèm trừ → 400; trừ 0 điểm / người ngoài hồ sơ / không chọn ai → 400; xác nhận trừ 15 điểm chỉ một trong hai người, không khoá → điểm số thực giảm đúng 15, người kia giữ nguyên, người bị trừ nhận thông báo kèm lý do, chi tiết hồ sơ hiện điểm đã trừ.
 
 ## 4. Dữ liệu chéo — ba luật cứng
 
@@ -1779,7 +1864,7 @@ Service 2 project: `Api → BuildingBlocks`, `Tests → Api`.
 | **P0** | gateway, identity, project, task, annotation | Chạy end-to-end **mọi loại dữ liệu** (ảnh, văn bản, âm thanh, video, cặp) với 15 loại công cụ nhãn trên 6 loại dữ liệu (mục 3.9, 3.15). Tạo dự án → upload → gán nhãn → xem kết quả, xuất JSON / CSV / COCO |
 | **P1** | ledger, payment | Vòng tiền khép kín: nạp → ký quỹ → duyệt nhãn → hold → rút |
 | **P2** | link, gate | Kênh thu thập thứ hai + chống lạm dụng (**đã có**, mục 3.6) |
-| **P3** | quality | Chất lượng đo được bằng số: đồng thuận, Krippendorff alpha, Dawid–Skene, redundancy thích ứng, câu vàng kiểm tra, uy tín (**đã có**, mục 3.7) |
+| **P3** | quality | Chất lượng đo được bằng số: đồng thuận đa số theo từng loại công cụ, câu vàng kiểm tra, uy tín (**đã có**, mục 3.7; Krippendorff alpha / Dawid–Skene bỏ ở mục 3.42) |
 | **P4** | ml, fraud | Pre-labeling + active learning (SAM để sau cùng) |
 | **P5** | collab | Kênh thu thập thứ ba |
 | **P6** | media, notification, admin | Watermark, audit, export thêm định dạng (YOLO, Pascal VOC, CoNLL), bảng quản trị; workspace frontend cho từng công cụ. **Đã có:** admin-svc (setting), notification-svc (thông báo + email), KYB và khoá tài khoản ở identity (mục 3.11) |

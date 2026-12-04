@@ -23,7 +23,7 @@
   [
    "modality",
    "Dữ liệu mẫu thật (ảnh, văn bản NER, ghi âm, cặp câu trả lời) và dự án mới nhiều công cụ",
-   95
+   84
   ],
   [
    "bao_mat_tai_khoan",
@@ -70,12 +70,12 @@
   [
    "Kiểm thử đơn vị Python (pytest)",
    "quality-svc, ml-svc, media-svc",
-   "274 ca đạt, 1 ca bỏ qua (cần tải mô hình nhúng thật)"
+   "254 ca đạt, 1 ca bỏ qua (cần tải mô hình nhúng thật)"
   ],
   [
    "Kiểm thử đầu-cuối (E2E)",
    "35 bộ kịch bản qua API Gateway trên hệ thống Docker Compose",
-   "1.555 kiểm tra đạt, 0 không đạt"
+   "1.548 kiểm tra đạt, 0 không đạt"
   ],
   [
    "Kiểm chứng hình thức",
@@ -116,7 +116,7 @@
   ],
   [
    "modality",
-   95,
+   84,
    0
   ],
   [
@@ -141,7 +141,7 @@
   ],
   [
    "hoan_thien",
-   109,
+   118,
    0
   ],
   [
@@ -215,8 +215,8 @@
    0
   ],
   [
-   "chi_so_chat_luong",
-   21,
+   "cham_va_uy_tin",
+   16,
    0
   ],
   [

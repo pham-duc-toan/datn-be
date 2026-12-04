@@ -16,23 +16,24 @@ def bo_nho_sach():
 def test_chua_co_gia_tri_thi_dung_mac_dinh_cua_catalog():
     # Mac dinh trong shared/settings/catalog.json (xuat tu SettingCatalog C#).
     assert st.giay(st.PENDING_WORK_INTERVAL) == 5
-    assert st.so_nguyen(st.DS_MIN_LABELS) == 5
+    assert st.so_nguyen(st.FRAUD_FAST_WINDOW) == 20
     ts = tham_so_hien_tai()
-    assert (ts.trong_so_gold, ts.tien_nghiem, ts.suc_nang_tien_nghiem) == (0.6, 0.7, 2.0)
+    assert (ts.trong_so_gold, ts.diem_khoi_dau) == (0.6, 0.7)
+    assert (ts.alpha_nho, ts.alpha_vua, ts.alpha_lon, ts.vua_tu, ts.lon_tu) == (0.1, 0.2, 0.3, 10, 50)
 
 
 def test_chi_ghi_de_khi_version_moi_hon():
-    assert st.ap_dung(st.DS_MIN_LABELS, "8", 2)
-    assert not st.ap_dung(st.DS_MIN_LABELS, "3", 1)   # event cu den tre
-    assert not st.ap_dung(st.DS_MIN_LABELS, "3", 2)   # giao lai cung version
-    assert st.so_nguyen(st.DS_MIN_LABELS) == 8
-    assert st.phien_ban(st.DS_MIN_LABELS) == 2
+    assert st.ap_dung(st.FRAUD_FAST_WINDOW, "8", 2)
+    assert not st.ap_dung(st.FRAUD_FAST_WINDOW, "3", 1)   # event cu den tre
+    assert not st.ap_dung(st.FRAUD_FAST_WINDOW, "3", 2)   # giao lai cung version
+    assert st.so_nguyen(st.FRAUD_FAST_WINDOW) == 8
+    assert st.phien_ban(st.FRAUD_FAST_WINDOW) == 2
 
 
 def test_gia_tri_sai_kieu_hoac_ngoai_gioi_han_bi_bo_qua():
     assert not st.ap_dung(st.REPUTATION_GOLD_WEIGHT, "1.5", 1)     # > max 1
-    assert not st.ap_dung(st.DS_MIN_LABELS, "2.5", 1)              # khong nguyen
-    assert not st.ap_dung(st.DS_MIN_LABELS, "true", 1)             # bool khong phai so
+    assert not st.ap_dung(st.FRAUD_FAST_WINDOW, "2.5", 1)          # khong nguyen
+    assert not st.ap_dung(st.FRAUD_FAST_WINDOW, "true", 1)         # bool khong phai so
     assert not st.ap_dung("khoa.khong.ton.tai", "1", 1)
     assert st.so_thuc(st.REPUTATION_GOLD_WEIGHT) == 0.6
 
