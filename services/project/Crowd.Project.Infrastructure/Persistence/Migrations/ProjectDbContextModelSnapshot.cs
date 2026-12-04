@@ -285,6 +285,10 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("gold_correct");
 
+                    b.PrimitiveCollection<List<Guid>>("GoldCorrectSampleIds")
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("gold_correct_samples");
+
                     b.Property<int>("GoldTotal")
                         .HasColumnType("integer")
                         .HasColumnName("gold_total");

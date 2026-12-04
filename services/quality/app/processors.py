@@ -100,13 +100,7 @@ async def thu_cham(s: AsyncSession, project_id: uuid.UUID, env) -> None:
     if du_an.finish_reason is None:
         raise RuntimeError(f"Du an {project_id}: project-svc chua dong thu bai — event lech trang thai.")
 
-    bai = await project_client.bai_da_nop(project_id)
-    dong_nhan = await project_client.nhan(project_id)
-    nhan = {(str(d.attempt_id), str(d.sample_id)): d.data for d in dong_nhan}
-    metadata: dict[str, dict | None] = {}
-    for d in dong_nhan:
-        if d.sample_metadata and str(d.sample_id) not in metadata:
-            metadata[str(d.sample_id)] = d.sample_metadata
+    bai, nhan, metadata = await doc_bai_va_nhan(project_id)
 
     # Cau tra loi mo (3.19): cham theo nghia khi ml-svc da nhung du; chua du thi cho (worker cham lai), qua han /
     # khong cau hinh ml-svc thi so chu.
@@ -116,10 +110,7 @@ async def thu_cham(s: AsyncSession, project_id: uuid.UUID, env) -> None:
 
     tham_so = consensus.ThamSoGop(
         nguong=settings_store.nguong_gop(), f1_toi_thieu=settings_store.so_thuc(settings_store.CONSENSUS_MIN_F1))
-    kq = cham.cham_du_an(
-        du_an.label_schema,
-        [cham.Bai(str(b.attempt_id), str(b.labeler_id), b.sample_ids, b.gold_total, b.gold_correct) for b in bai],
-        nhan, metadata, set(du_an.excluded_sample_ids), du_an.pass_threshold_percent, tham_so, mo or None)
+    kq = cham_bai(du_an, bai, nhan, metadata, tham_so, mo or None)
 
     # So suat = so nguoi DUOC THUONG: n bai dat giong da so nhat, cung % thi nop som hon (kq.bai giu thu tu luc nop cua `bai`); du an bat
     # lap suat trong thi suat con lai trao cho bai giong da so nhieu nhat.
@@ -137,9 +128,10 @@ async def thu_cham(s: AsyncSession, project_id: uuid.UUID, env) -> None:
         )
     await s.execute(
         text("UPDATE project_gradings SET graded_at = :at, majority_used = :mj, "
-             "freetext_state = CASE WHEN CAST(:pp AS varchar) IS NULL THEN NULL ELSE 'done' END, freetext_method = CAST(:pp AS varchar) "
-             "WHERE project_id = :p"),
-        {"p": project_id, "at": luc, "mj": kq.dung_da_so, "pp": None if not mo else mo.phuong_phap},
+             "freetext_state = CASE WHEN CAST(:pp AS varchar) IS NULL THEN NULL ELSE 'done' END, freetext_method = CAST(:pp AS varchar), "
+             "params = CAST(:ts AS jsonb) WHERE project_id = :p"),
+        {"p": project_id, "at": luc, "mj": kq.dung_da_so, "pp": None if not mo else mo.phuong_phap,
+         "ts": json.dumps(tham_so_luu(tham_so, mo or None))},
     )
 
     await outbox.ghi(s, ProjectGraded(
@@ -152,6 +144,32 @@ async def thu_cham(s: AsyncSession, project_id: uuid.UUID, env) -> None:
 
     log.info("Cham du an %s: %s bai, %s dat, %s duoc thuong (da so: %s)", project_id, len(kq.bai),
              sum(1 for b in kq.bai if b.dat), len(thuong), kq.dung_da_so)
+
+
+async def doc_bai_va_nhan(project_id: uuid.UUID) -> tuple[list[project_client.Bai], dict, dict]:
+    """(bai da nop, nhan (attempt, sample) → du lieu, metadata mau) — doc qua gRPC, dung cho cham va xem lai."""
+    bai = await project_client.bai_da_nop(project_id)
+    dong_nhan = await project_client.nhan(project_id)
+    nhan = {(str(d.attempt_id), str(d.sample_id)): d.data for d in dong_nhan}
+    metadata: dict[str, dict | None] = {}
+    for d in dong_nhan:
+        if d.sample_metadata and str(d.sample_id) not in metadata:
+            metadata[str(d.sample_id)] = d.sample_metadata
+    return bai, nhan, metadata
+
+
+def cham_bai(du_an: project_client.DuAn, bai: list[project_client.Bai], nhan: dict, metadata: dict,
+             tham_so: consensus.ThamSoGop, mo: cham.ThamSoMoDuAn | None) -> cham.KetQuaDuAn:
+    return cham.cham_du_an(
+        du_an.label_schema,
+        [cham.Bai(str(b.attempt_id), str(b.labeler_id), b.sample_ids, b.gold_total, b.gold_correct) for b in bai],
+        nhan, metadata, set(du_an.excluded_sample_ids), du_an.pass_threshold_percent, tham_so, mo)
+
+
+def tham_so_luu(tham_so: consensus.ThamSoGop, mo: cham.ThamSoMoDuAn | None) -> dict:
+    """Tham so gop luc cham (project_gradings.params) — xem lai bai (3.45) tinh lai ra dung ket qua da cham."""
+    return {"thresholds": tham_so.nguong, "minF1": tham_so.f1_toi_thieu,
+            "freeText": None if mo is None else {"method": mo.phuong_phap, "threshold": mo.nguong}}
 
 
 def cong_cu_mo(schema: dict) -> list[str]:

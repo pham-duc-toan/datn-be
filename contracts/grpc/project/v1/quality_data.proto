@@ -113,10 +113,22 @@ message SharedSubmittersRequest {
   string client_ip = 1;
   string device_id = 2;
   google.protobuf.Timestamp since = 3;
+  // Ho so gian lan cho admin (3.45): tra kem cac bai nop (moi nhat truoc, toi da 200) — xet gian lan khong can.
+  bool include_attempts = 4;
 }
 
 message SharedSubmittersResponse {
   repeated string labeler_ids = 1;
+  repeated SharedAttempt attempts = 2;
+}
+
+message SharedAttempt {
+  string attempt_id = 1;
+  string labeler_id = 2;
+  string project_id = 3;
+  google.protobuf.Timestamp submitted_at = 4;
+  // So cau da tra loi (that + vang).
+  int32 answered_total = 5;
 }
 
 message LabelerStatsRequest {

@@ -70,12 +70,12 @@
   [
    "Kiểm thử đơn vị Python (pytest)",
    "quality-svc, ml-svc, media-svc",
-   "254 ca đạt, 1 ca bỏ qua (cần tải mô hình nhúng thật)"
+   "255 ca đạt, 1 ca bỏ qua (cần tải mô hình nhúng thật)"
   ],
   [
    "Kiểm thử đầu-cuối (E2E)",
    "35 bộ kịch bản qua API Gateway trên hệ thống Docker Compose",
-   "1.548 kiểm tra đạt, 0 không đạt"
+   "1.568 kiểm tra đạt, 0 không đạt"
   ],
   [
    "Kiểm chứng hình thức",
@@ -141,7 +141,7 @@
   ],
   [
    "hoan_thien",
-   118,
+   125,
    0
   ],
   [
@@ -216,7 +216,7 @@
   ],
   [
    "cham_va_uy_tin",
-   16,
+   29,
    0
   ],
   [

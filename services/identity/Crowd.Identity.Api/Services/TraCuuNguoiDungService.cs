@@ -160,5 +160,42 @@ namespace Crowd.Identity.Api.Services
 
             return ds;
         }
+
+        /// <summary>Ho so cho admin (ho so gian lan): cung nguon cap do / uy tin voi tra cuu noi bo.</summary>
+        public async Task<List<AdminUserProfileResponse>> HoSoChoAdminAsync(IReadOnlyList<Guid> userIds, CancellationToken ct)
+        {
+            if (userIds == null)
+            {
+                throw new ArgumentNullException(nameof(userIds));
+            }
+
+            List<UserLookupDto> tim = await TraCuuAsync(userIds, new List<string>(), new List<string>(), ct);
+            Dictionary<Guid, UserLookupDto> theoId = tim.ToDictionary(x => x.UserId);
+            List<AdminUserProfileResponse> ds = new List<AdminUserProfileResponse>();
+            foreach (Guid id in userIds.Distinct())
+            {
+                UserLookupDto? u;
+                if (!theoId.TryGetValue(id, out u))
+                {
+                    continue;
+                }
+
+                ds.Add(new AdminUserProfileResponse
+                {
+                    UserId = u.UserId,
+                    Email = u.Email,
+                    Username = u.Username,
+                    DisplayName = u.DisplayName,
+                    Roles = u.Roles,
+                    Status = u.Locked ? "blocked" : "active",
+                    RegisteredAt = u.RegisteredAt,
+                    Level = u.Level,
+                    Reputation = u.Reputation,
+                    IdentityVerified = u.IdentityVerified,
+                });
+            }
+
+            return ds;
+        }
     }
 }

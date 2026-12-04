@@ -78,6 +78,7 @@ namespace Crowd.Project.Infrastructure.Persistence.Configurations
             builder.Property(x => x.GoldCorrect).HasColumnName("gold_correct").IsRequired();
             builder.Property(x => x.AnsweredCount).HasColumnName("answered_count");
             builder.Property(x => x.GoldAnswersJson).HasColumnName("gold_answers").HasColumnType("jsonb");
+            builder.Property(x => x.GoldCorrectSampleIds).HasColumnName("gold_correct_samples");
             builder.Property(x => x.ClientIp).HasColumnName("client_ip").HasMaxLength(64);
             builder.Property(x => x.DeviceId).HasColumnName("device_id").HasMaxLength(100);
 

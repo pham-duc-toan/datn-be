@@ -1,8 +1,9 @@
 """Luu tru du an DA DONG: chup bao cao chat luong roi xoa ket qua trung gian chi dung khi du an dang chay.
 
 Nhan / bai nop KHONG nam o quality (doc qua gRPC tu project-svc, kien truc 3.22) nen khong co gi cua chung de xoa.
-XOA: freetext_vectors (vector cau tra loi mo), sample_majorities, pending_attempts con sot.
-GIU: project_gradings — moc cham cua du an, nho (khong mang jsonb). Uy tin labeler (reputations) cap nhat dan
+XOA: freetext_vectors (vector cau tra loi mo), sample_majorities, pending_attempts con sot, ket qua xem lai bai
+     theo tung cau (review_results / review_jobs, kien truc 3.45 — sau luu tru API tra "archived").
+GIU: project_gradings — moc cham cua du an, nho (params chi la vai nguong). Uy tin labeler (reputations) cap nhat dan
      luc ap dung cham (kien truc 3.43), khong doc lai bang nao bi xoa o day.
 
 BA BUOC, dung giua chung thi vong sau chay tiep:
@@ -32,6 +33,8 @@ BANG_XOA = [
     ("freetext_vectors", "attempt_id, sample_id, tool"),
     ("sample_majorities", "project_id, sample_id"),
     ("pending_attempts", "attempt_id"),
+    ("review_results", "project_id, attempt_id"),
+    ("review_jobs", "project_id"),
 ]
 
 

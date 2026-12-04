@@ -291,7 +291,7 @@ try:
     # =================================================================================
     print("\n[8] Chong gian lan (FM-07) theo bai nop → admin xac nhan → identity khoa")
     for k, v in (("quality.fraud_fast_window", 3), ("quality.fraud_min_seconds", 30),
-                 ("quality.fraud_same_label_streak", 3), ("quality.fraud_shared_accounts", 2),
+                 ("quality.fraud_shared_accounts", 2),
                  ("quality.fraud_ignore_private_ips", False), ("quality.fraud_reopen_cooldown", 0)):
         dat_va_cho(k, v, ("quality",))
     lf = dang_ky(["labeler"], "gianlan")
@@ -311,7 +311,7 @@ try:
         bai, _ = lam_bai(u, PF, tra_loi, nop=False)
         nop_bai(u, bai["attemptId"], headers=dict(u["h"], **{"X-Device-Id": thiet_bi})).raise_for_status()
     nop_tu_thiet_bi(lx, xen_ke)
-    # Bai cua lx da duoc xet (quality doc nhan qua gRPC) truoc khi lf nop — lf so voi dap an da dang cua lx.
+    # Bai cua lx da duoc xet truoc khi lf nop.
     cho(lambda: sql("quality", f"select count(*) from pending_attempts where project_id = '{PF}' and fraud_checked_at is null") == "0", 30)
     nop_tu_thiet_bi(lf, lambda _: "a")
 
@@ -321,14 +321,38 @@ try:
     hs_nhanh = cho(lambda: ho_so("qua_nhanh", lf["id"]), 30)
     kiem("4 cau trong vai giay (< 30 giay/cau) → ho so qua_nhanh",
          hs_nhanh is not None and hs_nhanh["evidence"]["answeredCount"] == 4 and hs_nhanh["evidence"]["secondsPerQuestion"] < 30, hs_nhanh)
-    kiem("chon 'a' 4 cau lien tiep (nguoi khac chon a, b) → ho so mot_nhan_lien_tuc",
-         cho(lambda: ho_so("mot_nhan_lien_tuc", lf["id"]), 30) is not None)
     kiem("2 tai khoan chung IP → ho so chung_ip", cho(lambda: ho_so("chung_ip", lf["id"]), 30) is not None)
     hs_tb = cho(lambda: ho_so("chung_thiet_bi", lf["id"]), 30)
     kiem("2 tai khoan chung X-Device-Id → ho so chung_thiet_bi", hs_tb is not None and lx["id"] in hs_tb["userIds"], hs_tb)
+    # 3.45: luat "chon cung mot dap an lien tiep" da bo — lf chon 'a' ca 4 cau ma khong bi mo ho so.
+    kiem("chon 'a' 4 cau lien tiep → KHONG con ho so mot_nhan_lien_tuc (luat da bo)", ho_so("mot_nhan_lien_tuc", lf["id"]) is None)
     kiem("labeler xem ho so → 403", requests.get(G + "/quality/admin/fraud-cases", headers=lf["h"]).status_code == 403)
     ct = requests.get(G + f"/quality/admin/fraud-cases/{hs_nhanh['id']}", headers=admin).json()
     kiem("chi tiet co lich su nguoi dung", any(x["userId"] == lf["id"] and x["submissions"] >= 1 for x in ct["users"]), ct)
+    kiem("chi tiet co ti le cau vang / giong da so tich luy", all("goldPercent" in x and "agreementPercent" in x for x in ct["users"]), ct)
+    # Admin xem truoc bai bi nghi: tung cau + dap an nguoi do chon.
+    r = requests.get(G + f"/tasks/admin/attempts/{hs_nhanh['evidence']['attemptId']}", headers=admin)
+    bai_nghi = r.json() if r.status_code == 200 else {}
+    cau = bai_nghi.get("attempt", {}).get("questions", [])
+    kiem("admin xem bai bi nghi: 4 cau, deu chon 'a', dung chu bai",
+         r.status_code == 200 and len(cau) == 4 and all(q["answer"]["nhan"]["labelIds"] == ["a"] for q in cau)
+         and bai_nghi["summary"]["labelerId"] == lf["id"] and bai_nghi["projectName"], r.text[:300])
+    kiem("labeler goi API xem bai cua admin → 403",
+         requests.get(G + f"/tasks/admin/attempts/{hs_nhanh['evidence']['attemptId']}", headers=lx["h"]).status_code == 403)
+    r = requests.get(G + "/users/admin/profiles", headers=admin, params={"ids": f"{lf['id']},{lx['id']}"})
+    hs_tk = {x["userId"]: x for x in r.json()} if r.status_code == 200 else {}
+    kiem("admin xem ho so tai khoan: cap do, trang thai, email",
+         set(hs_tk) == {lf["id"], lx["id"]} and hs_tk[lf["id"]]["level"] >= 1 and hs_tk[lf["id"]]["status"] == "active"
+         and hs_tk[lf["id"]]["email"] == lf["email"], r.text[:300])
+    kiem("labeler xem ho so tai khoan cua admin → 403",
+         requests.get(G + "/users/admin/profiles", headers=lx["h"], params={"ids": lf["id"]}).status_code == 403)
+    ct_tb = requests.get(G + f"/quality/admin/fraud-cases/{hs_tb['id']}", headers=admin).json()
+    cap = next((t for t in ct_tb.get("answerOverlap", []) if {t["userA"], t["userB"]} == {lf["id"], lx["id"]}), None)
+    kiem("ho so chung thiet bi: liet ke bai nop cua ca hai tai khoan",
+         {b["userId"] for b in ct_tb.get("sharedAttempts", [])} >= {lf["id"], lx["id"]}, ct_tb)
+    # lx chon a / b xen ke, lf chon toan 'a' → trung 2 / 4 cau.
+    kiem("ho so chung thiet bi: ti le trung dap an 2/4 = 50%",
+         cap is not None and cap["commonAnswered"] == 4 and cap["identical"] == 2 and cap["identicalPercent"] == 50, cap)
     r = requests.post(G + f"/quality/admin/fraud-cases/{hs_nhanh['id']}/resolve", headers=admin, json={"action": "confirm"})
     kiem("xac nhan khong ghi chu → 400", r.status_code == 400 and code(r) == "thieu_ghi_chu", r.text)
     r = requests.post(G + f"/quality/admin/fraud-cases/{hs_tb['id']}/resolve", headers=admin, json={"action": "dismiss", "note": "Cung gia dinh"})

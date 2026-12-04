@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Crowd.Project.Domain.Common;
 
 namespace Crowd.Project.Domain.Attempts
@@ -93,6 +94,13 @@ namespace Crowd.Project.Domain.Attempts
         /// chi de labeler xem lai bai va admin doi chieu khi khieu nai. null = chua nop / khong co cau vang.
         /// </summary>
         public string? GoldAnswersJson { get; private set; }
+
+        /// <summary>
+        /// Cau vang labeler lam DUNG luc nop (cham ngay luc nop, cung luat bai test dau vao) — de labeler xem lai bai
+        /// sau khi cham biet cau vang nao dung / sai ma khong lo dap an vang (kien truc 3.45). null = bai nop truoc khi
+        /// co cot nay (doc lai thi cham lai theo nguong hien tai) / chua nop.
+        /// </summary>
+        public List<Guid>? GoldCorrectSampleIds { get; private set; }
 
         public string? ClientIp { get; private set; }
 
@@ -207,8 +215,10 @@ namespace Crowd.Project.Domain.Attempts
         /// <summary>Nop CA BAI. Cau vang da cham boi service (Crowd.Labeling, cung luat bai test dau vao).</summary>
         /// <param name="soCauDaTraLoi">So cau co cau tra loi (that + vang).</param>
         /// <param name="cauTraLoiVangJson">{"sampleId": nhan} cua cac cau vang da tra loi; null = khong co.</param>
+        /// <param name="cauVangDung">Cau vang lam dung; null = khong ghi (giu nhu cu).</param>
         public void Nop(
-            int soCauVang, int soCauVangDung, int soCauDaTraLoi, string? cauTraLoiVangJson, string? ip, string? thietBi, DateTimeOffset luc)
+            int soCauVang, int soCauVangDung, int soCauDaTraLoi, string? cauTraLoiVangJson, string? ip, string? thietBi, DateTimeOffset luc,
+            IReadOnlyCollection<Guid>? cauVangDung = null)
         {
             KiemConLamDuoc(luc);
 
@@ -228,6 +238,7 @@ namespace Crowd.Project.Domain.Attempts
             GoldCorrect = soCauVangDung;
             AnsweredCount = soCauDaTraLoi;
             GoldAnswersJson = cauTraLoiVangJson;
+            GoldCorrectSampleIds = cauVangDung == null ? null : cauVangDung.ToList();
             ClientIp = ip;
             DeviceId = thietBi;
         }

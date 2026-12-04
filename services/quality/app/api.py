@@ -8,13 +8,13 @@ vang (VD-Q-03).
 
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy import text
 
-from app import archive, processors, project_client, reports, reputation
+from app import archive, processors, project_client, reports, reputation, xem_lai
 from app.contracts import FraudCaseConfirmed, ReputationPenalized
 from app.messaging import outbox
 from app.auth import NguoiGoi, can_vai_tro, nguoi_goi
@@ -76,6 +76,18 @@ async def cua_toi(ng: NguoiGoi = Depends(can_vai_tro("labeler"))) -> dict:
     }
 
 
+@router.get("/projects/{project_id}/attempts/{attempt_id}/review")
+async def xem_lai_bai(project_id: uuid.UUID, attempt_id: uuid.UUID,
+                      ng: NguoiGoi = Depends(can_vai_tro("labeler", "admin"))) -> dict:
+    """Xem lai bai theo tung cau sau khi cham (kien truc 3.45): cau nao giong / khac da so / bo trong / khong tinh,
+    kem dap an da so. Labeler chi xem bai cua minh; admin xem moi bai. state = pending → dang tinh (viec nen),
+    hoi lai sau vai giay."""
+    kq = await xem_lai.xem(project_id, attempt_id, ng.user_id, ng.la_admin)
+    if kq is None:
+        raise LoiApi(404, "khong_tim_thay", "Không tìm thấy bài làm.")
+    return kq
+
+
 # =====================================================================
 # CHONG GIAN LAN (FM-07) — ho so nghi van cho admin
 # =====================================================================
@@ -120,22 +132,86 @@ async def ho_so_gian_lan(status: str = "open", type: str | None = None, page: in
 
 @router.get("/admin/fraud-cases/{case_id}")
 async def chi_tiet_ho_so(case_id: uuid.UUID, ng: NguoiGoi = Depends(can_vai_tro("admin"))) -> dict:
+    """Ho so + bang chung de admin phan xu (kien truc 3.45): tung nguoi (uy tin, ti le cau vang / giong da so tich luy,
+    so bai nop, trung vi giay moi cau); ho so chung IP / thiet bi kem cac bai nop tu do va ti le trung dap an giua cac
+    tai khoan. Ten, cap do, trang thai tai khoan: frontend hoi identity (GET /users/admin/profiles)."""
     async with session_factory()() as s:
         r = (await s.execute(text("SELECT * FROM fraud_cases WHERE id = :id"), {"id": case_id})).first()
         if r is None:
             raise LoiApi(404, "khong_tim_thay", "Không tìm thấy hồ sơ.")
-        uy_tin = {d.labeler_id: d.reputation for d in (await s.execute(text(
-            "SELECT labeler_id, reputation FROM reputations WHERE labeler_id = ANY(:u)"), {"u": list(r.user_ids)})).all()}
+        uy_tin = {d.labeler_id: d for d in (await s.execute(text(
+            "SELECT labeler_id, reputation, gold_total, gold_correct, agree_total, agree_count, updated_at "
+            "FROM reputations WHERE labeler_id = ANY(:u)"), {"u": list(r.user_ids)})).all()}
     # Lich su bai nop cua tung nguoi trong ho so (giup admin quyet dinh) — hoi project-svc qua gRPC.
     luot = await project_client.thong_ke_labeler(list(r.user_ids))
     kq = _ho_so(r)
-    kq["users"] = [
-        {"userId": str(u), "submissions": so,
-         "medianWorkSeconds": round(trung_vi, 3),
-         "reputation": uy_tin.get(u)}
-        for u, (so, trung_vi) in luot.items()
-    ]
+    kq["users"] = []
+    for u in r.user_ids:
+        so, trung_vi = luot.get(u, (0, 0.0))
+        d = uy_tin.get(u)
+        kq["users"].append({
+            "userId": str(u), "submissions": so, "medianWorkSeconds": round(trung_vi, 3),
+            "reputation": None if d is None else d.reputation,
+            "goldPercent": None if d is None else phan_tram(d.gold_correct, d.gold_total),
+            "goldTotal": 0 if d is None else d.gold_total,
+            "agreementPercent": None if d is None else phan_tram(d.agree_count, d.agree_total),
+            "agreementTotal": 0 if d is None else d.agree_total,
+            "reputationUpdatedAt": None if d is None else d.updated_at.isoformat(),
+        })
+    if r.type in ("chung_ip", "chung_thiet_bi"):
+        kq.update(await _bai_chung(r, kq["evidence"]))
     return kq
+
+
+SO_BAI_SO_DAP_AN_MOI_DU_AN = 50
+
+
+async def _bai_chung(r, bang_chung: dict) -> dict:
+    """Bai nop tu cung IP / thiet bi trong khoang xet (cua nguoi trong ho so) + ti le trung dap an tung cap bai cua
+    HAI TAI KHOAN KHAC NHAU trong cung du an: tren cac cau ca hai cung tra loi, bao nhieu cau giong het nhau."""
+    cua_so = int(bang_chung.get("windowSeconds") or 0)
+    tu = r.updated_at - timedelta(seconds=cua_so)
+    if r.type == "chung_ip":
+        bai = await project_client.bai_nop_chung(client_ip=bang_chung.get("client_ip"), tu=tu)
+    else:
+        bai = await project_client.bai_nop_chung(device_id=bang_chung.get("device_id"), tu=tu)
+    nguoi = set(r.user_ids)
+    bai = [b for b in bai if b.labeler_id in nguoi]
+
+    theo_du_an: dict[uuid.UUID, list] = {}
+    for b in bai:
+        theo_du_an.setdefault(b.project_id, []).append(b)
+    trung = []
+    for project_id, ds in theo_du_an.items():
+        if len({b.labeler_id for b in ds}) < 2:
+            continue
+        ds = ds[:SO_BAI_SO_DAP_AN_MOI_DU_AN]
+        dap_an: dict[uuid.UUID, dict[uuid.UUID, str]] = {}
+        try:
+            for n in await project_client.nhan(project_id, [b.attempt_id for b in ds]):
+                dap_an.setdefault(n.attempt_id, {})[n.sample_id] = json.dumps(n.data, sort_keys=True)
+        except project_client.KhongTimThay:
+            continue
+        for i, a in enumerate(ds):
+            for b in ds[i + 1:]:
+                if a.labeler_id == b.labeler_id:
+                    continue
+                x, y = dap_an.get(a.attempt_id, {}), dap_an.get(b.attempt_id, {})
+                chung = x.keys() & y.keys()
+                giong = sum(1 for sm in chung if x[sm] == y[sm])
+                trung.append({
+                    "projectId": str(project_id),
+                    "attemptA": str(a.attempt_id), "userA": str(a.labeler_id),
+                    "attemptB": str(b.attempt_id), "userB": str(b.labeler_id),
+                    "commonAnswered": len(chung), "identical": giong,
+                    "identicalPercent": phan_tram(giong, len(chung)),
+                })
+    trung.sort(key=lambda t: (-(t["identicalPercent"] or 0), -t["commonAnswered"]))
+    return {
+        "sharedAttempts": [{"attemptId": str(b.attempt_id), "userId": str(b.labeler_id), "projectId": str(b.project_id),
+                            "submittedAt": b.submitted_at.isoformat(), "answeredCount": b.answered_total} for b in bai],
+        "answerOverlap": trung,
+    }
 
 
 class XuLyHoSo(BaseModel):

@@ -116,20 +116,38 @@ class LabelRow(_message.Message):
     def __init__(self, attempt_id: _Optional[str] = ..., sample_id: _Optional[str] = ..., labeler_id: _Optional[str] = ..., data_json: _Optional[str] = ..., sample_metadata_json: _Optional[str] = ..., submitted_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class SharedSubmittersRequest(_message.Message):
-    __slots__ = ("client_ip", "device_id", "since")
+    __slots__ = ("client_ip", "device_id", "since", "include_attempts")
     CLIENT_IP_FIELD_NUMBER: _ClassVar[int]
     DEVICE_ID_FIELD_NUMBER: _ClassVar[int]
     SINCE_FIELD_NUMBER: _ClassVar[int]
+    INCLUDE_ATTEMPTS_FIELD_NUMBER: _ClassVar[int]
     client_ip: str
     device_id: str
     since: _timestamp_pb2.Timestamp
-    def __init__(self, client_ip: _Optional[str] = ..., device_id: _Optional[str] = ..., since: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    include_attempts: bool
+    def __init__(self, client_ip: _Optional[str] = ..., device_id: _Optional[str] = ..., since: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., include_attempts: bool = ...) -> None: ...
 
 class SharedSubmittersResponse(_message.Message):
-    __slots__ = ("labeler_ids",)
+    __slots__ = ("labeler_ids", "attempts")
     LABELER_IDS_FIELD_NUMBER: _ClassVar[int]
+    ATTEMPTS_FIELD_NUMBER: _ClassVar[int]
     labeler_ids: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, labeler_ids: _Optional[_Iterable[str]] = ...) -> None: ...
+    attempts: _containers.RepeatedCompositeFieldContainer[SharedAttempt]
+    def __init__(self, labeler_ids: _Optional[_Iterable[str]] = ..., attempts: _Optional[_Iterable[_Union[SharedAttempt, _Mapping]]] = ...) -> None: ...
+
+class SharedAttempt(_message.Message):
+    __slots__ = ("attempt_id", "labeler_id", "project_id", "submitted_at", "answered_total")
+    ATTEMPT_ID_FIELD_NUMBER: _ClassVar[int]
+    LABELER_ID_FIELD_NUMBER: _ClassVar[int]
+    PROJECT_ID_FIELD_NUMBER: _ClassVar[int]
+    SUBMITTED_AT_FIELD_NUMBER: _ClassVar[int]
+    ANSWERED_TOTAL_FIELD_NUMBER: _ClassVar[int]
+    attempt_id: str
+    labeler_id: str
+    project_id: str
+    submitted_at: _timestamp_pb2.Timestamp
+    answered_total: int
+    def __init__(self, attempt_id: _Optional[str] = ..., labeler_id: _Optional[str] = ..., project_id: _Optional[str] = ..., submitted_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., answered_total: _Optional[int] = ...) -> None: ...
 
 class LabelerStatsRequest(_message.Message):
     __slots__ = ("labeler_ids",)

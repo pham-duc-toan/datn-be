@@ -2061,11 +2061,10 @@ Hệ thống **không tự khoá ai** — chỉ mở hồ sơ để admin xem.
 
 | `type` | Khi nào mở | `evidence` (ví dụ) |
 |---|---|---|
-| `qua_nhanh` | Trong 20 lượt gần nhất ở một dự án, ≥ 50 % làm nhanh hơn max(2 giây, 25 % trung vị thời gian làm của dự án) | `fastCount`, `windowSize`, `thresholdSeconds`, `projectMedianSeconds`, `recentWorkSeconds` |
-| `mot_nhan_lien_tuc` | 30 câu phân loại liên tiếp cùng một lớp, trong khi người khác ở dự án chọn đa dạng | `answer`, `streak`, `otherLabelersDistinctAnswers` |
+| `qua_nhanh` | Bài có ≥ 20 câu đã trả lời, số giây trung bình mỗi câu (nộp − bắt đầu) / số câu nhanh hơn max(2 giây, 25 % trung vị của tối đa 500 bài khác trong dự án) | `attemptId`, `answeredCount`, `secondsPerQuestion`, `thresholdSeconds`, `projectMedianSeconds` |
 | `chung_ip` / `chung_thiet_bi` | ≥ 3 tài khoản nộp từ cùng IP công khai / cùng `X-Device-Id` trong 1 ngày | `client_ip` / `device_id`, `accounts`, `windowSeconds` |
 
-Ngưỡng là setting `quality.fraud_*` (mục 7.1).
+Ngưỡng là setting `quality.fraud_*` (mục 7.1). Loại `mot_nhan_lien_tuc` (chọn cùng một lớp nhiều câu liên tiếp) **đã bỏ** ở kiến trúc 3.45 vì dễ nghi oan; chỉ còn trong hồ sơ đã xử lý trước đó.
 
 ```http
 GET  /quality/admin/fraud-cases?status=open|dismissed|confirmed&type=&page=1&pageSize=20   (mới cập nhật trước)
@@ -2073,7 +2072,16 @@ GET  /quality/admin/fraud-cases?status=open|dismissed|confirmed&type=&page=1&pag
                  "status": "open", "createdAt", "updatedAt", "resolvedAt": null, "note": null, "blocked": false,
                  "penalties": [] } ], ... }
 GET  /quality/admin/fraud-cases/{id}
-→ như trên + "users": [ { "userId", "submissions": 120, "medianWorkSeconds": 1.4, "reputation": 35 } ]
+→ như trên + "users": [ { "userId", "submissions": 120, "medianWorkSeconds": 1.4, "reputation": 35,
+                          "goldPercent": 80, "goldTotal": 25, "agreementPercent": 64, "agreementTotal": 140,
+                          "reputationUpdatedAt" } ]
+  hồ sơ chung_ip / chung_thiet_bi thêm:
+  "sharedAttempts": [ { "attemptId", "userId", "projectId", "submittedAt", "answeredCount" } ],   (mới nhất trước, ≤ 200)
+  "answerOverlap":  [ { "projectId", "attemptA", "userA", "attemptB", "userB",
+                       "commonAnswered": 4, "identical": 2, "identicalPercent": 50 } ]   (trùng nhiều nhất trước)
+GET  /tasks/admin/attempts/{attemptId}          (admin) → { "projectName", "summary": AttemptSummary, "attempt": AttemptResponse }
+GET  /users/admin/profiles?ids=a,b              (admin, ≤ 100) → [ { "userId", "email", "username", "displayName", "roles",
+                                                 "status": "active" | "blocked", "registeredAt", "level", "reputation", "identityVerified" } ]
 POST /quality/admin/fraud-cases/{id}/resolve
      { "action": "dismiss" | "confirm", "note": "...", "blockAccounts": true,
        "reputationPenalty": 15,                 // tuỳ chọn, chỉ với confirm: số điểm trừ 1–100
@@ -2085,6 +2093,8 @@ POST /quality/admin/fraud-cases/{id}/resolve
 
 - `confirm` + `blockAccounts: true` → mọi tài khoản trong `userIds` bị khoá (như mục 7.4, lý do = `note`).
 - `confirm` + `reputationPenalty` (kiến trúc 3.44) → trừ thẳng số điểm đó vào uy tín từng người được chọn (thấp nhất 0; người chưa có uy tín tính từ điểm khởi đầu 70). Khoá và trừ uy tín độc lập: chọn một, cả hai, hoặc không. Người bị trừ nhận thông báo loại `tai_khoan` (bắt buộc) kèm `note`. Uy tín tăng dần lại qua các bài làm tốt sau đó.
+- Xem bài (kiến trúc 3.45): hồ sơ `qua_nhanh` có `evidence.attemptId` → `GET /tasks/admin/attempts/{id}` hiện từng câu và đáp án người đó chọn; bài đã chấm thì thêm `GET /quality/projects/{p}/attempts/{a}/review` (mục 18.3) để tô giống / khác đa số. Hồ sơ chung IP / thiết bị: mỗi dòng `sharedAttempts` mở được bài tương tự. Hệ thống chỉ biết thời gian cả bài, không biết thời gian từng câu. `answerOverlap` so JSON y hệt — câu chọn lớp dễ trùng tự nhiên, khung / chữ trùng y hệt mới đáng ngờ.
+- Thẻ người trong hồ sơ: tên / cấp độ / trạng thái / email lấy từ `GET /users/admin/profiles`, còn uy tín, tỉ lệ câu kiểm tra đúng, giống đa số, số bài, trung vị giây mỗi câu lấy từ `users` của chi tiết hồ sơ.
 - Hồ sơ cùng đối tượng (cùng người + dự án, cùng IP…) **cộng dồn** vào hồ sơ đang mở, không mở trùng. Hồ sơ vừa xử lý thì 7 ngày sau mới mở lại (`quality.fraud_reopen_cooldown`).
 
 ### 7.7 Nhật ký hệ thống và báo cáo (FP-06, FM-09)
@@ -2928,9 +2938,23 @@ POST /tasks/attempts/{attemptId}/abandon                → bỏ bài, trả su�
 POST /tasks/attempts/{attemptId}/reports                { "sampleId", "reason", "note" }   báo lỗi một câu
 POST /tasks/attempts/{attemptId}/appeal                 { "message" }   khiếu nại cả bài (sau khi chấm, trong hạn)
 GET  /tasks/me/attempts                                 → AttemptSummary[] của tôi
+GET  /quality/projects/{projectId}/attempts/{attemptId}/review   → kết quả TỪNG CÂU sau khi chấm (kiến trúc 3.45)
 ```
 
-`AttemptResponse`: `attemptId`, `projectId`, `state` (`inProgress` / `submitted` / `expired` / `cancelled`), `startedAt`, `expiresAt` (≤ hạn chót dự án), `submittedAt`, `labelSchema`, `schemaVersion`, `rewardVnd`, `passThresholdPercent`, `sensitiveContent`, `questionCount`, `answeredCount`, `questions[]` = `{ index, sampleId, modality, fileUrl, content, metadata, answer, answeredAt }` — **xáo trộn theo từng người**, câu vàng nằm lẫn và không có dấu hiệu nào.
+`AttemptResponse`: `attemptId`, `projectId`, `state` (`inProgress` / `submitted` / `expired` / `cancelled`), `startedAt`, `expiresAt` (≤ hạn chót dự án), `submittedAt`, `labelSchema`, `schemaVersion`, `rewardVnd`, `passThresholdPercent`, `sensitiveContent`, `questionCount`, `answeredCount`, `questions[]` = `{ index, sampleId, modality, fileUrl, content, metadata, answer, answeredAt, goldCorrect }` — **xáo trộn theo từng người**, câu vàng nằm lẫn và không có dấu hiệu nào. `goldCorrect` chỉ có giá trị với câu vàng của bài **đã chấm** (`true` đúng / `false` sai, bỏ trống là sai) — không kèm đáp án chuẩn; câu thường và bài chưa chấm luôn `null`.
+
+**Xem lại bài theo từng câu (kiến trúc 3.45).** `GET /quality/projects/{projectId}/attempts/{attemptId}/review` (labeler: chỉ bài của mình, bài người khác → 404; admin: mọi bài; vai trò khác → 403):
+
+```json
+{ "state": "ready", "computedAt": "...", "majorityUsed": true,
+  "counts": { "match": 3, "mismatch": 1, "skipped": 1, "notCounted": 0 },
+  "questions": [ { "sampleId": "...", "result": "mismatch", "majority": { "nhan": { "labelIds": ["a"] } } } ] }
+```
+
+- `state`: `notGraded` (dự án chưa chấm) | `pending` (đang tính bằng việc nền — hỏi lại sau ~3 giây) | `ready` | `failed` (lỗi; gọi lại sau 30 giây thì xếp tính lại) | `archived` (dự án đã lưu trữ, không còn kết quả từng câu).
+- `result` của câu thường: `match` giống đa số, `mismatch` khác, `skipped` bỏ trống (tính là khác), `notCounted` câu không có đa số / bị loại (không tính cho ai). Câu vàng **không** có trong danh sách — dùng `goldCorrect` ở trên. `counts.match` = `matchedCount`; `match + mismatch + skipped` = `comparableCount` của bài.
+- `majority`: đáp án gộp của câu (cùng dạng `data` của nhãn; công cụ tranh chấp vắng mặt), `null` nếu câu không có đa số.
+- Lần mở đầu tiên tính cho cả dự án rồi giữ `quality.review_cache_ttl` (6 giờ), người mở sau xem ngay. Frontend: `src/components/project/attempt-review.tsx` (tô ô câu theo kết quả, chấm xanh = câu kiểm tra, "Đã chọn" / "Đa số" bằng lời).
 
 - **Nháp ở trình duyệt**: backend **không lưu nháp**. Frontend giữ câu trả lời trong `localStorage` (khoá `crowd:attempt-draft:{attemptId}`, `src/lib/attempt-draft.ts`), mở lại bài thì khôi phục từ đó; bài đang làm luôn có `answer = null`, `answeredCount = 0`. Đổi máy / xoá dữ liệu trình duyệt thì mất nháp. Nộp xong thì xoá nháp.
 - **Body nộp**: trùng `sampleId` → 400 `cau_tra_loi_trung`; câu không thuộc bài → 400 `cau_khong_thuoc_bai`; `data` không phải object → 400 `cau_tra_loi_sai_dinh_dang`; cả bài vượt `task.attempt_max_bytes` → 400 `bai_qua_lon`.

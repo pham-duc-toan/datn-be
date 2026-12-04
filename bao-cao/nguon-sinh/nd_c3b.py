@@ -129,7 +129,9 @@ KHOI = [
     ("p", "Quality service không giữ bản sao dữ liệu của project-svc; nó chỉ lưu kết quả tự tính và hàng chờ công việc của mình {H:csdl_quality}: "
           "project_gradings theo dõi chuỗi chấm – uy tín của từng dự án; sample_majorities lưu kết quả đa số của từng câu; "
           "reputations lưu điểm uy tín, cập nhật sau mỗi bài theo điểm mới = (1 − α) × điểm cũ + α × điểm bài (cột score giữ số "
-          "thực, cột reputation là số làm tròn công bố); fraud_cases lưu hồ sơ nghi gian lận."),
+          "thực, cột reputation là số làm tròn công bố); fraud_cases lưu hồ sơ nghi gian lận; review_jobs và review_results là việc nền "
+          "và kết quả tạm của chức năng xem lại bài theo từng câu: lần đầu có người mở thì tính lại cho cả dự án với tham số lúc chấm "
+          "(project_gradings.params), giữ trong vài giờ rồi xoá."),
     ("img", "h3_16_csdl_quality.png", 6.0, "csdl_quality", "Biểu đồ cơ sở dữ liệu cho Quality service"),
 
     ("lbi", "e) Cơ sở dữ liệu của Link service, Gate service, Notification service và Admin service"),

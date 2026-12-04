@@ -1103,18 +1103,6 @@
     "description": "Bài nộp có ít nhất bấy nhiêu câu đã trả lời mới xét làm quá nhanh (ít câu quá thì số giây không đáng tin)."
   },
   {
-    "key": "quality.fraud_same_label_streak",
-    "name": "Chuỗi chọn cùng một lớp",
-    "group": "Chất lượng",
-    "type": "int",
-    "default": 30,
-    "min": 3,
-    "max": 10000,
-    "unit": "câu",
-    "effect": "newOperations",
-    "description": "Trong một bài, chọn cùng một lớp bấy nhiêu câu liên tiếp (trong khi người khác chọn đa dạng) thì mở hồ sơ."
-  },
-  {
     "key": "quality.fraud_shared_accounts",
     "name": "Số tài khoản chung IP / thiết bị",
     "group": "Chất lượng",
@@ -1448,7 +1436,19 @@
     "max": 3600,
     "unit": "giây",
     "effect": "newOperations",
-    "description": "Chu kỳ quality-svc xét gian lận bài vừa nộp, chấm lại dự án chưa chấm xong (project-svc tạm không trả lời qua gRPC, hoặc đang chờ phân tích câu trả lời mở) và tính lại uy tín labeler sau khi project-svc ghi xong kết quả chấm."
+    "description": "Chu kỳ quality-svc xét gian lận bài vừa nộp, chấm lại dự án chưa chấm xong (project-svc tạm không trả lời qua gRPC, hoặc đang chờ phân tích câu trả lời mở) và tính lại uy tín labeler sau khi project-svc ghi xong kết quả chấm, tính kết quả xem lại bài theo từng câu."
+  },
+  {
+    "key": "quality.review_cache_ttl",
+    "name": "Giữ kết quả xem lại bài",
+    "group": "Kỹ thuật",
+    "type": "durationSeconds",
+    "default": 21600,
+    "min": 300,
+    "max": 604800,
+    "unit": "giây",
+    "effect": "newOperations",
+    "description": "Kết quả xem lại bài theo từng câu (giống / khác đa số) được giữ bao lâu sau khi tính; hết hạn thì lần mở sau tính lại."
   },
   {
     "key": "identity.access_token_lifetime",

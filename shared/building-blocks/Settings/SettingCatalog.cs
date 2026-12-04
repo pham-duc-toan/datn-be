@@ -111,7 +111,6 @@ namespace Crowd.BuildingBlocks.Settings
         public const string QualityFraudMinSeconds = "quality.fraud_min_seconds";
         public const string QualityFraudFastRatio = "quality.fraud_fast_ratio";
         public const string QualityFraudFastWindow = "quality.fraud_fast_window";
-        public const string QualityFraudSameLabelStreak = "quality.fraud_same_label_streak";
         public const string QualityFraudSharedAccounts = "quality.fraud_shared_accounts";
         public const string QualityFraudSharedWindow = "quality.fraud_shared_window";
         public const string QualityFraudIgnorePrivateIps = "quality.fraud_ignore_private_ips";
@@ -140,6 +139,7 @@ namespace Crowd.BuildingBlocks.Settings
         public const string QualityFreeTextAnalysisTimeout = "quality.freetext_analysis_timeout";
         public const string QualityFreeTextAnalysisInterval = "quality.freetext_analysis_interval";
         public const string QualityPendingWorkInterval = "quality.pending_work_interval";
+        public const string QualityReviewCacheTtl = "quality.review_cache_ttl";
 
         // ---- Tai khoan ----
         public const string IdentityAccessTokenLifetime = "identity.access_token_lifetime";
@@ -538,8 +538,6 @@ namespace Crowd.BuildingBlocks.Settings
                 "Hoặc nhanh hơn tỉ lệ này nhân với số giây mỗi câu trung vị của các bài khác trong dự án."));
             ds.Add(Int(SettingKeys.QualityFraudFastWindow, NhomChatLuong, 20, 3, 1000, "câu",
                 "Bài nộp có ít nhất bấy nhiêu câu đã trả lời mới xét làm quá nhanh (ít câu quá thì số giây không đáng tin)."));
-            ds.Add(Int(SettingKeys.QualityFraudSameLabelStreak, NhomChatLuong, 30, 3, 10000, "câu",
-                "Trong một bài, chọn cùng một lớp bấy nhiêu câu liên tiếp (trong khi người khác chọn đa dạng) thì mở hồ sơ."));
             ds.Add(Int(SettingKeys.QualityFraudSharedAccounts, NhomChatLuong, 3, 2, 1000, "tài khoản",
                 "Bấy nhiêu tài khoản khác nhau nộp từ cùng IP / thiết bị trong khoảng thời gian dưới thì mở hồ sơ."));
             ds.Add(Seconds(SettingKeys.QualityFraudSharedWindow, NhomChatLuong, Ngay, 60, 30 * Ngay,
@@ -597,7 +595,10 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Seconds(SettingKeys.QualityFreeTextAnalysisInterval, NhomKyThuat, 5, 1, 3600,
                 "Chu kỳ quality-svc gửi câu trả lời mở mới sang ml-svc để nhúng."));
             ds.Add(Seconds(SettingKeys.QualityPendingWorkInterval, NhomKyThuat, 5, 1, 3600,
-                "Chu kỳ quality-svc xét gian lận bài vừa nộp, chấm lại dự án chưa chấm xong (project-svc tạm không trả lời qua gRPC, hoặc đang chờ phân tích câu trả lời mở) và tính lại uy tín labeler sau khi project-svc ghi xong kết quả chấm."));
+                "Chu kỳ quality-svc xét gian lận bài vừa nộp, chấm lại dự án chưa chấm xong (project-svc tạm không trả lời qua gRPC, hoặc đang chờ phân tích câu trả lời mở) và tính lại uy tín labeler sau khi project-svc ghi xong kết quả chấm, tính kết quả xem lại bài theo từng câu."));
+            // Kien truc 3.45: ket qua tung cau (giong / khac da so) tinh theo yeu cau, giu tam roi xoa.
+            ds.Add(Seconds(SettingKeys.QualityReviewCacheTtl, NhomKyThuat, 6 * 3600, 5 * 60, 7 * Ngay,
+                "Kết quả xem lại bài theo từng câu (giống / khác đa số) được giữ bao lâu sau khi tính; hết hạn thì lần mở sau tính lại."));
 
             // ================= TAI KHOAN =================
             ds.Add(Seconds(SettingKeys.IdentityAccessTokenLifetime, NhomKyThuat, 15 * 60, 60, Ngay,

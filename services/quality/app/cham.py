@@ -17,6 +17,9 @@ Sau khi project-svc dong thu bai (project.collection_finished), moi bai da nop d
      vang va giong da so >= san, cung thu tu.
 
 It hon SO_BAI_TOI_THIEU bai nop thi khong co "da so" dang tin: chi xet cau vang (majority_used = False).
+
+KetQuaDuAn.chi_tiet (xem lai bai theo tung cau, kien truc 3.45): (bai, cau that) → GIONG / KHAC / BO_TRONG /
+KHONG_TINH. Khong luu luc cham — xem_lai.py tinh lai theo yeu cau roi giu tam.
 """
 
 import math
@@ -27,6 +30,12 @@ from app import consensus, gop
 
 SO_BAI_TOI_THIEU = 3
 SO_NGUOI_TOI_THIEU_MOT_CAU = 2
+
+# Ket qua tung cau that cua mot bai (chi_tiet).
+GIONG = "match"              # cau co da so, nhan giong da so
+KHAC = "mismatch"            # cau co da so, nhan khac da so
+BO_TRONG = "skipped"         # cau co da so, bai bo trong (tinh la khac)
+KHONG_TINH = "notCounted"    # cau khong co da so / bi loai — khong tinh cho ai
 
 
 @dataclass(frozen=True)
@@ -88,6 +97,8 @@ class KetQuaDuAn:
     dung_da_so: bool
     bai: list[KetQuaBai] = field(default_factory=list)
     cau: list[KetQuaCau] = field(default_factory=list)
+    # attempt_id → sample_id → GIONG | KHAC | BO_TRONG | KHONG_TINH (moi cau that trong de cua bai).
+    chi_tiet: dict[str, dict[str, str]] = field(default_factory=dict)
 
 
 def ti_le(giong: int, so_duoc: int) -> int:
@@ -117,12 +128,15 @@ def cham_du_an(label_schema: dict[str, Any], bai: list[Bai], nhan: dict[tuple[st
     """
     tra_loi: dict[str, int] = {b.attempt_id: sum(1 for c in b.cau_hoi if (b.attempt_id, c) in nhan) for b in bai}
 
+    # Mac dinh moi cau KHONG_TINH; cau co da so ghi de ben duoi.
+    chi_tiet: dict[str, dict[str, str]] = {b.attempt_id: {c: KHONG_TINH for c in b.cau_hoi} for b in bai}
+
     if len(bai) < SO_BAI_TOI_THIEU:
         return KetQuaDuAn(dung_da_so=False, bai=[
             KetQuaBai(b.attempt_id, b.labeler_id, 0, 0, 100, b.gold_total, b.gold_correct,
                       dung_het_vang(b.gold_correct, b.gold_total), tra_loi[b.attempt_id])
             for b in bai
-        ])
+        ], chi_tiet=chi_tiet)
 
     so_duoc = {b.attempt_id: 0 for b in bai}
     giong = {b.attempt_id: 0 for b in bai}
@@ -156,6 +170,11 @@ def cham_du_an(label_schema: dict[str, Any], bai: list[Bai], nhan: dict[tuple[st
             so_duoc[b.attempt_id] += 1
             if kq.agrees.get(b.attempt_id) is True:
                 giong[b.attempt_id] += 1
+                chi_tiet[b.attempt_id][mau] = GIONG
+            elif (b.attempt_id, mau) in nhan:
+                chi_tiet[b.attempt_id][mau] = KHAC
+            else:
+                chi_tiet[b.attempt_id][mau] = BO_TRONG
 
     kq_bai = []
     for b in bai:
@@ -163,4 +182,4 @@ def cham_du_an(label_schema: dict[str, Any], bai: list[Bai], nhan: dict[tuple[st
         kq_bai.append(KetQuaBai(
             b.attempt_id, b.labeler_id, so_duoc[b.attempt_id], giong[b.attempt_id], pt, b.gold_total, b.gold_correct,
             pt >= nguong and dung_het_vang(b.gold_correct, b.gold_total), tra_loi[b.attempt_id]))
-    return KetQuaDuAn(dung_da_so=True, bai=kq_bai, cau=ket_qua_cau)
+    return KetQuaDuAn(dung_da_so=True, bai=kq_bai, cau=ket_qua_cau, chi_tiet=chi_tiet)

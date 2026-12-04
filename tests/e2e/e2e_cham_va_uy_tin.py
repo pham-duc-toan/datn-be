@@ -1,9 +1,10 @@
-# E2E CHAM + UY TIN (kien truc 3.18, 3.42, 3.43) + KHONG BAN SAO (kien truc 3.22):
+# E2E CHAM + UY TIN (kien truc 3.18, 3.42, 3.43) + KHONG BAN SAO (kien truc 3.22) + XEM LAI BAI THEO CAU (3.45):
 #   du an nhieu loai cong cu (phan loai, so, khung, mat na) cham mot lan khi dong thu bai, uy tin ap dung ngay
 #   sau khi cham — khong con buoc Dawid-Skene / chi so do tin cay (3.42); uy tin la trung binh truot theo
 #   tung bai, he so theo so cau cua bai (3.43);
 #   quality-svc khong giu ban sao de bai / bai nop / nhan — doc qua gRPC tu project-svc; project-svc tat dung
 #   luc quality nhan "dong thu bai" → yeu cau cham nam cho, project-svc chay lai thi worker cham (khong DLQ).
+#   labeler xem lai bai da cham: cau nao giong / khac da so / bo trong (viec nen + giu tam), cau vang chi dung / sai.
 # Chay: python e2e_cham_va_uy_tin.py   (stack demo: E2E_PROFILE=demo)
 import os, subprocess, sys, time
 import requests
@@ -159,6 +160,67 @@ try:
     kiem("bai vua nop van duoc xet gian lan sau khi project-svc chay lai (hang cho rong)",
          cho(lambda: sql("quality", f"select count(*) from pending_attempts where project_id='{Q}'") == "0", 60),
          sql("quality", f"select * from pending_attempts where project_id='{Q}'"))
+
+    # =================================================================================
+    print("\n[3] Xem lai bai theo tung cau sau khi cham (3.45): viec nen, giu tam, quyen xem, cau vang chi dung / sai")
+    import uuid as _uuid
+    R, mr = tao_du_an(biz, "xem lai", {**{f"c{i}": f"xl c{i} {TAG}" for i in range(1, 6)}, "v1": f"xl v1 {TAG}"},
+                      suat=3, thuong=10000, vang=[("v1", "a", "qualityCheck")])
+    publish_va_duyet(biz, R)
+    # L0 toan 'a'; L1 sai c4; L2 sai c1, bo trong c2, sai cau vang.
+    rieng = {0: {}, 1: {"c4": "b"}, 2: {"c1": "b", "c2": None, "v1": "b"}}
+    bai_r = {}
+    for k, u in enumerate(L):
+        tham_gia(u, R)
+
+        def tl(text, k=k):
+            return rieng[k].get(text.split()[1], "a")
+        b, r = lam_bai(u, R, tl)
+        r.raise_for_status()
+        bai_r[k] = b["attemptId"]
+    if requests.get(G + f"/projects/{R}", headers=biz["h"]).json()["status"] == "running":
+        ket_thuc_som(biz, R)
+    tom = cho_cham(L[2], R, 90) or {}
+    kiem("du an xem lai: cham xong, L2 truot (sai cau vang)", tom.get("passed") is False, tom)
+
+    def url(k):
+        return G + f"/quality/projects/{R}/attempts/{bai_r[k]}/review"
+    lan_dau = requests.get(url(2), headers=L[2]["h"])
+    kiem("lan dau mo: xep viec nen (pending) hoac da co san", lan_dau.status_code == 200
+         and lan_dau.json()["state"] in ("pending", "ready"), lan_dau.text)
+    rv = cho(lambda: (lambda j: j if j["state"] == "ready" else None)(requests.get(url(2), headers=L[2]["h"]).json()), 60) or {}
+    kq = {next(t for t, sid in mr.items() if sid == q["sampleId"]): q for q in rv.get("questions", [])}
+    kiem("viec nen tinh xong: c1 khac, c2 bo trong, c3-c5 giong da so; khong co cau vang",
+         rv.get("state") == "ready" and kq.get("c1", {}).get("result") == "mismatch" and kq.get("c2", {}).get("result") == "skipped"
+         and all(kq.get(f"c{i}", {}).get("result") == "match" for i in (3, 4, 5)) and "v1" not in kq, rv)
+    kiem("kem dap an da so cua cau", kq.get("c1", {}).get("majority") == {"nhan": {"labelIds": ["a"]}}, kq.get("c1"))
+    kiem("so dem tung cau khop tong ket bai (giong / so duoc)",
+         rv.get("counts", {}).get("match") == tom.get("matchedCount")
+         and sum(rv.get("counts", {}).get(x, 0) for x in ("match", "mismatch", "skipped")) == tom.get("comparableCount"),
+         (rv.get("counts"), tom))
+    lan_hai = requests.get(url(2), headers=L[2]["h"]).json()
+    kiem("mo lai: lay ket qua giu tam (khong tinh lai)", lan_hai.get("computedAt") == rv.get("computedAt"), lan_hai)
+    kiem("labeler khac xem bai cua L2 → 404", requests.get(url(2), headers=L[0]["h"]).status_code == 404)
+    kiem("doanh nghiep goi API xem lai → 403", requests.get(url(2), headers=biz["h"]).status_code == 403)
+    kiem("admin xem bai bat ky", requests.get(url(2), headers=admin).json().get("state") == "ready")
+    kiem("du an chua cham → notGraded",
+         requests.get(G + f"/quality/projects/{_uuid.uuid4()}/attempts/{_uuid.uuid4()}/review",
+                      headers=L[0]["h"]).json().get("state") == "notGraded")
+    kiem("quality giu tam: review_jobs ready con han, 3 dong review_results",
+         sql("quality", f"select state || ':' || (expires_at > now()) from review_jobs where project_id='{R}'") == "ready:true"
+         and sql("quality", f"select count(*) from review_results where project_id='{R}'") == "3",
+         sql("quality", f"select state, expires_at from review_jobs where project_id='{R}'"))
+
+    def cau_vang(k):
+        b = requests.get(G + f"/tasks/attempts/{bai_r[k]}", headers=L[k]["h"]).json()
+        return {q["sampleId"]: q.get("goldCorrect") for q in b["questions"]}
+    v2, v0 = cau_vang(2), cau_vang(0)
+    kiem("cau vang: L2 sai, L0 dung; cau thuong khong co goldCorrect",
+         v2.get(mr["v1"]) is False and v0.get(mr["v1"]) is True
+         and all(v2.get(mr[f"c{i}"]) is None for i in range(1, 6)), (v2, v0))
+    kiem("project-svc luu cau vang lam dung luc nop (gold_correct_samples)",
+         sql("project", f"select coalesce(array_length(gold_correct_samples, 1), 0) from attempts where id='{bai_r[0]}'") == "1"
+         and sql("project", f"select coalesce(array_length(gold_correct_samples, 1), 0) from attempts where id='{bai_r[2]}'") == "0")
 finally:
     print(f"\n== KET QUA: {KQ['pass']} PASS, {KQ['fail']} FAIL")
     for l in KQ["loi"]:

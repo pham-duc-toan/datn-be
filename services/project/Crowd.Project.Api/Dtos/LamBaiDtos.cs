@@ -42,6 +42,22 @@ namespace Crowd.Project.Api.Dtos
         public RawJson? Answer { get; init; }
 
         public DateTimeOffset? AnsweredAt { get; init; }
+
+        /// <summary>
+        /// Chi voi CAU VANG va chi khi bai DA CHAM: true = dung, false = sai (bo trong cung la sai). Khong kem dap an
+        /// vang. null = cau that, hoac bai chua cham (kien truc 3.45).
+        /// </summary>
+        public bool? GoldCorrect { get; init; }
+    }
+
+    /// <summary>GET /tasks/admin/attempts/{id} — admin xem mot bai bat ky (ho so gian lan, khieu nai).</summary>
+    public sealed class AdminAttemptResponse
+    {
+        public required string ProjectName { get; init; }
+
+        public required AttemptSummary Summary { get; init; }
+
+        public required AttemptResponse Attempt { get; init; }
     }
 
     /// <summary>Bai lam day du (bat dau / mo lai) — cau vang tron lan, frontend KHONG phan biet duoc.</summary>

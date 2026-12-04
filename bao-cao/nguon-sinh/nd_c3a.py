@@ -37,12 +37,14 @@ KHOI = [
     ("b", "Tham gia dự án (công khai, bằng mã mời hoặc xin duyệt), ký NDA khi được yêu cầu, làm bài kiểm tra đầu vào."),
     ("b", "Bắt đầu bài làm gồm toàn bộ câu hỏi của dự án (câu vàng trộn lẫn), gán nhãn trên khung làm việc chuyên dụng cho từng loại "
           "dữ liệu, lưu nháp trên trình duyệt, bỏ qua câu khó, báo lỗi mẫu, nộp cả bài một lần."),
-    ("b", "Xem kết quả bài, khiếu nại cả bài trong thời hạn quy định; xem cấp độ, uy tín, huy hiệu, bảng xếp hạng."),
+    ("b", "Xem kết quả bài và xem lại từng câu sau khi chấm (giống hay khác đa số, đáp án đa số; câu vàng chỉ báo đúng hay sai), "
+          "khiếu nại cả bài trong thời hạn quy định; xem cấp độ, uy tín, huy hiệu, bảng xếp hạng."),
     ("li", "- Chấm điểm và đảm bảo chất lượng:"),
     ("b", "Chấm toàn bộ bài một lần khi dự án đóng thu bài: gộp đa số từng câu, tính tỉ lệ giống, xét câu vàng, chọn các bài được "
           "thưởng theo số suất."),
     ("b", "Cập nhật uy tín (câu vàng + tỉ lệ giống đa số) và cấp độ người gán nhãn; chấm câu trả lời mở theo nghĩa."),
-    ("b", "Phát hiện gian lận: làm quá nhanh, chọn một lớp liên tục, nhiều tài khoản chung địa chỉ IP hoặc thiết bị."),
+    ("b", "Phát hiện gian lận: làm quá nhanh, nhiều tài khoản chung địa chỉ IP hoặc thiết bị; quản trị viên xem từng câu trả lời "
+          "của bài bị nghi và mức trùng đáp án giữa các tài khoản trước khi phán quyết."),
     ("li", "- Ví và thanh toán:"),
     ("b", "Nạp tiền qua VNPay, MoMo, ZaloPay hoặc chuyển khoản; ký quỹ khi đăng dự án; trả thưởng cho bài đạt; hoàn ký quỹ thừa."),
     ("b", "Rút tiền (khấu trừ thuế thu nhập cá nhân 10% với khoản từ 2 triệu đồng); xuất hoá đơn VAT; đối soát sổ cái."),
@@ -156,7 +158,7 @@ KHOI = [
         "Use case *Bắt đầu bài làm* tạo một bài gồm toàn bộ câu hỏi của dự án với hạn làm bài; bao gồm *Gán nhãn từng câu* và *Nộp bài*.",
         "Use case *Lưu nháp, bỏ qua câu* cho phép lưu câu trả lời trên trình duyệt và quay lại sau.",
         "Use case *Báo lỗi mẫu* cho phép báo mẫu hỏng hoặc không phù hợp để chủ dự án loại khỏi chấm điểm.",
-        "Use case *Xem kết quả bài* cho phép xem tỉ lệ giống đa số, kết quả đạt hay trượt và tiền thưởng.",
+        "Use case *Xem kết quả bài* cho phép xem tỉ lệ giống đa số, kết quả đạt hay trượt, tiền thưởng và xem lại từng câu: câu nào giống, khác đa số hay bỏ trống kèm đáp án đa số; câu vàng chỉ báo đúng hay sai, không lộ đáp án chuẩn.",
         "Use case *Khiếu nại bài* cho phép người bị trượt gửi khiếu nại cả bài trong thời hạn để quản trị viên phân xử.",
     )]], RONG),
     ("lbi", "- Module Ví và thanh toán"),
@@ -179,7 +181,7 @@ KHOI = [
         "Use case *Duyệt hồ sơ doanh nghiệp* và *Duyệt xác minh danh tính* cho phép quản trị viên kiểm tra giấy tờ và chấp nhận hồ sơ.",
         "Use case *Khoá / mở tài khoản, gỡ 2FA* cho phép quản trị viên xử lý tài khoản vi phạm hoặc mất thiết bị xác thực.",
         "Use case *Phân xử khiếu nại bài làm* cho phép chấp nhận (trả thưởng nếu còn suất) hoặc từ chối khiếu nại.",
-        "Use case *Xử lý hồ sơ nghi gian lận* cho phép bỏ qua hoặc xác nhận các hồ sơ do hệ thống phát hiện; khi xác nhận, quản trị viên có thể khoá tài khoản và/hoặc trừ một số điểm uy tín của từng người trong hồ sơ (người bị trừ nhận thông báo kèm lý do).",
+        "Use case *Xử lý hồ sơ nghi gian lận* cho phép xem thông tin từng người trong hồ sơ (cấp độ, uy tín, lịch sử làm bài), xem từng câu trả lời của bài bị nghi, rồi bỏ qua hoặc xác nhận; khi xác nhận, quản trị viên có thể khoá tài khoản và/hoặc trừ một số điểm uy tín của từng người trong hồ sơ (người bị trừ nhận thông báo kèm lý do).",
         "Use case *Quản lý cài đặt hệ thống* cho phép đổi phí nền tảng, ngưỡng, thời hạn, chu kỳ worker; mọi thay đổi được ghi lịch sử.",
         "Use case *Quản lý mẫu bài toán và thẻ* cho phép quản lý các mẫu tập nhãn dựng sẵn và danh mục lĩnh vực, ngôn ngữ.",
         "Use case *Xử lý việc cần làm tay* cho phép xử lý các tình huống nghiệp vụ hệ thống không tự giải quyết được.",

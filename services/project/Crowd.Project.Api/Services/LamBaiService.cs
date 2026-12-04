@@ -264,6 +264,29 @@ namespace Crowd.Project.Api.Services
             return await TaoResponseAsync(a, ct);
         }
 
+        /// <summary>
+        /// Admin xem mot bai bat ky (ho so gian lan, khieu nai): cau hoi + cau tra loi da nop + tom tat ket qua cham.
+        /// Bai dang lam khong co cau tra loi (nhap nam o may labeler). Link file mang ma cua admin.
+        /// </summary>
+        public async Task<AdminAttemptResponse> LayChoAdminAsync(Guid attemptId, Caller caller, CancellationToken ct)
+        {
+            Attempt? a = await _db.Attempts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == attemptId, ct);
+            if (a == null)
+            {
+                throw new NotFoundException("Không tìm thấy bài làm.");
+            }
+
+            LabelingProject p = await _db.Projects.AsNoTracking().FirstAsync(x => x.Id == a.ProjectId, ct);
+            CollectionRound dot = await _db.CollectionRounds.AsNoTracking().FirstAsync(d => d.ProjectId == a.ProjectId, ct);
+            AttemptResponse bai = await TaoResponseAsync(a, ct, NguoiXem.Admin(caller.LayUserId()));
+            return new AdminAttemptResponse
+            {
+                ProjectName = p.Name,
+                Summary = TaoTomTat(a, p, dot, SoCauDaLam(a), _clock.GetUtcNow()),
+                Attempt = bai,
+            };
+        }
+
         // =====================================================================
         // NOP / BO
         // =====================================================================
@@ -352,6 +375,7 @@ namespace Crowd.Project.Api.Services
                 List<InvalidAnswer> cauSai = new List<InvalidAnswer>();
                 List<LabelAnnotation> nhanMoi = new List<LabelAnnotation>();
                 JsonObject traLoiVang = new JsonObject();
+                List<Guid> vangDung = new List<Guid>();
                 int soVang = 0;
                 int soVangDung = 0;
 
@@ -390,6 +414,7 @@ namespace Crowd.Project.Api.Services
                             if (nhan.KhopDapAn(tapNhan, g.ExpectedPayload, nguong, thongTinMau))
                             {
                                 soVangDung++;
+                                vangDung.Add(sampleId);
                             }
                         }
 
@@ -407,7 +432,7 @@ namespace Crowd.Project.Api.Services
                     throw new BaiChuaHopLeException(cauSai);
                 }
 
-                a.Nop(soVang, soVangDung, traLoi.Count, traLoiVang.Count == 0 ? null : traLoiVang.ToJsonString(), clientIp, deviceId, bayGio);
+                a.Nop(soVang, soVangDung, traLoi.Count, traLoiVang.Count == 0 ? null : traLoiVang.ToJsonString(), clientIp, deviceId, bayGio, vangDung);
 
                 // Cau that vao kho nhan (cung transaction).
                 _db.Annotations.AddRange(nhanMoi);
@@ -907,7 +932,7 @@ namespace Crowd.Project.Api.Services
         /// Bai day du cho workspace. Bai dang lam: khong kem cau tra loi (nhap o localStorage cua frontend). Bai da
         /// nop: cau that doc tu annotations, cau vang tu attempts.gold_answers.
         /// </summary>
-        private async Task<AttemptResponse> TaoResponseAsync(Attempt a, CancellationToken ct)
+        private async Task<AttemptResponse> TaoResponseAsync(Attempt a, CancellationToken ct, NguoiXem? nguoiXem = null)
         {
             LabelingProject p = await _db.Projects.AsNoTracking().FirstAsync(x => x.Id == a.ProjectId, ct);
             List<Guid> deBai = a.QuestionOrder.ToList();
@@ -950,7 +975,8 @@ namespace Crowd.Project.Api.Services
                 tenDoanhNghiep = await _tenDoanhNghiep.LayAsync(p.OwnerId, ct);
             }
 
-            NguoiXem labeler = NguoiXem.Labeler(a.LabelerId);
+            NguoiXem labeler = nguoiXem ?? NguoiXem.Labeler(a.LabelerId);
+            Dictionary<Guid, bool> ketQuaVang = await KetQuaCauVangAsync(a, p, cauHoi, traLoi, ct);
             List<AttemptQuestion> ds = new List<AttemptQuestion>();
             for (int i = 0; i < a.QuestionOrder.Count; i++)
             {
@@ -985,6 +1011,7 @@ namespace Crowd.Project.Api.Services
                     Metadata = s.Metadata,
                     Answer = co ? RawJson.Tu(x.Key) : null,
                     AnsweredAt = co ? x.Value : null,
+                    GoldCorrect = ketQuaVang.TryGetValue(s.Id, out bool dungVang) ? dungVang : null,
                 });
             }
 
@@ -1005,6 +1032,63 @@ namespace Crowd.Project.Api.Services
                 AnsweredCount = SoCauDaLam(a),
                 Questions = ds,
             };
+        }
+
+        /// <summary>
+        /// Dung / sai tung CAU VANG cua bai — CHI sau khi bai duoc cham (truoc do khong ai biet cau nao la vang).
+        /// Khong tra dap an vang, chi dung / sai (kien truc 3.45). Cau vang bo trong = sai. Bai nop truoc khi co cot
+        /// gold_correct_samples: cham lai theo nguong hien tai tu cau tra loi da luu.
+        /// </summary>
+        private async Task<Dictionary<Guid, bool>> KetQuaCauVangAsync(
+            Attempt a, LabelingProject p, Dictionary<Guid, Sample> cauHoi,
+            Dictionary<Guid, KeyValuePair<string, DateTimeOffset>> traLoi, CancellationToken ct)
+        {
+            Dictionary<Guid, bool> kq = new Dictionary<Guid, bool>();
+            if (!a.GradedAt.HasValue || a.GoldTotal == 0)
+            {
+                return kq;
+            }
+
+            List<Guid> deBai = a.QuestionOrder.ToList();
+            Dictionary<Guid, GoldItem> vang = await _db.GoldItems.AsNoTracking()
+                .Where(g => g.ProjectId == a.ProjectId && g.Purpose == GoldPurpose.QualityCheck && deBai.Contains(g.SampleId))
+                .ToDictionaryAsync(g => g.SampleId, ct);
+
+            NguongKhop? nguong = null;
+            foreach (GoldItem g in vang.Values)
+            {
+                if (a.GoldCorrectSampleIds != null)
+                {
+                    kq[g.SampleId] = a.GoldCorrectSampleIds.Contains(g.SampleId);
+                    continue;
+                }
+
+                KeyValuePair<string, DateTimeOffset> x;
+                Sample? mau;
+                if (!traLoi.TryGetValue(g.SampleId, out x) || !cauHoi.TryGetValue(g.SampleId, out mau))
+                {
+                    kq[g.SampleId] = false;
+                    continue;
+                }
+
+                if (nguong == null)
+                {
+                    nguong = NguongKhopTuSetting.Doc(_settings);
+                }
+
+                SampleMetadata thongTinMau = SampleMetadata.Tu(mau.Metadata);
+                try
+                {
+                    LabelPayload nhan = LabelPayload.Tao(p.LabelSchema!, x.Key, thongTinMau);
+                    kq[g.SampleId] = nhan.KhopDapAn(p.LabelSchema!, g.ExpectedPayload, nguong, thongTinMau);
+                }
+                catch (LabelFormatException)
+                {
+                    kq[g.SampleId] = false;
+                }
+            }
+
+            return kq;
         }
     }
 }

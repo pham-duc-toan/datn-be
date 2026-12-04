@@ -621,7 +621,7 @@ Thư này **chỉ là tín hiệu "có bài mới"**. Nó không mang câu trả
 |---|---|---|---|---|
 | B1 | DA1 | 10:20 | null → 10:20:05 | null |
 
-Tiến trình nền đọc bài B1 qua gRPC rồi **soi gian lận**: làm quá nhanh (dưới 2 giây/câu)? chọn cùng một đáp án liên tục? nhiều tài khoản chung IP hay thiết bị? Có nghi vấn thì tạo hồ sơ `fraud_cases` cho admin xem. Ở đây không có gì. Xét xong thì **xoá dòng** khỏi hàng chờ.
+Tiến trình nền đọc bài B1 qua gRPC rồi **soi gian lận**: làm quá nhanh (dưới 2 giây/câu)? nhiều tài khoản chung IP hay thiết bị? Có nghi vấn thì tạo hồ sơ `fraud_cases` cho admin xem. Ở đây không có gì. Xét xong thì **xoá dòng** khỏi hàng chờ.
 
 Sau 4 bài nộp, `GET /tasks/projects/DA1/slots` trả `{ submitted: 4, available: 2, phase: "open" }`. Còn 2 chỗ (trần 6) nên dự án **vẫn mở**.
 

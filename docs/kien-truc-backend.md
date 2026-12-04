@@ -947,7 +947,7 @@ Câu vàng được **task-svc chấm ngay lúc nộp** (`KhopDapAn` của Crowd
 | 18-9 | Đóng sổ không mất tiền (NC-B-01) | Giữ trạng thái `Closing` của ký quỹ, đổi đơn vị: `project.completed` mang **số bài đạt cuối cùng** | `project.graded` / `attempt.appeal_resolved` và `project.completed` đi các queue khác nhau; tới trễ vẫn được trả, trả đủ thì tự hoàn phần còn lại |
 | 18-10 | Nhãn ở annotation-svc | Trạng thái `Submitted` → `Accepted` (bài đạt / khiếu nại được chấp nhận) / `Excluded` (bài trượt) | Kết quả gộp và file xuất chỉ dùng `Accepted`. Migration chuyển dữ liệu cũ: `Approved → Accepted`, `PendingReview → Submitted`, `Rejected / Appealed → Excluded`; bảng `task_consensus` bị bỏ |
 | 18-11 | Uy tín, cấp độ | Uy tín = câu vàng + (câu giống / câu so được) cộng dồn qua các bài đã chấm; cấp độ cộng **số câu đã trả lời của bài đạt** | Bằng chứng cũ (`label_agreements`, `gold_answers`) vẫn được tính — xoá là đổi điểm của người ta |
-| 18-12 | Chống gian lận (FM-07) | Xét theo **bài**: số giây trung bình mỗi câu so với trung vị các bài khác; chuỗi chọn cùng một lớp dài nhất trong bài; chung IP / thiết bị như cũ | Một người chỉ có một bài / dự án nên "cửa sổ N lượt gần nhất" cũ không còn nghĩa |
+| 18-12 | Chống gian lận (FM-07) | Xét theo **bài**: số giây trung bình mỗi câu so với trung vị các bài khác; chuỗi chọn cùng một lớp dài nhất trong bài (bỏ ở 3.45); chung IP / thiết bị như cũ | Một người chỉ có một bài / dự án nên "cửa sổ N lượt gần nhất" cũ không còn nghĩa |
 
 #### Những gì bị bỏ, và ảnh hưởng tới các nghiên cứu
 
@@ -1191,7 +1191,7 @@ Admin là **người quản trị nghiệp vụ** của nền tảng (duyệt, t
 
 - **Cài đặt.** Setting vẫn ở một bảng, một API. Nhóm `Kỹ thuật` (67 mục sau 3.29: chu kỳ xử lý nền, outbox, kết nối, hạn link ký sẵn, giới hạn tần suất…) hiện thành mục **"Nâng cao — dành cho đội kỹ thuật"** ở cuối trang, mặc định gập, có cảnh báo "chỉ đổi khi đội kỹ thuật yêu cầu"; chỉ mục này hiện mã khoá. Chuyển thêm vào nhóm này các mục trước nằm lẫn trong nhóm nghiệp vụ: chu kỳ Dawid-Skene, bỏ qua IP nội bộ, chu kỳ nạp bộ đệm cổng, hạn token mở link đích, hạn link upload / xem file, giới hạn tên mẫu và lý do lỗi, hạn access token, địa chỉ frontend. Tên và mô tả các mục nghiệp vụ viết lại không còn tên service, tên bảng, mã yêu cầu (FB-xx, VD-xx), đơn vị thuật toán (IoU / F1 / CER / cosine → "độ chồng / độ khớp / tỉ lệ lỗi / độ giống (0–1)"). Giao diện đổi số giây / byte sang ngày giờ / MB.
 - **Nhật ký hoạt động** (trước là "Nhật ký audit"). Mỗi loại sự kiện có tên tiếng Việt và nhóm (Tài khoản, Doanh nghiệp, Dự án, Tiền…); dòng có tóm tắt (tên dự án, số tiền, cài đặt → giá trị mới); chi tiết hiện các trường đã đặt tên (người dùng theo tên, dự án thành link, tiền, ngày giờ). Lọc theo loại hoạt động, theo người thực hiện bằng username / email; "Xem các việc liên quan" thay cho lọc `correlationId`. Mã sự kiện, service phát, JSON gốc nằm trong "Dữ liệu gốc (dành cho đội kỹ thuật)". Chỉ đổi frontend (`src/lib/audit-events.ts`), API giữ nguyên.
-- **Hồ sơ gian lận.** Bằng chứng hiện bằng lời ("trung bình mỗi câu 1,2 giây", "cùng địa chỉ IP", "chọn cùng một đáp án liên tiếp 30 câu"), JSON gốc gập lại.
+- **Hồ sơ gian lận.** Bằng chứng hiện bằng lời ("trung bình mỗi câu 1,2 giây", "cùng địa chỉ IP"), JSON gốc gập lại. Từ 3.45 kèm từng câu trả lời của bài bị nghi và thẻ thông tin người làm.
 - **Thêm thuật ngữ mới vào giao diện admin** thì theo đúng nguyên tắc trên; setting kỹ thuật mới đặt nhóm `Kỹ thuật`.
 
 ### 3.29. Ba loại kết quả xử lý event: bỏ qua, việc cần xử lý tay, lỗi kỹ thuật (11/2026)
@@ -1691,6 +1691,73 @@ Thiếu một nguồn (bài không có câu vàng, hoặc dự án < 3 bài nên
 **Đánh đổi.** Admin nhập tự do nên hai admin có thể phạt cùng lỗi khác nhau — đổi lại linh hoạt theo mức độ vi phạm; số điểm, người trừ và lý do đều lưu trong hồ sơ để đối chiếu. Không hoàn tác tự động: trừ nhầm thì chỉ hồi lại được qua các bài làm sau.
 
 **Kiểm thử.** E2E [e2e_hoan_thien.py](../tests/e2e/e2e_hoan_thien.py) mục [8]: bỏ qua kèm trừ → 400; trừ 0 điểm / người ngoài hồ sơ / không chọn ai → 400; xác nhận trừ 15 điểm chỉ một trong hai người, không khoá → điểm số thực giảm đúng 15, người kia giữ nguyên, người bị trừ nhận thông báo kèm lý do, chi tiết hồ sơ hiện điểm đã trừ.
+
+### 3.45. Xem lại bài theo từng câu sau khi chấm; hồ sơ gian lận kèm bài làm; bỏ luật "chọn cùng một đáp án liên tiếp" (12/2026)
+
+**Vấn đề.**
+- Sau khi chấm, labeler chỉ thấy tổng của cả bài: giống đa số X/Y câu và câu kiểm tra đúng A/B. Họ không biết mình sai câu nào nên không rút kinh nghiệm được, cũng khó viết khiếu nại cụ thể.
+- Hồ sơ nghi gian lận chỉ có con số (giây mỗi câu, số tài khoản chung IP). Admin không xem được bài làm thật nên khó phán quyết.
+- Luật `mot_nhan_lien_tuc` (chọn cùng một lớp 30 câu liên tiếp, trong khi người khác chọn đa dạng) dễ nghi oan. Dữ liệu thật có thể dồn một lớp liền nhau, người làm đúng vẫn bị mở hồ sơ.
+
+**Quyết định (người dùng chốt 04/12).**
+
+1. **Xem lại theo từng câu: phương án C, tính theo yêu cầu bằng việc nền.** Phương án A (lưu kết quả từng câu ngay lúc chấm) và B (tính đồng bộ trong request) bị loại.
+   - Lúc chấm không lưu gì thêm, chỉ ghi lại tham số gộp đã dùng (`project_gradings.params`: ngưỡng từng loại công cụ, F1 tối thiểu, cách so câu trả lời mở).
+   - Muốn biết một câu giống hay khác đa số thì phải gộp cả dự án. Vì vậy lần đầu có người mở trang xem lại, quality xếp **một việc cho cả dự án** (`review_jobs`, khoá chính `project_id`, nên nhiều người mở cùng lúc vẫn chỉ có một việc).
+   - Worker `viec_cho` đọc bài và nhãn qua gRPC (như lúc chấm), chạy lại `cham.cham_du_an` **với tham số lúc chấm**, rồi ghi kết quả từng câu của mọi bài vào `review_results`.
+   - Kết quả giữ đến hết `quality.review_cache_ttl` (mặc định 6 giờ). Người mở sau xem ngay; hết hạn thì lần mở kế tiếp tính lại.
+   - Lưu trữ dự án (`archive.py`) xoá cả hai bảng; API khi đó trả `archived`.
+2. **Câu kiểm tra (câu vàng): chỉ báo đúng / sai, không lộ đáp án chuẩn.**
+   - project-svc chấm câu vàng ngay lúc nộp. Từ nay lưu luôn những câu vàng làm đúng (`attempts.gold_correct_samples uuid[]`).
+   - Sau khi bài được chấm, `GET /tasks/attempts/{id}` trả `goldCorrect` cho từng câu vàng. Trước khi chấm vẫn không ai biết câu nào là vàng.
+   - Bài nộp trước khi có cột này: chấm lại câu vàng theo ngưỡng hiện tại khi đọc.
+3. **Admin xem bài trong hồ sơ.**
+   - API mới `GET /tasks/admin/attempts/{id}` trả câu hỏi, đáp án người đó chọn và tóm tắt kết quả chấm.
+   - Hồ sơ "quá nhanh" hiện ngay bài bị nghi. Đã chấm thì kèm giống / khác đa số và đáp án đa số của từng câu (dùng chung API xem lại).
+   - Hồ sơ "chung IP / thiết bị" liệt kê các bài nộp từ IP / thiết bị đó (gRPC `FindSharedSubmitters` thêm `include_attempts`). Kèm **tỉ lệ trùng y hệt đáp án** giữa từng cặp bài của hai tài khoản khác nhau trong cùng dự án, tính trên các câu cả hai cùng trả lời.
+   - Mỗi người trong hồ sơ có thẻ thông tin: cấp độ, uy tín hiện tại, trạng thái tài khoản, email, ngày đăng ký, xác minh danh tính (API mới `GET /users/admin/profiles?ids=` ở identity). Kèm tỉ lệ câu kiểm tra đúng và giống đa số tích luỹ (quality), số bài đã nộp và trung vị giây mỗi câu (project).
+   - Giới hạn: hệ thống chỉ biết thời gian của cả bài (bắt đầu → nộp), không biết thời gian từng câu.
+4. **Bỏ luật `mot_nhan_lien_tuc`.** Bỏ khỏi `fraud.py` và bỏ setting `quality.fraud_same_label_streak`. Migration xoá các hồ sơ **đang mở** của luật này; hồ sơ đã xử lý giữ làm lịch sử. Chống gian lận còn hai loại tín hiệu: làm quá nhanh, và nhiều tài khoản chung IP / thiết bị.
+
+**Kết quả từng câu thường.**
+
+| Kết quả | Ý nghĩa |
+|---|---|
+| `match` | Câu có đa số; nhãn giống đa số |
+| `mismatch` | Câu có đa số; nhãn khác đa số |
+| `skipped` | Câu có đa số; bỏ trống (tính là khác) |
+| `notCounted` | Câu không có đa số (hoà phiếu, quá ít người trả lời, dự án ít hơn 3 bài) hoặc đã bị loại — không tính cho ai |
+
+Số `match` đúng bằng `matchedCount` của bài; `match + mismatch + skipped` đúng bằng `comparableCount`.
+
+**API.**
+- `GET /quality/projects/{projectId}/attempts/{attemptId}/review`:
+  - quyền: labeler (chỉ bài của mình, bài người khác → 404) hoặc admin;
+  - `state`: `notGraded` | `archived` | `pending` (đang tính, hỏi lại sau vài giây) | `failed` (lỗi; mở lại sau 30 giây sẽ thử lại) | `ready`;
+  - khi `ready` trả thêm `questions[{sampleId, result, majority}]` và `counts`.
+- Frontend:
+  - trang "Bài làm" tô màu từng ô câu theo kết quả, câu vàng có chấm xanh, hiện "Đã chọn" và "Đa số" bằng lời; tự hỏi lại mỗi 3 giây khi đang tính;
+  - trang admin "Hồ sơ nghi gian lận" dùng chung component đó.
+
+**Đánh đổi.**
+- Lần đầu mở phải chờ một vòng worker (`quality.pending_work_interval`, mặc định 5 giây) cộng thời gian gộp lại cả dự án.
+- Đổi lại không tốn chỗ lưu cho các dự án không ai xem lại, và không làm chậm transaction chấm.
+- Tính lại dùng đúng tham số lúc chấm nên khớp kết quả đã công bố. Riêng câu trả lời mở chấm theo nghĩa thì cần vector của ml-svc còn trong `freetext_vectors` (bị xoá khi lưu trữ — lúc đó API đã trả `archived`).
+- Tỉ lệ trùng đáp án so JSON y hệt: câu chọn lớp dễ trùng tự nhiên, câu vẽ khung / gõ chữ trùng y hệt mới đáng ngờ. Màn hình admin có ghi chú điều này, hệ thống không tự kết luận.
+
+**Kiểm thử.**
+- pytest `test_cham.py`: kết quả từng câu khớp tổng của bài.
+- pytest `test_xem_lai.py`: tham số lúc chấm đọc lại y nguyên.
+- pytest `test_fraud.py`: luật cũ đã bỏ.
+- E2E [e2e_cham_va_uy_tin.py](../tests/e2e/e2e_cham_va_uy_tin.py) mục [3]:
+  - lần đầu `pending`, sau đó `ready`; câu khác / bỏ trống / giống đúng như đã làm; có đáp án đa số; số đếm khớp tổng kết bài;
+  - mở lại thì lấy kết quả giữ tạm; labeler khác → 404; doanh nghiệp → 403; admin xem được;
+  - câu vàng đúng / sai đúng như đã làm; câu thường không có `goldCorrect`.
+- E2E [e2e_hoan_thien.py](../tests/e2e/e2e_hoan_thien.py) mục [8]:
+  - chọn cùng đáp án 4 câu liền không còn mở hồ sơ;
+  - admin xem bài bị nghi (4 câu, đáp án đã chọn); labeler gọi API admin → 403;
+  - hồ sơ tài khoản có cấp độ / trạng thái / email;
+  - hồ sơ chung thiết bị liệt kê bài của cả hai tài khoản, tỉ lệ trùng 2/4 = 50%.
 
 ## 4. Dữ liệu chéo — ba luật cứng
 

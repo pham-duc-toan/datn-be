@@ -1,6 +1,6 @@
 """Cham ca du an (docs 3.18) — ham thuan app/cham.py, khong can DB."""
 
-from app.cham import Bai, cham_du_an, ti_le
+from app.cham import BO_TRONG, GIONG, KHAC, KHONG_TINH, Bai, cham_du_an, ti_le
 
 TAP_NHAN = {
     "modality": "image",
@@ -137,3 +137,31 @@ def test_khong_cau_vang_thi_coi_nhu_dung_het():
     kq = cham_du_an(TAP_NHAN, [bai(m, vang_dung=0, vang_tong=0) for m in ("a", "b", "c")], nhan, {}, set(), 90)
 
     assert all(b.dat for b in kq.bai)
+
+
+def test_chi_tiet_tung_cau_giong_khac_bo_trong_khong_tinh():
+    """Xem lai bai theo tung cau (kien truc 3.45): moi cau that trong de cua bai co dung mot ket qua."""
+    nhan = {}
+    nhan |= tra_loi("a", {"c1": "ga", "c2": "meo", "c3": None, "c4": "cho", "c5": "cho"})
+    nhan |= tra_loi("b", {"c1": "meo", "c2": "cho", "c3": "cho", "c4": "cho", "c5": "cho"})
+    nhan |= tra_loi("c", {"c1": "cho", "c2": "cho", "c3": "cho", "c4": "cho", "c5": "meo"})
+
+    # c1 hoa phieu (ba lop) → khong tinh; c5 bi loai → khong tinh.
+    kq = cham_du_an(TAP_NHAN, [bai("a"), bai("b"), bai("c")], nhan, {}, {"c5"}, 80)
+
+    assert kq.chi_tiet["a"] == {"c1": KHONG_TINH, "c2": KHAC, "c3": BO_TRONG, "c4": GIONG, "c5": KHONG_TINH}
+    assert kq.chi_tiet["b"]["c2"] == GIONG
+    # Khop voi tong cua bai: giong = so GIONG, so duoc = GIONG + KHAC + BO_TRONG.
+    for b in kq.bai:
+        ct = list(kq.chi_tiet[b.attempt_id].values())
+        assert b.giong == ct.count(GIONG)
+        assert b.so_duoc == ct.count(GIONG) + ct.count(KHAC) + ct.count(BO_TRONG)
+
+
+def test_chi_tiet_it_hon_ba_bai_moi_cau_khong_tinh():
+    nhan = tra_loi("a", {"c1": "cho"}) | tra_loi("b", {"c1": "meo"})
+
+    kq = cham_du_an(TAP_NHAN, [bai("a"), bai("b")], nhan, {}, set(), 95)
+
+    assert set(kq.chi_tiet["a"].values()) == {KHONG_TINH}
+    assert list(kq.chi_tiet["b"]) == list(CAU)

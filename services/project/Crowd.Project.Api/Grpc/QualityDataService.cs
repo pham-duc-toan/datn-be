@@ -204,6 +204,9 @@ namespace Crowd.Project.Api.Grpc
             }
         }
 
+        /// <summary>Tran so bai tra kem FindSharedSubmitters (ho so gian lan cho admin).</summary>
+        private const int ToiDaBaiChung = 200;
+
         public override async Task<SharedSubmittersResponse> FindSharedSubmitters(SharedSubmittersRequest request, ServerCallContext context)
         {
             bool theoIp = !string.IsNullOrEmpty(request.ClientIp);
@@ -238,6 +241,23 @@ namespace Crowd.Project.Api.Grpc
             foreach (Guid id in nguoi)
             {
                 kq.LabelerIds.Add(id.ToString());
+            }
+
+            if (request.IncludeAttempts)
+            {
+                List<Attempt> bai = await q.OrderByDescending(a => a.SubmittedAt).Take(ToiDaBaiChung)
+                    .ToListAsync(context.CancellationToken);
+                foreach (Attempt b in bai)
+                {
+                    kq.Attempts.Add(new SharedAttempt
+                    {
+                        AttemptId = b.Id.ToString(),
+                        LabelerId = b.LabelerId.ToString(),
+                        ProjectId = b.ProjectId.ToString(),
+                        SubmittedAt = Timestamp.FromDateTimeOffset(b.SubmittedAt!.Value),
+                        AnsweredTotal = b.AnsweredCount ?? 0,
+                    });
+                }
             }
 
             return kq;

@@ -45,7 +45,6 @@ FRAUD_ENABLED = "quality.fraud_enabled"
 FRAUD_MIN_SECONDS = "quality.fraud_min_seconds"
 FRAUD_FAST_RATIO = "quality.fraud_fast_ratio"
 FRAUD_FAST_WINDOW = "quality.fraud_fast_window"
-FRAUD_SAME_LABEL_STREAK = "quality.fraud_same_label_streak"
 FRAUD_SHARED_ACCOUNTS = "quality.fraud_shared_accounts"
 FRAUD_SHARED_WINDOW = "quality.fraud_shared_window"
 FRAUD_IGNORE_PRIVATE_IPS = "quality.fraud_ignore_private_ips"
@@ -60,6 +59,7 @@ FREETEXT_LEXICAL_SIMILARITY = "quality.freetext_lexical_similarity"
 FREETEXT_ANALYSIS_TIMEOUT = "quality.freetext_analysis_timeout"
 FREETEXT_ANALYSIS_INTERVAL = "quality.freetext_analysis_interval"
 PENDING_WORK_INTERVAL = "quality.pending_work_interval"
+REVIEW_CACHE_TTL = "quality.review_cache_ttl"
 
 # Loai cong cu → setting nguong mac dinh (trung NguongKhopTuSetting ben C#).
 LABELING_THRESHOLD = {

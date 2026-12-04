@@ -50,6 +50,7 @@ entity project_gradings {
   majority_used : bool
   freetext_state : varchar
   reputation_at : timestamptz
+  params : jsonb
 }
 entity pending_attempts {
   * attempt_id : uuid <<PK>>
@@ -80,8 +81,25 @@ entity fraud_cases {
   user_ids : uuid[]
   evidence : jsonb
   blocked : bool
+  penalties : jsonb
+}
+entity review_jobs {
+  * project_id : uuid <<PK>>
+  --
+  state : varchar
+  requested_at, computed_at : timestamptz
+  expires_at : timestamptz
+}
+entity review_results {
+  * project_id : uuid <<PK>>
+  * attempt_id : uuid <<PK>>
+  --
+  labeler_id : uuid
+  questions : jsonb
 }
 project_gradings ||-down-o{ sample_majorities
+project_gradings ||-down-o| review_jobs
+review_jobs ||-down-o{ review_results
 project_gradings -[hidden]right- pending_attempts
 pending_attempts -[hidden]right- reputations
 reputations -[hidden]right- fraud_cases

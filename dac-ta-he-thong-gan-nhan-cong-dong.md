@@ -132,7 +132,7 @@ Nháp → Chờ duyệt → Đang chạy → Tạm dừng → Hoàn thành
 | FL-05 | Phím tắt bàn phím đầy đủ, lưu nháp, nút bỏ qua            |
 | FL-06 | Nhận task theo cơ chế lease, khóa 15 phút tránh trùng     |
 | FL-07 | Báo cáo task lỗi hoặc nội dung không phù hợp              |
-| FL-08 | Lịch sử công việc, tỉ lệ được duyệt                       |
+| FL-08 | Lịch sử công việc, tỉ lệ được duyệt; xem lại bài đã chấm theo từng câu (giống / khác đa số, kèm đáp án đa số; câu kiểm tra chỉ báo đúng / sai) |
 | FL-09 | Khiếu nại khi bị từ chối                                  |
 | FL-10 | Ví: số dư khả dụng và chờ đối soát                        |
 | FL-11 | Yêu cầu rút tiền, thống kê thu nhập theo ngày/dự án       |
@@ -299,7 +299,7 @@ Tranh chấp              → tăng lên 5 người hoặc đẩy reviewer cấp
 | FM-04 | Cấu hình phí hoa hồng, đơn giá tối thiểu, ngưỡng rút tiền, thời gian treo ví           |
 | FM-05 | Duyệt lệnh nạp / rút, đối soát giao dịch                                               |
 | FM-06 | Xử lý tranh chấp giữa doanh nghiệp và labeler                                          |
-| FM-07 | Chống gian lận: làm quá nhanh, chọn một nhãn liên tục, trùng IP/thiết bị, đa tài khoản; admin xác nhận thì khoá tài khoản và/hoặc trừ uy tín |
+| FM-07 | Chống gian lận: làm quá nhanh, trùng IP/thiết bị, đa tài khoản; admin xem từng câu trả lời của bài bị nghi và thông tin người làm (cấp độ, uy tín…), xác nhận thì khoá tài khoản và/hoặc trừ uy tín |
 | FM-08 | Kiểm duyệt link đích, blacklist domain                                                 |
 | FM-09 | Thống kê, báo cáo, log hệ thống, thông báo toàn hệ thống                               |
 

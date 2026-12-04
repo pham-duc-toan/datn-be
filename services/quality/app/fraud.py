@@ -1,22 +1,22 @@
 """Chong gian lan (FM-07): xet tung bai nop (nop CA BAI), mo HO SO NGHI VAN cho admin.
 
-Worker viec_cho.py goi xet_bai cho moi dong pending_attempts. Dau vet bai nop (thoi gian, IP, thiet bi, dap an)
-KHONG chep ve quality (kien truc 3.22): doc thang tu project-svc qua gRPC — bai nop + nhan cua bai, bai khac
-trong du an (trung vi thoi gian, dap an nguoi khac), ai nop tu cung IP / thiet bi.
+Worker viec_cho.py goi xet_bai cho moi dong pending_attempts. Dau vet bai nop (thoi gian, IP, thiet bi)
+KHONG chep ve quality (kien truc 3.22): doc thang tu project-svc qua gRPC — bai nop, bai khac trong du an
+(trung vi thoi gian), ai nop tu cung IP / thiet bi.
 
-Ba tin hieu (nguong la setting he thong quality.fraud_*):
+Hai loai tin hieu (nguong la setting he thong quality.fraud_*):
   - qua_nhanh: so giay trung binh moi cau cua bai nhanh hon max(so giay toi thieu, ti le x trung vi
     cua cac bai khac trong du an) — bai co it nhat quality.fraud_fast_window cau da tra loi moi xet;
-  - mot_nhan_lien_tuc: K cau phan loai lien tiep (theo thu tu de) cung mot lop, trong khi nguoi khac
-    trong du an chon da dang (du lieu that su dong deu thi khong bao);
   - chung_ip / chung_thiet_bi: nhieu tai khoan khac nhau nop tu cung IP / ma thiet bi trong mot
     khoang thoi gian.
+Luat "chon cung mot dap an nhieu cau lien tiep" DA BO (kien truc 3.45): du lieu that co the dong deu, nguoi lam
+dung van bi nghi oan. Admin xem tung cau tra loi cua bai trong ho so (GET /tasks/admin/attempts/{id}) de tu danh gia.
 
 He thong KHONG tu khoa ai: mo / cap nhat ho so, admin xem bang chung roi bo qua hoac xac nhan
 (xac nhan kem khoa → fraud.case_confirmed → identity khoa). Ho so gop trung theo case_key (moi khoa
 toi da mot ho so dang mo); ho so vua xu ly thi khong mo lai cung khoa trong thoi gian cho.
 
-Cac ham la_* / chuoi_* / dap_an_* la ham THUAN (test khong can DB).
+nguong_qua_nhanh / ip_de_xet la ham THUAN (test khong can DB).
 """
 
 import ipaddress
@@ -30,7 +30,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import project_client, settings_store
-from app.project_client import Bai, DuAn
+from app.project_client import Bai
 
 SO_LUOT_TINH_TRUNG_VI = 500
 
@@ -47,26 +47,6 @@ def nguong_qua_nhanh(trung_vi_du_an: float | None, toi_thieu_giay: float, ti_le:
     return max(toi_thieu_giay, ti_le * trung_vi_du_an)
 
 
-def la_qua_nhanh(thoi_gian_lam: list[float], cua_so: int, nguong_giay: float, ti_le_toi_thieu: float) -> bool:
-    """Du cua so N luot va ti le luot nhanh hon nguong >= ti_le_toi_thieu."""
-    if len(thoi_gian_lam) < cua_so or cua_so <= 0:
-        return False
-    gan_nhat = thoi_gian_lam[:cua_so]
-    so_nhanh = sum(1 for t in gan_nhat if t < nguong_giay)
-    return so_nhanh / cua_so >= ti_le_toi_thieu
-
-
-def chuoi_mot_nhan(dap_an_gan_nhat: list[str | None], do_dai: int, so_dap_an_khac_cua_nguoi_khac: int) -> str | None:
-    """K dap an gan nhat deu giong nhau (va nguoi khac chon da dang) → tra lop do; khong thi None."""
-    if do_dai <= 0 or len(dap_an_gan_nhat) < do_dai or so_dap_an_khac_cua_nguoi_khac < 2:
-        return None
-    cua_so = dap_an_gan_nhat[:do_dai]
-    dau = cua_so[0]
-    if dau is None or any(a != dau for a in cua_so):
-        return None
-    return dau
-
-
 def ip_de_xet(ip: str | None, bo_qua_noi_bo: bool) -> str | None:
     """IP dung de xet chung IP; None neu khong co / khong hop le / noi bo (khi bo qua noi bo)."""
     if not ip:
@@ -80,35 +60,9 @@ def ip_de_xet(ip: str | None, bo_qua_noi_bo: bool) -> str | None:
     return str(dia_chi)
 
 
-def dap_an_phan_loai(label_schema: dict[str, Any], du_lieu: dict[str, Any]) -> str | None:
-    """Dap an cua cong cu PHAN LOAI dau tien trong tap nhan (cac lop sap xep, noi bang ',')."""
-    for cong_cu in label_schema.get("tools", []):
-        if cong_cu.get("kind") != "classification":
-            continue
-        gia_tri = du_lieu.get(cong_cu.get("name"))
-        if not isinstance(gia_tri, dict) or not gia_tri.get("labelIds"):
-            return None
-        return ",".join(sorted(str(x) for x in gia_tri["labelIds"]))
-    return None
-
-
 # =====================================================================
 # Xet mot bai (chay trong transaction cua worker, khong commit)
 # =====================================================================
-
-
-def chuoi_dai_nhat(dap_an: list[str | None]) -> tuple[str | None, int]:
-    """(dap an, do dai) cua chuoi lien tiep dai nhat cung mot dap an (bo qua None)."""
-    tot, dai = None, 0
-    hien, dem = None, 0
-    for a in dap_an:
-        if a is not None and a == hien:
-            dem += 1
-        else:
-            hien, dem = a, (1 if a is not None else 0)
-        if dem > dai:
-            tot, dai = hien, dem
-    return tot, dai
 
 
 async def xet_bai(s: AsyncSession, attempt_id: uuid.UUID, project_id: uuid.UUID) -> None:
@@ -116,18 +70,13 @@ async def xet_bai(s: AsyncSession, attempt_id: uuid.UUID, project_id: uuid.UUID)
     if not settings_store.dung_sai(settings_store.FRAUD_ENABLED):
         return
 
-    du_an = await project_client.du_an(project_id)
+    await project_client.du_an(project_id)   # du an khong con → KhongTimThay (worker bo qua bai)
     bai = await project_client.bai_da_nop(project_id)
     b = next((x for x in bai if x.attempt_id == attempt_id), None)
     if b is None:
         return  # khong con la bai da nop (khong xay ra binh thuong) — khong co gi de xet
 
-    nhan = {str(n.sample_id): n.data for n in await project_client.nhan(project_id, [attempt_id])}
-    dap_an = [None if sm not in nhan else dap_an_phan_loai(du_an.label_schema, nhan[sm]) for sm in b.sample_ids]
-    lop, dai = chuoi_dai_nhat(dap_an)
-
     await _xet_qua_nhanh(s, b, [x for x in bai if x.attempt_id != attempt_id], project_id)
-    await _xet_mot_nhan(s, b, du_an, lop, dai)
     ip = ip_de_xet(b.client_ip, settings_store.dung_sai(settings_store.FRAUD_IGNORE_PRIVATE_IPS))
     if ip is not None:
         await _xet_chung(s, "chung_ip", "client_ip", ip, b.submitted_at)
@@ -153,34 +102,6 @@ async def _xet_qua_nhanh(s: AsyncSession, b: Bai, khac: list[Bai], project_id: u
         "secondsPerQuestion": round(b.giay_moi_cau, 3),
         "thresholdSeconds": round(nguong, 3),
         "projectMedianSeconds": None if trung_vi is None else round(trung_vi, 3),
-    }, b.submitted_at)
-
-
-async def _xet_mot_nhan(s: AsyncSession, b: Bai, du_an: DuAn, lop: str | None, dai: int) -> None:
-    do_dai = settings_store.so_nguyen(settings_store.FRAUD_SAME_LABEL_STREAK)
-    if lop is None or do_dai <= 0 or dai < do_dai:
-        return
-
-    # Nguoi khac trong du an chon bao nhieu dap an khac nhau — doc dan nhan cua du an, du mau thi dung stream.
-    khac: set[str] = set()
-    da_doc = 0
-    async for n in project_client.tung_nhan(du_an.project_id):
-        if n.labeler_id == b.labeler_id:
-            continue
-        a = dap_an_phan_loai(du_an.label_schema, n.data)
-        if a is not None:
-            khac.add(a)
-        da_doc += 1
-        if da_doc >= SO_LUOT_TINH_TRUNG_VI:
-            break
-    if chuoi_mot_nhan([lop] * dai, do_dai, len(khac)) is None:
-        return
-
-    await mo_ho_so(s, "mot_nhan_lien_tuc", f"mot_nhan:{b.labeler_id}:{du_an.project_id}", du_an.project_id, [b.labeler_id], {
-        "attemptId": str(b.attempt_id),
-        "streak": dai,
-        "answer": lop,
-        "otherLabelersDistinctAnswers": len(khac),
     }, b.submitted_at)
 
 

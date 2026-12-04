@@ -166,6 +166,14 @@ namespace Crowd.Project.Api.Controllers
             return Ok(await _service.DanhSachKhieuNaiAsync(state, ct));
         }
 
+        /// <summary>GET /tasks/admin/attempts/{id} — admin xem mot bai bat ky: cau tra loi tung cau, ket qua cham.</summary>
+        [HttpGet("admin/attempts/{attemptId:guid}")]
+        [Authorize(Roles = CrowdRoles.Admin)]
+        public async Task<IActionResult> XemBaiChoAdmin(Guid attemptId, CancellationToken ct)
+        {
+            return Ok(await _service.LayChoAdminAsync(attemptId, Caller.TuHttp(HttpContext, ActorRole.Admin), ct));
+        }
+
         /// <summary>POST /tasks/admin/attempts/{id}/appeal/resolve {"accept","note"} — phan xu khieu nai.</summary>
         [HttpPost("admin/attempts/{attemptId:guid}/appeal/resolve")]
         [Authorize(Roles = CrowdRoles.Admin)]

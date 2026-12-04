@@ -101,6 +101,7 @@ entity attempts {
   started_at, expires_at, submitted_at : timestamptz
   question_order : uuid[]
   gold_total, gold_correct : int
+  gold_correct_samples : uuid[]
   comparable_count, matched_count : int
   agreement_percent : int
   passed, rewarded : bool

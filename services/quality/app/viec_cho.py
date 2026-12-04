@@ -9,7 +9,9 @@ Consumer khong goi gRPC (processors.py) — chi ghi hang cho. Moi vong (quality.
      nhat uy tin theo TUNG bai cua du an (kien truc 3.43: trung binh truot, he so theo so cau cua bai). Truoc luc
      do ket qua tren bai co the chua ghi, nen khong tinh trong transaction cham. reputation_at dat cung transaction
      → moi du an chi cong MOT lan.
-  4. Xoa dong pending_attempts da xong ca hai viec (gian lan + cau mo).
+  4. XEM LAI BAI (kien truc 3.45): du an co nguoi mo trang xem lai → tinh ket qua tung cau cua moi bai, giu tam
+     (xem_lai.py); xoa ket qua qua han.
+  5. Xoa dong pending_attempts da xong ca hai viec (gian lan + cau mo).
 
 project-svc khong tra loi (KhongGoiDuoc) → dung buoc do, vong sau lam tiep; khong mat viec vi dong cho chi
 danh dau xong SAU khi xu ly thanh cong (cung transaction). Nhieu instance: FOR UPDATE SKIP LOCKED / khoa du an.
@@ -22,7 +24,7 @@ from types import SimpleNamespace
 
 from sqlalchemy import text
 
-from app import fraud, processors, project_client, reputation, settings_store
+from app import fraud, processors, project_client, reputation, settings_store, xem_lai
 from app.db import session_factory
 
 log = logging.getLogger(__name__)
@@ -120,7 +122,8 @@ async def don_xong() -> int:
 
 
 async def mot_vong() -> None:
-    for ten, viec in (("xet gian lan", xet_gian_lan), ("cham lai", cham_lai), ("ap dung cham", ap_dung_cham)):
+    for ten, viec in (("xet gian lan", xet_gian_lan), ("cham lai", cham_lai), ("ap dung cham", ap_dung_cham),
+                      ("xem lai bai", xem_lai.tinh_viec), ("xoa xem lai het han", xem_lai.don_het_han)):
         try:
             so = await viec()
             if so:

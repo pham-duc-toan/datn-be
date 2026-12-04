@@ -196,6 +196,30 @@ async def nguoi_nop_chung(*, client_ip: str | None = None, device_id: str | None
     return [uuid.UUID(x) for x in r.labeler_ids]
 
 
+@dataclass(frozen=True)
+class BaiChung:
+    attempt_id: uuid.UUID
+    labeler_id: uuid.UUID
+    project_id: uuid.UUID
+    submitted_at: datetime
+    answered_total: int
+
+
+async def bai_nop_chung(*, client_ip: str | None = None, device_id: str | None = None,
+                        tu: datetime) -> list[BaiChung]:
+    """Bai nop tu cung IP / thiet bi sau `tu` (moi nhat truoc, toi da 200) — ho so gian lan cho admin (3.45)."""
+    stub, khoa = _stub_va_khoa()
+    yeu_cau = pb.SharedSubmittersRequest(client_ip=client_ip or "", device_id=device_id or "", include_attempts=True)
+    yeu_cau.since.FromDatetime(tu)
+    try:
+        r = await stub.FindSharedSubmitters(yeu_cau, metadata=khoa, timeout=HET_GIO_GOI)
+    except grpc.aio.AioRpcError as ex:
+        raise _doi_loi(ex) from ex
+    return [BaiChung(attempt_id=uuid.UUID(a.attempt_id), labeler_id=uuid.UUID(a.labeler_id),
+                     project_id=uuid.UUID(a.project_id), submitted_at=_luc(a.submitted_at),
+                     answered_total=a.answered_total) for a in r.attempts]
+
+
 async def thong_ke_labeler(labeler_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[int, float]]:
     """{labeler: (so bai nop, trung vi giay moi cau)} tren moi du an."""
     if not labeler_ids:
