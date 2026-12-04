@@ -158,7 +158,7 @@ KHOI = [
     ("b", "Tính điểm uy tín của từng người gán nhãn từ câu vàng và tỉ lệ giống đa số, thống kê số câu có đa số của dự án, phát hiện gian lận."),
     ("d", "Minh bạch và an toàn về tiền"),
     ("b", "Ký quỹ tiền thưởng ngay khi đăng dự án, trả thưởng tự động cho bài đạt, hoàn tiền thừa cho doanh nghiệp."),
-    ("b", "Sổ cái ghi kép bất biến có chuỗi băm, đối soát được; nạp tiền qua VNPay, MoMo, ZaloPay; xuất hoá đơn VAT."),
+    ("b", "Sổ cái ghi kép bất biến, đối soát được; nạp tiền qua VNPay, MoMo, ZaloPay; xuất hoá đơn VAT."),
     ("d", "Mở thêm kênh thu thập nhãn"),
     ("b", "Cổng vượt link rút gọn: khách giải câu gán nhãn ngắn để mở link, người chia sẻ được trả theo lượt hợp lệ."),
     ("d", "Bảo vệ dữ liệu và tài khoản"),

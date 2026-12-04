@@ -144,9 +144,8 @@ try:
          sql("ledger", f"select count(*) from holds where project_id='{pid}' and kind='ProjectReward' and state='Released'") == "2",
          sql("ledger", f"select kind, state from holds where project_id='{pid}'"))
     kiem("phi chot 20% → nen tang thu 2 x 2.000",
-         sql("ledger", f"select coalesce(sum(l.amount),0) from journal_lines l join journal_entries e on e.id=l.entry_id "
-                       f"where e.type='RewardPayout' and e.reference like 'attempt:%' and l.account_code='platform:fee' "
-                       f"and e.id in (select l2.entry_id from journal_lines l2 where l2.account_code='escrow:project:{pid}')") == "4000",
+         sql("ledger", f"select coalesce(sum(amount),0) from transfers where type='RewardPayout' "
+                       f"and from_account='escrow:project:{pid}' and to_account='platform:fee'") == "4000",
          "")
 
     print("\n[4] Gioi han dong: ten du an, so file upload, mat khau")

@@ -263,7 +263,7 @@ namespace Crowd.Project.Domain.Datasets
         }
 
         /// <summary>
-        /// Nhu tren voi MA MAU CHO TRUOC. Phieu giai nen ZIP (ZipImport) dat ma theo (phieu, vi tri anh trong ZIP): service
+        /// Nhu tren voi MA MAU CHO TRUOC. Viec giai nen ZIP (zip_import) dat ma theo (phieu, vi tri anh trong ZIP): service
         /// tat giua chung roi lam lai thi anh ghi de dung khoa cu, khong de lai file mo coi trong kho.
         /// </summary>
         public static Sample TaoAnhTrongZip(

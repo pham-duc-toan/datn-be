@@ -1,5 +1,6 @@
-# E2E VIEC CHAY NEN CUA DOANH NGHIEP (kien truc 3.41): ZIP anh upload thang len kho + phieu giai nen nen; tao file ket qua
-# qua outbox + RabbitMQ (export.requested). Khong viec nang nao con nam trong request.
+# E2E VIEC CHAY NEN CUA DOANH NGHIEP (kien truc 3.41 / 3.46): ZIP anh upload thang len kho + phieu giai nen nen; tao file
+# ket qua. Ca hai la dong trong bang jobs dung chung (kind zip_import / export), bo chay JobWorker nhan viec bang
+# FOR UPDATE SKIP LOCKED. Khong viec nang nao con nam trong request.
 # Tu tao tai khoan + du an moi. Chay: python e2e_viec_nen.py   (stack demo: E2E_PROFILE=demo)
 import io, os, sys, zipfile
 import requests
@@ -133,8 +134,13 @@ try:
     kiem("tai file → 200, ten file + dung luong khop job",
          r.status_code == 200 and "ket-qua-" in r.headers.get("Content-Disposition", "") and int(r.headers.get("Content-Length", -1)) == j.get("sizeBytes"),
          (r.status_code, dict(r.headers)))
-    khoa_file = sql("project", f"select storage_key from export_jobs where id = '{job['id']}'")
+    khoa_file = sql("project", f"select result->>'storageKey' from jobs where id = '{job['id']}'")
     kiem("file luu trong kho duoi thu muc exports cua du an", khoa_file.startswith(f"{P}/exports/") and trong_kho(khoa_file), khoa_file)
+    dong = sql("project", f"select kind || ':' || state || ':' || attempts || ':' || dedupe_key from jobs where id = '{job['id']}'")
+    kiem("bang jobs: kind export, done sau 1 lan thu, khoa chong trung = dinh dang", dong == "export:done:1:csv", dong)
+    dong_zip = sql("project", f"select kind || ':' || state || ':' || (result->>'imageCount') || ':' || (dedupe_key = payload->>'storageKey') "
+                              f"from jobs where id = '{phieu['id']}'")
+    kiem("bang jobs: phieu ZIP done, so anh trong result, khoa chong trung = khoa file", dong_zip == "zip_import:done:3:true", dong_zip)
 finally:
     print(f"\nKET QUA: {KQ['pass']} pass, {KQ['fail']} fail")
     for x in KQ["loi"]:

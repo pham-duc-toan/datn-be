@@ -48,22 +48,22 @@ class Account {
   -Code: string
   -Balance: long
 }
-class JournalEntry {
-  -Id: Guid
-  -Seq: long
-  -Type: string
+class Transfer {
+  -Id: long
+  -Type: TransferType
   -Reference: string
-  -Description: string
-  -PrevHash: string
-  -Hash: string
+  -FromAccount: string
+  -ToAccount: string
+  -Amount: long
   --
-  +Tao()
-  +NoiChuoi()
-  +HashKhop()
+  +MoTa(type)
 }
-class JournalLine {
-  -AccountCode: string
-  -AmountVnd: long
+class Posting {
+  -Type: TransferType
+  -Reference: string
+  --
+  +Chuyen(from, to, amount)
+  +ThayDoiSoDu()
 }
 class ProjectEscrow {
   -ProjectId: Guid
@@ -114,10 +114,10 @@ class Invoice {
   -TotalNetVnd, TotalVatVnd, TotalVnd: long
   -Items: json
 }
-JournalEntry "1" *-down- "2..*" JournalLine
-Account "1" -right- "0..*" JournalLine
+Posting "1" *-down- "1..*" Transfer
+Account "1" -right- "0..*" Transfer : from / to
 ProjectEscrow "1" -down- "0..*" FundsHold
 Account -[hidden]down- ProjectEscrow
-JournalEntry -[hidden]down- Withdrawal
+Transfer -[hidden]down- Withdrawal
 Withdrawal -[hidden]right- Invoice
 @enduml

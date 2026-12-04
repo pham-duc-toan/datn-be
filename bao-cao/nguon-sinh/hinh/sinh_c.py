@@ -292,9 +292,9 @@ package "ledger-svc" {
     +GhiDieuKhoanAsync(payload, caller)
   }
   class LedgerWriter {
-    +KhoaAsync()
+    +KhoaTaiKhoanAsync(codes)
     +SoDuAsync(account): long
-    +GhiAsync(entry): bool
+    +GhiAsync(posting): bool
   }
   class Postings <<static>> {
     +DatKyQuy(projectId, ownerId, amount, at)
@@ -611,7 +611,7 @@ participant "Labeling\nProject" as LP
 actor "Quản trị\nviên" as AD
 P -> MQ : project.publish_requested
 MQ -> MF : DatKyQuyAsync()
-MF -> LDB : khoá sổ cái
+MF -> LDB : khoá ví doanh nghiệp\n(SELECT … FOR UPDATE)
 MF -> LDB : SoDuAsync(business:available)
 alt đủ tiền
   MF -> LDB : GhiAsync(DatKyQuy)\navailable → escrow

@@ -1,12 +1,12 @@
 using System;
 using Crowd.BuildingBlocks.Persistence.Idempotency;
+using Crowd.BuildingBlocks.Persistence.Jobs;
 using Crowd.BuildingBlocks.Persistence.Outbox;
 using Crowd.Project.Domain.Annotations;
 using Crowd.Project.Domain.Attempts;
 using Crowd.Project.Domain.Collections;
 using Crowd.Project.Domain.Datasets;
 using Crowd.Project.Domain.EntranceTests;
-using Crowd.Project.Domain.Exports;
 using Crowd.Project.Domain.Gold;
 using Crowd.Project.Domain.Members;
 using Crowd.Project.Domain.Projects;
@@ -63,11 +63,10 @@ namespace Crowd.Project.Infrastructure.Persistence
 
         public DbSet<SampleOverride> SampleOverrides => Set<SampleOverride>();
 
-        // ---- Viec chay nen cua doanh nghiep (3.41) ----
+        // ---- Viec chay nen cua doanh nghiep (3.41, bang chung 3.46) ----
 
-        public DbSet<ZipImport> ZipImports => Set<ZipImport>();
-
-        public DbSet<ExportJob> ExportJobs => Set<ExportJob>();
+        /// <summary>Viec chay nen (tao file ket qua, giai nen ZIP) — kien truc 3.46.</summary>
+        public DbSet<BackgroundJob> Jobs => Set<BackgroundJob>();
 
         public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
 
@@ -99,8 +98,8 @@ namespace Crowd.Project.Infrastructure.Persistence
             modelBuilder.ApplyConfiguration(new LabelAnnotationConfiguration());
             modelBuilder.ApplyConfiguration(new SampleResultCacheConfiguration());
             modelBuilder.ApplyConfiguration(new SampleOverrideConfiguration());
-            modelBuilder.ApplyConfiguration(new ZipImportConfiguration());
-            modelBuilder.ApplyConfiguration(new ExportJobConfiguration());
+            modelBuilder.ApplyConfiguration(new BackgroundJobConfiguration());
+            modelBuilder.ApplyConfiguration(new ViecNenRiengConfiguration());
 
             // Ha tang dung chung: outbox (gui event) + processed_events (nhan event).
             modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());

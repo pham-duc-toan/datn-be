@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Crowd.Ledger.Domain.Journal;
+using Crowd.Ledger.Domain.Transfers;
 using Crowd.Ledger.Domain.Withdrawals;
 
 namespace Crowd.Ledger.Api.Dtos
@@ -30,15 +30,19 @@ namespace Crowd.Ledger.Api.Dtos
     /// <summary>Mot dong lich su giao dich (FB-05, FL-11).</summary>
     public sealed class TransactionResponse
     {
+        /// <summary>Id cua lan chuyen (transfers.id) — thu tu ghi so.</summary>
         public required long Seq { get; init; }
 
-        public required JournalEntryType Type { get; init; }
+        public required TransferType Type { get; init; }
 
         public required string Reference { get; init; }
 
         public required string Description { get; init; }
 
         public required string AccountCode { get; init; }
+
+        /// <summary>Tai khoan o dau kia cua lan chuyen (tien di toi / den tu dau).</summary>
+        public required string CounterpartyAccount { get; init; }
 
         /// <summary>Duong = tien vao, am = tien ra.</summary>
         public required long AmountVnd { get; init; }
@@ -122,21 +126,16 @@ namespace Crowd.Ledger.Api.Dtos
     {
         public required bool Healthy { get; init; }
 
-        public required int EntryCount { get; init; }
+        /// <summary>So lan chuyen (hang transfers) trong so.</summary>
+        public required int TransferCount { get; init; }
 
-        /// <summary>Tong MOI dong but toan cua ca he thong — phai bang 0.</summary>
+        /// <summary>Tong so du MOI tai khoan cua ca he thong — phai bang 0 (tien khong tu sinh / tu mat).</summary>
         public required long GrandTotal { get; init; }
 
-        /// <summary>But toan co tong khac 0 (khong the xay ra neu domain dung).</summary>
-        public required IReadOnlyList<string> UnbalancedEntries { get; init; }
-
-        /// <summary>Tai khoan co balance khac SUM(dong but toan).</summary>
+        /// <summary>Tai khoan co balance khac SUM(vao) − SUM(ra).</summary>
         public required IReadOnlyList<string> BalanceMismatches { get; init; }
 
         /// <summary>Tai khoan (khong phai cong) bi am.</summary>
         public required IReadOnlyList<string> NegativeAccounts { get; init; }
-
-        /// <summary>Seq cua but toan co hash sai / dut chuoi — dau hieu bi sua tay.</summary>
-        public required IReadOnlyList<long> BrokenChain { get; init; }
     }
 }

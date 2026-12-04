@@ -444,48 +444,28 @@ namespace Crowd.Ledger.Infrastructure.Persistence.Migrations
                     b.ToTable("invoices", (string)null);
                 });
 
-            modelBuilder.Entity("Crowd.Ledger.Domain.Invoices.InvoiceCounter", b =>
+            modelBuilder.Entity("Crowd.Ledger.Domain.Transfers.Transfer", b =>
                 {
-                    b.Property<int>("Year")
-                        .HasColumnType("integer")
-                        .HasColumnName("year");
-
-                    b.Property<int>("LastNumber")
-                        .HasColumnType("integer")
-                        .HasColumnName("last_number");
-
-                    b.HasKey("Year");
-
-                    b.ToTable("invoice_counters", (string)null);
-                });
-
-            modelBuilder.Entity("Crowd.Ledger.Domain.Journal.JournalEntry", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
                         .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("Amount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("amount");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<string>("Description")
+                    b.Property<string>("FromAccount")
                         .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)")
-                        .HasColumnName("description");
-
-                    b.Property<string>("Hash")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("hash");
-
-                    b.Property<string>("PrevHash")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("prev_hash");
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("from_account");
 
                     b.Property<string>("Reference")
                         .IsRequired()
@@ -493,12 +473,11 @@ namespace Crowd.Ledger.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(120)")
                         .HasColumnName("reference");
 
-                    b.Property<long>("Seq")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("seq");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Seq"));
+                    b.Property<string>("ToAccount")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("to_account");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -508,15 +487,22 @@ namespace Crowd.Ledger.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Seq")
-                        .IsUnique()
-                        .HasDatabaseName("ux_journal_seq");
+                    b.HasIndex("FromAccount", "Id")
+                        .HasDatabaseName("ix_transfers_from");
 
-                    b.HasIndex("Type", "Reference")
-                        .IsUnique()
-                        .HasDatabaseName("ux_journal_type_reference");
+                    b.HasIndex("ToAccount", "Id")
+                        .HasDatabaseName("ix_transfers_to");
 
-                    b.ToTable("journal_entries", (string)null);
+                    b.HasIndex("Type", "Reference", "FromAccount", "ToAccount")
+                        .IsUnique()
+                        .HasDatabaseName("ux_transfers_su_viec");
+
+                    b.ToTable("transfers", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_transfers_amount_duong", "amount > 0");
+
+                            t.HasCheckConstraint("ck_transfers_khac_tai_khoan", "from_account <> to_account");
+                        });
                 });
 
             modelBuilder.Entity("Crowd.Ledger.Domain.Withdrawals.Withdrawal", b =>
@@ -597,49 +583,6 @@ namespace Crowd.Ledger.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ux_withdrawals_idempotency");
 
                     b.ToTable("withdrawals", (string)null);
-                });
-
-            modelBuilder.Entity("Crowd.Ledger.Domain.Journal.JournalEntry", b =>
-                {
-                    b.OwnsMany("Crowd.Ledger.Domain.Journal.JournalLine", "Lines", b1 =>
-                        {
-                            b1.Property<long>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("bigint")
-                                .HasColumnName("id");
-
-                            NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b1.Property<long>("Id"));
-
-                            b1.Property<string>("AccountCode")
-                                .IsRequired()
-                                .HasMaxLength(120)
-                                .HasColumnType("character varying(120)")
-                                .HasColumnName("account_code");
-
-                            b1.Property<long>("Amount")
-                                .HasColumnType("bigint")
-                                .HasColumnName("amount");
-
-                            b1.Property<Guid>("entry_id")
-                                .HasColumnType("uuid");
-
-                            b1.HasKey("Id");
-
-                            b1.HasIndex("AccountCode")
-                                .HasDatabaseName("ix_journal_lines_account");
-
-                            b1.HasIndex("entry_id");
-
-                            b1.ToTable("journal_lines", null, t =>
-                                {
-                                    t.HasCheckConstraint("ck_journal_lines_amount_khac_0", "amount <> 0");
-                                });
-
-                            b1.WithOwner()
-                                .HasForeignKey("entry_id");
-                        });
-
-                    b.Navigation("Lines");
                 });
 #pragma warning restore 612, 618
         }

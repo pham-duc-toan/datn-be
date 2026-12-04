@@ -947,8 +947,8 @@
     "description": "Thời gian tối đa cho một lần ffprobe đo file."
   },
   {
-    "key": "export.job_timeout",
-    "name": "Thời gian tạo file kết quả",
+    "key": "jobs.lease",
+    "name": "Việc nền chạy quá lâu thì làm lại",
     "group": "Kỹ thuật",
     "type": "durationSeconds",
     "default": 1800,
@@ -956,7 +956,31 @@
     "max": 86400,
     "unit": "giây",
     "effect": "newOperations",
-    "description": "Doanh nghiệp bấm tạo file kết quả: quá thời gian này mà file chưa xong thì báo không tạo được, doanh nghiệp bấm tạo lại."
+    "description": "Việc chạy nền (tạo file kết quả, giải nén ZIP ảnh, tính kết quả xem lại bài) đang làm quá thời gian này thì coi như bị kẹt và cho làm lại từ đầu."
+  },
+  {
+    "key": "jobs.max_attempts",
+    "name": "Số lần thử một việc nền",
+    "group": "Kỹ thuật",
+    "type": "int",
+    "default": 3,
+    "min": 1,
+    "max": 20,
+    "unit": "lần",
+    "effect": "newOperations",
+    "description": "Việc chạy nền gặp lỗi hệ thống được thử lại tối đa bao nhiêu lần; hết lượt thì báo không làm được, người dùng bấm làm lại."
+  },
+  {
+    "key": "jobs.worker_idle",
+    "name": "Nghỉ khi không có việc nền",
+    "group": "Kỹ thuật",
+    "type": "durationSeconds",
+    "default": 2,
+    "min": 0.1,
+    "max": 600,
+    "unit": "giây",
+    "effect": "newOperations",
+    "description": "Bộ chạy việc nền nghỉ bao lâu khi hết việc."
   },
   {
     "key": "task.attempt_duration",

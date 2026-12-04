@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Crowd.BuildingBlocks.Persistence;
+using Crowd.BuildingBlocks.Persistence.Jobs;
 using Crowd.BuildingBlocks.Settings;
 using Crowd.BuildingBlocks.Storage;
 using Crowd.Labeling;
@@ -15,24 +16,24 @@ using Crowd.Project.Infrastructure.Datasets;
 using Crowd.Project.Infrastructure.Media;
 using Crowd.Project.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 
 namespace Crowd.Project.Api.Services
 {
     /// <summary>
-    /// Giai nen MOT phieu ZIP anh dang cho (kien truc 3.41). Goi tu ZipImportWorker.
+    /// Giai nen MOT file ZIP anh — viec nen kind = zip_import (kien truc 3.41, bang viec chung 3.46). JobWorker da nhan
+    /// viec (processing, commit) roi goi GiaiNenZipHandler → XuLyAsync.
     ///
-    ///   1. Khoa mot phieu queued (SKIP LOCKED — nhieu ban sao worker khong tranh nhau), dat processing, commit ngay.
     ///   2. Tai ZIP tu kho vao TEP TAM co tran dung luong (ZipArchive can luong tua duoc; doc thang luong MinIO thi no
     ///      chep ca file vao RAM).
     ///   3. Duyet tung anh (ZipImageReader: chong zip bomb, kiem magic bytes, bo rac macOS), bo trung voi mau da co,
-    ///      day anh len kho tai khoa cua mau. Cu vai chuc anh ghi tien do (processed_count) de giao dien hien.
-    ///   4. Ghi MOI mau + chot phieu trong MOT SaveChanges — ZIP hong giua chung thi khong mau nao duoc ghi, anh da day
-    ///      bi don. Xong / hong deu xoa file ZIP khoi kho.
+    ///      day anh len kho tai khoa cua mau. Cu vai chuc anh ghi tien do (jobs.progress) de giao dien hien.
+    ///   4. Ghi MOI mau + chot viec trong MOT SaveChanges — ZIP hong giua chung thi khong mau nao duoc ghi, anh da day
+    ///      bi don. Xong / loi nghiep vu deu xoa file ZIP khoi kho.
     ///
-    /// Service tat giua chung: phieu o lai processing, worker dua ve queued luc khoi dong. Ma mau co dinh theo (phieu,
-    /// vi tri anh) nen lam lai ghi de dung khoa cu, khong de file mo coi.
+    /// Loi ky thuat (kho tam sap...): don anh da day, giu file ZIP, nem tiep — bo chay viec thu lai; het luot thi
+    /// DonDepKhiHong xoa ZIP. Service tat giua chung: viec ve hang cho. Ma mau co dinh theo (viec, vi tri anh) nen
+    /// lam lai ghi de dung khoa cu, khong de file mo coi.
     /// </summary>
     public sealed class ZipImporter
     {
@@ -79,64 +80,20 @@ namespace Crowd.Project.Api.Services
             _logger = logger;
         }
 
-        /// <summary>Lay MOT phieu dang cho va giai nen. false = khong con phieu nao.</summary>
-        public async Task<bool> XuLyMotZipAsync(CancellationToken ct)
+        public async Task XuLyAsync(BackgroundJob phieu, CancellationToken ct)
         {
-            ZipImport? phieu = await NhanViecAsync(ct);
             if (phieu == null)
             {
-                return false;
+                throw new ArgumentNullException(nameof(phieu));
             }
 
-            Guid id = phieu.Id;
-            string khoaZip = phieu.StorageKey;
-
-            try
-            {
-                await XuLyAsync(phieu, ct);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                // Dung service giua chung: phieu o lai processing, worker dua ve queued khi khoi dong lai.
-                throw;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Giai nen ZIP {ZipId} that bai", id);
-                await GhiLoiAsync(id, "Lỗi hệ thống khi giải nén: " + ex.Message, ct);
-                await XoaFileAsync(khoaZip);
-            }
-
-            return true;
-        }
-
-        private async Task<ZipImport?> NhanViecAsync(CancellationToken ct)
-        {
-            using (IDbContextTransaction tx = await _db.Database.BeginTransactionAsync(ct))
-            {
-                ZipImport? phieu = await _db.ZipImports
-                    .FromSqlRaw("SELECT * FROM zip_imports WHERE state = 'queued' ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED")
-                    .FirstOrDefaultAsync(ct);
-
-                if (phieu != null)
-                {
-                    phieu.BatDau(_clock.GetUtcNow());
-                    await _db.SaveChangesAsync(ct);
-                }
-
-                await tx.CommitAsync(ct);
-                return phieu;
-            }
-        }
-
-        private async Task XuLyAsync(ZipImport phieu, CancellationToken ct)
-        {
+            ThamSoZip thamSo = phieu.DocThamSo<ThamSoZip>();
             QuyDinhDuLieu quyDinh = QuyDinhTuSetting.DuLieu(_settings);
             LabelingProject? duAn = await _db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == phieu.ProjectId, ct);
             if (duAn == null)
             {
-                // Du an vua xoa (phieu xoa theo cascade) — khong con gi de lam.
-                return;
+                // Du an vua xoa (viec xoa theo cascade) — khong con gi de lam.
+                throw new ViecNenLoiException("Dự án không còn.");
             }
 
             try
@@ -157,7 +114,7 @@ namespace Crowd.Project.Api.Services
 
             try
             {
-                string? loiTai = await TaiVeTepTamAsync(phieu.StorageKey, tepTam, ct);
+                string? loiTai = await TaiVeTepTamAsync(thamSo.StorageKey, tepTam, ct);
                 if (loiTai != null)
                 {
                     await KetThucLoiAsync(phieu, loiTai, khoaDaDay, quyDinh, ct);
@@ -192,7 +149,7 @@ namespace Crowd.Project.Api.Services
                                     : SampleMetadata.Rong;
 
                                 Sample mau = Sample.TaoAnhTrongZip(
-                                    phieu.MaMauCuaAnh(i),
+                                    ViecZip.MaMauCuaAnh(phieu.Id, i),
                                     phieu.ProjectId,
                                     anh.OriginalName,
                                     anh.ContentType,
@@ -225,7 +182,8 @@ namespace Crowd.Project.Api.Services
             }
             catch (Exception) when (!ct.IsCancellationRequested)
             {
-                // Loi ky thuat (kho tam sap...): don anh da day roi de XuLyMotZipAsync ghi loi phieu.
+                // Loi ky thuat (kho tam sap...): don anh da day, giu ZIP — bo chay viec thu lai.
+                _logger.LogWarning("Giai nen ZIP {ZipId} loi ky thuat — don {So} anh da day, cho thu lai", phieu.Id, khoaDaDay.Count);
                 await DonAnhAsync(khoaDaDay);
                 throw;
             }
@@ -244,7 +202,8 @@ namespace Crowd.Project.Api.Services
             }
 
             _db.Samples.AddRange(moi);
-            phieu.HoanTat(moi.Count, soBoQua + soTrung, _clock.GetUtcNow());
+            phieu.CapNhatTienDo(moi.Count + soBoQua + soTrung);
+            phieu.HoanTat(new KetQuaZip { ImageCount = moi.Count, SkippedCount = soBoQua + soTrung }, _clock.GetUtcNow());
 
             try
             {
@@ -256,7 +215,7 @@ namespace Crowd.Project.Api.Services
                 _db.ChangeTracker.Clear();
                 await DonAnhAsync(khoaDaDay);
                 await GhiLoiAsync(phieu.Id, "Có ảnh trùng nội dung với mẫu vừa nạp cùng lúc. Tải ZIP lên lại.", ct);
-                await XoaFileAsync(phieu.StorageKey);
+                await XoaFileAsync(thamSo.StorageKey);
                 return;
             }
             catch (Exception) when (!ct.IsCancellationRequested)
@@ -265,7 +224,7 @@ namespace Crowd.Project.Api.Services
                 throw;
             }
 
-            await XoaFileAsync(phieu.StorageKey);
+            await XoaFileAsync(thamSo.StorageKey);
             _logger.LogInformation(
                 "Giai nen xong ZIP {ZipId} cua du an {ProjectId}: {SoMau} mau, bo qua {BoQua}",
                 phieu.Id,
@@ -318,35 +277,51 @@ namespace Crowd.Project.Api.Services
             return null;
         }
 
-        private async Task KetThucLoiAsync(ZipImport phieu, string lyDo, List<string> khoaDaDay, QuyDinhDuLieu quyDinh, CancellationToken ct)
+        /// <summary>Viec het luot thu vi loi ky thuat (JobWorker goi qua handler): xoa file ZIP con lai trong kho.</summary>
+        public Task XoaZipAsync(BackgroundJob phieu)
+        {
+            if (phieu == null)
+            {
+                throw new ArgumentNullException(nameof(phieu));
+            }
+
+            return XoaFileAsync(phieu.DocThamSo<ThamSoZip>().StorageKey);
+        }
+
+        private async Task KetThucLoiAsync(BackgroundJob phieu, string lyDo, List<string> khoaDaDay, QuyDinhDuLieu quyDinh, CancellationToken ct)
         {
             await DonAnhAsync(khoaDaDay);
-            phieu.Loi(lyDo, quyDinh.DoDaiLoiToiDa, _clock.GetUtcNow());
+            phieu.Loi(CatLoi(lyDo, quyDinh.DoDaiLoiToiDa), _clock.GetUtcNow());
             await _db.SaveChangesAsync(ct);
-            await XoaFileAsync(phieu.StorageKey);
+            await XoaFileAsync(phieu.DocThamSo<ThamSoZip>().StorageKey);
             _logger.LogInformation("ZIP {ZipId} cua du an {ProjectId} khong nap duoc: {LyDo}", phieu.Id, phieu.ProjectId, lyDo);
         }
 
-        /// <summary>Ghi loi len phieu (sau khi ChangeTracker da sach): doc lai phieu roi danh dau failed.</summary>
+        /// <summary>Ghi loi len viec (sau khi ChangeTracker da sach): doc lai phieu roi danh dau failed.</summary>
         private async Task GhiLoiAsync(Guid id, string lyDo, CancellationToken ct)
         {
             _db.ChangeTracker.Clear();
-            ZipImport? phieu = await _db.ZipImports.FirstOrDefaultAsync(z => z.Id == id, ct);
+            BackgroundJob? phieu = await _db.Jobs.FirstOrDefaultAsync(z => z.Id == id, ct);
             if (phieu == null)
             {
                 return;
             }
 
-            phieu.Loi(lyDo, QuyDinhTuSetting.DuLieu(_settings).DoDaiLoiToiDa, _clock.GetUtcNow());
+            phieu.Loi(CatLoi(lyDo, QuyDinhTuSetting.DuLieu(_settings).DoDaiLoiToiDa), _clock.GetUtcNow());
             await _db.SaveChangesAsync(ct);
         }
 
         /// <summary>Tien do cho giao dien — UPDATE rieng, tu commit (cac mau moi van nam trong change tracker cho buoc cuoi).</summary>
         private async Task GhiTienDoAsync(Guid id, int daDoc, CancellationToken ct)
         {
-            await _db.ZipImports
-                .Where(z => z.Id == id && z.State == TrangThaiZip.DangXuLy)
-                .ExecuteUpdateAsync(u => u.SetProperty(z => z.ProcessedCount, daDoc), ct);
+            await _db.Jobs
+                .Where(z => z.Id == id && z.State == TrangThaiViec.DangXuLy)
+                .ExecuteUpdateAsync(u => u.SetProperty(z => z.Progress, daDoc), ct);
+        }
+
+        private static string CatLoi(string lyDo, int doDaiToiDa)
+        {
+            return lyDo.Length > doDaiToiDa ? lyDo.Substring(0, doDaiToiDa) : lyDo;
         }
 
         private async Task DonAnhAsync(List<string> khoa)

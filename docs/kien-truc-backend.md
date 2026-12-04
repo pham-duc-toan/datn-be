@@ -74,7 +74,7 @@ quality_db   ml_db   fraud_db        ledger_db  payment_db  collab_db  admin_db
 | `web-bff` | 8081 | — | C# | — | Gộp đa nguồn cho dashboard; nơi DUY NHẤT được biết nhiều service |
 | `identity-svc` | 8101 | identity_db | C# | users, credentials, sessions, roles, 2fa, profiles, reputation, badges | Bảo mật: DB chứa hash mật khẩu tách khỏi mọi thứ |
 | `project-svc` | 8102 | project_db | C# | projects (tập nhãn, mỗi công cụ kèm câu hỏi — mục 3.34, 3.35), samples (kèm tiến trình nạp `ingest_state`, ngữ cảnh riêng `question`; không còn bảng `datasets`), gold_items, entrance_tests, **project_members**; làm bài: project_collections, attempts, sample_reports; nhãn: annotations (6 cột — mục 3.25), sample_results — bảng đệm kết quả gộp, quality-svc gộp qua gRPC (mục 3.21, 3.24) | State machine vòng đời dự án — bài làm và nhãn cùng vòng đời nên cùng database (trước là task-svc :8103 và annotation-svc :8104) |
-| `ledger-svc` | 8105 | ledger_db | C# | accounts, journal_entries, holds, escrows | **Nhất quán tuyệt đối** |
+| `ledger-svc` | 8105 | ledger_db | C# | accounts, transfers, holds, escrows | **Nhất quán tuyệt đối** |
 | `payment-svc` | 8106 | payment_db | C# | payment_intents, payouts, provider_txns, reconciliations | Tích hợp ngoài, webhook + retry, cô lập rủi ro |
 | `link-svc` | 8107 | link_db | C# | links, campaigns, api_keys, referral_codes, referrals, blocked_domains, link_reports | Bounded context của Sharer (**đã có**, mục 3.6) |
 | `gate-svc` | 8108 | **ClickHouse** + redis-gate + Postgres gate_db (outbox) | C# | Redis: phiên, jti, chống trùng IP, stream; ClickHouse: click_events; Postgres: chỉ outbox, processed_events. Dự án / mẫu / câu vàng / ngân sách / link đọc thẳng view `v_gate_*` của project / ledger / link vào bộ nhớ (mục 3.32) | **Traffic ~100× phần còn lại**, sập độc lập (**đã có**, mục 3.6) |
@@ -202,7 +202,7 @@ Không mặc định Postgres cho tất cả. Mỗi service chọn store hợp v
 
 ### 3.3. Tiền: sổ cái ghi kép (double-entry)
 
-`ledger-svc` là service duy nhất chạm số dư. **Nguồn sự thật là bảng bút toán** (`journal_entries` + `journal_lines`, số tiền có dấu); `accounts.balance` chỉ là bộ nhớ đệm được cập nhật **trong cùng transaction** và đối soát lại mỗi ngày.
+`ledger-svc` là service duy nhất chạm số dư. **Nguồn sự thật là bảng `transfers`**: mỗi hàng là **một lần chuyển tiền** `from_account → to_account`, số tiền luôn dương. `accounts.balance` = Σ chuyển vào − Σ chuyển ra, là bộ nhớ đệm được cập nhật **trong cùng transaction** và đối soát lại được bất cứ lúc nào. Một sự việc nghiệp vụ (thưởng một bài, một lệnh rút) là một hoặc vài hàng chung `(type, reference)` (mục 3.47).
 
 ```
 Tài khoản:
@@ -220,7 +220,7 @@ Hết treo 3–7 ngày  labeler:Y:pending      → labeler:Y:available
 Xin rút            labeler:Y:available    → payout:in_flight   (thực nhận)
                    labeler:Y:available    → platform:tax_withheld (10% TNCN nếu ≥ 2 triệu/lần)
 Cổng chuyển xong   payout:in_flight       → gateway:sandbox
-Cổng thất bại      bút toán ĐẢO — trả labeler toàn bộ, kể cả thuế đã giữ
+Cổng thất bại      chuyển NGƯỢC: payout:in_flight → labeler, platform:tax_withheld → labeler (trả toàn bộ, kể cả thuế)
 Hủy / hoàn thành   escrow:project:P       → business:X:available   (toàn bộ số dư còn lại, VD-M-10)
 ```
 
@@ -230,14 +230,14 @@ Hủy / hoàn thành   escrow:project:P       → business:X:available   (toàn 
 
 | Rủi ro | Chặn bằng |
 |---|---|
-| Double-spend (VD-M-01) | Mọi lần ghi sổ xếp hàng sau `pg_advisory_xact_lock`; trừ tiền bằng `UPDATE … WHERE balance + Δ >= 0`, 0 dòng = không đủ tiền |
-| Trả trùng (VD-M-02) | `processed_events` **và** `UNIQUE(type, reference)` trên bút toán **và** `UNIQUE(annotation_id)` trên khoản treo |
-| Chi vượt redundancy (VD-M-03) | Đếm khoản treo theo `task_id` trong cùng transaction |
-| Sửa sổ (VD-M-04) | Trigger chặn `UPDATE/DELETE/TRUNCATE` (kể cả chủ DB) + **chuỗi băm** SHA-256: mỗi bút toán mang hash bút toán trước |
-| Số âm ở biên (VD-M-05) | Số tiền người dùng xin luôn > 0; dòng bút toán `CHECK (amount <> 0)`, tổng mỗi bút toán = 0 kiểm ngay khi tạo |
+| Double-spend (VD-M-01) | Mỗi lần ghi **khoá đúng các hàng `accounts`** nó chạm (`SELECT … FOR UPDATE`, theo thứ tự mã tài khoản); chỗ phải đọc trạng thái rồi quyết định thì khoá hàng ký quỹ / lệnh rút / ví trước. Trừ tiền bằng `UPDATE … WHERE balance + Δ >= 0`, 0 dòng = không đủ tiền. Không có khoá toàn cục (mục 3.47) |
+| Trả trùng (VD-M-02) | `processed_events` **và** `UNIQUE(type, reference, from_account, to_account)` trên `transfers` (kiểm `(type, reference)` *sau* khi khoá tài khoản) **và** `UNIQUE(source_id, kind)` trên khoản treo |
+| Chi vượt số suất (VD-M-03) | Đếm khoản treo `ProjectReward` của dự án **dưới khoá hàng ký quỹ** của dự án, so với số suất |
+| Sửa sổ (VD-M-04) | Trigger chặn `UPDATE/DELETE/TRUNCATE` trên `transfers` và `invoices` (kể cả chủ DB); ghi sai thì ghi thêm lần chuyển ngược. Đã bỏ chuỗi băm (mục 3.47) |
+| Số âm ở biên (VD-M-05) | Số tiền người dùng xin luôn > 0; mỗi hàng `transfers` có `CHECK (amount > 0)` và `CHECK (from_account <> to_account)` — ghi kép nằm ngay trong hình dạng của hàng, không cần kiểm "tổng = 0" |
 | Gọi cổng trong transaction (VD-M-09) | payment-svc ba pha: ghi ý định → commit → gọi cổng → transaction mới ghi kết quả; lệnh kẹt thì **tra cứu ngược** cổng |
 
-Đối soát (`GET /ledger/admin/reconciliation`, FM-05) kiểm trên một snapshot `REPEATABLE READ`: tổng mỗi bút toán = 0, tổng toàn hệ thống = 0, `balance = SUM(lines)`, không tài khoản nào âm (trừ cổng), chuỗi băm nguyên vẹn.
+Đối soát (`GET /ledger/admin/reconciliation`, FM-05) kiểm trên một snapshot `REPEATABLE READ`: `balance = Σ vào − Σ ra` từng tài khoản, tổng số dư toàn hệ thống = 0, không tài khoản nào âm (trừ cổng).
 
 Mọi API tiền nhận header `Idempotency-Key`. Webhook cổng thanh toán ký HMAC-SHA256, so sánh thời gian hằng số; đến 3 lần thì `UNIQUE(provider, provider_txn_id)` chặn ghi trùng.
 
@@ -366,7 +366,7 @@ Doanh thu cộng bởi consumer của ledger, không nằm trong request. Đúng
 
 **Ledger chi theo lượt hay theo lô (VD-M-08).** Setting `ledger.gate_payout_mode`:
 
-- `perClick` (mặc định): mỗi `click.validated` là một bút toán dưới khoá sổ cái toàn cục, tiền treo vào ví ngay.
+- `perClick` (mặc định): mỗi `click.validated` là một lần ghi dưới khoá hàng ký quỹ của dự án (trước mục 3.47: khoá sổ cái toàn cục), tiền treo vào ví ngay.
 - `batched`: consumer chỉ INSERT một dòng `gate_clicks` (khoá chính `click_id`, chống trùng). Cứ `ledger.gate_batch_interval` (60 giây), `GateBatchWorker` gộp tối đa `ledger.gate_batch_size` lượt: mỗi dự án **một** bút toán `clickbatch:{lô}:{dự án}`, mỗi cặp (người chia sẻ, link) một khoản treo. Lượt vượt ngân sách bị từ chối, giống chế độ theo lượt.
 
 Đo ([NC-B-06](thi-nghiem/nc-b-06-hieu-nang.md#1-chi-tiền-cổng-link-perclick-so-với-batched)): perClick dừng ở ~30 lượt/giây và **không tăng khi thêm instance**. batched đạt ~70/s trên một instance và ~170/s với ba instance, đổi lại độ trễ tiền vào ví bằng khoảng nửa chu kỳ.
@@ -1583,13 +1583,13 @@ ml-svc (mỗi đêm) ── ClickHouse reco (user ml_reader, chỉ SELECT) ─�
 
 | # | Câu hỏi | Chọn | Lý do / đánh đổi |
 |---|---|---|---|
-| N1 | Xuất kết quả chạy nền bằng gì | **Outbox + RabbitMQ**: `POST .../exports {format}` ghi dòng `export_jobs` "queued" + event `export.requested` CÙNG transaction → 202. project-svc **tự nghe** queue `project-svc.export-requested`: gộp kết quả → dựng file → lưu MinIO `{projectId}/exports/{jobId}{đuôi}` → `ready` / `failed` | Dùng đúng hạ tầng sẵn có: retry giãn cách, DLQ, `processed_events` chống làm hai lần, log tập trung — không thêm thư viện job. Đánh đổi: đi vòng qua broker dù người làm là chính service phát; vẫn cần bảng trạng thái cho giao diện. (Đã cân: bảng + worker `SKIP LOCKED` riêng; Hangfire / Quartz) |
+| N1 | Xuất kết quả chạy nền bằng gì | *(Đã thay bởi 3.46: dòng `jobs` + bộ chạy việc dùng chung, bỏ `export.requested`.)* **Outbox + RabbitMQ**: `POST .../exports {format}` ghi dòng `export_jobs` "queued" + event `export.requested` CÙNG transaction → 202. project-svc **tự nghe** queue `project-svc.export-requested`: gộp kết quả → dựng file → lưu MinIO `{projectId}/exports/{jobId}{đuôi}` → `ready` / `failed` | Dùng đúng hạ tầng sẵn có: retry giãn cách, DLQ, `processed_events` chống làm hai lần, log tập trung — không thêm thư viện job. Đánh đổi: đi vòng qua broker dù người làm là chính service phát; vẫn cần bảng trạng thái cho giao diện. (Đã cân: bảng + worker `SKIP LOCKED` riêng; Hangfire / Quartz) |
 | N2 | Consumer chạy trong transaction của `IdempotencyGuard` — việc dài có sao không | Handler chỉ **đọc** cho tới bước cuối (không giữ khoá dòng); trạng thái `processing` ghi bằng **kết nối riêng tự commit** để giao diện thấy ngay; kết quả job + `processed_events` commit một lần | Giao lại giữa chừng thì làm lại từ đầu, file ghi đè cùng khoá — vô hại |
 | N3 | Định dạng sai / không hợp dự án | Kiểm **ngay lúc yêu cầu** (400) bằng cách chạy chính exporter trên kết quả rỗng (`XuatKetQua.KiemHopDuAn`) | Không chép luật "coco cần bbox / polygon / mask" ra chỗ thứ hai; doanh nghiệp không phải chờ mới biết sai |
 | N4 | Bấm nhiều lần / tạo lại | Mỗi (dự án, định dạng) **một lần đang tạo** (UNIQUE từng phần `state IN ('queued','processing')`) — bấm lại trả lần đang chạy. Lần `ready` mới thay lần cũ (xoá dòng + file không còn ai dùng); lần hỏng cũ bị bỏ khi tạo lại. **Dấu vân tay kết quả** (SHA-256 JSON kết quả, không phải của file — ZIP mang mốc thời gian) trùng lần trước thì **dùng lại file**, không lưu bản mới | Bảng chỉ giữ thứ có người đọc (tinh thần 3.26) |
-| N5 | Consumer bỏ cuộc (DLQ) / chết mà không ai làm lại | Không có worker dọn: API báo `failed` khi job đang chờ quá setting **`export.job_timeout`** (mặc định 30 phút) — doanh nghiệp bấm tạo lại | Đọc là đủ, không ghi; message cũ tới sau thấy job không còn → bỏ qua (loại 1, 3.29) |
+| N5 | Consumer bỏ cuộc (DLQ) / chết mà không ai làm lại | *(Đã thay bởi 3.46: `jobs.lease` + `jobs.max_attempts`, bỏ `export.job_timeout`.)* Không có worker dọn: API báo `failed` khi job đang chờ quá setting **`export.job_timeout`** (mặc định 30 phút) — doanh nghiệp bấm tạo lại | Đọc là đủ, không ghi; message cũ tới sau thấy job không còn → bỏ qua (loại 1, 3.29) |
 | N6 | Tải file | `GET .../exports/{id}/file` **stream qua project-svc** (chỉ chủ dự án / admin), không phát link MinIO | Giữ nguyên tắc không lộ khoá kho (3.13). File nằm dưới `{projectId}/` nên xoá dự án / dọn file sau khi đóng (3.36) xoá luôn; file đã dọn → 409 `file_khong_con`, bấm tạo lại |
-| N7 | ZIP ảnh | **Upload thẳng + phiếu giải nén**: `POST /uploads` nhận `.zip` (dự án ảnh, trần `dataset.zip_max_bytes`) → khoá `{projectId}/zip/{guid}.zip` → client PUT lên MinIO → `POST /samples/zip {key, name}` tạo dòng `zip_imports` "queued" → 202. `ZipImportWorker` (SKIP LOCKED như `SampleIngestWorker`) tải ZIP ra **tệp tạm có trần** (ZipArchive cần luồng tua được — đọc thẳng luồng MinIO thì nó chép cả file vào RAM), duyệt bằng `ZipImageReader` cũ, đẩy từng ảnh, ghi mọi mẫu + chốt phiếu trong **một** SaveChanges, xoá file ZIP | ZIP hỏng giữa chừng → không mẫu nào được ghi (như lúc còn trong request), ảnh đã đẩy bị dọn. Mã mẫu **cố định theo (phiếu, vị trí ảnh)** (UUID v8 từ SHA-256) nên làm lại sau khởi động lại ghi đè đúng khoá cũ, không để file mồ côi. Bỏ `UploadLimitMiddleware` (gateway) và `GioiHanZipFilter` — không còn endpoint nào nhận body lớn |
+| N7 | ZIP ảnh | **Upload thẳng + phiếu giải nén**: `POST /uploads` nhận `.zip` (dự án ảnh, trần `dataset.zip_max_bytes`) → khoá `{projectId}/zip/{guid}.zip` → client PUT lên MinIO → `POST /samples/zip {key, name}` tạo dòng `zip_imports` "queued" → 202 *(3.46: thành dòng `jobs` kind `zip_import`, `ZipImportWorker` thay bằng `JobWorker`)*. `ZipImportWorker` (SKIP LOCKED như `SampleIngestWorker`) tải ZIP ra **tệp tạm có trần** (ZipArchive cần luồng tua được — đọc thẳng luồng MinIO thì nó chép cả file vào RAM), duyệt bằng `ZipImageReader` cũ, đẩy từng ảnh, ghi mọi mẫu + chốt phiếu trong **một** SaveChanges, xoá file ZIP | ZIP hỏng giữa chừng → không mẫu nào được ghi (như lúc còn trong request), ảnh đã đẩy bị dọn. Mã mẫu **cố định theo (phiếu, vị trí ảnh)** (UUID v8 từ SHA-256) nên làm lại sau khởi động lại ghi đè đúng khoá cũ, không để file mồ côi. Bỏ `UploadLimitMiddleware` (gateway) và `GioiHanZipFilter` — không còn endpoint nào nhận body lớn |
 | N8 | Tiến độ ZIP / chặn publish | `GET /samples/status` thêm `zipImports[]` (`queued → processing (processed) → done (ready, skipped) / failed (error)`); 50 ảnh ghi `processed_count` một lần (UPDATE nhỏ tự commit). ZIP đang chờ / đang giải nén tính là "còn dữ liệu đang xử lý" → chưa publish được. `DELETE /samples/failed` xoá luôn phiếu ZIP lỗi | Mở lại trang vẫn thấy ZIP đang giải nén |
 
 ```
@@ -1703,7 +1703,7 @@ Thiếu một nguồn (bài không có câu vàng, hoặc dự án < 3 bài nên
 
 1. **Xem lại theo từng câu: phương án C, tính theo yêu cầu bằng việc nền.** Phương án A (lưu kết quả từng câu ngay lúc chấm) và B (tính đồng bộ trong request) bị loại.
    - Lúc chấm không lưu gì thêm, chỉ ghi lại tham số gộp đã dùng (`project_gradings.params`: ngưỡng từng loại công cụ, F1 tối thiểu, cách so câu trả lời mở).
-   - Muốn biết một câu giống hay khác đa số thì phải gộp cả dự án. Vì vậy lần đầu có người mở trang xem lại, quality xếp **một việc cho cả dự án** (`review_jobs`, khoá chính `project_id`, nên nhiều người mở cùng lúc vẫn chỉ có một việc).
+   - Muốn biết một câu giống hay khác đa số thì phải gộp cả dự án. Vì vậy lần đầu có người mở trang xem lại, quality xếp **một việc cho cả dự án** (`review_jobs`, khoá chính `project_id`, nên nhiều người mở cùng lúc vẫn chỉ có một việc — 3.46: thành dòng `jobs` kind `review`, chạy bằng bộ chạy việc dùng chung).
    - Worker `viec_cho` đọc bài và nhãn qua gRPC (như lúc chấm), chạy lại `cham.cham_du_an` **với tham số lúc chấm**, rồi ghi kết quả từng câu của mọi bài vào `review_results`.
    - Kết quả giữ đến hết `quality.review_cache_ttl` (mặc định 6 giờ). Người mở sau xem ngay; hết hạn thì lần mở kế tiếp tính lại.
    - Lưu trữ dự án (`archive.py`) xoá cả hai bảng; API khi đó trả `archived`.
@@ -1758,6 +1758,139 @@ Số `match` đúng bằng `matchedCount` của bài; `match + mismatch + skippe
   - admin xem bài bị nghi (4 câu, đáp án đã chọn); labeler gọi API admin → 403;
   - hồ sơ tài khoản có cấp độ / trạng thái / email;
   - hồ sơ chung thiết bị liệt kê bài của cả hai tài khoản, tỉ lệ trùng 2/4 = 50%.
+
+### 3.46. Một bảng việc nền chung cho mỗi service + bộ chạy việc dùng chung (12/2026)
+
+**Vấn đề.** Sau 3.41 và 3.45 có ba bảng việc nền, mỗi bảng một kiểu:
+- `export_jobs` (project): đi vòng qua outbox + RabbitMQ (`export.requested`) dù người phát và người làm đều là project-svc. Không có ai dọn việc kẹt; API tự báo `failed` khi quá `export.job_timeout`.
+- `zip_imports` (project): worker `SKIP LOCKED` riêng (`ZipImportWorker`). Lỗi kỹ thuật là hỏng luôn, không thử lại.
+- `review_jobs` (quality): vòng lặp riêng trong `viec_cho`. Lỗi kỹ thuật cũng hỏng luôn.
+
+Ba chỗ cùng lặp lại các phần chung: trạng thái, nhận việc không tranh nhau, thử lại, việc kẹt, dọn dẹp. Mỗi chỗ làm một nửa.
+
+**Đã cân.**
+- **A. Dùng chung bảng outbox.** Bị loại. Outbox là *tin cần gửi*: gửi xong là hết vai trò và bị dọn theo `outbox.retention`. Việc nền là *trạng thái* mà giao diện hỏi lại nhiều lần (đang làm, tiến độ, kết quả, lỗi) và phải giữ tới khi hết dùng. Gộp hai thứ thì outbox phải thêm cột kết quả / tiến độ, và bộ gửi phải bỏ qua dòng việc.
+- **B. Mỗi service một bảng `jobs` chung cho mọi loại việc + bộ chạy dùng chung.** Được chọn (người dùng chốt 04/12).
+- **C. Một bảng việc toàn hệ thống.** Bị loại: phạm database-per-service.
+
+**Quyết định.**
+
+1. **Bảng `jobs`** trong project_db và quality_db, cùng một khuôn:
+
+| Cột | Ý nghĩa |
+|---|---|
+| `kind` | Loại việc: `export`, `zip_import` (project); `review` (quality). Worker chọn handler theo cột này |
+| `project_id` | Dự án của việc. Bên project có khoá ngoại `projects` (xoá dự án thì xoá việc) |
+| `dedupe_key` | Khoá chống trùng trong (loại, dự án): định dạng file, khoá file ZIP, mã dự án |
+| `state` | `queued` → `processing` → `done` / `failed` (CHECK `ck_jobs_state`) |
+| `payload` / `result` | jsonb — đầu vào / đầu ra riêng của từng loại |
+| `progress` | Tiến độ cho giao diện (số file trong ZIP đã đọc) |
+| `attempts`, `next_attempt_at` | Số lần đã nhận việc, thử lại sớm nhất lúc nào |
+| `error` | Lý do khi hỏng, bằng lời người dùng (≤ 1000 ký tự) |
+| `created_at`, `started_at`, `finished_at` | Mốc thời gian |
+| `expires_at` | Kết quả dùng tới lúc nào (quality: `quality.review_cache_ttl`) |
+
+   Chỉ mục:
+   - `ux_jobs_dang_chay`: UNIQUE (`kind`, `project_id`, `dedupe_key`) khi `state IN ('queued','processing')`. Mỗi khoá chỉ một việc đang chờ / đang chạy; bấm nhiều lần trả lại việc đang chạy.
+   - `ix_jobs_cho`: hàng chờ theo `created_at`.
+   - Riêng project: `ux_jobs_zip_khoa` (một file ZIP chỉ giải nén một lần).
+
+2. **Bộ chạy việc dùng chung.**
+   - C#: `JobWorker<TDbContext>` ở `shared/persistence/Jobs`. Service đăng ký bằng `AddBackgroundJobs<TDbContext>()` + `AddJobHandler<THandler>()`.
+   - Python: `app/viec_nen.py`, gọi trong vòng `viec_cho`.
+   - Hai bên cùng luật:
+     - Nhận **một** việc bằng `UPDATE … WHERE id = (SELECT … FOR UPDATE SKIP LOCKED) RETURNING id` rồi commit ngay, để giao diện thấy "đang làm". Nhiều bản sao service không tranh nhau.
+     - Việc nhận được: `queued` đã tới hạn thử, **hoặc** `processing` quá `jobs.lease` mà còn lượt (worker trước chết giữa chừng).
+     - Handler làm việc và chốt `done` **cùng transaction** với dữ liệu nghiệp vụ (mẫu từ ZIP, file kết quả, `review_results`).
+     - Lỗi nghiệp vụ (`ViecNenLoiException` / `ViecLoi`) → `failed` ngay; thử lại cũng vô ích.
+     - Lỗi kỹ thuật → còn lượt thì về `queued`, thử lại sau 30 giây × 2^(lần − 1), tối đa 10 phút. Hết `jobs.max_attempts` → `failed`, handler dọn thứ còn lại (vd xoá file ZIP).
+     - Việc `processing` quá `jobs.lease` mà hết lượt → `failed`.
+     - Service tắt giữa chừng → việc về `queued`, không tính lần thử đó.
+
+3. **Xuất kết quả bỏ RabbitMQ.** Bỏ event `export.requested`, consumer `ExportRequestedProcessor` và queue `project-svc.export-requested`. `POST .../exports` chỉ ghi một dòng `jobs` (kind `export`) rồi trả 202. Bỏ setting `export.job_timeout`: việc kẹt đã có lease + số lần thử lo.
+
+4. **API không đổi.** Frontend vẫn thấy trạng thái cũ:
+   - xuất kết quả: `done` → `ready`;
+   - xem lại bài: `queued` / `processing` → `pending`, `done` → `ready`;
+   - ZIP: giữ `queued` / `processing` / `done` / `failed`.
+
+5. **Settings mới** (nhóm Kỹ thuật): `jobs.lease` (mặc định 30 phút), `jobs.max_attempts` (3), `jobs.worker_idle` (2 giây).
+
+```
+ API ─► INSERT jobs (queued) ─► 202
+ JobWorker / viec_nen (mỗi vòng):
+   failed các việc processing quá lease + hết lượt
+   UPDATE jobs SET processing, attempts+1 WHERE id = (… FOR UPDATE SKIP LOCKED) ─► commit
+   handler(kind) ─► dữ liệu nghiệp vụ + jobs done ─► commit
+        ├─ lỗi nghiệp vụ ─► failed
+        └─ lỗi kỹ thuật ─► queued, next_attempt_at = now + 30s·2^(n−1) │ hết lượt ─► failed + dọn
+```
+
+**Migration.**
+- project: `BangViecNenChung` tạo `jobs`, chép `export_jobs` (`ready` → `done`; file, vân tay, số mẫu vào `result`) và `zip_imports` (`processed_count` → `progress`; số ảnh, số bỏ qua vào `result`), rồi xoá hai bảng cũ.
+- quality: `008_bang_viec_nen_chung.sql` tạo `jobs`, chép `review_jobs` (`pending` → `queued`, `ready` → `done`), rồi xoá bảng cũ.
+- Lưu trữ dự án ở quality xoá các dòng `jobs` của dự án thay cho `review_jobs`.
+
+**Đánh đổi.**
+- Phần riêng từng loại nằm trong jsonb nên database không kiểm kiểu. Mỗi loại có lớp đọc / ghi riêng (`ThamSoXuat` / `KetQuaXuat`, `ThamSoZip` / `KetQuaZip`) và unit test cho chúng.
+- Hai bản cài đặt bộ chạy (C# và Python) phải giữ cùng luật. Test hai bên cùng kiểm giãn cách thử lại và giá trị trạng thái.
+- Bỏ RabbitMQ cho xuất kết quả thì mất DLQ. Bù lại có thử lại có giãn cách, số lần tối đa, lý do lỗi bằng lời người dùng trên chính dòng việc, và người dùng bấm làm lại.
+
+**Kiểm thử.**
+- Unit `BackgroundJobTests` (persistence): vòng đời, thử lại, trả lại khi tắt service, cắt lý do lỗi, giãn cách thử lại.
+- Unit `ViecZipTests` / `ViecXuatTests` (project): kiểm khoá ZIP chống dùng file dự án khác, mã mẫu cố định, payload / result.
+- pytest `test_viec_nen.py`: giãn cách, cắt lỗi, handler `review` đã đăng ký, trạng thái giống bên C#.
+- E2E [e2e_viec_nen.py](../tests/e2e/e2e_viec_nen.py) kiểm dòng `jobs` (kind, `done` sau một lần thử, khoá chống trùng). [e2e_cham_va_uy_tin.py](../tests/e2e/e2e_cham_va_uy_tin.py) kiểm việc `review` `done` còn hạn.
+
+### 3.47. Sổ cái dạng "lần chuyển": một bảng lịch sử, bỏ chuỗi băm, bỏ khoá toàn cục (12/2026)
+
+**Vấn đề.** Sổ cái cũ có hai bảng lịch sử: `journal_entries` (đầu bút toán: `type`, `reference`, `description`, `seq`, `prev_hash`, `hash`) và `journal_lines` (số tiền có dấu theo từng tài khoản). Ba điểm thừa:
+- Chuỗi băm SHA-256 chỉ phát hiện người **có quyền chủ DB** sửa lén. Trigger cấm `UPDATE/DELETE/TRUNCATE` đã chặn mọi đường ghi bình thường. Đổi lại, mọi lần ghi phải đọc hash của bút toán trước, nên phải xếp hàng sau **một khoá toàn cục** (`pg_advisory_xact_lock`): hai labeler rút tiền, hai doanh nghiệp ký quỹ cũng phải chờ nhau.
+- "Tổng mỗi bút toán = 0" chỉ được kiểm trong code và lúc đối soát. Database không tự chặn được một bút toán lệch.
+- `invoice_counters` chỉ để cấp số hoá đơn, trong khi chính bảng `invoices` đã có đủ thông tin.
+
+**Đã cân.**
+- **A. Giữ hai bảng, chỉ bỏ hash.** Sửa ít nhất nhưng vẫn là hai bảng lịch sử.
+- **B. Một bảng "dòng" có dấu** (`entry_id, type, reference, account_code, amount ≠ 0`). Gần code cũ, nhưng `type/reference` lặp trên mọi dòng và "tổng = 0" vẫn không do DB chặn.
+- **C. Một bảng "lần chuyển"** (`from_account → to_account`, `amount > 0`). **Được chọn** (người dùng chốt 04/12), cùng với bỏ `invoice_counters` và bỏ khoá toàn cục.
+
+**Quyết định.**
+
+1. **Bảng `transfers`** thay `journal_entries` + `journal_lines`:
+
+| Cột | Ý nghĩa |
+|---|---|
+| `id` | bigint identity — thứ tự ghi sổ (thay `seq`) |
+| `type`, `reference` | Sự việc gốc, vd `RewardPayout` + `attempt:{id}`. Các hàng của cùng sự việc chung cặp này |
+| `from_account`, `to_account` | Tiền đi từ đâu sang đâu |
+| `amount` | Luôn > 0 (`ck_transfers_amount_duong`), nguồn ≠ đích (`ck_transfers_khac_tai_khoan`) |
+| `created_at` | Thời điểm ghi |
+
+Index: `ux_transfers_su_viec (type, reference, from_account, to_account)` UNIQUE (chống ghi trùng), `ix_transfers_from (from_account, id)`, `ix_transfers_to (to_account, id)` (lịch sử ví). Không lưu `description`: mô tả sinh từ `type` (`Transfer.MoTa`). Trigger `tg_transfers_cam_sua` / `tg_transfers_cam_truncate` giữ luật "chỉ được thêm".
+
+Ví dụ thưởng một bài đạt (thưởng 100.000đ, phí 30%): trước là 1 dòng `journal_entries` + 3 dòng `journal_lines` (−130.000, +100.000, +30.000); nay là 2 hàng `escrow:project:P → labeler:B:pending 100.000` và `escrow:project:P → platform:fee 30.000`.
+
+2. **Domain.** `Postings` trả về một `Posting` (gói các lần chuyển cùng `(type, reference)`, không lưu DB). `Posting.ThayDoiSoDu()` cộng dồn vào − ra theo từng tài khoản, sắp theo mã.
+
+3. **Khoá theo hàng thay khoá toàn cục** (`LedgerWriter`):
+   - `GhiAsync`: tạo (nếu chưa có) rồi `SELECT … FOR UPDATE` các tài khoản của posting **theo thứ tự mã** (`ORDER BY code COLLATE "C"`); *sau đó* mới kiểm `(type, reference)` đã ghi chưa. Hai giao dịch cùng sự việc chạm cùng tài khoản, nên giao dịch sau chờ giao dịch trước commit rồi mới kiểm và thấy hàng đã ghi. Tiếp theo là `UPDATE` có điều kiện số dư, rồi INSERT các hàng.
+   - Chỗ phải "đọc rồi quyết định" khoá hàng nghiệp vụ trước: ký quỹ dự án (`KhoaKyQuyAsync` — trả thưởng, chi cổng link, đóng / hoàn ký quỹ, ghi điều khoản), lệnh rút (`KhoaLenhRutAsync` — admin duyệt / từ chối, kết quả cổng), ví khả dụng (xin rút, đặt ký quỹ). Lô cổng link nhận lượt bằng `FOR UPDATE SKIP LOCKED`; giữ doanh thu link vi phạm khoá các khoản treo của link.
+   - Giao dịch ghi nhiều posting (trả thưởng cả dự án, lô cổng link) khoá trước **mọi** tài khoản sẽ chạm trong một lượt theo thứ tự mã, nên không vòng chờ với giao dịch một posting.
+
+4. **Số hoá đơn = `MAX(number) + 1` theo ký hiệu** (ký hiệu có năm, vd `C26TDA`), tính trong transaction xuất hoá đơn sau `LOCK TABLE invoices IN SHARE ROW EXCLUSIVE MODE` (đọc vẫn chạy, hai lần xuất cùng lúc thì lần sau chờ). Rollback thì không có dòng nào, số đó được cấp lại, nên vẫn không nhảy số. `UNIQUE (serial, number)` chặn thêm một lớp. Bỏ bảng `invoice_counters`.
+
+5. **Đối soát** còn ba luật: `balance = Σ vào − Σ ra` (FULL JOIN, bắt cả tài khoản thiếu dòng `accounts`), tổng số dư = 0, không tài khoản âm trừ cổng. API trả `transferCount`, `grandTotal`, `balanceMismatches`, `negativeAccounts` (bỏ `entryCount`, `unbalancedEntries`, `brokenChain`). Lịch sử ví (`GET /ledger/me/transactions`) giữ khuôn cũ, thêm `counterpartyAccount`; mỗi lần chuyển vào / ra tài khoản của mình là một dòng (+ / −).
+
+**Đánh đổi.**
+- Mất khả năng phát hiện người có quyền chủ DB **tắt trigger** rồi sửa lén. Còn đối soát (`balance ≠ Σ vào − Σ ra` lộ ra nếu chỉ sửa một phía) và audit của admin-svc.
+- Tài khoản dùng chung (`platform:fee`, `payout:in_flight`) vẫn là điểm xếp hàng: mọi lần trả thưởng đều cộng vào `platform:fee`. Song song thật sự chỉ có giữa các giao dịch không chung tài khoản: ký quỹ của các doanh nghiệp khác nhau, giải phóng treo của các labeler khác nhau, đọc trạng thái ký quỹ của các dự án khác nhau. Chưa đo lại NC-B-06 sau thay đổi.
+- Hai giao dịch nhiều posting có thể vẫn chờ vòng nếu một khoản hoa hồng giới thiệu (người giới thiệu chỉ biết giữa chừng) chạm tài khoản đang bị giữ. PostgreSQL tự phát hiện deadlock, huỷ một bên, consumer thử lại. Không mất hay trùng tiền vì cả transaction rollback.
+
+**Chuyển dữ liệu.** Migration `SoCaiChuyenKhoan` chép sổ cũ sang `transfers`: mỗi bút toán cũ có đúng một dòng âm (một nguồn → nhiều đích) hoặc đúng một dòng dương (nhiều nguồn → một đích, như đảo rút có thuế), nên tách được thành các lần chuyển. Bút toán không tách được thì migration dừng. Số dư `accounts` giữ nguyên. Trên stack demo: 3.388 bút toán / 7.854 dòng → 4.466 lần chuyển, số dư 1.652 tài khoản không đổi.
+
+**Kiểm thử.**
+- Unit `DoubleEntryTests` (ledger): chặn số tiền ≤ 0, chuyển vào chính nó, hai lần chuyển cùng chiều trong một posting; mọi luồng tiền cân bằng; thay đổi số dư sắp theo mã; loại nào cũng có mô tả.
+- E2E [e2e_so_cai_chuyen_khoan.py](../tests/e2e/e2e_so_cai_chuyen_khoan.py): hình dạng các lần chuyển của nạp / thưởng / rút; hai người rút cùng lúc; một người bấm rút 6 lần cùng lúc (đúng 3 lệnh, 3 lần 409); 5 request cùng `Idempotency-Key` → 1 lệnh; CHECK / trigger của database; lịch sử ví; đối soát.
 
 ## 4. Dữ liệu chéo — ba luật cứng
 

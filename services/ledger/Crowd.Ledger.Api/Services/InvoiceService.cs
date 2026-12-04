@@ -22,15 +22,15 @@ namespace Crowd.Ledger.Api.Services
     /// <summary>
     /// Hoa don GTGT hang thang (FB-05). Moi thang, moi doanh nghiep mot hoa don cho PHI NEN TANG da
     /// thu trong thang — tinh thang tu SO CAI (khong co bang tong hop rieng de lech):
-    ///   phi = tong dong platform:fee cua moi but toan trong thang cham vao ky quy cac du an cua doanh
-    ///         nghiep (chi tra nhan, chi tra cong link) hoac vi doanh nghiep (hoan tranh chap → am);
-    ///   chi ho = tong dong labeler:*:pending cua cung cac but toan do (bang ke, khong chiu VAT).
-    /// Hoa thue tranh chap (phi am) gan vao du an cua tranh chap.
+    ///   phi    = tong cac lan chuyen trong thang TU ky quy cac du an cua doanh nghiep SANG platform:fee
+    ///            (thuong bai dat, chi tra cong link);
+    ///   chi ho = tong cac lan chuyen tu cung cac ky quy do SANG labeler:*:pending (bang ke, khong chiu VAT).
     ///
     /// Xuat: doanh nghiep tu bam (POST /ledger/invoices) hoac worker dau thang. Idempotent: UNIQUE
     /// (business, period) — hai ben cung xuat thi mot ben thua va doc lai hoa don cua ben kia. So hoa
-    /// don cap tu invoice_counters bang UPDATE ... RETURNING trong CUNG transaction: khong trung, khong
-    /// nhay so (transaction rollback thi so cung rollback).
+    /// don = MAX(so cung ky hieu) + 1, tinh trong CUNG transaction khi dang khoa ghi bang invoices:
+    /// khong trung (UNIQUE serial + number chan them lop nua), khong nhay so (rollback thi khong co
+    /// dong nao, so do duoc cap lai).
     /// </summary>
     public sealed class InvoiceService
     {
@@ -184,7 +184,7 @@ namespace Crowd.Ledger.Api.Services
             var tx = await _db.Database.BeginTransactionAsync(ct);
             try
             {
-                int so = await CapSoAsync(nam, ct);
+                int so = await CapSoAsync(serial, ct);
                 Invoice h = Invoice.Xuat(
                     businessId,
                     period,
@@ -236,11 +236,10 @@ namespace Crowd.Ledger.Api.Services
 
             List<Guid> coPhi = await _db.Database.SqlQuery<Guid>($@"
                 SELECT DISTINCT pe.owner_id AS ""Value""
-                FROM journal_entries e
-                JOIN journal_lines f ON f.entry_id = e.id AND f.account_code = 'platform:fee'
-                JOIN journal_lines x ON x.entry_id = e.id AND x.account_code LIKE 'escrow:project:%'
-                JOIN project_escrows pe ON 'escrow:project:' || pe.project_id = x.account_code
-                WHERE e.created_at >= {tu} AND e.created_at < {den}
+                FROM transfers t
+                JOIN project_escrows pe ON 'escrow:project:' || pe.project_id = t.from_account
+                WHERE t.to_account = 'platform:fee'
+                  AND t.created_at >= {tu} AND t.created_at < {den}
                   AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.business_id = pe.owner_id AND i.period = {period})")
                 .ToListAsync(ct);
 
@@ -324,29 +323,19 @@ namespace Crowd.Ledger.Api.Services
         {
             DateTimeOffset tu = DauNgayVietNam(dauThang);
             DateTimeOffset den = DauNgayVietNam(dauThang.AddMonths(1));
-            string viDoanhNghiep = AccountCodes.BusinessAvailable(businessId);
-
-            // Moi but toan trong thang cham ky quy cac du an cua doanh nghiep hoac vi doanh nghiep; du an
-            // cua but toan = du an co dong ky quy (but toan chi cham vi doanh nghiep: nap tien, khong gan du an).
+            // Moi lan chuyen trong thang RA KHOI ky quy mot du an cua doanh nghiep: sang platform:fee la
+            // phi, sang labeler:*:pending la chi ho. Moi luot (bai dat / luot link) mot reference.
             List<DongTongHop> dong = await _db.Database.SqlQuery<DongTongHop>($@"
                 WITH du_an AS (
                     SELECT project_id, 'escrow:project:' || project_id AS ma FROM project_escrows WHERE owner_id = {businessId}
-                ), but_toan AS (
-                    SELECT DISTINCT e.id, e.reference
-                    FROM journal_entries e JOIN journal_lines l ON l.entry_id = e.id
-                    WHERE e.created_at >= {tu} AND e.created_at < {den}
-                      AND (l.account_code IN (SELECT ma FROM du_an) OR l.account_code = {viDoanhNghiep})
-                ), gan AS (
-                    SELECT b.id,
-                           (SELECT d.project_id FROM journal_lines x JOIN du_an d ON d.ma = x.account_code WHERE x.entry_id = b.id LIMIT 1) AS project_id
-                    FROM but_toan b
                 )
-                SELECT g.project_id AS ""ProjectId"",
-                       COALESCE(SUM(CASE WHEN l.account_code = 'platform:fee' THEN l.amount ELSE 0 END), 0)::bigint AS ""Phi"",
-                       COALESCE(SUM(CASE WHEN l.account_code LIKE 'labeler:%:pending' THEN l.amount ELSE 0 END), 0)::bigint AS ""ChiHo"",
-                       COUNT(DISTINCT CASE WHEN l.account_code = 'platform:fee' AND l.amount > 0 THEN g.id END)::bigint AS ""SoLuot""
-                FROM gan g JOIN journal_lines l ON l.entry_id = g.id
-                GROUP BY g.project_id").ToListAsync(ct);
+                SELECT d.project_id AS ""ProjectId"",
+                       COALESCE(SUM(CASE WHEN t.to_account = 'platform:fee' THEN t.amount ELSE 0 END), 0)::bigint AS ""Phi"",
+                       COALESCE(SUM(CASE WHEN t.to_account LIKE 'labeler:%:pending' THEN t.amount ELSE 0 END), 0)::bigint AS ""ChiHo"",
+                       COUNT(DISTINCT CASE WHEN t.to_account = 'platform:fee' THEN t.reference END)::bigint AS ""SoLuot""
+                FROM transfers t JOIN du_an d ON d.ma = t.from_account
+                WHERE t.created_at >= {tu} AND t.created_at < {den}
+                GROUP BY d.project_id").ToListAsync(ct);
 
             List<Guid> ids = dong.Where(d => d.ProjectId.HasValue).Select(d => d.ProjectId!.Value).ToList();
             // Ten du an la cua project-svc — hoi qua gRPC luc xuat (3.24), roi chup vao dong hoa don.
@@ -398,13 +387,16 @@ namespace Crowd.Ledger.Api.Services
             return "dự án " + projectId.Value.ToString("N").Remove(8);
         }
 
-        /// <summary>Cap so ke tiep cua nam (tao dong nam neu chua co). Goi TRONG transaction.</summary>
-        private async Task<int> CapSoAsync(int nam, CancellationToken ct)
+        /// <summary>
+        /// Cap so ke tiep cua ky hieu (ky hieu co nam, vd C26TDA → moi nam danh so lai tu 1). Goi TRONG
+        /// transaction xuat hoa don. Khoa GHI bang invoices toi het transaction (SHARE ROW EXCLUSIVE:
+        /// doc van chay, hai lan xuat cung luc thi lan sau doi) → hai hoa don khong nhan cung mot so.
+        /// </summary>
+        private async Task<int> CapSoAsync(string serial, CancellationToken ct)
         {
+            await _db.Database.ExecuteSqlRawAsync("LOCK TABLE invoices IN SHARE ROW EXCLUSIVE MODE", ct);
             List<int> so = await _db.Database.SqlQuery<int>($@"
-                INSERT INTO invoice_counters (year, last_number) VALUES ({nam}, 1)
-                ON CONFLICT (year) DO UPDATE SET last_number = invoice_counters.last_number + 1
-                RETURNING last_number AS ""Value""").ToListAsync(ct);
+                SELECT (COALESCE(MAX(number), 0) + 1)::int AS ""Value"" FROM invoices WHERE serial = {serial}").ToListAsync(ct);
             return so[0];
         }
 

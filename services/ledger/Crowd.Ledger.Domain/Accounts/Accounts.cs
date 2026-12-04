@@ -65,11 +65,11 @@ namespace Crowd.Ledger.Domain.Accounts
     }
 
     /// <summary>
-    /// Mot tai khoan. Balance la BO NHO DEM cua tong cac dong journal_lines —
-    /// nguon su that la bang but toan. Giu cot nay de:
+    /// Mot tai khoan. Balance la BO NHO DEM cua SUM(chuyen vao) − SUM(chuyen ra) trong
+    /// bang transfers — nguon su that la bang transfers. Giu cot nay de:
     ///   - kiem "du tien khong" bang MOT cau UPDATE co dieu kien (VD-M-01);
     ///   - doc so du khong phai SUM ca lich su.
-    /// Doi soat (ReconciliationService) kiem Balance == SUM(lines) moi ngay.
+    /// Doi soat (ReconciliationService) kiem Balance == vao − ra.
     /// </summary>
     public sealed class Account
     {

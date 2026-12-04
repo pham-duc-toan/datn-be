@@ -124,7 +124,7 @@ KHOI = [
           "giao diện web Next.js cho doanh nghiệp, người gán nhãn, người chia sẻ link và quản trị viên, đáp ứng các mục tiêu đặt ra ban đầu."),
     ("b", "Hỗ trợ sáu loại dữ liệu và mười lăm công cụ gán nhãn; tự động chấm bài theo đa số kết hợp câu hỏi vàng, tính uy tín từ "
           "câu vàng và tỉ lệ giống đa số, chấm câu trả lời mở theo nghĩa, phát hiện gian lận."),
-    ("b", "Quản lý tiền bằng sổ cái ghi kép bất biến có chuỗi băm và đối soát; ký quỹ theo dự án, trả thưởng tự động, hoàn tiền, rút tiền "
+    ("b", "Quản lý tiền bằng sổ cái ghi kép bất biến và đối soát; ký quỹ theo dự án, trả thưởng tự động, hoàn tiền, rút tiền "
           "có khấu trừ thuế, xuất hoá đơn VAT; tích hợp cổng thanh toán VNPay, MoMo, ZaloPay ở môi trường thử nghiệm."),
     ("b", "Mở thêm kênh thu thập nhãn qua cổng vượt link với kho dữ liệu riêng (Redis, ClickHouse); bảo vệ dữ liệu bằng watermark nổi và "
           "watermark chìm; bảo mật tài khoản bằng JWT RS256, xác thực hai lớp, thu hồi phiên tức thì và giới hạn tần suất."),

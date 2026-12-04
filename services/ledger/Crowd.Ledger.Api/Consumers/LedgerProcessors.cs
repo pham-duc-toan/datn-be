@@ -20,7 +20,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Crowd.Ledger.Api.Consumers
 {
     // Moi processor chi chuyen tiep sang MoneyFlowService — logic tien nam MOT cho.
-    // Chay ben trong transaction cua IdempotencyGuard: but toan, khoan treo va
+    // Chay ben trong transaction cua IdempotencyGuard: lan chuyen tien, khoan treo va
     // event phat sinh commit CUNG processed_events (VD-D-02). Event phat sinh mang
     // causationId = eventId goc: tra loi duoc "vi sao labeler nay nhan tien".
 

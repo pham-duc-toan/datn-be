@@ -10,7 +10,7 @@ Consumer khong goi gRPC (processors.py) — chi ghi hang cho. Moi vong (quality.
      do ket qua tren bai co the chua ghi, nen khong tinh trong transaction cham. reputation_at dat cung transaction
      → moi du an chi cong MOT lan.
   4. XEM LAI BAI (kien truc 3.45): du an co nguoi mo trang xem lai → tinh ket qua tung cau cua moi bai, giu tam
-     (xem_lai.py); xoa ket qua qua han.
+     (xem_lai.py, chay qua bo chay viec nen dung chung viec_nen.py — bang jobs, kien truc 3.46); xoa ket qua qua han.
   5. Xoa dong pending_attempts da xong ca hai viec (gian lan + cau mo).
 
 project-svc khong tra loi (KhongGoiDuoc) → dung buoc do, vong sau lam tiep; khong mat viec vi dong cho chi

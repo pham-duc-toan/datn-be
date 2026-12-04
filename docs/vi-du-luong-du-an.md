@@ -64,7 +64,7 @@ Hệ thống gồm nhiều service. **Mỗi service có database riêng** và kh
 | **identity-svc** | identity_db | `users`, `business_profiles`, `labeler_stats` | Tài khoản, hồ sơ doanh nghiệp, cấp độ người làm |
 | **payment-svc** | payment_db | `payment_intents` | Lệnh nạp tiền qua cổng thanh toán |
 | **project-svc** | project_db | `projects`, `samples`, `gold_items`, `project_members`, `project_collections`, `attempts`, `annotations`, `sample_results` | Dự án, mẫu, câu vàng, thành viên, đợt thu bài, bài làm, nhãn, kết quả |
-| **ledger-svc** | ledger_db | `accounts`, `journal_entries`, `journal_lines`, `project_escrows`, `holds` | **Tiền**: số dư, sổ ghi chép mọi lần chuyển tiền, ký quỹ |
+| **ledger-svc** | ledger_db | `accounts`, `transfers`, `project_escrows`, `holds` | **Tiền**: số dư, sổ ghi chép mọi lần chuyển tiền, ký quỹ |
 | **quality-svc** (Python) | quality_db | `pending_attempts`, `project_gradings`, `sample_majorities`, `reputations` | Chấm bài, tính uy tín |
 | **notification-svc** | notification_db | `notifications` | Thông báo gửi người dùng |
 | (mỗi service) | (của nó) | `outbox`, `processed_events` | Thư đi và sổ "đã xử lý thư nào" (mục A.5) |
@@ -144,26 +144,19 @@ payment-svc ──[deposit.confirmed]──► ledger-svc, notification-svc
    nội dung: { intentId: NT1, businessId: DN1, amountVnd: 500000 }
 ```
 
-**ledger-svc ghi sổ.** Sổ cái ghi theo kiểu **ghi kép**: mỗi lần tiền di chuyển là một **bút toán** (`journal_entries`), gồm nhiều dòng (`journal_lines`). **Tổng các dòng luôn bằng 0**: tiền chỉ chuyển từ chỗ này sang chỗ khác, không tự sinh ra hay mất đi.
+**ledger-svc ghi sổ.** Sổ cái ghi theo kiểu **ghi kép**: mỗi hàng của `transfers` là **một lần chuyển tiền** từ tài khoản này (`from_account`) sang tài khoản kia (`to_account`), số tiền luôn dương. Tài khoản nguồn mất bao nhiêu thì tài khoản đích nhận đúng bấy nhiêu: tiền không tự sinh ra hay mất đi.
 
-`journal_entries`:
+`transfers`:
 
-| seq | type | reference | description |
-|---|---|---|---|
-| #1 | Deposit | deposit:NT1 | Nạp tiền qua sandbox |
+| id | type | reference | from_account | to_account | amount |
+|---|---|---|---|---|---|
+| #1 | Deposit | deposit:NT1 | gateway:sandbox | business:DN1:available | 500.000 |
 
-- `seq`: số thứ tự toàn hệ thống.
-- `reference`: không trùng cho cùng một loại bút toán. Thư `deposit.confirmed` có đến hai lần thì lần thứ hai bị chặn, không cộng tiền hai lần.
-- Bảng còn có `prev_hash`, `hash`: mỗi bút toán băm cả bút toán trước nó, nên ai sửa lén một bút toán cũ thì chuỗi băm bị gãy. Bảng cũng cấm UPDATE / DELETE.
+- `id`: số thứ tự ghi sổ toàn hệ thống.
+- `type` + `reference`: sự việc gốc. Thư `deposit.confirmed` có đến hai lần thì lần thứ hai thấy `(Deposit, deposit:NT1)` đã có, không cộng tiền hai lần.
+- Bảng cấm UPDATE / DELETE (trigger): ghi sai thì ghi thêm một lần chuyển ngược.
 
-`journal_lines` của bút toán #1:
-
-| account_code | amount |
-|---|---|
-| gateway:sandbox | −500.000 |
-| business:DN1:available | +500.000 |
-
-`accounts` (số dư, cộng dồn từ các dòng trên):
+`accounts` (số dư hiện tại = tổng chuyển vào − tổng chuyển ra):
 
 | code | balance | Nghĩa |
 |---|---|---|
@@ -383,16 +376,11 @@ Trong **một transaction**, ledger-svc:
 
 1. Ghi `processed_events`: `(event_id = TH1, handler = "ledger-svc.project-publish-requested")`, để đánh dấu đã xử lý thư TH1.
 2. Kiểm ví DN1: còn 500.000 ≥ 78.000, đủ.
-3. Ghi bút toán #2:
+3. Ghi lần chuyển #2:
 
-   | seq | type | reference | description |
-   |---|---|---|---|
-   | #2 | EscrowReserve | escrow:DA1 | Ký quỹ dự án |
-
-   | account_code | amount |
-   |---|---|
-   | business:DN1:available | −78.000 |
-   | escrow:project:DA1 | +78.000 |
+   | id | type | reference | from_account | to_account | amount |
+   |---|---|---|---|---|---|
+   | #2 | EscrowReserve | escrow:DA1 | business:DN1:available | escrow:project:DA1 | 78.000 |
 
 4. Tạo dòng `project_escrows`:
 
@@ -768,15 +756,14 @@ Thư này chỉ gửi **sau khi** project đã ghi xong kết quả. Lý do: ide
 
 ### 13b. ledger-svc trả tiền
 
-Với mỗi bài `rewarded: true`, ledger kiểm: dự án có ký quỹ? chưa trả quá 3 bài? bài này chưa trả lần nào? Rồi ghi 2 bút toán.
+Với mỗi bài `rewarded: true`, ledger khoá ký quỹ của DA1 rồi kiểm: dự án có ký quỹ? chưa trả quá 3 bài? bài này chưa trả lần nào? Rồi ghi các lần chuyển.
 
-**Bút toán #3: thưởng bài B1** (`type = RewardPayout`, `reference = attempt:B1`):
+**Thưởng bài B1** (`type = RewardPayout`, `reference = attempt:B1`): ký quỹ mất 26.000, chia cho hai nơi:
 
-| account_code | amount |
-|---|---|
-| escrow:project:DA1 | −26.000 |
-| labeler:L1:pending | +20.000 |
-| platform:fee | +6.000 |
+| id | from_account | to_account | amount |
+|---|---|---|---|
+| #3 | escrow:project:DA1 | labeler:L1:pending | 20.000 |
+| #4 | escrow:project:DA1 | platform:fee | 6.000 |
 
 **`holds`**: khoản tiền **treo** trước khi người làm rút được:
 
@@ -790,14 +777,13 @@ Với mỗi bài `rewarded: true`, ledger kiểm: dự án có ký quỹ? chưa 
 | held_at, release_at | 11:00:02, 11:00:02 | `release_at` = lúc treo + thời gian treo. Setting `ledger.reward_hold = 0` nên giải phóng ngay |
 | state | Held → **Released** | Hoặc `Withheld` nếu bị giữ lại vì gian lận |
 
-**Bút toán #4: giải phóng khoản treo** (`type = HoldRelease`, `reference = hold:H1`):
+**Giải phóng khoản treo** (`type = HoldRelease`, `reference = hold:H1`):
 
-| account_code | amount |
-|---|---|
-| labeler:L1:pending | −20.000 |
-| labeler:L1:available | +20.000 |
+| id | from_account | to_account | amount |
+|---|---|---|---|
+| #5 | labeler:L1:pending | labeler:L1:available | 20.000 |
 
-Bình được ghi y hệt: bút toán #5, #6 và khoản treo H2.
+Bình được ghi y hệt: lần chuyển #6, #7 (thưởng), #8 (giải phóng) và khoản treo H2.
 
 **`accounts` sau khi trả thưởng:**
 
@@ -912,12 +898,11 @@ project-svc ──[project.completed]──► ledger-svc, quality-svc, notifica
 
 **ledger-svc** kiểm: đã trả đủ 2 bài chưa? Đủ rồi. Vậy trả phần còn lại cho công ty.
 
-Bút toán #7 (`type = EscrowRelease`, `reference = release:DA1`, "Trả ký quỹ còn dư khi hoàn thành"):
+Lần chuyển #9 (`type = EscrowRelease`, `reference = release:DA1`, "Trả ký quỹ còn dư khi hoàn thành"):
 
-| account_code | amount |
-|---|---|
-| escrow:project:DA1 | −26.000 |
-| business:DN1:available | +26.000 |
+| id | from_account | to_account | amount |
+|---|---|---|---|
+| #9 | escrow:project:DA1 | business:DN1:available | 26.000 |
 
 `project_escrows`: `state` → **Closed**, `closed_at = 04/12 11:00:31`.
 
@@ -991,7 +976,7 @@ Kiểm tra: 448.000 + 20.000 + 20.000 + 12.000 = **500.000**. Không đồng nà
 | `samples` | 4 |
 | `gold_items` | 5 |
 | `project_escrows` | 6b, 7, 15 |
-| `journal_entries` / `journal_lines` / `accounts` | 0, 6b, 13b, 15 |
+| `transfers` / `accounts` | 0, 6b, 13b, 15 |
 | `project_collections` | 7, 11, 13a, 15 |
 | `attempts` | 9, 10, 13a |
 | `annotations` | 10 (chỉ một lần, không bao giờ sửa) |

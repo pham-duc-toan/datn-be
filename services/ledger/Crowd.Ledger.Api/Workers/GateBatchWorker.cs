@@ -13,7 +13,7 @@ namespace Crowd.Ledger.Api.Workers
 {
     /// <summary>
     /// Che do batched (VD-M-08): moi ledger.gate_batch_interval gop cac luot cong link dang cho
-    /// thanh MOT but toan moi du an. Moi lo mot transaction duoi khoa so cai. Lo day (= gate_batch_size)
+    /// thanh MOT lan ghi so moi du an. Moi lo mot transaction, nhan luot bang SKIP LOCKED. Lo day (= gate_batch_size)
     /// thi lam lo tiep ngay. Chay ca khi da chuyen ve perClick de xu ly not hang doi con lai.
     /// </summary>
     public sealed class GateBatchWorker : BackgroundService

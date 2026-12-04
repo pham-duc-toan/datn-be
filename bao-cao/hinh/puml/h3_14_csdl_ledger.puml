@@ -49,21 +49,14 @@ entity accounts {
   balance : bigint
   created_at : timestamptz
 }
-entity journal_entries {
-  * id : uuid <<PK>>
+entity transfers {
+  * id : bigint <<PK>>
   --
-  seq : bigint
-  type : varchar
-  reference : varchar
-  description : varchar
-  prev_hash, hash : varchar
+  type, reference : varchar
+  from_account : varchar
+  to_account : varchar
+  amount : bigint (> 0)
   created_at : timestamptz
-}
-entity journal_lines {
-  * entry_id : uuid <<PK, FK>>
-  * account_code : varchar <<PK, FK>>
-  --
-  amount_vnd : bigint
 }
 entity project_escrows {
   * project_id : uuid <<PK>>
@@ -110,11 +103,10 @@ entity invoices {
   total_vnd : bigint
   items : jsonb
 }
-journal_entries ||-right-|{ journal_lines
-accounts ||-left-o{ journal_lines
+accounts ||-right-o{ transfers
 project_escrows ||-down-o{ holds
 accounts -[hidden]down- project_escrows
-journal_entries -[hidden]down- withdrawals
+transfers -[hidden]down- withdrawals
 withdrawals -[hidden]down- gate_clicks
 project_escrows -[hidden]right- invoices
 @enduml

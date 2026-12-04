@@ -95,7 +95,11 @@ namespace Crowd.BuildingBlocks.Settings
         public const string UploadLinkTtl = "upload.link_ttl";
         public const string StorageViewLinkTtl = "storage.view_link_ttl";
         public const string MediaFfprobeTimeout = "media.ffprobe_timeout";
-        public const string ExportJobTimeout = "export.job_timeout";
+
+        // ---- Viec nen dung chung (kien truc 3.46) ----
+        public const string JobsLease = "jobs.lease";
+        public const string JobsMaxAttempts = "jobs.max_attempts";
+        public const string JobsWorkerIdle = "jobs.worker_idle";
 
         // ---- Gan nhan, duyet ----
         public const string TaskReaperInterval = "task.reaper_interval";
@@ -506,8 +510,14 @@ namespace Crowd.BuildingBlocks.Settings
                 "Link xem file ký sẵn (ảnh, âm thanh, video) sống bao lâu."));
             ds.Add(Seconds(SettingKeys.MediaFfprobeTimeout, NhomKyThuat, 60, 1, 3600,
                 "Thời gian tối đa cho một lần ffprobe đo file."));
-            ds.Add(Seconds(SettingKeys.ExportJobTimeout, NhomKyThuat, 30 * 60, 60, Ngay,
-                "Doanh nghiệp bấm tạo file kết quả: quá thời gian này mà file chưa xong thì báo không tạo được, doanh nghiệp bấm tạo lại."));
+
+            // Viec nen dung chung (kien truc 3.46): tao file ket qua, giai nen ZIP anh, tinh ket qua xem lai bai.
+            ds.Add(Seconds(SettingKeys.JobsLease, NhomKyThuat, 30 * 60, 60, Ngay,
+                "Việc chạy nền (tạo file kết quả, giải nén ZIP ảnh, tính kết quả xem lại bài) đang làm quá thời gian này thì coi như bị kẹt và cho làm lại từ đầu."));
+            ds.Add(Int(SettingKeys.JobsMaxAttempts, NhomKyThuat, 3, 1, 20, "lần",
+                "Việc chạy nền gặp lỗi hệ thống được thử lại tối đa bao nhiêu lần; hết lượt thì báo không làm được, người dùng bấm làm lại."));
+            ds.Add(Seconds(SettingKeys.JobsWorkerIdle, NhomKyThuat, 2, 0.1, 600,
+                "Bộ chạy việc nền nghỉ bao lâu khi hết việc."));
 
             // ================= GAN NHAN VA DUYET =================
             ds.Add(Seconds(SettingKeys.TaskAttemptDuration, NhomGanNhan, 48 * 3600, 600, 30 * Ngay,

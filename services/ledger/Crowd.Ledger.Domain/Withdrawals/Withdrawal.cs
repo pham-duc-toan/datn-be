@@ -9,7 +9,7 @@ namespace Crowd.Ledger.Domain.Withdrawals
         Requested,
         Completed,
 
-        /// <summary>Cong tu choi — da dao but toan, tien ve lai labeler.</summary>
+        /// <summary>Cong tu choi — da chuyen nguoc, tien ve lai labeler.</summary>
         Failed,
 
         /// <summary>
@@ -18,7 +18,7 @@ namespace Crowd.Ledger.Domain.Withdrawals
         /// </summary>
         PendingApproval,
 
-        /// <summary>Admin tu choi — da dao but toan, tien ve lai labeler.</summary>
+        /// <summary>Admin tu choi — da chuyen nguoc, tien ve lai labeler.</summary>
         Rejected,
     }
 
@@ -150,7 +150,7 @@ namespace Crowd.Ledger.Domain.Withdrawals
             ReviewedAt = luc;
         }
 
-        /// <summary>Admin tu choi: service ghi but toan dao, tien ve lai labeler.</summary>
+        /// <summary>Admin tu choi: service ghi lan chuyen nguoc, tien ve lai labeler.</summary>
         public void TuChoi(Guid nguoiDuyet, string lyDo, DateTimeOffset luc)
         {
             ChiKhiChoDuyet();

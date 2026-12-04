@@ -83,11 +83,12 @@ entity fraud_cases {
   blocked : bool
   penalties : jsonb
 }
-entity review_jobs {
-  * project_id : uuid <<PK>>
+entity jobs {
+  * id : uuid <<PK>>
   --
-  state : varchar
-  requested_at, computed_at : timestamptz
+  kind, dedupe_key, state : varchar
+  project_id : uuid
+  attempts : int
   expires_at : timestamptz
 }
 entity review_results {
@@ -98,8 +99,8 @@ entity review_results {
   questions : jsonb
 }
 project_gradings ||-down-o{ sample_majorities
-project_gradings ||-down-o| review_jobs
-review_jobs ||-down-o{ review_results
+project_gradings ||-down-o{ jobs
+jobs ||-down-o{ review_results
 project_gradings -[hidden]right- pending_attempts
 pending_attempts -[hidden]right- reputations
 reputations -[hidden]right- fraud_cases

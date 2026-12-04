@@ -1,35 +1,39 @@
 using System;
+using Crowd.BuildingBlocks.Persistence.Jobs;
 using Crowd.Labeling;
 using Crowd.Project.Api.Services;
 using Crowd.Project.Domain.Common;
 using Crowd.Project.Domain.Datasets;
-using Crowd.Project.Domain.Exports;
 using Xunit;
 
 namespace Crowd.Project.Tests
 {
     /// <summary>
-    /// Viec chay nen cua doanh nghiep (kien truc 3.41): phieu giai nen ZIP anh va lan tao file ket qua. Ca hai khong con
-    /// lam trong request — vong doi nam tren dong cua chinh no.
+    /// Viec nen cua doanh nghiep (kien truc 3.41 / 3.46): giai nen ZIP anh va tao file ket qua — moi viec mot dong trong
+    /// bang jobs dung chung; phan rieng tung loai nam o payload / result.
     /// </summary>
-    public sealed class ZipImportTests
+    public sealed class ViecZipTests
     {
         private static readonly DateTimeOffset Luc = new DateTimeOffset(2026, 11, 26, 8, 0, 0, TimeSpan.Zero);
 
-        private static ZipImport Phieu(Guid duAn)
+        private static BackgroundJob Phieu(Guid duAn)
         {
-            return ZipImport.Tao(duAn, ZipImport.TienToKhoa(duAn) + Guid.NewGuid() + ".zip", "anh.zip", 1024, Luc, QuyDinhMau.DuLieu);
+            return ViecZip.Tao(duAn, ViecZip.TienToKhoa(duAn) + Guid.NewGuid() + ".zip", "anh.zip", 1024, Guid.NewGuid(), Luc, QuyDinhMau.DuLieu);
         }
 
         [Fact]
-        public void Phieu_moi_o_hang_doi()
+        public void Phieu_moi_o_hang_cho_khoa_chong_trung_la_khoa_file()
         {
-            ZipImport z = Phieu(Guid.NewGuid());
+            Guid duAn = Guid.NewGuid();
+            BackgroundJob z = Phieu(duAn);
+            ThamSoZip thamSo = z.DocThamSo<ThamSoZip>();
 
-            Assert.Equal(TrangThaiZip.ChoXuLy, z.State);
-            Assert.True(z.DangCho());
-            Assert.Equal("anh.zip", z.OriginalName);
-            Assert.Equal(0, z.ImageCount);
+            Assert.Equal(ViecZip.Loai, z.Kind);
+            Assert.Equal(TrangThaiViec.ChoXuLy, z.State);
+            Assert.Equal(duAn, z.ProjectId);
+            Assert.Equal(thamSo.StorageKey, z.DedupeKey);
+            Assert.Equal("anh.zip", thamSo.OriginalName);
+            Assert.Equal(1024, thamSo.SizeBytes);
         }
 
         [Fact]
@@ -39,87 +43,58 @@ namespace Crowd.Project.Tests
             Guid khac = Guid.NewGuid();
 
             Assert.Equal("khoa_zip_khong_hop_le", Assert.Throws<InvalidValueException>(
-                () => ZipImport.Tao(duAn, ZipImport.TienToKhoa(khac) + "a.zip", "a.zip", 10, Luc, QuyDinhMau.DuLieu)).Code);
+                () => ViecZip.Tao(duAn, ViecZip.TienToKhoa(khac) + "a.zip", "a.zip", 10, null, Luc, QuyDinhMau.DuLieu)).Code);
             Assert.Equal("khoa_zip_khong_hop_le", Assert.Throws<InvalidValueException>(
-                () => ZipImport.Tao(duAn, duAn + "/raw/a.png", "a.png", 10, Luc, QuyDinhMau.DuLieu)).Code);
+                () => ViecZip.Tao(duAn, duAn + "/raw/a.png", "a.png", 10, null, Luc, QuyDinhMau.DuLieu)).Code);
             Assert.Equal("khoa_zip_khong_hop_le", Assert.Throws<InvalidValueException>(
-                () => ZipImport.Tao(duAn, ZipImport.TienToKhoa(duAn) + "../x.zip", "x.zip", 10, Luc, QuyDinhMau.DuLieu)).Code);
+                () => ViecZip.Tao(duAn, ViecZip.TienToKhoa(duAn) + "../x.zip", "x.zip", 10, null, Luc, QuyDinhMau.DuLieu)).Code);
             Assert.Equal("zip_rong", Assert.Throws<InvalidValueException>(
-                () => ZipImport.Tao(duAn, ZipImport.TienToKhoa(duAn) + "a.zip", "a.zip", 0, Luc, QuyDinhMau.DuLieu)).Code);
+                () => ViecZip.Tao(duAn, ViecZip.TienToKhoa(duAn) + "a.zip", "a.zip", 0, null, Luc, QuyDinhMau.DuLieu)).Code);
         }
 
         [Fact]
-        public void Giai_nen_xong_ghi_so_anh_va_so_bo_qua()
+        public void Ten_trong_thi_dat_ten_mac_dinh()
         {
-            ZipImport z = Phieu(Guid.NewGuid());
+            Guid duAn = Guid.NewGuid();
+            BackgroundJob z = ViecZip.Tao(duAn, ViecZip.TienToKhoa(duAn) + "a.zip", "  ", 10, null, Luc, QuyDinhMau.DuLieu);
 
-            z.BatDau(Luc);
-            Assert.Equal(TrangThaiZip.DangXuLy, z.State);
-
-            z.HoanTat(12, 3, Luc.AddMinutes(1));
-
-            Assert.Equal(TrangThaiZip.Xong, z.State);
-            Assert.False(z.DangCho());
-            Assert.Equal(12, z.ImageCount);
-            Assert.Equal(3, z.SkippedCount);
-            Assert.Equal(15, z.ProcessedCount);
-            Assert.Equal(Luc.AddMinutes(1), z.FinishedAt);
+            Assert.Equal("anh.zip", z.DocThamSo<ThamSoZip>().OriginalName);
         }
 
         [Fact]
-        public void Khong_nhan_viec_hai_lan_va_khong_chot_khi_chua_nhan()
+        public void Giai_nen_xong_ghi_so_anh_va_so_bo_qua_vao_ket_qua()
         {
-            ZipImport z = Phieu(Guid.NewGuid());
+            BackgroundJob z = Phieu(Guid.NewGuid());
+            z.NhanViec(Luc);
 
-            Assert.Throws<RuleViolationException>(() => z.HoanTat(1, 0, Luc));
-            z.BatDau(Luc);
-            Assert.Throws<RuleViolationException>(() => z.BatDau(Luc));
-        }
+            z.HoanTat(new KetQuaZip { ImageCount = 12, SkippedCount = 3 }, Luc.AddMinutes(1));
 
-        [Fact]
-        public void Service_tat_giua_chung_thi_phieu_ve_hang_doi_lam_lai_tu_dau()
-        {
-            ZipImport z = Phieu(Guid.NewGuid());
-            z.BatDau(Luc);
-
-            z.VeHangDoi();
-            Assert.Equal(TrangThaiZip.ChoXuLy, z.State);
-
-            z.BatDau(Luc.AddSeconds(5));
-            Assert.Equal(0, z.ProcessedCount);
-        }
-
-        [Fact]
-        public void Loi_ghi_ly_do_cat_theo_do_dai()
-        {
-            ZipImport z = Phieu(Guid.NewGuid());
-            z.BatDau(Luc);
-
-            z.Loi(new string('x', 5000), 100, Luc);
-
-            Assert.Equal(TrangThaiZip.Loi, z.State);
-            Assert.Equal(100, z.Error!.Length);
+            KetQuaZip kq = z.DocKetQua<KetQuaZip>()!;
+            Assert.Equal(TrangThaiViec.Xong, z.State);
+            Assert.Equal(12, kq.ImageCount);
+            Assert.Equal(3, kq.SkippedCount);
         }
 
         [Fact]
         public void Ma_mau_cua_anh_co_dinh_theo_phieu_va_vi_tri()
         {
-            ZipImport z = Phieu(Guid.NewGuid());
-            ZipImport khac = Phieu(Guid.NewGuid());
+            Guid phieu = Guid.NewGuid();
+            Guid khac = Guid.NewGuid();
 
-            // Lam lai phieu (khoi dong lai) cho dung ma cu → anh ghi de dung khoa cu, khong de file mo coi.
-            Assert.Equal(z.MaMauCuaAnh(0), z.MaMauCuaAnh(0));
-            Assert.NotEqual(z.MaMauCuaAnh(0), z.MaMauCuaAnh(1));
-            Assert.NotEqual(z.MaMauCuaAnh(0), khac.MaMauCuaAnh(0));
-            Assert.Equal(8, z.MaMauCuaAnh(7).Version);
+            // Lam lai phieu (thu lai sau loi, worker chet giua chung) cho dung ma cu → anh ghi de dung khoa cu.
+            Assert.Equal(ViecZip.MaMauCuaAnh(phieu, 0), ViecZip.MaMauCuaAnh(phieu, 0));
+            Assert.NotEqual(ViecZip.MaMauCuaAnh(phieu, 0), ViecZip.MaMauCuaAnh(phieu, 1));
+            Assert.NotEqual(ViecZip.MaMauCuaAnh(phieu, 0), ViecZip.MaMauCuaAnh(khac, 0));
+            Assert.Equal(8, ViecZip.MaMauCuaAnh(phieu, 7).Version);
+            Assert.Throws<ArgumentOutOfRangeException>(() => ViecZip.MaMauCuaAnh(phieu, -1));
         }
 
         [Fact]
         public void Anh_trong_zip_dung_ma_cho_truoc_lam_khoa_file()
         {
             Guid duAn = Guid.NewGuid();
-            ZipImport z = Phieu(duAn);
-            Guid ma = z.MaMauCuaAnh(3);
+            BackgroundJob z = Phieu(duAn);
+            Guid ma = ViecZip.MaMauCuaAnh(z.Id, 3);
 
             Sample s = Sample.TaoAnhTrongZip(ma, duAn, "a.png", "image/png", ".png", 5, "abc", SampleMetadata.Rong, Luc, QuyDinhMau.DuLieu);
 
@@ -129,73 +104,60 @@ namespace Crowd.Project.Tests
         }
     }
 
-    public sealed class ExportJobTests
+    public sealed class ViecXuatTests
     {
         private static readonly DateTimeOffset Luc = new DateTimeOffset(2026, 11, 26, 8, 0, 0, TimeSpan.Zero);
 
         [Fact]
-        public void Lan_tao_moi_o_hang_doi_va_chua_co_file()
+        public void Lan_tao_moi_o_hang_cho_khoa_chong_trung_la_dinh_dang()
         {
-            ExportJob j = ExportJob.Tao(Guid.NewGuid(), "yolo", Guid.NewGuid(), Luc);
+            BackgroundJob j = ViecXuat.Tao(Guid.NewGuid(), "yolo", Guid.NewGuid(), Luc);
 
-            Assert.Equal(TrangThaiXuat.ChoXuLy, j.State);
-            Assert.True(j.DangCho());
-            Assert.Null(j.StorageKey);
+            Assert.Equal(ViecXuat.Loai, j.Kind);
+            Assert.Equal(TrangThaiViec.ChoXuLy, j.State);
+            Assert.Equal("yolo", ViecXuat.DinhDang(j));
+            Assert.Equal("yolo", j.DocThamSo<ThamSoXuat>().Format);
+            Assert.Null(j.DocKetQua<KetQuaXuat>());
         }
 
         [Fact]
-        public void Tao_xong_ghi_file_va_dau_van_tay()
+        public void Khoa_file_moi_nam_trong_thu_muc_du_an()
         {
             Guid duAn = Guid.NewGuid();
-            ExportJob j = ExportJob.Tao(duAn, "yolo", null, Luc);
-            string khoa = j.KhoaFileMoi(".yolo.zip");
+            BackgroundJob j = ViecXuat.Tao(duAn, "yolo", null, Luc);
 
-            j.BatDau(Luc);
-            j.HoanTat(khoa, "ket-qua.yolo.zip", "application/zip", 2048, "abc", 7, Luc.AddSeconds(3));
-
-            Assert.Equal(TrangThaiXuat.SanSang, j.State);
-            Assert.Equal(duAn + "/exports/" + j.Id + ".yolo.zip", j.StorageKey);
-            Assert.Equal(2048, j.SizeBytes);
-            Assert.Equal(7, j.SampleCount);
-            Assert.Equal("abc", j.ResultFingerprint);
-            Assert.True(j.DaXong());
+            Assert.Equal(duAn + "/exports/" + j.Id + ".yolo.zip", ViecXuat.KhoaFileMoi(j, ".yolo.zip"));
         }
 
         [Fact]
-        public void File_phai_nam_trong_thu_muc_du_an()
+        public void Tao_xong_ghi_file_va_dau_van_tay_vao_ket_qua()
         {
-            ExportJob j = ExportJob.Tao(Guid.NewGuid(), "csv", null, Luc);
-            j.BatDau(Luc);
+            BackgroundJob j = ViecXuat.Tao(Guid.NewGuid(), "csv", null, Luc);
+            j.NhanViec(Luc);
 
-            Assert.Throws<ArgumentException>(() => j.HoanTat(Guid.NewGuid() + "/exports/x.csv", "x.csv", "text/csv", 1, "a", 0, Luc));
+            j.HoanTat(
+                new KetQuaXuat
+                {
+                    StorageKey = ViecXuat.KhoaFileMoi(j, ".csv"),
+                    FileName = "ket-qua.csv",
+                    ContentType = "text/csv",
+                    SizeBytes = 2048,
+                    Fingerprint = "abc",
+                    SampleCount = 7,
+                },
+                Luc.AddSeconds(3));
+
+            KetQuaXuat kq = j.DocKetQua<KetQuaXuat>()!;
+            Assert.Equal(2048, kq.SizeBytes);
+            Assert.Equal(7, kq.SampleCount);
+            Assert.Equal("abc", kq.Fingerprint);
+            Assert.EndsWith("/exports/" + j.Id + ".csv", kq.StorageKey, StringComparison.Ordinal);
         }
 
         [Fact]
-        public void Giao_lai_khi_dang_tao_thi_lam_tiep_da_xong_thi_tu_choi()
+        public void Thieu_dinh_dang_bi_tu_choi()
         {
-            ExportJob j = ExportJob.Tao(Guid.NewGuid(), "csv", null, Luc);
-            j.BatDau(Luc);
-            j.BatDau(Luc.AddSeconds(10));
-            Assert.Equal(Luc, j.StartedAt);
-
-            j.Loi("Dự án chưa có tập nhãn.", Luc.AddSeconds(11));
-            Assert.Equal(TrangThaiXuat.Loi, j.State);
-            Assert.Throws<RuleViolationException>(() => j.BatDau(Luc.AddSeconds(12)));
-
-            // Loi lan nua (giao lai) khong ghi de ly do cu.
-            j.Loi("khac", Luc.AddSeconds(13));
-            Assert.Equal("Dự án chưa có tập nhãn.", j.Error);
-        }
-
-        [Fact]
-        public void Dang_cho_qua_han_thi_bao_failed_khong_doi_dong()
-        {
-            ExportJob j = ExportJob.Tao(Guid.NewGuid(), "json", null, Luc);
-            TimeSpan han = TimeSpan.FromMinutes(30);
-
-            Assert.Equal(TrangThaiXuat.ChoXuLy, j.TrangThaiHienThi(Luc.AddMinutes(29), han));
-            Assert.Equal(TrangThaiXuat.Loi, j.TrangThaiHienThi(Luc.AddMinutes(31), han));
-            Assert.Equal(TrangThaiXuat.ChoXuLy, j.State);
+            Assert.Throws<ArgumentException>(() => ViecXuat.Tao(Guid.NewGuid(), " ", null, Luc));
         }
     }
 

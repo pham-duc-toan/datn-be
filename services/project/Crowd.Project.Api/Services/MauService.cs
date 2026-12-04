@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Crowd.BuildingBlocks.Auth.Http;
 using Crowd.BuildingBlocks.Persistence;
+using Crowd.BuildingBlocks.Persistence.Jobs;
 using Crowd.BuildingBlocks.Settings;
 using Crowd.BuildingBlocks.Storage;
 using Crowd.Labeling;
@@ -26,7 +27,7 @@ namespace Crowd.Project.Api.Services
     /// Nap mau vao du an (FB-11) va xem mau. KHONG co bang "lo nap" — moi mau tu mang tien trinh cua no
     /// (Sample.IngestState: queued → processing → ready | failed):
     ///
-    ///   - ZIP anh        : upload thang len MinIO, dang ky phieu giai nen (ZipImport) → ZipImporter giai nen nen,
+    ///   - ZIP anh        : upload thang len MinIO, dang ky phieu giai nen (viec nen zip_import) → ZipImporter giai nen nen,
     ///                      moi anh hop le thanh mau ready (kien truc 3.41).
     ///   - Dong JSON      : text / pair / list → mau ready ngay; file (anh / am thanh / video da upload thang len
     ///                      MinIO bang link ky san) → mau "queued", SampleIngestor xu ly nen.
@@ -134,7 +135,7 @@ namespace Crowd.Project.Api.Services
                 throw new InvalidValueException("thieu_key", "Cần \"key\" của file ZIP (nhận được khi xin link ở POST /uploads).");
             }
 
-            ZipImport? daCo = await _db.ZipImports.AsNoTracking().FirstOrDefaultAsync(z => z.StorageKey == khoa, ct);
+            BackgroundJob? daCo = await _db.Jobs.AsNoTracking().FirstOrDefaultAsync(z => z.Kind == ViecZip.Loai && z.DedupeKey == khoa, ct);
             if (daCo != null)
             {
                 if (daCo.ProjectId != projectId)
@@ -158,8 +159,8 @@ namespace Crowd.Project.Api.Services
                 throw new InvalidValueException("zip_qua_lon", "ZIP tối đa " + (tran / (1024 * 1024)) + " MB.");
             }
 
-            ZipImport phieu = ZipImport.Tao(projectId, khoa, body.Name, tt.SizeBytes, _clock.GetUtcNow(), QuyDinhTuSetting.DuLieu(_settings));
-            _db.ZipImports.Add(phieu);
+            BackgroundJob phieu = ViecZip.Tao(projectId, khoa, body.Name, tt.SizeBytes, caller.UserId, _clock.GetUtcNow(), QuyDinhTuSetting.DuLieu(_settings));
+            _db.Jobs.Add(phieu);
             try
             {
                 await _db.SaveChangesAsync(ct);
@@ -168,7 +169,7 @@ namespace Crowd.Project.Api.Services
             {
                 // Hai lan gui cung luc: lan kia vua dang ky.
                 _db.ChangeTracker.Clear();
-                ZipImport kia = await _db.ZipImports.AsNoTracking().FirstAsync(z => z.StorageKey == khoa, ct);
+                BackgroundJob kia = await _db.Jobs.AsNoTracking().FirstAsync(z => z.Kind == ViecZip.Loai && z.DedupeKey == khoa, ct);
                 return ZipResponse(kia);
             }
 
@@ -176,22 +177,24 @@ namespace Crowd.Project.Api.Services
             return ZipResponse(phieu);
         }
 
-        public static ZipImportResponse ZipResponse(ZipImport z)
+        public static ZipImportResponse ZipResponse(BackgroundJob z)
         {
             if (z == null)
             {
                 throw new ArgumentNullException(nameof(z));
             }
 
+            ThamSoZip thamSo = z.DocThamSo<ThamSoZip>();
+            KetQuaZip? kq = z.DocKetQua<KetQuaZip>();
             return new ZipImportResponse
             {
                 Id = z.Id,
-                Name = z.OriginalName,
-                SizeBytes = z.SizeBytes,
+                Name = thamSo.OriginalName,
+                SizeBytes = thamSo.SizeBytes,
                 Status = z.State,
-                Processed = z.ProcessedCount,
-                Ready = z.ImageCount,
-                Skipped = z.SkippedCount,
+                Processed = z.Progress,
+                Ready = kq == null ? 0 : kq.ImageCount,
+                Skipped = kq == null ? 0 : kq.SkippedCount,
                 Error = z.Error,
                 CreatedAt = z.CreatedAt,
                 FinishedAt = z.FinishedAt,
@@ -583,9 +586,9 @@ namespace Crowd.Project.Api.Services
                 .Distinct()
                 .CountAsync(ct);
 
-            // ZIP anh (3.41): moi file ZIP mot phieu — giao dien hien "dang giai nen x file", xong / loi kem ly do.
-            List<ZipImport> zip = await _db.ZipImports.AsNoTracking()
-                .Where(z => z.ProjectId == projectId)
+            // ZIP anh (3.41): moi file ZIP mot viec nen — giao dien hien "dang giai nen x file", xong / loi kem ly do.
+            List<BackgroundJob> zip = await _db.Jobs.AsNoTracking()
+                .Where(z => z.ProjectId == projectId && z.Kind == ViecZip.Loai)
                 .OrderByDescending(z => z.CreatedAt)
                 .Take(20)
                 .ToListAsync(ct);
@@ -612,8 +615,8 @@ namespace Crowd.Project.Api.Services
             List<Sample> loi = await _db.Samples.IgnoreQueryFilters()
                 .Where(s => s.ProjectId == projectId && s.IngestState == TrangThaiNap.Loi)
                 .ToListAsync(ct);
-            List<ZipImport> zipLoi = await _db.ZipImports
-                .Where(z => z.ProjectId == projectId && z.State == TrangThaiZip.Loi)
+            List<BackgroundJob> zipLoi = await _db.Jobs
+                .Where(z => z.ProjectId == projectId && z.Kind == ViecZip.Loai && z.State == TrangThaiViec.Loi)
                 .ToListAsync(ct);
             if (loi.Count == 0 && zipLoi.Count == 0)
             {
@@ -621,7 +624,7 @@ namespace Crowd.Project.Api.Services
             }
 
             _db.Samples.RemoveRange(loi);
-            _db.ZipImports.RemoveRange(zipLoi);
+            _db.Jobs.RemoveRange(zipLoi);
             await _db.SaveChangesAsync(ct);
 
             // File chi con la rac neu khong mau nao khac dung chung khoa (video cat doan dung chung mot file).

@@ -284,16 +284,4 @@ namespace Crowd.Ledger.Domain.Invoices
 
         public required string DiaChi { get; init; }
     }
-
-    /// <summary>Bo dem so hoa don theo nam (invoice_counters): cap so bang UPDATE ... RETURNING, khong trung khong nhay.</summary>
-    public sealed class InvoiceCounter
-    {
-        private InvoiceCounter()
-        {
-        }
-
-        public int Year { get; private set; }
-
-        public int LastNumber { get; private set; }
-    }
 }

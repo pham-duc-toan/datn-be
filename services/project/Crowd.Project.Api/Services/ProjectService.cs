@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Crowd.BuildingBlocks.Auth.Http;
 using Crowd.BuildingBlocks.Messaging;
+using Crowd.BuildingBlocks.Persistence.Jobs;
 using Crowd.BuildingBlocks.Settings;
 using Crowd.BuildingBlocks.Storage;
 using Crowd.BuildingBlocks.Tags;
@@ -1100,8 +1101,9 @@ namespace Crowd.Project.Api.Services
                 return true;
             }
 
-            return await _db.ZipImports.AnyAsync(
-                z => z.ProjectId == projectId && (z.State == TrangThaiZip.ChoXuLy || z.State == TrangThaiZip.DangXuLy),
+            return await _db.Jobs.AnyAsync(
+                z => z.ProjectId == projectId && z.Kind == ViecZip.Loai
+                     && (z.State == TrangThaiViec.ChoXuLy || z.State == TrangThaiViec.DangXuLy),
                 ct);
         }
 

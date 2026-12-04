@@ -67,7 +67,8 @@ KHOI = [
     ("b", "Phân quyền theo vai trò và theo thành viên dự án; API nội bộ yêu cầu khoá riêng; chỉ API Gateway được mở ra mạng."),
     ("b", "File mẫu chỉ xem qua đường dẫn có hạn kèm watermark; số giấy tờ tuỳ thân chỉ lưu dạng băm và bốn số cuối."),
     ("li", "- Toàn vẹn dữ liệu tiền:"),
-    ("b", "Sổ cái ghi kép bất biến, mỗi bút toán có tổng bằng 0 và mang mã băm của bút toán trước; đối soát kiểm tra toàn bộ sổ."),
+    ("b", "Sổ cái ghi kép bất biến: mỗi lần chuyển tiền đi từ một tài khoản sang một tài khoản với số tiền dương, chỉ được thêm, không sửa, "
+          "không xoá; đối soát kiểm tra số dư từng tài khoản khớp lịch sử và tổng toàn hệ thống bằng 0."),
     ("b", "Mọi API liên quan tới tiền nhận khoá chống lặp (Idempotency-Key); webhook cổng thanh toán được xác thực chữ ký HMAC."),
     ("li", "- Tính khả dụng và chịu lỗi:"),
     ("b", "Không mất sự kiện khi message broker tạm lỗi (outbox); xử lý sự kiện trùng lặp không làm sai dữ liệu (idempotent consumer)."),
@@ -166,7 +167,7 @@ KHOI = [
     ("tbl", "bang_uc_tai_chinh", "Mô tả use case chi tiết module Ví và thanh toán", ["Mô tả use case"], [[mo_ta(
         "Use case *Nạp tiền vào ví* cho phép doanh nghiệp tạo lệnh nạp và thanh toán qua VNPay, MoMo, ZaloPay hoặc chuyển khoản.",
         "Use case *Xem số dư khả dụng và số dư ký quỹ* cho phép xem tiền đang có và tiền đang giữ cho từng dự án.",
-        "Use case *Xem lịch sử giao dịch* cho phép xem các bút toán liên quan tới tài khoản của mình.",
+        "Use case *Xem lịch sử giao dịch* cho phép xem các lần chuyển tiền vào, ra tài khoản của mình.",
         "Use case *Xuất hoá đơn VAT* cho phép doanh nghiệp lập hoá đơn cho phí dịch vụ theo kỳ.",
         "Use case *Xem thống kê thu nhập* cho phép người gán nhãn xem thu nhập theo ngày và theo dự án.",
         "Use case *Yêu cầu rút tiền* cho phép rút tiền về ngân hàng, hệ thống khấu trừ thuế khi đủ ngưỡng.",

@@ -5,11 +5,15 @@ Luc cham (processors.thu_cham) chi luu ket qua ca bai (so cau so duoc / giong) v
 la cua moi bai), nen tinh theo YEU CAU bang viec nen:
 
   1. API GET /quality/projects/{p}/attempts/{a}/review: ket qua con han → tra ngay; chua co / het han → xep viec
-     (review_jobs.state = pending) va tra "pending" (frontend hien "dang tinh..." roi hoi lai).
-  2. Worker viec_cho (tinh_viec) lay viec pending (FOR UPDATE SKIP LOCKED), doc bai + nhan qua gRPC, chay LAI
-     cham.cham_du_an voi THAM SO LUC CHAM (project_gradings.params) → ket qua tung cau cua moi bai vao
-     review_results, het han sau quality.review_cache_ttl (nguoi mo sau xem ngay, khong tinh lai).
+     nen (bang jobs dung chung, kind = review, kien truc 3.46) va tra "pending" (frontend hien "dang tinh..." roi
+     hoi lai).
+  2. Bo chay viec nen (viec_nen.py, goi tu viec_cho) nhan viec, doc bai + nhan qua gRPC, chay LAI cham.cham_du_an
+     voi THAM SO LUC CHAM (project_gradings.params) → ket qua tung cau cua moi bai vao review_results, viec done
+     voi expires_at = bay gio + quality.review_cache_ttl (nguoi mo sau xem ngay, khong tinh lai). Loi ky thuat
+     (project-svc tam khong tra loi...) thu lai theo luat chung; het luot → failed.
   3. don_het_han xoa ket qua qua han.
+
+API giu nguyen trang thai cu cho frontend: queued / processing → "pending", done → "ready", failed → "failed".
 
 Cau vang khong o day: project-svc tra dung / sai tung cau vang (khong lo dap an vang) trong GET /tasks/attempts/{id}.
 """
@@ -22,13 +26,15 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import cau_mo, cham, consensus, processors, project_client, settings_store
+from app import cau_mo, cham, consensus, processors, project_client, settings_store, viec_nen
 from app.db import session_factory
 
 log = logging.getLogger(__name__)
 
-LO = 5   # so du an toi da moi vong worker (du an lon tinh lau)
+LOAI = "review"
+LO = 5   # so viec toi da moi vong worker (du an lon tinh lau)
 
+# Trang thai API (frontend) — khong doi khi chuyen sang bang jobs.
 DANG_TINH = "pending"
 XONG = "ready"
 LOI = "failed"
@@ -54,22 +60,20 @@ async def xem(project_id: uuid.UUID, attempt_id: uuid.UUID, user_id: uuid.UUID, 
         if g is None or g.graded_at is None:
             return {"state": "notGraded"}
 
-        viec = (await s.execute(text("SELECT state, computed_at, expires_at, error FROM review_jobs WHERE project_id = :p"),
-                                {"p": project_id})).first()
-        if viec is not None and viec.state == XONG and viec.expires_at > bay_gio:
-            return await _ket_qua(s, project_id, attempt_id, user_id, la_admin, g.majority_used, viec.computed_at)
-        if viec is not None and viec.state == DANG_TINH:
+        viec = (await s.execute(text(
+            "SELECT state, finished_at, expires_at FROM jobs WHERE kind = :k AND project_id = :p "
+            "ORDER BY created_at DESC LIMIT 1"), {"k": LOAI, "p": project_id})).first()
+        if viec is not None and viec.state == viec_nen.XONG and viec.expires_at is not None and viec.expires_at > bay_gio:
+            return await _ket_qua(s, project_id, attempt_id, user_id, la_admin, g.majority_used, viec.finished_at)
+        if viec is not None and viec.state in (viec_nen.CHO_XU_LY, viec_nen.DANG_XU_LY):
             return {"state": DANG_TINH}
-        if viec is not None and viec.state == LOI and viec.computed_at is not None \
-                and bay_gio - viec.computed_at < timedelta(seconds=30):
+        if viec is not None and viec.state == viec_nen.LOI and viec.finished_at is not None \
+                and bay_gio - viec.finished_at < timedelta(seconds=30):
             # Vua loi: bao loi mot luc (frontend cho nut thu lai), khong xep lai lien tuc.
             return {"state": LOI}
 
-        # Chua co / het han / loi da lau → xep viec (nhieu nguoi mo cung luc chi mot viec: khoa chinh project_id).
-        await s.execute(text(
-            "INSERT INTO review_jobs (project_id, state, requested_at) VALUES (:p, 'pending', :at) "
-            "ON CONFLICT (project_id) DO UPDATE SET state = 'pending', requested_at = :at, error = NULL "
-            "WHERE review_jobs.state <> 'pending'"), {"p": project_id, "at": bay_gio})
+        # Chua co / het han / loi da lau → xep viec (nhieu nguoi mo cung luc chi mot viec: UNIQUE ux_jobs_dang_chay).
+        await viec_nen.xep_viec(s, LOAI, project_id, str(project_id), {}, user_id)
     return {"state": DANG_TINH}
 
 
@@ -105,44 +109,35 @@ async def _ket_qua(s: AsyncSession, project_id: uuid.UUID, attempt_id: uuid.UUID
 # =====================================================================
 
 
-async def tinh_viec() -> int:
-    """Tinh toi da LO du an dang cho. Tra so du an da tinh xong."""
-    xong = 0
-    for _ in range(LO):
-        async with session_factory()() as s, s.begin():
-            v = (await s.execute(text(
-                "SELECT project_id FROM review_jobs WHERE state = 'pending' "
-                "ORDER BY requested_at LIMIT 1 FOR UPDATE SKIP LOCKED"))).first()
-            if v is None:
-                break
-            try:
-                async with s.begin_nested():
-                    so_bai = await _tinh_du_an(s, v.project_id)
-            except project_client.KhongGoiDuoc:
-                raise  # project-svc tam khong tra loi: giu pending, vong sau tinh lai
-            except Exception as ex:  # noqa: BLE001 — du an loi khong chan du an khac
-                log.exception("Xem lai bai: tinh du an %s that bai", v.project_id)
-                await s.execute(text(
-                    "UPDATE review_jobs SET state = 'failed', computed_at = now(), error = :e WHERE project_id = :p"),
-                    {"p": v.project_id, "e": str(ex)[:500]})
-                continue
-            log.info("Xem lai bai: du an %s — %s bai", v.project_id, so_bai)
-        xong += 1
-    return xong
+async def _xu_ly(s: AsyncSession, viec: viec_nen.Viec) -> viec_nen.KetQua:
+    """Handler kind = review (goi boi viec_nen trong MOT transaction; chot done cung transaction)."""
+    so_bai = await _tinh_du_an(s, viec.project_id)
+    # Chi giu viec moi nhat cua du an (ket qua tung bai nam o review_results, thay toan bo moi lan tinh).
+    await s.execute(text(
+        "DELETE FROM jobs WHERE kind = :k AND project_id = :p AND id <> :id AND state IN ('done','failed')"),
+        {"k": LOAI, "p": viec.project_id, "id": viec.id})
+    log.info("Xem lai bai: du an %s — %s bai", viec.project_id, so_bai)
+    het_han = datetime.now(timezone.utc) + timedelta(seconds=settings_store.giay(settings_store.REVIEW_CACHE_TTL))
+    return viec_nen.KetQua(result={"attemptCount": so_bai}, het_han=het_han)
+
+
+viec_nen.dang_ky(LOAI, viec_nen.Handler(_xu_ly))
 
 
 async def _tinh_du_an(s: AsyncSession, project_id: uuid.UUID) -> int:
     g = (await s.execute(text("SELECT graded_at, params, freetext_method FROM project_gradings WHERE project_id = :p"),
                          {"p": project_id})).first()
     if g is None or g.graded_at is None:
-        raise RuntimeError("Dự án chưa chấm.")
+        raise viec_nen.ViecLoi("Dự án chưa chấm.")
+    try:
+        du_an = await project_client.du_an(project_id)
+        bai, nhan, metadata = await processors.doc_bai_va_nhan(project_id)
+    except project_client.KhongTimThay as ex:
+        raise viec_nen.ViecLoi("Dự án không còn.") from ex
 
-    du_an = await project_client.du_an(project_id)
-    bai, nhan, metadata = await processors.doc_bai_va_nhan(project_id)
     tham_so, mo = await _tham_so_luc_cham(s, project_id, du_an.label_schema, g.params, g.freetext_method)
     kq = processors.cham_bai(du_an, bai, nhan, metadata, tham_so, mo)
 
-    het_han = datetime.now(timezone.utc) + timedelta(seconds=settings_store.giay(settings_store.REVIEW_CACHE_TTL))
     await s.execute(text("DELETE FROM review_results WHERE project_id = :p"), {"p": project_id})
     if bai:
         await s.execute(
@@ -150,9 +145,6 @@ async def _tinh_du_an(s: AsyncSession, project_id: uuid.UUID) -> int:
                  "VALUES (:p, :a, :l, CAST(:q AS jsonb))"),
             [{"p": project_id, "a": b.attempt_id, "l": b.labeler_id, "q": json.dumps(kq.chi_tiet.get(str(b.attempt_id), {}))}
              for b in bai])
-    await s.execute(text(
-        "UPDATE review_jobs SET state = 'ready', computed_at = now(), expires_at = :h, error = NULL WHERE project_id = :p"),
-        {"p": project_id, "h": het_han})
     return len(bai)
 
 
@@ -184,12 +176,22 @@ async def _tham_so_luc_cham(s: AsyncSession, project_id: uuid.UUID, schema: dict
     return tham_so, cham.ThamSoMoDuAn(phuong_phap, nguong_mo, co)
 
 
+async def tinh_viec() -> int:
+    """Lam toi da LO viec nen (hien chi co loai review). Tra so viec da lam."""
+    return await viec_nen.chay(LO)
+
+
 async def don_het_han() -> int:
-    """Xoa ket qua xem lai qua han (va viec loi da lau). Tra so du an da xoa."""
+    """Xoa viec xem lai qua han (va viec loi da lau) cung ket qua tung bai cua du an do. Tra so du an da xoa."""
     async with session_factory()() as s, s.begin():
         ds = (await s.execute(text(
-            "DELETE FROM review_jobs WHERE (state = 'ready' AND expires_at < now()) "
-            "OR (state = 'failed' AND computed_at < now() - interval '1 day') RETURNING project_id"))).scalars().all()
+            "DELETE FROM jobs WHERE kind = :k AND ((state = 'done' AND expires_at < now()) "
+            "OR (state = 'failed' AND finished_at < now() - interval '1 day')) RETURNING project_id"),
+            {"k": LOAI})).scalars().all()
         if ds:
-            await s.execute(text("DELETE FROM review_results WHERE project_id = ANY(:p)"), {"p": list(ds)})
-    return len(ds)
+            # Du an da co viec moi dang tinh / con han thi giu (viec moi se thay ket qua).
+            await s.execute(text(
+                "DELETE FROM review_results r WHERE r.project_id = ANY(:p) AND NOT EXISTS ("
+                "SELECT 1 FROM jobs j WHERE j.kind = :k AND j.project_id = r.project_id "
+                "AND j.state IN ('queued','processing','done'))"), {"p": list(set(ds)), "k": LOAI})
+    return len(set(ds))

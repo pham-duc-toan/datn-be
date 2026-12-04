@@ -16,8 +16,8 @@ namespace Crowd.Ledger.Domain.Holds
 
     /// <summary>
     /// Mot luot vuot link hop le cho che do CHI THEO LO (setting ledger.gate_payout_mode = batched,
-    /// VD-M-08). Consumer chi ghi dong nay — khong khoa so cai, khong viet but toan; worker gop
-    /// theo du an moi ledger.gate_batch_interval roi viet MOT but toan cho ca lo.
+    /// VD-M-08). Consumer chi ghi dong nay — khong khoa tai khoan, khong ghi so; worker gop
+    /// theo du an moi ledger.gate_batch_interval roi ghi MOT lan cho ca lo.
     ///
     /// Khoa chinh ClickId: luot bi giao lai (relay at-least-once phat lai voi eventId moi) khong
     /// duoc chi hai lan — dong da Paid van nam do chan.

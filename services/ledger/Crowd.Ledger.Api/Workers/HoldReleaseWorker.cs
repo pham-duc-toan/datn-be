@@ -19,7 +19,7 @@ namespace Crowd.Ledger.Api.Workers
     ///
     /// Moi khoan treo MOT transaction rieng: mot khoan loi khong giu cac khoan
     /// khac lai. Khoa dong bang SKIP LOCKED — chay nhieu ban sao cung khong giai
-    /// phong mot khoan hai lan (va but toan "hold:{id}" UNIQUE chan them lop nua).
+    /// phong mot khoan hai lan (va UNIQUE transfers (type, reference "hold:{id}", ...) chan them lop nua).
     /// </summary>
     public sealed class HoldReleaseWorker : BackgroundService
     {

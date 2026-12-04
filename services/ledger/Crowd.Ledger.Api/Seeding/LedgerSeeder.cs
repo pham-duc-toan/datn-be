@@ -116,7 +116,7 @@ namespace Crowd.Ledger.Api.Seeding
             DateTimeOffset bayGio = _clock.GetUtcNow();
             Caller heThong = Caller.HeThong(Guid.NewGuid(), null);
 
-            // LedgerWriter bat buoc nam trong transaction (khoa advisory so cai).
+            // LedgerWriter bat buoc nam trong transaction (khoa hang tai khoan / ky quy toi khi commit).
             using (IDbContextTransaction tx = await _db.Database.BeginTransactionAsync(ct))
             {
                 // ---- 1. Nap tien ----

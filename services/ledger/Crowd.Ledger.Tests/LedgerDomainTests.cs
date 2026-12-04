@@ -5,7 +5,7 @@ using Crowd.Ledger.Domain.Accounts;
 using Crowd.Ledger.Domain.Common;
 using Crowd.Ledger.Domain.Escrows;
 using Crowd.Ledger.Domain.Holds;
-using Crowd.Ledger.Domain.Journal;
+using Crowd.Ledger.Domain.Transfers;
 using Crowd.Ledger.Domain.Withdrawals;
 
 namespace Crowd.Ledger.Tests
@@ -17,36 +17,41 @@ namespace Crowd.Ledger.Tests
         private static readonly Guid Labeler = Guid.NewGuid();
         private static readonly Guid DuAn = Guid.NewGuid();
 
-        private static long Tong(JournalEntry e)
+        /// <summary>Thay doi so du rong cua mot tai khoan do posting gay ra (vao − ra).</summary>
+        private static long ThayDoi(Posting p, string code)
         {
-            return e.Lines.Sum(l => l.Amount);
-        }
-
-        private static long Dong(JournalEntry e, string code)
-        {
-            return e.Lines.Where(l => l.AccountCode == code).Sum(l => l.Amount);
+            long v;
+            return p.ThayDoiSoDu().TryGetValue(code, out v) ? v : 0;
         }
 
         [Fact]
-        public void But_toan_lech_khong_bao_gio_duoc_tao()
+        public void So_tien_chuyen_phai_duong_VD_M_05()
         {
-            List<JournalLine> lech = new List<JournalLine> { new JournalLine("a", -100), new JournalLine("b", 99) };
-
-            InvalidValueException ex = Assert.Throws<InvalidValueException>(() =>
-                JournalEntry.Tao(JournalEntryType.Deposit, "x", "x", Luc, lech));
-            Assert.Equal("but_toan_lech", ex.Code);
+            Posting p = new Posting(TransferType.Deposit, "x", Luc);
+            Assert.Throws<InvalidValueException>(() => p.Chuyen("a", "b", 0));
+            Assert.Throws<InvalidValueException>(() => p.Chuyen("a", "b", -100));
         }
 
         [Fact]
-        public void Dong_bang_0_bi_tu_choi_VD_M_05()
+        public void Khong_chuyen_tu_tai_khoan_sang_chinh_no()
         {
-            Assert.Throws<InvalidValueException>(() => new JournalLine("a", 0));
+            Posting p = new Posting(TransferType.Deposit, "x", Luc);
+            InvalidValueException ex = Assert.Throws<InvalidValueException>(() => p.Chuyen("a", "a", 100));
+            Assert.Equal("cung_tai_khoan", ex.Code);
+        }
+
+        [Fact]
+        public void Mot_lan_ghi_khong_co_hai_lan_chuyen_cung_chieu()
+        {
+            Posting p = new Posting(TransferType.Deposit, "x", Luc).Chuyen("a", "b", 100);
+            InvalidValueException ex = Assert.Throws<InvalidValueException>(() => p.Chuyen("a", "b", 50));
+            Assert.Equal("chuyen_trung", ex.Code);
         }
 
         [Fact]
         public void Moi_dong_tien_deu_can_bang_0()
         {
-            List<JournalEntry> tatCa = new List<JournalEntry>
+            List<Posting> tatCa = new List<Posting>
             {
                 Postings.NapTien(Guid.NewGuid(), DoanhNghiep, 1000000, "sandbox", Luc),
                 Postings.DatKyQuy(DuAn, DoanhNghiep, 520000, Luc),
@@ -55,12 +60,15 @@ namespace Crowd.Ledger.Tests
                 Postings.TraKyQuy(DuAn, DoanhNghiep, 260000, true, Luc),
                 Postings.YeuCauRut(Guid.NewGuid(), Labeler, 2000000, 200000, Luc),
                 Postings.HoanTatRut(Guid.NewGuid(), 1800000, "sandbox", Luc),
-                Postings.DaoRut(Guid.NewGuid(), Labeler, 1800000, 200000, Luc, "Dao"),
+                Postings.DaoRut(Guid.NewGuid(), Labeler, 1800000, 200000, Luc),
             };
 
-            foreach (JournalEntry e in tatCa)
+            foreach (Posting p in tatCa)
             {
-                Assert.Equal(0, Tong(e));
+                // Hinh dang cua Transfer bao dam dieu nay: tong thay doi cua moi tai khoan luon = 0.
+                Assert.Equal(0, p.ThayDoiSoDu().Values.Sum());
+                Assert.All(p.Transfers, t => Assert.True(t.Amount > 0));
+                Assert.All(p.Transfers, t => Assert.Equal(p.Reference, t.Reference));
             }
         }
 
@@ -68,13 +76,24 @@ namespace Crowd.Ledger.Tests
         public void Thuong_bai_dat_theo_VD_M_15_escrow_tru_260k_labeler_200k_platform_60k()
         {
             Guid bai = Guid.NewGuid();
-            JournalEntry e = Postings.ChiThuongBaiDat(bai, DuAn, Labeler, 200000, 60000, Luc);
+            Posting p = Postings.ChiThuongBaiDat(bai, DuAn, Labeler, 200000, 60000, Luc);
 
-            Assert.Equal(JournalEntryType.RewardPayout, e.Type);
-            Assert.Equal("attempt:" + bai, e.Reference);
-            Assert.Equal(-260000, Dong(e, AccountCodes.ProjectEscrow(DuAn)));
-            Assert.Equal(200000, Dong(e, AccountCodes.LabelerPending(Labeler)));
-            Assert.Equal(60000, Dong(e, AccountCodes.PlatformFee));
+            Assert.Equal(TransferType.RewardPayout, p.Type);
+            Assert.Equal("attempt:" + bai, p.Reference);
+            Assert.Equal(2, p.Transfers.Count);
+            Assert.Equal(-260000, ThayDoi(p, AccountCodes.ProjectEscrow(DuAn)));
+            Assert.Equal(200000, ThayDoi(p, AccountCodes.LabelerPending(Labeler)));
+            Assert.Equal(60000, ThayDoi(p, AccountCodes.PlatformFee));
+        }
+
+        [Fact]
+        public void Phi_bang_0_thi_chi_mot_lan_chuyen()
+        {
+            Posting p = Postings.ChiThuongBaiDat(Guid.NewGuid(), DuAn, Labeler, 200000, 0, Luc);
+
+            Transfer t = Assert.Single(p.Transfers);
+            Assert.Equal(AccountCodes.ProjectEscrow(DuAn), t.FromAccount);
+            Assert.Equal(AccountCodes.LabelerPending(Labeler), t.ToAccount);
         }
 
         [Fact]
@@ -85,12 +104,42 @@ namespace Crowd.Ledger.Tests
         }
 
         [Fact]
+        public void Rut_tien_giu_thuc_nhan_va_thue_tu_vi_kha_dung()
+        {
+            Posting p = Postings.YeuCauRut(Guid.NewGuid(), Labeler, 2000000, 200000, Luc);
+
+            Assert.Equal(-2000000, ThayDoi(p, AccountCodes.LabelerAvailable(Labeler)));
+            Assert.Equal(1800000, ThayDoi(p, AccountCodes.PayoutInFlight));
+            Assert.Equal(200000, ThayDoi(p, AccountCodes.PlatformTaxWithheld));
+        }
+
+        [Fact]
         public void Dao_rut_tra_labeler_ca_thue_da_giu()
         {
-            JournalEntry e = Postings.DaoRut(Guid.NewGuid(), Labeler, 1800000, 200000, Luc, "Dao");
+            Posting p = Postings.DaoRut(Guid.NewGuid(), Labeler, 1800000, 200000, Luc);
 
-            Assert.Equal(2000000, Dong(e, AccountCodes.LabelerAvailable(Labeler)));
-            Assert.Equal(-200000, Dong(e, AccountCodes.PlatformTaxWithheld));
+            Assert.Equal(2000000, ThayDoi(p, AccountCodes.LabelerAvailable(Labeler)));
+            Assert.Equal(-200000, ThayDoi(p, AccountCodes.PlatformTaxWithheld));
+            Assert.Equal(-1800000, ThayDoi(p, AccountCodes.PayoutInFlight));
+        }
+
+        [Fact]
+        public void Thay_doi_so_du_sap_theo_ma_tai_khoan_de_khoa_dung_thu_tu()
+        {
+            Posting p = Postings.ChiThuongBaiDat(Guid.NewGuid(), DuAn, Labeler, 200000, 60000, Luc);
+
+            List<string> ma = p.ThayDoiSoDu().Keys.ToList();
+            List<string> daSap = ma.OrderBy(x => x, StringComparer.Ordinal).ToList();
+            Assert.Equal(daSap, ma);
+        }
+
+        [Fact]
+        public void Moi_loai_deu_co_mo_ta()
+        {
+            foreach (TransferType loai in Enum.GetValues<TransferType>())
+            {
+                Assert.NotEqual(loai.ToString(), Transfer.MoTa(loai));
+            }
         }
 
         [Fact]
@@ -99,48 +148,6 @@ namespace Crowd.Ledger.Tests
             Assert.True(AccountCodes.ChoPhepAm(AccountCodes.Gateway("vnpay")));
             Assert.False(AccountCodes.ChoPhepAm(AccountCodes.BusinessAvailable(DoanhNghiep)));
             Assert.False(AccountCodes.ChoPhepAm(AccountCodes.PlatformFee));
-        }
-    }
-
-    public sealed class HashChainTests
-    {
-        private static JournalEntry MotButToan(string reference)
-        {
-            return JournalEntry.Tao(
-                JournalEntryType.Deposit,
-                reference,
-                "x",
-                new DateTimeOffset(2026, 10, 1, 8, 0, 0, 123, TimeSpan.Zero).AddTicks(4567),
-                new List<JournalLine> { new JournalLine("gateway:sandbox", -100), new JournalLine("b", 100) });
-        }
-
-        [Fact]
-        public void Noi_chuoi_va_kiem_lai_duoc()
-        {
-            JournalEntry dau = MotButToan("r1");
-            dau.NoiChuoi(JournalEntry.HashGoc);
-            JournalEntry sau = MotButToan("r2");
-            sau.NoiChuoi(dau.Hash);
-
-            Assert.True(dau.HashKhop());
-            Assert.True(sau.HashKhop());
-            Assert.Equal(dau.Hash, sau.PrevHash);
-            Assert.Equal(64, sau.Hash.Length);
-        }
-
-        [Fact]
-        public void Thoi_diem_cat_ve_micro_giay_de_khop_Postgres()
-        {
-            JournalEntry e = MotButToan("r");
-            Assert.Equal(0, e.CreatedAt.UtcTicks % 10);
-        }
-
-        [Fact]
-        public void Khong_noi_chuoi_hai_lan()
-        {
-            JournalEntry e = MotButToan("r");
-            e.NoiChuoi(JournalEntry.HashGoc);
-            Assert.Throws<InvalidOperationException>(() => e.NoiChuoi("khac"));
         }
     }
 
@@ -234,19 +241,19 @@ namespace Crowd.Ledger.Tests
         private static readonly DateTimeOffset Luc = new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero);
 
         [Fact]
-        public void But_toan_lo_cong_link_can_bang_va_ghi_no_escrow_mot_dong()
+        public void Lo_cong_link_n_sharer_la_n_cong_1_lan_chuyen_tu_escrow()
         {
             Guid duAn = Guid.NewGuid();
             Guid s1 = Guid.NewGuid();
             Guid s2 = Guid.NewGuid();
             Dictionary<Guid, long> sharer = new Dictionary<Guid, long> { [s1] = 2800, [s2] = 1400 };
 
-            JournalEntry e = Postings.ChiTraCongLinkLo(Guid.NewGuid(), duAn, sharer, 3600, Luc);
+            Posting p = Postings.ChiTraCongLinkLo(Guid.NewGuid(), duAn, sharer, 3600, Luc);
 
-            Assert.Equal(0, e.Lines.Sum(l => l.Amount));
-            Assert.Single(e.Lines, l => l.AccountCode == AccountCodes.ProjectEscrow(duAn));
-            Assert.Equal(-7800, e.Lines.Single(l => l.AccountCode == AccountCodes.ProjectEscrow(duAn)).Amount);
-            Assert.Equal(3600, e.Lines.Single(l => l.AccountCode == AccountCodes.PlatformFee).Amount);
+            Assert.Equal(3, p.Transfers.Count);
+            Assert.All(p.Transfers, t => Assert.Equal(AccountCodes.ProjectEscrow(duAn), t.FromAccount));
+            Assert.Equal(-7800, p.ThayDoiSoDu()[AccountCodes.ProjectEscrow(duAn)]);
+            Assert.Equal(3600, p.ThayDoiSoDu()[AccountCodes.PlatformFee]);
         }
 
         [Fact]

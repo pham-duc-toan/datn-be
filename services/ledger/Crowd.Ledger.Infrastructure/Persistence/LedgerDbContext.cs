@@ -8,7 +8,7 @@ using Crowd.Ledger.Domain.Accounts;
 using Crowd.Ledger.Domain.Escrows;
 using Crowd.Ledger.Domain.Holds;
 using Crowd.Ledger.Domain.Invoices;
-using Crowd.Ledger.Domain.Journal;
+using Crowd.Ledger.Domain.Transfers;
 using Crowd.Ledger.Domain.Withdrawals;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -28,7 +28,7 @@ namespace Crowd.Ledger.Infrastructure.Persistence
 
         public DbSet<Account> Accounts => Set<Account>();
 
-        public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
+        public DbSet<Transfer> Transfers => Set<Transfer>();
 
         public DbSet<GateClick> GateClicks => Set<GateClick>();
 
@@ -41,8 +41,6 @@ namespace Crowd.Ledger.Infrastructure.Persistence
 
 
         public DbSet<Invoice> Invoices => Set<Invoice>();
-
-        public DbSet<InvoiceCounter> InvoiceCounters => Set<InvoiceCounter>();
 
         public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
 
@@ -66,33 +64,31 @@ namespace Crowd.Ledger.Infrastructure.Persistence
                 b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
             });
 
-            modelBuilder.Entity<JournalEntry>(b =>
+            modelBuilder.Entity<Transfer>(b =>
             {
-                b.ToTable("journal_entries");
-                b.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+                // Mot hang = mot lan chuyen tien. So tien luon duong, nguon khac dich: ghi kep nam
+                // ngay trong rang buoc cua hang, database tu chan hang sai.
+                b.ToTable("transfers", t =>
+                {
+                    t.HasCheckConstraint("ck_transfers_amount_duong", "amount > 0");
+                    t.HasCheckConstraint("ck_transfers_khac_tai_khoan", "from_account <> to_account");
+                });
+                b.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
                 b.HasKey(x => x.Id);
-                b.Property(x => x.Seq).HasColumnName("seq").UseIdentityAlwaysColumn();
                 b.Property(x => x.Type).HasColumnName("type").HasConversion<string>().HasMaxLength(40).IsRequired();
                 b.Property(x => x.Reference).HasColumnName("reference").HasMaxLength(120).IsRequired();
-                b.Property(x => x.Description).HasColumnName("description").HasMaxLength(300).IsRequired();
+                b.Property(x => x.FromAccount).HasColumnName("from_account").HasMaxLength(120).IsRequired();
+                b.Property(x => x.ToAccount).HasColumnName("to_account").HasMaxLength(120).IsRequired();
+                b.Property(x => x.Amount).HasColumnName("amount").IsRequired();
                 b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
-                b.Property(x => x.PrevHash).HasColumnName("prev_hash").HasMaxLength(64).IsRequired();
-                b.Property(x => x.Hash).HasColumnName("hash").HasMaxLength(64).IsRequired();
 
-                // VD-M-02 lop 2: cung mot su viec chi ghi so MOT lan.
-                b.HasIndex(x => new { x.Type, x.Reference }).IsUnique().HasDatabaseName("ux_journal_type_reference");
-                b.HasIndex(x => x.Seq).IsUnique().HasDatabaseName("ux_journal_seq");
+                // VD-M-02 lop 2: cung mot su viec chi ghi so MOT lan. Tien to (type, reference) cua
+                // index nay cung la cho LedgerWriter kiem "da ghi chua".
+                b.HasIndex(x => new { x.Type, x.Reference, x.FromAccount, x.ToAccount }).IsUnique().HasDatabaseName("ux_transfers_su_viec");
 
-                b.OwnsMany(x => x.Lines, l =>
-                {
-                    l.ToTable("journal_lines", t => t.HasCheckConstraint("ck_journal_lines_amount_khac_0", "amount <> 0"));
-                    l.WithOwner().HasForeignKey("entry_id");
-                    l.Property(x => x.Id).HasColumnName("id").UseIdentityAlwaysColumn();
-                    l.HasKey(x => x.Id);
-                    l.Property(x => x.AccountCode).HasColumnName("account_code").HasMaxLength(120).IsRequired();
-                    l.Property(x => x.Amount).HasColumnName("amount").IsRequired();
-                    l.HasIndex(x => x.AccountCode).HasDatabaseName("ix_journal_lines_account");
-                });
+                // Lich su / so du mot tai khoan: hang chuyen RA va hang chuyen VAO.
+                b.HasIndex(x => new { x.FromAccount, x.Id }).HasDatabaseName("ix_transfers_from");
+                b.HasIndex(x => new { x.ToAccount, x.Id }).HasDatabaseName("ix_transfers_to");
             });
 
             modelBuilder.Entity<FundsHold>(b =>
@@ -216,14 +212,6 @@ namespace Crowd.Ledger.Infrastructure.Persistence
                 b.HasIndex(x => new { x.BusinessId, x.Period }).IsUnique().HasDatabaseName("ux_invoices_business_period");
                 b.HasIndex(x => new { x.Serial, x.Number }).IsUnique().HasDatabaseName("ux_invoices_so");
                 b.HasIndex(x => x.Period).HasDatabaseName("ix_invoices_period");
-            });
-
-            modelBuilder.Entity<InvoiceCounter>(b =>
-            {
-                b.ToTable("invoice_counters");
-                b.Property(x => x.Year).HasColumnName("year").ValueGeneratedNever();
-                b.HasKey(x => x.Year);
-                b.Property(x => x.LastNumber).HasColumnName("last_number").IsRequired();
             });
 
             modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());

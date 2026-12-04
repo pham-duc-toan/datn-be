@@ -10,7 +10,7 @@ using Crowd.Ledger.Domain.Accounts;
 using Crowd.Ledger.Domain.Common;
 using Crowd.Ledger.Domain.Escrows;
 using Crowd.Ledger.Domain.Holds;
-using Crowd.Ledger.Domain.Journal;
+using Crowd.Ledger.Domain.Transfers;
 using Crowd.Ledger.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -131,11 +131,13 @@ namespace Crowd.Ledger.Api.Services
             }
 
             string taiKhoan = AccountCodes.ProjectEscrow(projectId);
+            // Bien dong co dau cua tai khoan ky quy theo loai: chuyen vao (+), chuyen ra (−).
             List<DongTheoLoai> theoLoai = await _db.Database.SqlQuery<DongTheoLoai>($@"
-                SELECT e.type AS ""Loai"", SUM(l.amount)::bigint AS ""Tong""
-                FROM journal_lines l JOIN journal_entries e ON e.id = l.entry_id
-                WHERE l.account_code = {taiKhoan}
-                GROUP BY e.type").ToListAsync(ct);
+                SELECT type AS ""Loai"",
+                       SUM(CASE WHEN to_account = {taiKhoan} THEN amount ELSE -amount END)::bigint AS ""Tong""
+                FROM transfers
+                WHERE to_account = {taiKhoan} OR from_account = {taiKhoan}
+                GROUP BY type").ToListAsync(ct);
 
             Dictionary<string, long> tong = theoLoai.ToDictionary(x => x.Loai, x => x.Tong, StringComparer.Ordinal);
             List<FundsHold> treo = await _db.Holds.AsNoTracking()
@@ -146,11 +148,11 @@ namespace Crowd.Ledger.Api.Services
             {
                 ProjectId = projectId,
                 EscrowState = char.ToLowerInvariant(escrow.State.ToString()[0]) + escrow.State.ToString().Substring(1),
-                ReservedVnd = Lay(tong, JournalEntryType.EscrowReserve),
+                ReservedVnd = Lay(tong, TransferType.EscrowReserve),
                 BalanceVnd = tong.Values.Sum(),
-                SpentRewardsVnd = -Lay(tong, JournalEntryType.RewardPayout),
-                SpentGateVnd = -Lay(tong, JournalEntryType.GateClickPayout),
-                ReturnedVnd = -(Lay(tong, JournalEntryType.Refund) + Lay(tong, JournalEntryType.EscrowRelease)),
+                SpentRewardsVnd = -Lay(tong, TransferType.RewardPayout),
+                SpentGateVnd = -Lay(tong, TransferType.GateClickPayout),
+                ReturnedVnd = -(Lay(tong, TransferType.Refund) + Lay(tong, TransferType.EscrowRelease)),
                 Slots = escrow.Slots,
                 RewardPerAttemptVnd = escrow.RewardVnd,
                 PlatformFeePerAttemptVnd = escrow.PlatformFeeVnd,
@@ -159,7 +161,7 @@ namespace Crowd.Ledger.Api.Services
             };
         }
 
-        private static long Lay(Dictionary<string, long> tong, JournalEntryType loai)
+        private static long Lay(Dictionary<string, long> tong, TransferType loai)
         {
             long v;
             return tong.TryGetValue(loai.ToString(), out v) ? v : 0;

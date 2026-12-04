@@ -5,6 +5,7 @@ using Crowd.BuildingBlocks.Auth.Http;
 using Crowd.BuildingBlocks.Auth.Internal;
 using Crowd.BuildingBlocks.Auth.Jwt;
 using Crowd.BuildingBlocks.Persistence.Consumers;
+using Crowd.BuildingBlocks.Persistence.Jobs;
 using Crowd.BuildingBlocks.Persistence.Outbox;
 using Crowd.BuildingBlocks.Persistence.ReadAccess;
 using Crowd.BuildingBlocks.Storage;
@@ -81,11 +82,6 @@ builder.Services.AddEventConsumer<ProjectDbContext, VideoPrepared, VideoPrepared
 // Admin gop the chu de → doi ma the trong nhan du an.
 builder.Services.AddEventConsumer<ProjectDbContext, TagMerged, TagMergedProcessor>(
     builder.Configuration, "project-svc.tag-merged");
-
-// Doanh nghiep bam tao file ket qua (3.41): CHINH project-svc phat qua outbox va tu nghe — gop ket qua + dung file khong
-// nam trong request; loi ky thuat thi consumer thu lai voi gian cach, het so lan vao DLQ.
-builder.Services.AddEventConsumer<ProjectDbContext, ExportRequested, ExportRequestedProcessor>(
-    builder.Configuration, "project-svc.export-requested");
 // ---- Kho anh MinIO ----
 builder.Services.Configure<ObjectStorageOptions>(builder.Configuration.GetSection(ObjectStorageOptions.SectionName));
 builder.Services.AddSingleton<IObjectStorage, S3ObjectStorage>();
@@ -110,9 +106,8 @@ builder.Services.AddScoped<GoiYService>();
 builder.Services.AddHostedService<DonDepThanhVienWorker>();
 builder.Services.AddScoped<MauService>();
 builder.Services.AddScoped<UploadService>();
-// ZIP anh chay nen (3.41): upload thang len MinIO → phieu zip_imports → worker giai nen.
+// ZIP anh chay nen (3.41): upload thang len MinIO → viec nen zip_import trong bang jobs → JobWorker giai nen.
 builder.Services.AddScoped<ZipImporter>();
-builder.Services.AddHostedService<ZipImportWorker>();
 builder.Services.Configure<MediaOptions>(builder.Configuration.GetSection(MediaOptions.SectionName));
 builder.Services.AddSingleton<IMediaProbe, FfprobeMediaProbe>();
 builder.Services.AddScoped<SampleIngestor>();
@@ -139,8 +134,14 @@ builder.Services.AddScoped<BaoLoiService>();
 builder.Services.AddScoped<DonDuAnDaDongService>();
 builder.Services.AddScoped<AnnotationService>();
 builder.Services.AddScoped<SuaKetQuaService>();
-// Tao file ket qua chay nen (3.41): POST .../exports ghi export_jobs + outbox export.requested → consumer duoi day.
+// Tao file ket qua chay nen (3.41): POST .../exports ghi viec nen export vao bang jobs → JobWorker dung file.
 builder.Services.AddScoped<ExportService>();
+
+// Bo chay viec nen dung chung (3.46): MOT worker cho moi loai viec cua project-svc (bang jobs), thu lai khi loi ky
+// thuat, lay lai viec cua worker chet (jobs.lease). Them loai viec moi = them mot handler.
+builder.Services.AddBackgroundJobs<ProjectDbContext>();
+builder.Services.AddJobHandler<XuatFileHandler>();
+builder.Services.AddJobHandler<GiaiNenZipHandler>();
 builder.Services.AddHostedService<BaiLamWorker>();
 builder.Services.AddHostedService<ClosedProjectPurgeWorker>();
 // IP that cua labeler qua X-Forwarded-For cua gateway (chi tin mang noi bo cau hinh) — chong gian lan (FM-07).

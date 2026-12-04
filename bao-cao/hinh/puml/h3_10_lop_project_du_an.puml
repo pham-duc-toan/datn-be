@@ -131,24 +131,20 @@ class EntranceAttempt {
   -ScorePercent: int?
   -Passed: bool?
 }
-class ZipImport {
+class BackgroundJob {
   -Id: Guid
-  -StorageKey: string
+  -Kind: string
+  -DedupeKey: string
   -State: string
-  -ImageCount: int
-}
-class ExportJob {
-  -Id: Guid
-  -Format: string
-  -State: string
-  -StorageKey: string?
+  -Payload: json
+  -Result: json?
+  -Attempts: int
 }
 LabelingProject *-left- LabelSchema
 LabelingProject "1" -down- "0..*" Sample
 LabelingProject "1" -down- "0..*" GoldItem
 Sample "1" -right- "0..1" GoldItem
-LabelingProject "1" -down- "0..*" ZipImport
-LabelingProject "1" -down- "0..*" ExportJob
+LabelingProject "1" -down- "0..*" BackgroundJob
 LabelingProject "1" -up- "1..*" ProjectMember
 LabelingProject "1" -up- "0..*" ProjectInvitation
 LabelingProject "1" -up- "0..*" InviteCode

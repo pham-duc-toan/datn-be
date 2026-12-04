@@ -2,7 +2,7 @@
 
 Nhan / bai nop KHONG nam o quality (doc qua gRPC tu project-svc, kien truc 3.22) nen khong co gi cua chung de xoa.
 XOA: freetext_vectors (vector cau tra loi mo), sample_majorities, pending_attempts con sot, ket qua xem lai bai
-     theo tung cau (review_results / review_jobs, kien truc 3.45 — sau luu tru API tra "archived").
+     theo tung cau (review_results + viec nen jobs cua du an, kien truc 3.45 / 3.46 — sau luu tru API tra "archived").
 GIU: project_gradings — moc cham cua du an, nho (params chi la vai nguong). Uy tin labeler (reputations) cap nhat dan
      luc ap dung cham (kien truc 3.43), khong doc lai bang nao bi xoa o day.
 
@@ -34,7 +34,7 @@ BANG_XOA = [
     ("sample_majorities", "project_id, sample_id"),
     ("pending_attempts", "attempt_id"),
     ("review_results", "project_id, attempt_id"),
-    ("review_jobs", "project_id"),
+    ("jobs", "id"),
 ]
 
 

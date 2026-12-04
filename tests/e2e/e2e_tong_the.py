@@ -224,7 +224,7 @@ try:
     kiem("nhan bai truot bi loai (6)", requests.get(G + f"/annotations/projects/{A}?status=excluded&pageSize=1", headers=biz["h"]).json()["total"] == 6)
     res = requests.get(G + f"/annotations/projects/{A}/results", headers=biz["h"])
     kiem("ket qua du an 200, du 6 mau", res.status_code == 200 and res.json()["sampleCount"] == 6, res.text[:300])
-    # Tao file ket qua chay nen (3.41): 202 → consumer project-svc.export-requested tao file → tai qua API.
+    # Tao file ket qua chay nen (3.41 / 3.46): 202 → bo chay viec nen JobWorker (bang jobs) tao file → tai qua API.
     r = requests.post(G + f"/annotations/projects/{A}/exports", headers=biz["h"], json={"format": "csv"})
     kiem("tao file CSV → 202 queued (khong tao trong request)", r.status_code == 202 and r.json()["status"] in ("queued", "processing")
          and r.headers.get("Location", "").endswith("/exports/" + r.json()["id"]), (r.status_code, r.text[:200]))

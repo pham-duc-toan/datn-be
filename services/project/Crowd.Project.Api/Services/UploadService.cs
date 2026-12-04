@@ -124,7 +124,7 @@ namespace Crowd.Project.Api.Services
                             "File '" + ten + "': ZIP tối đa " + (tranZip / (1024 * 1024)) + " MB.");
                     }
 
-                    string khoaZip = ZipImport.TienToKhoa(projectId) + Guid.CreateVersion7().ToString() + ".zip";
+                    string khoaZip = ViecZip.TienToKhoa(projectId) + Guid.CreateVersion7().ToString() + ".zip";
                     ketQua.Add(new UploadSlotResponse
                     {
                         Name = ten,

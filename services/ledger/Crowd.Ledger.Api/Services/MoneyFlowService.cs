@@ -16,7 +16,7 @@ using Crowd.Ledger.Domain.Accounts;
 using Crowd.Ledger.Domain.Common;
 using Crowd.Ledger.Domain.Escrows;
 using Crowd.Ledger.Domain.Holds;
-using Crowd.Ledger.Domain.Journal;
+using Crowd.Ledger.Domain.Transfers;
 using Crowd.Ledger.Domain.Withdrawals;
 using Crowd.Ledger.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -28,8 +28,9 @@ namespace Crowd.Ledger.Api.Services
     /// MOI dong tien do event gay ra — docs 3.3 thanh code. Duoc goi tu consumer
     /// (ben trong transaction cua IdempotencyGuard) va tu worker giai phong treo.
     ///
-    /// Moi ham: khoa so cai → doc so du neu can quyet dinh → ghi but toan qua
-    /// LedgerWriter → phat event qua outbox. Tat ca trong MOT transaction.
+    /// Moi ham: khoa DUNG hang can thiet (ky quy cua du an, tai khoan cua nguoi lien quan,
+    /// lenh rut) → doc trang thai / so du neu can quyet dinh → ghi qua LedgerWriter → phat event
+    /// qua outbox. Tat ca trong MOT transaction. Khong co khoa toan cuc so cai.
     /// </summary>
     public sealed class MoneyFlowService
     {
@@ -101,7 +102,7 @@ namespace Crowd.Ledger.Api.Services
 
         public async Task NapTienAsync(DepositConfirmed p, CancellationToken ct)
         {
-            JournalEntry e = Postings.NapTien(p.IntentId, p.BusinessId, p.AmountVnd, p.Provider, _clock.GetUtcNow());
+            Posting e = Postings.NapTien(p.IntentId, p.BusinessId, p.AmountVnd, p.Provider, _clock.GetUtcNow());
             bool moi = await _writer.GhiAsync(e, ct);
 
             if (moi)
@@ -121,7 +122,9 @@ namespace Crowd.Ledger.Api.Services
         /// </summary>
         public async Task DatKyQuyAsync(ProjectPublishRequested p, Caller caller, CancellationToken ct)
         {
-            await _writer.KhoaAsync(ct);
+            // Khoa vi doanh nghiep: cac yeu cau ky quy cua CUNG doanh nghiep xep hang (ke ca event
+            // giao lai cua cung du an), doanh nghiep khac chay song song.
+            await _writer.KhoaTaiKhoanAsync(new List<string> { AccountCodes.BusinessAvailable(p.OwnerId) }, ct);
 
             if (await _db.Escrows.AnyAsync(x => x.ProjectId == p.ProjectId, ct))
             {
@@ -129,7 +132,7 @@ namespace Crowd.Ledger.Api.Services
                 return;
             }
 
-            // Doc so du SAU khi khoa so cai: khong giao dich nao chen vao giua
+            // Doc so du SAU khi khoa vi: khong giao dich nao chen vao giua
             // "doc thay du" va "tru tien" (VD-M-01).
             long kheDung = await _writer.SoDuAsync(AccountCodes.BusinessAvailable(p.OwnerId), ct);
 
@@ -158,7 +161,7 @@ namespace Crowd.Ledger.Api.Services
         /// </summary>
         public async Task GhiDieuKhoanAsync(ProjectPublished p, Caller caller, CancellationToken ct)
         {
-            ProjectEscrow? e = await _db.Escrows.FirstOrDefaultAsync(x => x.ProjectId == p.ProjectId, ct);
+            ProjectEscrow? e = await _writer.KhoaKyQuyAsync(p.ProjectId, ct);
             if (e != null)
             {
                 e.GhiDieuKhoan(p.Slots, p.RewardVnd, p.PlatformFeeVnd, p.AllowLinkGateway, p.GateBudgetVnd ?? 0);
@@ -183,7 +186,8 @@ namespace Crowd.Ledger.Api.Services
                 return;
             }
 
-            await _writer.KhoaAsync(ct);
+            // Khoa ky quy du an: cac luot cua cung du an xep hang tren ngan sach cong link.
+            ProjectEscrow? escrow = await _writer.KhoaKyQuyAsync(c.ProjectId, ct);
 
             if (await _db.Holds.AnyAsync(h => h.SourceId == c.ClickId && h.Kind == HoldKind.GateClick, ct))
             {
@@ -191,7 +195,6 @@ namespace Crowd.Ledger.Api.Services
                 return;
             }
 
-            ProjectEscrow? escrow = await _db.Escrows.FirstOrDefaultAsync(x => x.ProjectId == c.ProjectId, ct);
             if (escrow == null)
             {
                 throw new RuleViolationException("chua_ky_quy", "Dự án " + c.ProjectId + " chưa có ký quỹ — không chi được.");
@@ -227,7 +230,7 @@ namespace Crowd.Ledger.Api.Services
         }
 
         /// <summary>
-        /// Che do batched: chi GHI luot vao hang doi — khong khoa so cai, khong but toan. Day la
+        /// Che do batched: chi GHI luot vao hang doi — khong khoa tai khoan, khong ghi so. Day la
         /// toan bo viec cua duong nong; GateBatchWorker lo phan con lai.
         /// </summary>
         private async Task XepHangCongLinkAsync(ClickValidated c, CancellationToken ct)
@@ -244,17 +247,14 @@ namespace Crowd.Ledger.Api.Services
 
         /// <summary>
         /// Gop MOT lo luot cong link dang cho (VD-M-08). Moi du an: nhan luot theo thu tu toi het
-        /// ngan sach cong link, MOT but toan cho ca lo, MOT khoan treo cho moi (sharer, link).
+        /// ngan sach cong link, MOT posting cho ca lo, MOT khoan treo cho moi (sharer, link).
         /// Goi trong transaction cua worker. Tra ve so luot da xu ly.
         /// </summary>
         public async Task<int> ChiTheoLoAsync(int toiDa, Caller caller, CancellationToken ct)
         {
-            await _writer.KhoaAsync(ct);
-
+            // SKIP LOCKED: chay nhieu ban sao ledger thi moi ban gop mot lo khac nhau, khong luot nao chi hai lan.
             List<GateClick> lo = await _db.GateClicks
-                .Where(x => x.State == GateClickState.Queued)
-                .OrderBy(x => x.ReceivedAt)
-                .Take(toiDa)
+                .FromSqlRaw("SELECT * FROM gate_clicks WHERE state = 'Queued' ORDER BY received_at LIMIT {0} FOR UPDATE SKIP LOCKED", toiDa)
                 .ToListAsync(ct);
             if (lo.Count == 0)
             {
@@ -265,9 +265,19 @@ namespace Crowd.Ledger.Api.Services
             DateTimeOffset bayGio = _clock.GetUtcNow();
             TimeSpan treo = _settings.ThoiGian(SettingKeys.LedgerHoldDuration);
 
-            foreach (IGrouping<Guid, GateClick> theoDuAn in lo.GroupBy(x => x.ProjectId))
+            // Khoa truoc moi tai khoan se cham, mot luot theo thu tu ma (tranh deadlock voi giao dich khac).
+            List<string> taiKhoan = new List<string> { AccountCodes.PlatformFee };
+            foreach (GateClick c in lo)
             {
-                ProjectEscrow? escrow = await _db.Escrows.FirstOrDefaultAsync(x => x.ProjectId == theoDuAn.Key, ct);
+                taiKhoan.Add(AccountCodes.ProjectEscrow(c.ProjectId));
+                taiKhoan.Add(AccountCodes.LabelerPending(c.SharerId));
+            }
+
+            await _writer.KhoaTaiKhoanAsync(taiKhoan, ct);
+
+            foreach (IGrouping<Guid, GateClick> theoDuAn in lo.GroupBy(x => x.ProjectId).OrderBy(g => g.Key))
+            {
+                ProjectEscrow? escrow = await _writer.KhoaKyQuyAsync(theoDuAn.Key, ct);
                 long conLai = escrow == null ? 0 : escrow.NganSachCongConLai();
 
                 Dictionary<Guid, long> theoSharer = new Dictionary<Guid, long>();
@@ -393,10 +403,10 @@ namespace Crowd.Ledger.Api.Services
                 return;
             }
 
-            await _writer.KhoaAsync(ct);
-
+            // Khoa cac khoan dang treo cua link: HoldReleaseWorker (SKIP LOCKED) bo qua chung, khong
+            // giai phong mot khoan dang bi giu lai.
             List<FundsHold> ds = await _db.Holds
-                .Where(h => h.LinkId == p.LinkId && h.State == HoldState.Held)
+                .FromSqlRaw("SELECT * FROM holds WHERE link_id = {0} AND state = 'Held' ORDER BY id FOR UPDATE", p.LinkId)
                 .ToListAsync(ct);
 
             DateTimeOffset bayGio = _clock.GetUtcNow();
@@ -431,8 +441,17 @@ namespace Crowd.Ledger.Api.Services
         /// </summary>
         public async Task ChiThuongDuAnAsync(ProjectGraded p, Caller caller, CancellationToken ct)
         {
-            await _writer.KhoaAsync(ct);
             ProjectEscrow escrow = await KyQuyDeTraAsync(p.ProjectId, ct);
+
+            // Mot giao dich ghi nhieu posting: khoa het tai khoan se cham MOT luot theo thu tu ma.
+            List<string> taiKhoan = new List<string> { AccountCodes.ProjectEscrow(p.ProjectId), AccountCodes.PlatformFee };
+            foreach (GradedAttempt a in p.Attempts.Where(x => x.Rewarded))
+            {
+                taiKhoan.Add(AccountCodes.LabelerPending(a.LabelerId));
+                taiKhoan.Add(AccountCodes.LabelerAvailable(a.LabelerId));
+            }
+
+            await _writer.KhoaTaiKhoanAsync(taiKhoan, ct);
 
             int daTra = await DemBaiDaTraAsync(p.ProjectId, ct);
             int moi = 0;
@@ -459,17 +478,30 @@ namespace Crowd.Ledger.Api.Services
                 return;
             }
 
-            await _writer.KhoaAsync(ct);
             ProjectEscrow escrow = await KyQuyDeTraAsync(p.ProjectId, ct);
+            await _writer.KhoaTaiKhoanAsync(
+                new List<string>
+                {
+                    AccountCodes.ProjectEscrow(p.ProjectId),
+                    AccountCodes.PlatformFee,
+                    AccountCodes.LabelerPending(p.LabelerId),
+                    AccountCodes.LabelerAvailable(p.LabelerId),
+                },
+                ct);
 
             int daTra = await DemBaiDaTraAsync(p.ProjectId, ct);
             bool moi = await ChiMotBaiAsync(escrow, p.AttemptId, p.LabelerId, daTra, caller, ct);
             await DongNeuDaTraDuAsync(escrow, moi ? daTra + 1 : daTra, caller, ct);
         }
 
+        /// <summary>
+        /// Khoa ky quy cua du an (toi het transaction) roi kiem con tra thuong duoc khong. Moi viec tra
+        /// thuong / dong ky quy cua CUNG du an xep hang tren hang nay: dem "so bai da tra" va kiem
+        /// so suat khong bi giao dich khac chen ngang (VD-M-03).
+        /// </summary>
         private async Task<ProjectEscrow> KyQuyDeTraAsync(Guid projectId, CancellationToken ct)
         {
-            ProjectEscrow? escrow = await _db.Escrows.FirstOrDefaultAsync(x => x.ProjectId == projectId, ct);
+            ProjectEscrow? escrow = await _writer.KhoaKyQuyAsync(projectId, ct);
             if (escrow == null)
             {
                 throw new RuleViolationException("chua_ky_quy", "Dự án " + projectId + " chưa có ký quỹ — không trả thưởng được.");
@@ -572,9 +604,7 @@ namespace Crowd.Ledger.Api.Services
         /// </summary>
         public async Task TraKyQuyAsync(Guid projectId, bool laHuy, int soBaiDat, Caller caller, CancellationToken ct)
         {
-            await _writer.KhoaAsync(ct);
-
-            ProjectEscrow? escrow = await _db.Escrows.FirstOrDefaultAsync(x => x.ProjectId == projectId, ct);
+            ProjectEscrow? escrow = await _writer.KhoaKyQuyAsync(projectId, ct);
             if (escrow == null || escrow.State != EscrowState.Active)
             {
                 // Huy luc con Nhap (chua tung ky quy), dang dong / da dong, hoac event giao lai.
@@ -623,7 +653,7 @@ namespace Crowd.Ledger.Api.Services
 
         public async Task HoanTatRutAsync(PayoutCompleted p, CancellationToken ct)
         {
-            Withdrawal? w = await _db.Withdrawals.FirstOrDefaultAsync(x => x.Id == p.WithdrawalId, ct);
+            Withdrawal? w = await _writer.KhoaLenhRutAsync(p.WithdrawalId, ct);
             if (w == null)
             {
                 throw new RuleViolationException("khong_co_lenh_rut", "Không tìm thấy lệnh rút " + p.WithdrawalId);
@@ -639,10 +669,10 @@ namespace Crowd.Ledger.Api.Services
             await _writer.GhiAsync(Postings.HoanTatRut(w.Id, w.NetVnd, p.Provider, bayGio), ct);
         }
 
-        /// <summary>Cong that bai: but toan DAO — tien ve lai labeler, ke ca thue da giu.</summary>
+        /// <summary>Cong that bai: chuyen NGUOC — tien ve lai labeler, ke ca thue da giu.</summary>
         public async Task ThatBaiRutAsync(PayoutFailed p, CancellationToken ct)
         {
-            Withdrawal? w = await _db.Withdrawals.FirstOrDefaultAsync(x => x.Id == p.WithdrawalId, ct);
+            Withdrawal? w = await _writer.KhoaLenhRutAsync(p.WithdrawalId, ct);
             if (w == null)
             {
                 throw new RuleViolationException("khong_co_lenh_rut", "Không tìm thấy lệnh rút " + p.WithdrawalId);
@@ -655,7 +685,7 @@ namespace Crowd.Ledger.Api.Services
 
             DateTimeOffset bayGio = _clock.GetUtcNow();
             w.ThatBai(p.Reason, bayGio);
-            await _writer.GhiAsync(Postings.DaoRut(w.Id, w.LabelerId, w.NetVnd, w.TaxVnd, bayGio, "Dao but toan rut that bai"), ct);
+            await _writer.GhiAsync(Postings.DaoRut(w.Id, w.LabelerId, w.NetVnd, w.TaxVnd, bayGio), ct);
         }
     }
 }

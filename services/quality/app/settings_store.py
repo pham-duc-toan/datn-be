@@ -60,6 +60,8 @@ FREETEXT_ANALYSIS_TIMEOUT = "quality.freetext_analysis_timeout"
 FREETEXT_ANALYSIS_INTERVAL = "quality.freetext_analysis_interval"
 PENDING_WORK_INTERVAL = "quality.pending_work_interval"
 REVIEW_CACHE_TTL = "quality.review_cache_ttl"
+JOBS_LEASE = "jobs.lease"
+JOBS_MAX_ATTEMPTS = "jobs.max_attempts"
 
 # Loai cong cu → setting nguong mac dinh (trung NguongKhopTuSetting ben C#).
 LABELING_THRESHOLD = {

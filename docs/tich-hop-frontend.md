@@ -880,7 +880,7 @@ GET /annotations/projects/{id}/exports/{jobId}/file → file tải về (Content
 
 - Định dạng lạ → 400 `dinh_dang_chua_ho_tro`; không hợp dự án (vd `coco` cho dự án văn bản) → 400 **ngay lúc POST** (`coco_chi_cho_khung_anh`, `khung_chi_cho_anh`, `dinh_dang_khong_hop_du_an`).
 - Đang có lần cùng định dạng chưa xong → POST trả lại **lần đó** (bấm nhiều lần không tạo nhiều file). Kết quả chưa đổi so với lần trước → file cũ được dùng lại.
-- Hỏi trạng thái 2 giây/lần; `ready` thì có `downloadPath` + `fileName`, `sizeBytes`, `sampleCount`. `failed` kèm `error` bằng lời người dùng; quá `export.job_timeout` (mặc định 30 phút) chưa xong cũng báo `failed` ("Tạo file quá lâu chưa xong. Bấm tạo lại.").
+- Hỏi trạng thái 2 giây/lần; `ready` thì có `downloadPath` + `fileName`, `sizeBytes`, `sampleCount`. `failed` kèm `error` bằng lời người dùng; lỗi hệ thống tạm thời được tự thử lại (tối đa `jobs.max_attempts` lần, mặc định 3), việc kẹt quá `jobs.lease` (mặc định 30 phút) được làm lại; hết lượt thì `failed` ("Việc chạy quá lâu không xong… Bấm làm lại.").
 - Tải khi chưa xong → 409 `file_chua_san_sang`; file đã bị dọn (dự án đóng quá hạn giữ file) → 409 `file_khong_con`. Không phải chủ dự án / admin → 404.
 
 Nội dung từng định dạng:

@@ -65,17 +65,17 @@
   [
    "Kiểm thử đơn vị .NET (xUnit)",
    "15 project kiểm thử: quy tắc miền của các dịch vụ C#, thư viện dùng chung, hợp đồng sự kiện, dữ liệu mẫu",
-   "656/656 ca đạt"
+   "662/662 ca đạt"
   ],
   [
    "Kiểm thử đơn vị Python (pytest)",
    "quality-svc, ml-svc, media-svc",
-   "255 ca đạt, 1 ca bỏ qua (cần tải mô hình nhúng thật)"
+   "259 ca đạt, 1 ca bỏ qua (cần tải mô hình nhúng thật)"
   ],
   [
    "Kiểm thử đầu-cuối (E2E)",
    "35 bộ kịch bản qua API Gateway trên hệ thống Docker Compose",
-   "1.568 kiểm tra đạt, 0 không đạt"
+   "1.570 kiểm tra đạt, 0 không đạt"
   ],
   [
    "Kiểm chứng hình thức",
@@ -211,7 +211,7 @@
   ],
   [
    "viec_nen",
-   22,
+   24,
    0
   ],
   [

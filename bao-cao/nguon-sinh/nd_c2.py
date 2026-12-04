@@ -207,7 +207,7 @@ KHOI = [
     ("li", "Các đặc điểm chính của PostgreSQL được khai thác trong đề tài:"),
     ("b", "Giao dịch ACID, khoá dòng (SELECT … FOR UPDATE, SKIP LOCKED) và khoá tư vấn (advisory lock) để tránh xử lý trùng giữa nhiều worker."),
     ("b", "Kiểu JSONB lưu tập nhãn và nhãn đa hình; phân vùng HASH bảng mẫu và bảng nhãn theo dự án."),
-    ("b", "Trigger chặn sửa, xoá bút toán của sổ cái; view kèm vai trò chỉ đọc để dịch vụ khác đọc dữ liệu được phép."),
+    ("b", "Trigger chặn sửa, xoá lịch sử chuyển tiền của sổ cái; view kèm vai trò chỉ đọc để dịch vụ khác đọc dữ liệu được phép."),
     ("b", "Phần mở rộng pgvector lưu vector nhúng câu của ml-svc."),
     ("h3", "2.4.2. Redis"),
     ("p", "Redis [24] là kho dữ liệu khoá–giá trị lưu trên bộ nhớ, tốc độ truy xuất rất nhanh, hỗ trợ nhiều cấu trúc dữ liệu (string, "

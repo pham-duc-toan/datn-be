@@ -130,12 +130,13 @@ entity entrance_attempts {
   score_percent : int
   passed : bool
 }
-entity export_jobs {
+entity jobs {
   * id : uuid <<PK>>
   --
   project_id : uuid <<FK>>
-  format, state : varchar
-  storage_key : varchar
+  kind, dedupe_key, state : varchar
+  payload, result : jsonb
+  attempts : int
 }
 projects ||--o{ samples
 projects ||--o{ gold_items
@@ -147,5 +148,5 @@ attempts ||--o{ annotations
 samples ||--o{ annotations
 samples ||--o| sample_results
 projects ||--o{ entrance_attempts
-projects ||--o{ export_jobs
+projects ||--o{ jobs
 @enduml

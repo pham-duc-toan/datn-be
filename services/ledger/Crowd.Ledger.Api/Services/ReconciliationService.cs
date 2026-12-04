@@ -4,8 +4,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Crowd.Ledger.Api.Dtos;
-using Crowd.Ledger.Domain.Accounts;
-using Crowd.Ledger.Domain.Journal;
 using Crowd.Ledger.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,11 +12,12 @@ namespace Crowd.Ledger.Api.Services
     /// <summary>
     /// DOI SOAT (FM-05) — kiem so cai con lanh khong, bang chinh cac bat bien:
     ///
-    ///   1. Moi but toan co tong = 0                   (ghi kep)
-    ///   2. Tong MOI dong cua ca he thong = 0          (tien khong tu sinh/mat)
-    ///   3. accounts.balance == SUM(dong) tung tai khoan (bo nho dem khong lech su that)
-    ///   4. Khong tai khoan nao am, tru tai khoan cong
-    ///   5. Chuoi bam nguyen ven                        (khong ai sua tay, VD-M-04)
+    ///   1. accounts.balance == SUM(vao) − SUM(ra) tung tai khoan (bo nho dem khong lech su that)
+    ///   2. Tong so du MOI tai khoan = 0                            (tien khong tu sinh / tu mat)
+    ///   3. Khong tai khoan nao am, tru tai khoan cong
+    ///
+    /// Khong con kiem "moi but toan co tong = 0": moi hang transfers tu can bang (mot nguon, mot
+    /// dich, so tien duong — CHECK cua database chan hang sai).
     ///
     /// Chay tren MOT snapshot (transaction REPEATABLE READ) de khong bao lech gia
     /// khi dang co giao dich bay (VD-M-13).
@@ -43,51 +42,39 @@ namespace Crowd.Ledger.Api.Services
 
             try
             {
-                List<string> lech = await _db.Database.SqlQueryRaw<string>(
-                        "SELECT entry_id::text AS \"Value\" FROM journal_lines GROUP BY entry_id HAVING SUM(amount) <> 0")
+                // FULL JOIN: bat ca tai khoan co trong transfers ma thieu dong accounts.
+                List<string> soDuLech = await _db.Database.SqlQueryRaw<string>(
+                        "WITH bien_dong AS ( " +
+                        "    SELECT to_account AS code, amount AS d FROM transfers " +
+                        "    UNION ALL " +
+                        "    SELECT from_account, -amount FROM transfers " +
+                        "), tong AS (SELECT code, SUM(d)::bigint AS s FROM bien_dong GROUP BY code) " +
+                        "SELECT COALESCE(a.code, t.code) || ': balance=' || COALESCE(a.balance::text, 'khong_co') " +
+                        "       || ', vao-ra=' || COALESCE(t.s, 0) AS \"Value\" " +
+                        "  FROM accounts a FULL JOIN tong t ON t.code = a.code " +
+                        " WHERE a.code IS NULL OR a.balance <> COALESCE(t.s, 0)")
                     .ToListAsync(ct);
 
                 long tongToanHeThong = await _db.Database.SqlQueryRaw<long>(
-                        "SELECT COALESCE(SUM(amount), 0)::bigint AS \"Value\" FROM journal_lines")
+                        "SELECT COALESCE(SUM(balance), 0)::bigint AS \"Value\" FROM accounts")
                     .FirstAsync(ct);
-
-                List<string> soDuLech = await _db.Database.SqlQueryRaw<string>(
-                        "SELECT a.code || ': balance=' || a.balance || ', sum=' || COALESCE(SUM(l.amount), 0) AS \"Value\" " +
-                        "  FROM accounts a LEFT JOIN journal_lines l ON l.account_code = a.code " +
-                        " GROUP BY a.code, a.balance " +
-                        "HAVING a.balance <> COALESCE(SUM(l.amount), 0)")
-                    .ToListAsync(ct);
 
                 List<string> am = await _db.Accounts.AsNoTracking()
                     .Where(a => a.Balance < 0 && !a.Code.StartsWith("gateway:"))
                     .Select(a => a.Code + "=" + a.Balance)
                     .ToListAsync(ct);
 
-                List<JournalEntry> tatCa = await _db.JournalEntries.AsNoTracking().OrderBy(e => e.Seq).ToListAsync(ct);
-                List<long> dutChuoi = new List<long>();
-                string hashTruoc = JournalEntry.HashGoc;
-
-                foreach (JournalEntry e in tatCa)
-                {
-                    if (!string.Equals(e.PrevHash, hashTruoc, StringComparison.Ordinal) || !e.HashKhop())
-                    {
-                        dutChuoi.Add(e.Seq);
-                    }
-
-                    hashTruoc = e.Hash;
-                }
+                int soLanChuyen = await _db.Transfers.CountAsync(ct);
 
                 await tx.CommitAsync(ct);
 
                 return new ReconciliationResponse
                 {
-                    Healthy = lech.Count == 0 && tongToanHeThong == 0 && soDuLech.Count == 0 && am.Count == 0 && dutChuoi.Count == 0,
-                    EntryCount = tatCa.Count,
+                    Healthy = tongToanHeThong == 0 && soDuLech.Count == 0 && am.Count == 0,
+                    TransferCount = soLanChuyen,
                     GrandTotal = tongToanHeThong,
-                    UnbalancedEntries = lech,
                     BalanceMismatches = soDuLech,
                     NegativeAccounts = am,
-                    BrokenChain = dutChuoi,
                 };
             }
             finally

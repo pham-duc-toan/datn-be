@@ -7,7 +7,7 @@ using Crowd.BuildingBlocks.Auth.Http;
 using Crowd.Contracts.Ledger;
 using Crowd.Ledger.Api.Dtos;
 using Crowd.Ledger.Api.Exceptions;
-using Crowd.Ledger.Domain.Journal;
+using Crowd.Ledger.Domain.Transfers;
 using Crowd.Ledger.Domain.Withdrawals;
 using Crowd.Ledger.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -18,11 +18,11 @@ namespace Crowd.Ledger.Api.Services
     /// Hang doi duyet lenh rut (admin). Lenh vao hang doi khi setting
     /// ledger.withdraw_auto_approve tat, hoac so tien vuot ledger.withdraw_auto_approve_max_vnd.
     ///
-    /// Tien da GIU tu luc xin rut (but toan YeuCauRut), nen:
+    /// Tien da GIU tu luc xin rut (lan ghi so YeuCauRut), nen:
     ///   duyet   → Requested + payout.requested (payment-svc chuyen khoan)
-    ///   tu choi → Rejected + but toan DAO (tien ve lai kha dung cua labeler)
-    /// Ca hai chay duoi khoa so cai — hai admin bam cung luc thi nguoi sau thay
-    /// lenh da chot va nhan 409.
+    ///   tu choi → Rejected + chuyen NGUOC (tien ve lai kha dung cua labeler)
+    /// Ca hai khoa HANG lenh rut (SELECT ... FOR UPDATE) — hai admin bam cung luc thi
+    /// nguoi sau doi, thay lenh da chot va nhan 409.
     /// </summary>
     public sealed class WithdrawalApprovalService
     {
@@ -110,7 +110,7 @@ namespace Crowd.Ledger.Api.Services
             {
                 w.TuChoi(admin, lyDo ?? string.Empty, bayGio);
                 await _writer.GhiAsync(
-                    Postings.DaoRut(w.Id, w.LabelerId, w.NetVnd, w.TaxVnd, bayGio, "Dao but toan rut bi admin tu choi"),
+                    Postings.DaoRut(w.Id, w.LabelerId, w.NetVnd, w.TaxVnd, bayGio),
                     ct);
 
                 // Bao labeler (notification-svc): khong co event nay thi labeler chi thay tien
@@ -131,9 +131,7 @@ namespace Crowd.Ledger.Api.Services
             var tx = await _db.Database.BeginTransactionAsync(ct);
             try
             {
-                await _writer.KhoaAsync(ct);
-
-                Withdrawal? w = await _db.Withdrawals.FirstOrDefaultAsync(x => x.Id == id, ct);
+                Withdrawal? w = await _writer.KhoaLenhRutAsync(id, ct);
                 if (w == null)
                 {
                     throw new NotFoundException("Không tìm thấy lệnh rút.");

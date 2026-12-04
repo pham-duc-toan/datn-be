@@ -206,10 +206,10 @@ try:
     kiem("du an chua cham → notGraded",
          requests.get(G + f"/quality/projects/{_uuid.uuid4()}/attempts/{_uuid.uuid4()}/review",
                       headers=L[0]["h"]).json().get("state") == "notGraded")
-    kiem("quality giu tam: review_jobs ready con han, 3 dong review_results",
-         sql("quality", f"select state || ':' || (expires_at > now()) from review_jobs where project_id='{R}'") == "ready:true"
+    kiem("quality giu tam: viec review (bang jobs) done con han, 3 dong review_results",
+         sql("quality", f"select state || ':' || (expires_at > now()) from jobs where kind = 'review' and project_id='{R}'") == "done:true"
          and sql("quality", f"select count(*) from review_results where project_id='{R}'") == "3",
-         sql("quality", f"select state, expires_at from review_jobs where project_id='{R}'"))
+         sql("quality", f"select state, expires_at from jobs where kind = 'review' and project_id='{R}'"))
 
     def cau_vang(k):
         b = requests.get(G + f"/tasks/attempts/{bai_r[k]}", headers=L[k]["h"]).json()

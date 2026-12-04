@@ -19,7 +19,7 @@ namespace Crowd.Project.Api.Dtos
 
         public required string Format { get; init; }
 
-        /// <summary>queued | processing | ready | failed (dang cho qua export.job_timeout cung bao failed).</summary>
+        /// <summary>queued | processing | ready | failed (jobs.state done → ready; viec treo qua jobs.lease het luot thu → failed).</summary>
         public required string Status { get; init; }
 
         public string? FileName { get; init; }

@@ -53,7 +53,9 @@ KHOI = [
     ("h3", "3.3.2. Thiết kế lớp thực thể và cơ sở dữ liệu cho từng dịch vụ"),
     ("p", "Mọi dịch vụ phát sự kiện đều có thêm hai bảng hạ tầng: outbox (sự kiện chờ gửi, ghi cùng giao dịch nghiệp vụ) và "
           "processed_events (mã sự kiện đã xử lý, chống xử lý trùng). Hai bảng này giống nhau ở mọi dịch vụ nên không lặp lại trong các "
-          "biểu đồ dưới đây."),
+          "biểu đồ dưới đây. Dịch vụ có việc chạy nền (Project, Quality) có thêm bảng jobs cùng một khuôn: mỗi dòng là một việc với loại "
+          "việc, trạng thái (chờ, đang làm, xong, lỗi), số lần thử, hạn thử lại, đầu vào và kết quả dạng JSON; bộ chạy việc dùng chung "
+          "nhận việc bằng SELECT … FOR UPDATE SKIP LOCKED, thử lại lỗi tạm thời với giãn cách tăng dần và lấy lại việc bị kẹt."),
     ("lbi", "a) Biểu đồ lớp thực thể và cơ sở dữ liệu của Identity service"),
     ("p", "Identity service quản lý tài khoản, xác thực và hồ sơ người dùng ⇒ xác định được các đối tượng cần quản lý:"),
     ("b", "Người dùng ⇒ lớp User: email, username, tên hiển thị, mật khẩu đã băm, danh sách vai trò, trạng thái, thời điểm xác thực email, "
@@ -78,8 +80,9 @@ KHOI = [
     ("b", "Tập nhãn ⇒ đối tượng giá trị LabelSchema: loại dữ liệu, độ dài đoạn cắt (âm thanh, video), danh sách công cụ."),
     ("b", "Mẫu dữ liệu ⇒ lớp Sample: khoá file trên MinIO hoặc nội dung JSON, dấu vân tay SHA-256, metadata (kích thước ảnh, thời lượng, "
           "độ dài văn bản), trạng thái nạp, câu hỏi riêng; câu hỏi vàng ⇒ lớp GoldItem: mẫu, mục đích (kiểm tra hay bài test), đáp án."),
-    ("b", "Thành viên, lời mời, mã mời, đơn xin tham gia, lượt kiểm tra đầu vào, phiếu giải nén ZIP, lượt xuất kết quả ⇒ các lớp ProjectMember, "
-          "ProjectInvitation, InviteCode, JoinRequest, EntranceAttempt, ZipImport, ExportJob."),
+    ("b", "Thành viên, lời mời, mã mời, đơn xin tham gia, lượt kiểm tra đầu vào ⇒ các lớp ProjectMember, "
+          "ProjectInvitation, InviteCode, JoinRequest, EntranceAttempt; việc chạy nền (giải nén ZIP ảnh, tạo file kết quả) ⇒ lớp "
+          "BackgroundJob dùng chung: loại việc, khoá chống trùng, trạng thái, số lần thử, đầu vào và kết quả dạng JSON."),
     ("b", "Đợt thu bài ⇒ lớp CollectionRound; bài làm ⇒ lớp Attempt: người làm, trạng thái, hạn làm, thứ tự câu đã trộn, kết quả câu vàng, "
           "kết quả chấm (số câu so được, số câu giống, tỉ lệ, đạt, được thưởng), trạng thái khiếu nại."),
     ("b", "Nhãn ⇒ lớp LabelAnnotation: bài làm, mẫu, người làm, nguồn (chuyên nghiệp, cổng link), nội dung nhãn; kết quả gộp ⇒ "
@@ -108,18 +111,22 @@ KHOI = [
     ("lbi", "c) Biểu đồ lớp thực thể và cơ sở dữ liệu của Ledger service"),
     ("p", "Ledger service là dịch vụ duy nhất ghi số dư, quản lý tiền theo phương pháp ghi kép. Các đối tượng cần quản lý:"),
     ("b", "Tài khoản ⇒ lớp Account: mã tài khoản (ví dụ business:{id}:available, escrow:project:{id}, labeler:{id}:available, platform:fee) và số dư."),
-    ("b", "Bút toán ⇒ lớp JournalEntry: số thứ tự toàn cục, loại, mã tham chiếu (duy nhất cùng loại để chống ghi trùng), mô tả, mã băm của "
-          "bút toán trước và của chính nó; mỗi bút toán gồm nhiều dòng JournalLine (tài khoản, số tiền có dấu) với tổng bằng 0."),
+    ("b", "Lần chuyển tiền ⇒ lớp Transfer: số thứ tự ghi sổ, loại, mã tham chiếu sự việc gốc, tài khoản nguồn, tài khoản đích và số tiền "
+          "luôn dương. Các lần chuyển của cùng một sự việc (ví dụ thưởng một bài: ký quỹ sang ví người gán nhãn và ký quỹ sang phí nền "
+          "tảng) chung loại và mã tham chiếu, được gói trong lớp Posting để ghi cùng lúc."),
     ("b", "Ký quỹ dự án ⇒ lớp ProjectEscrow: số suất, thưởng mỗi suất, phí, số tiền đã giữ, ngân sách cổng link, trạng thái (đang giữ, "
           "đang đóng, đã đóng); khoản tiền treo ⇒ lớp FundsHold; lệnh rút tiền ⇒ lớp Withdrawal; lượt click cổng link ⇒ GateClick; hoá đơn ⇒ Invoice."),
     ("li", "Quan hệ giữa các lớp thực thể:"),
-    ("b", "Một bút toán có ít nhất hai dòng, mỗi dòng thuộc một tài khoản ⇒ JournalEntry – JournalLine 1-n (thành phần), Account – JournalLine 1-n."),
+    ("b", "Mỗi lần chuyển đi từ một tài khoản tới một tài khoản ⇒ Account – Transfer 1-n (theo nguồn và theo đích); "
+          "một sự việc gồm một hoặc vài lần chuyển ⇒ Posting – Transfer 1-n."),
     ("b", "Một ký quỹ dự án sinh nhiều khoản tiền treo hoặc trả thưởng ⇒ ProjectEscrow – FundsHold 1-n."),
     ("img", "h3_13_lop_ledger.png", 5.0, "lop_ledger", "Biểu đồ lớp thực thể cho Ledger service"),
     ("img", "h3_14_csdl_ledger.png", 6.0, "csdl_ledger", "Biểu đồ cơ sở dữ liệu cho Ledger service"),
-    ("p", "Nguồn sự thật của tiền là bảng bút toán; cột số dư của bảng tài khoản chỉ là bộ đệm được cập nhật trong cùng giao dịch. "
-          "Trigger chặn mọi lệnh UPDATE, DELETE trên bút toán; mọi lần ghi sổ xếp hàng sau một khoá tư vấn và trừ tiền bằng câu lệnh "
-          "có điều kiện số dư không âm, nhờ đó không thể chi vượt số dư khi nhiều sự kiện tới đồng thời."),
+    ("p", "Sổ cái gồm hai bảng: transfers là lịch sử, mỗi hàng một lần chuyển tiền; accounts là số dư hiện tại, bằng tổng chuyển vào trừ "
+          "tổng chuyển ra và được cập nhật trong cùng giao dịch. Ràng buộc CHECK buộc số tiền dương và tài khoản nguồn khác tài khoản đích, "
+          "nên mỗi hàng tự cân bằng; trigger chặn mọi lệnh UPDATE, DELETE trên transfers. Mỗi lần ghi chỉ khoá đúng các dòng tài khoản nó "
+          "chạm tới (SELECT … FOR UPDATE, theo thứ tự mã tài khoản để không vòng chờ) và trừ tiền bằng câu lệnh có điều kiện số dư không âm, "
+          "nhờ đó không thể chi vượt số dư khi nhiều sự kiện tới đồng thời, còn các giao dịch không chung tài khoản chạy song song."),
 
     ("lbi", "d) Cơ sở dữ liệu của Payment service và Quality service"),
     ("p", "Payment service lưu lệnh nạp tiền (payment_intents) và lệnh chi tiền ra ngân hàng (payouts); lệnh chi chạy ba pha: ghi ý định, "
@@ -129,7 +136,7 @@ KHOI = [
     ("p", "Quality service không giữ bản sao dữ liệu của project-svc; nó chỉ lưu kết quả tự tính và hàng chờ công việc của mình {H:csdl_quality}: "
           "project_gradings theo dõi chuỗi chấm – uy tín của từng dự án; sample_majorities lưu kết quả đa số của từng câu; "
           "reputations lưu điểm uy tín, cập nhật sau mỗi bài theo điểm mới = (1 − α) × điểm cũ + α × điểm bài (cột score giữ số "
-          "thực, cột reputation là số làm tròn công bố); fraud_cases lưu hồ sơ nghi gian lận; review_jobs và review_results là việc nền "
+          "thực, cột reputation là số làm tròn công bố); fraud_cases lưu hồ sơ nghi gian lận; jobs (loại review) và review_results là việc nền "
           "và kết quả tạm của chức năng xem lại bài theo từng câu: lần đầu có người mở thì tính lại cho cả dự án với tham số lúc chấm "
           "(project_gradings.params), giữ trong vài giờ rồi xoá."),
     ("img", "h3_16_csdl_quality.png", 6.0, "csdl_quality", "Biểu đồ cơ sở dữ liệu cho Quality service"),
@@ -171,7 +178,7 @@ KHOI = [
           "domain gồm aggregate LabelingProject giữ toàn bộ luật nghiệp vụ và máy trạng thái."),
     ("b", "ProjectEventPublisher ghi sự kiện vào outbox; EscrowReservedProcessor nhận kết quả ký quỹ từ sổ cái."),
     ("b", "Ở ledger-svc: ProjectPublishRequestedProcessor nhận yêu cầu ký quỹ, MoneyFlowService thực hiện nghiệp vụ tiền qua LedgerWriter "
-          "(khoá sổ, đọc số dư, ghi bút toán) với bút toán dựng sẵn trong Postings, tạo aggregate ProjectEscrow."),
+          "(khoá tài khoản, đọc số dư, ghi các lần chuyển) với các lần chuyển dựng sẵn trong Postings, tạo aggregate ProjectEscrow."),
     ("img", "h3_23_tk_du_an_server.png", 6.2, "tk_du_an_server", "Biểu đồ lớp thiết kế Project service và Ledger service chức năng Tạo và đăng dự án"),
 
     ("lbi", "c) Chức năng Làm bài gán nhãn"),
@@ -255,9 +262,9 @@ KHOI = [
     ("n", [
         "OutboxPublisher của project-svc gửi sự kiện project.publish_requested lên RabbitMQ.",
         "ledger-svc nhận sự kiện, MoneyFlowService.DatKyQuyAsync được gọi.",
-        "MoneyFlowService khoá sổ cái (khoá tư vấn) để không giao dịch nào chen giữa đọc và ghi số dư.",
+        "MoneyFlowService khoá dòng tài khoản ví của doanh nghiệp (SELECT … FOR UPDATE) để không giao dịch nào chen giữa đọc và ghi số dư.",
         "MoneyFlowService đọc số dư khả dụng của doanh nghiệp.",
-        "Nếu đủ tiền: ghi bút toán chuyển số tiền ký quỹ từ business:{id}:available sang escrow:project:{id}.",
+        "Nếu đủ tiền: ghi một lần chuyển số tiền ký quỹ từ business:{id}:available sang escrow:project:{id}.",
         "Tạo bản ghi ProjectEscrow và ghi sự kiện escrow.reserved vào outbox trong cùng giao dịch.",
         "Sự kiện escrow.reserved được gửi lên RabbitMQ.",
         "EscrowReservedProcessor của project-svc nhận sự kiện.",
@@ -317,7 +324,7 @@ KHOI = [
         "Kết quả từng bài được trả về processors.",
         "quality-svc phát project.graded.",
         "ledger-svc nhận sự kiện, MoneyFlowService.ChiThuongDuAnAsync được gọi.",
-        "Với mỗi bài được thưởng: ghi bút toán từ ký quỹ sang ví người gán nhãn và phí sang tài khoản nền tảng; chặn chi vượt số suất.",
+        "Với mỗi bài được thưởng: ghi lần chuyển từ ký quỹ sang ví người gán nhãn và từ ký quỹ sang phí nền tảng; chặn chi vượt số suất.",
         "project-svc nhận project.graded, ThuBaiService.GhiKetQuaChamAsync ghi kết quả vào từng bài.",
         "Nhãn của bài đạt được đưa vào kết quả gộp, bài trượt bị loại; hạn khiếu nại 3 ngày được mở.",
         "notification-svc gửi thông báo kết quả và tiền thưởng cho doanh nghiệp và người gán nhãn.",

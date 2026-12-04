@@ -101,9 +101,9 @@ package "ledger-svc" {
     +GhiDieuKhoanAsync(payload, caller)
   }
   class LedgerWriter {
-    +KhoaAsync()
+    +KhoaTaiKhoanAsync(codes)
     +SoDuAsync(account): long
-    +GhiAsync(entry): bool
+    +GhiAsync(posting): bool
   }
   class Postings <<static>> {
     +DatKyQuy(projectId, ownerId, amount, at)

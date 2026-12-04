@@ -13,7 +13,7 @@ using Crowd.Ledger.Api.Helpers;
 using Crowd.Ledger.Domain.Accounts;
 using Crowd.Ledger.Domain.Common;
 using Crowd.Ledger.Domain.Escrows;
-using Crowd.Ledger.Domain.Journal;
+using Crowd.Ledger.Domain.Transfers;
 using Crowd.Ledger.Domain.Withdrawals;
 using Crowd.Ledger.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -121,7 +121,11 @@ namespace Crowd.Ledger.Api.Services
             };
         }
 
-        /// <summary>Moi dong but toan cham vao tai khoan CUA nguoi goi, moi nhat truoc.</summary>
+        /// <summary>
+        /// Moi lan chuyen cham vao tai khoan CUA nguoi goi, moi nhat truoc. Mot lan chuyen ra khoi tai
+        /// khoan cua toi la mot dong AM, chuyen vao la mot dong DUONG; chuyen giua hai tai khoan cua
+        /// chinh toi (treo → kha dung) hien ca hai dong.
+        /// </summary>
         public async Task<PagedResponse<TransactionResponse>> LichSuAsync(Caller caller, int page, int pageSize, CancellationToken ct)
         {
             Guid uid = caller.LayUserId();
@@ -148,28 +152,57 @@ namespace Crowd.Ledger.Api.Services
                 ma.Add(AccountCodes.ProjectEscrow(p));
             }
 
-            // Moi dong but toan (kem thong tin but toan cha) cham vao tai khoan cua toi.
-            IQueryable<TransactionResponse> q = _db.JournalEntries.AsNoTracking()
-                .SelectMany(
-                    e => e.Lines,
-                    (e, l) => new TransactionResponse
-                    {
-                        Seq = e.Seq,
-                        Type = e.Type,
-                        Reference = e.Reference,
-                        Description = e.Description,
-                        AccountCode = l.AccountCode,
-                        AmountVnd = l.Amount,
-                        At = e.CreatedAt,
-                    })
-                .Where(x => ma.Contains(x.AccountCode));
+            // Tien RA khoi tai khoan cua toi (dong am) UNION ALL tien VAO (dong duong). Moi nhanh dung
+            // mot index: ix_transfers_from / ix_transfers_to.
+            IQueryable<DongLichSu> ra = _db.Transfers.AsNoTracking()
+                .Where(t => ma.Contains(t.FromAccount))
+                .Select(t => new DongLichSu
+                {
+                    Seq = t.Id,
+                    Type = t.Type,
+                    Reference = t.Reference,
+                    AccountCode = t.FromAccount,
+                    CounterpartyAccount = t.ToAccount,
+                    AmountVnd = -t.Amount,
+                    At = t.CreatedAt,
+                });
+            IQueryable<DongLichSu> vao = _db.Transfers.AsNoTracking()
+                .Where(t => ma.Contains(t.ToAccount))
+                .Select(t => new DongLichSu
+                {
+                    Seq = t.Id,
+                    Type = t.Type,
+                    Reference = t.Reference,
+                    AccountCode = t.ToAccount,
+                    CounterpartyAccount = t.FromAccount,
+                    AmountVnd = t.Amount,
+                    At = t.CreatedAt,
+                });
+            IQueryable<DongLichSu> q = ra.Concat(vao);
 
             int tong = await q.CountAsync(ct);
-            List<TransactionResponse> items = await q
+            List<DongLichSu> dong = await q
                 .OrderByDescending(x => x.Seq)
+                .ThenBy(x => x.AmountVnd)
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
                 .ToListAsync(ct);
+
+            List<TransactionResponse> items = new List<TransactionResponse>();
+            foreach (DongLichSu d in dong)
+            {
+                items.Add(new TransactionResponse
+                {
+                    Seq = d.Seq,
+                    Type = d.Type,
+                    Reference = d.Reference,
+                    Description = Transfer.MoTa(d.Type),
+                    AccountCode = d.AccountCode,
+                    CounterpartyAccount = d.CounterpartyAccount,
+                    AmountVnd = d.AmountVnd,
+                    At = d.At,
+                });
+            }
 
             return new PagedResponse<TransactionResponse> { Items = items, Page = page, PageSize = pageSize, Total = tong };
         }
@@ -194,7 +227,7 @@ namespace Crowd.Ledger.Api.Services
                 return TaoResponse(cu);
             }
 
-            // Hoi identity (chu du lieu) truoc khi mo transaction — khong goi mang trong khoa so cai.
+            // Hoi identity (chu du lieu) truoc khi mo transaction — khong goi mang khi dang giu khoa vi.
             if (await _identity.DaKhoaAsync(uid, ct))
             {
                 throw new ForbiddenException("tai_khoan_bi_khoa", "Tài khoản đang bị khoá, không rút được tiền.");
@@ -215,7 +248,9 @@ namespace Crowd.Ledger.Api.Services
             var tx = await _db.Database.BeginTransactionAsync(ct);
             try
             {
-                await _writer.KhoaAsync(ct);
+                // Khoa vi kha dung CUA labeler nay: cac lenh rut cua cung nguoi xep hang, nguoi
+                // khac rut song song.
+                await _writer.KhoaTaiKhoanAsync(new List<string> { AccountCodes.LabelerAvailable(uid) }, ct);
 
                 // KIEM LAI SAU KHI GIU KHOA. Lan kiem o dau ham chay TRUOC khoa: hai
                 // request cung key cung luc deu thay "chua co", request thu hai xep
@@ -300,6 +335,24 @@ namespace Crowd.Ledger.Api.Services
                 FailureReason = w.FailureReason,
                 ReviewedAt = w.ReviewedAt,
             };
+        }
+
+        /// <summary>Mot dong lich su doc tu SQL (UNION ALL hai chieu chuyen) — truoc khi them mo ta.</summary>
+        private sealed class DongLichSu
+        {
+            public long Seq { get; set; }
+
+            public TransferType Type { get; set; }
+
+            public string Reference { get; set; } = string.Empty;
+
+            public string AccountCode { get; set; } = string.Empty;
+
+            public string CounterpartyAccount { get; set; } = string.Empty;
+
+            public long AmountVnd { get; set; }
+
+            public DateTimeOffset At { get; set; }
         }
 
         private static long Lay(Dictionary<string, long> soDu, string ma)

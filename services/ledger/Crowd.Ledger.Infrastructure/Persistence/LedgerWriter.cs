@@ -1,40 +1,41 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Crowd.Ledger.Domain.Accounts;
 using Crowd.Ledger.Domain.Common;
-using Crowd.Ledger.Domain.Journal;
+using Crowd.Ledger.Domain.Escrows;
+using Crowd.Ledger.Domain.Transfers;
+using Crowd.Ledger.Domain.Withdrawals;
 using Microsoft.EntityFrameworkCore;
 
 namespace Crowd.Ledger.Infrastructure.Persistence
 {
     /// <summary>
-    /// CON DUONG DUY NHAT de ghi vao so cai. Khong code nao khac duoc them
-    /// JournalEntry hay sua accounts.balance.
+    /// CON DUONG DUY NHAT de ghi vao so cai. Khong code nao khac duoc them Transfer hay sua
+    /// accounts.balance.
+    ///
+    /// KHONG co khoa toan cuc: moi lan ghi chi khoa DUNG cac hang accounts no cham vao
+    /// (SELECT ... FOR UPDATE). Hai giao dich khong chung tai khoan nao chay song song — vd hai
+    /// labeler rut tien, hai doanh nghiep ky quy. Giao dich chung tai khoan (cung labeler, hoac
+    /// cung platform:fee) xep hang tren hang do.
     ///
     /// Moi lan ghi, TRONG transaction dang mo cua noi goi:
-    ///   1. Khoa so cai (advisory lock) — cac lan ghi xep hang, chuoi bam thang
-    ///      hang va doc-roi-ghi so du khong the dua nhau.
-    ///   2. (Type, Reference) da co → khong ghi lai (VD-M-02), tra false.
-    ///   3. Cap nhat so du BANG CAU UPDATE CO DIEU KIEN:
-    ///          SET balance = balance + d WHERE code = c AND balance + d >= 0
+    ///   1. Tao (neu chua co) va KHOA cac tai khoan cua posting, theo THU TU MA tai khoan. Moi
+    ///      giao dich khoa cung mot thu tu → hai giao dich khong the cho nhau vong tron (deadlock).
+    ///   2. (Type, Reference) da co → khong ghi lai (VD-M-02), tra false. Kiem SAU khi khoa: hai
+    ///      giao dich cung su viec cham cung tai khoan, giao dich sau doi giao dich truoc commit
+    ///      roi moi kiem, nen thay hang da ghi.
+    ///   3. Cap nhat so du bang UPDATE CO DIEU KIEN balance + d >= 0 (tru tai khoan cong):
     ///      0 dong = khong du tien → nem loi, transaction quay lui (VD-M-01).
-    ///      Du service da kiem so du truoc, cau nay van la chot chan cuoi.
-    ///   4. Noi chuoi bam voi but toan cuoi (VD-M-04) roi luu.
+    ///   4. Them cac hang transfers va SaveChanges (commit van do noi goi quyet).
     ///
-    /// Luu NGAY (SaveChanges) trong transaction: but toan sau trong cung
-    /// transaction can doc hash cua but toan truoc. Commit van do noi goi quyet.
-    ///
-    /// Khoa toan cuc lam moi lan ghi so cai xep hang — o quy mo do an (vai chuc
-    /// giao dich/giay) la du. Nghen that su o cong link (1.000 luot/giay) da co
-    /// huong gop lo o VD-M-08.
+    /// Cac ham Khoa...Async khac khoa HANG nghiep vu (ky quy, lenh rut) — thay cho khoa toan cuc
+    /// truoc day o nhung cho "doc trang thai roi quyet dinh".
     /// </summary>
     public sealed class LedgerWriter
     {
-        /// <summary>Khoa advisory cua so cai — mot so co dinh, chi ledger dung.</summary>
-        private const long KhoaSoCai = 20260928;
-
         private readonly LedgerDbContext _db;
 
         public LedgerWriter(LedgerDbContext db)
@@ -48,18 +49,40 @@ namespace Crowd.Ledger.Infrastructure.Persistence
         }
 
         /// <summary>
-        /// Khoa so cai toi het transaction. Goi TRUOC khi doc so du de quyet dinh
-        /// (vd du tien ky quy khong) — nho vay "doc" va "ghi" khong bi chen ngang.
-        /// Goi nhieu lan trong mot transaction van an toan.
+        /// Tao (so du 0) va khoa cac tai khoan toi het transaction, theo thu tu ma. Goi TRUOC khi doc
+        /// so du de quyet dinh (vd du tien ky quy khong) — "doc" va "ghi" khong bi chen ngang.
+        ///
+        /// Giao dich ghi NHIEU posting (tra thuong ca du an) nen goi ham nay MOT lan voi moi tai
+        /// khoan se cham, truoc posting dau tien: khoa het mot luot theo dung thu tu.
         /// </summary>
-        public async Task KhoaAsync(CancellationToken ct)
+        public async Task KhoaTaiKhoanAsync(IEnumerable<string> codes, CancellationToken ct)
         {
-            if (_db.Database.CurrentTransaction == null)
+            if (codes == null)
             {
-                throw new InvalidOperationException("Ghi so cai phai nam trong mot transaction.");
+                throw new ArgumentNullException(nameof(codes));
             }
 
-            await _db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock({0})", new object[] { KhoaSoCai }, ct);
+            BatBuocCoTransaction();
+
+            List<string> ds = codes.Distinct(StringComparer.Ordinal).OrderBy(c => c, StringComparer.Ordinal).ToList();
+            if (ds.Count == 0)
+            {
+                return;
+            }
+
+            string[] mang = ds.ToArray();
+            await _db.Database.ExecuteSqlRawAsync(
+                "INSERT INTO accounts (code, balance, created_at) " +
+                "SELECT c, 0, now() FROM unnest({0}::text[]) AS c ORDER BY c COLLATE \"C\" " +
+                "ON CONFLICT (code) DO NOTHING",
+                new object[] { mang },
+                ct);
+
+            // FOR UPDATE nam tren buoc sap xep: hang duoc khoa dung thu tu ORDER BY.
+            await _db.Database.SqlQueryRaw<string>(
+                    "SELECT code AS \"Value\" FROM accounts WHERE code = ANY({0}) ORDER BY code COLLATE \"C\" FOR UPDATE",
+                    new object[] { mang })
+                .ToListAsync(ct);
         }
 
         public async Task<long> SoDuAsync(string code, CancellationToken ct)
@@ -68,55 +91,88 @@ namespace Crowd.Ledger.Infrastructure.Persistence
             return a == null ? 0 : a.Balance;
         }
 
-        /// <summary>Ghi mot but toan. false = da ghi tu truoc (cung Type + Reference).</summary>
-        public async Task<bool> GhiAsync(JournalEntry entry, CancellationToken ct)
+        /// <summary>Ghi mot posting. false = da ghi tu truoc (cung Type + Reference).</summary>
+        public async Task<bool> GhiAsync(Posting posting, CancellationToken ct)
         {
-            if (entry == null)
+            if (posting == null)
             {
-                throw new ArgumentNullException(nameof(entry));
+                throw new ArgumentNullException(nameof(posting));
             }
 
-            await KhoaAsync(ct);
+            if (posting.Transfers.Count == 0)
+            {
+                throw new InvalidValueException("posting_rong", "Lần ghi sổ không có lần chuyển tiền nào.");
+            }
 
-            bool daCo = await _db.JournalEntries.AnyAsync(e => e.Type == entry.Type && e.Reference == entry.Reference, ct);
+            SortedDictionary<string, long> thayDoi = posting.ThayDoiSoDu();
+            await KhoaTaiKhoanAsync(thayDoi.Keys, ct);
+
+            bool daCo = await _db.Transfers.AnyAsync(t => t.Type == posting.Type && t.Reference == posting.Reference, ct);
             if (daCo)
             {
                 return false;
             }
 
-            foreach (JournalLine dong in entry.Lines)
+            foreach (KeyValuePair<string, long> d in thayDoi)
             {
-                await _db.Database.ExecuteSqlRawAsync(
-                    "INSERT INTO accounts (code, balance, created_at) VALUES ({0}, 0, {1}) ON CONFLICT (code) DO NOTHING",
-                    new object[] { dong.AccountCode, entry.CreatedAt },
-                    ct);
+                if (d.Value == 0)
+                {
+                    continue;
+                }
 
-                bool choAm = AccountCodes.ChoPhepAm(dong.AccountCode);
-
+                bool choAm = AccountCodes.ChoPhepAm(d.Key);
                 int soDong = await _db.Database.ExecuteSqlRawAsync(
                     "UPDATE accounts SET balance = balance + {0} " +
                     " WHERE code = {1} AND ({2} OR balance + {0} >= 0)",
-                    new object[] { dong.Amount, dong.AccountCode, choAm },
+                    new object[] { d.Value, d.Key, choAm },
                     ct);
 
                 if (soDong == 0)
                 {
                     throw new RuleViolationException(
                         "khong_du_so_du",
-                        "Tài khoản " + dong.AccountCode + " không đủ số dư cho giao dịch này.");
+                        "Tài khoản " + d.Key + " không đủ số dư cho giao dịch này.");
                 }
             }
 
-            string? hashTruoc = await _db.JournalEntries
-                .OrderByDescending(e => e.Seq)
-                .Select(e => e.Hash)
-                .FirstOrDefaultAsync(ct);
-
-            entry.NoiChuoi(hashTruoc ?? JournalEntry.HashGoc);
-            _db.JournalEntries.Add(entry);
-
+            _db.Transfers.AddRange(posting.Transfers);
             await _db.SaveChangesAsync(ct);
             return true;
+        }
+
+        // =====================================================================
+        // KHOA HANG NGHIEP VU
+        // =====================================================================
+
+        /// <summary>
+        /// Khoa (va nap, dang duoc theo doi) ky quy cua du an toi het transaction. Moi viec doc trang
+        /// thai ky quy roi quyet dinh chi tien (tra thuong, tra cong link, dong ky quy) xep hang tren
+        /// hang nay — thay khoa toan cuc. null = du an chua ky quy.
+        /// </summary>
+        public async Task<ProjectEscrow?> KhoaKyQuyAsync(Guid projectId, CancellationToken ct)
+        {
+            BatBuocCoTransaction();
+            return await _db.Escrows
+                .FromSqlRaw("SELECT * FROM project_escrows WHERE project_id = {0} FOR UPDATE", projectId)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        /// <summary>Khoa lenh rut toi het transaction: admin duyet / tu choi va ket qua cong khong chen nhau.</summary>
+        public async Task<Withdrawal?> KhoaLenhRutAsync(Guid withdrawalId, CancellationToken ct)
+        {
+            BatBuocCoTransaction();
+            // withdrawals co concurrency token xmin (cot he thong): SELECT * khong tra, phai lay rieng.
+            return await _db.Withdrawals
+                .FromSqlRaw("SELECT *, xmin FROM withdrawals WHERE id = {0} FOR UPDATE", withdrawalId)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        private void BatBuocCoTransaction()
+        {
+            if (_db.Database.CurrentTransaction == null)
+            {
+                throw new InvalidOperationException("Ghi sổ cái phải nằm trong một transaction.");
+            }
         }
     }
 }

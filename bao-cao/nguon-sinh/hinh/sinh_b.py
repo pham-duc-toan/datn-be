@@ -283,24 +283,20 @@ class EntranceAttempt {
   -ScorePercent: int?
   -Passed: bool?
 }
-class ZipImport {
+class BackgroundJob {
   -Id: Guid
-  -StorageKey: string
+  -Kind: string
+  -DedupeKey: string
   -State: string
-  -ImageCount: int
-}
-class ExportJob {
-  -Id: Guid
-  -Format: string
-  -State: string
-  -StorageKey: string?
+  -Payload: json
+  -Result: json?
+  -Attempts: int
 }
 LabelingProject *-left- LabelSchema
 LabelingProject "1" -down- "0..*" Sample
 LabelingProject "1" -down- "0..*" GoldItem
 Sample "1" -right- "0..1" GoldItem
-LabelingProject "1" -down- "0..*" ZipImport
-LabelingProject "1" -down- "0..*" ExportJob
+LabelingProject "1" -down- "0..*" BackgroundJob
 LabelingProject "1" -up- "1..*" ProjectMember
 LabelingProject "1" -up- "0..*" ProjectInvitation
 LabelingProject "1" -up- "0..*" InviteCode
@@ -483,12 +479,13 @@ entity entrance_attempts {
   score_percent : int
   passed : bool
 }
-entity export_jobs {
+entity jobs {
   * id : uuid <<PK>>
   --
   project_id : uuid <<FK>>
-  format, state : varchar
-  storage_key : varchar
+  kind, dedupe_key, state : varchar
+  payload, result : jsonb
+  attempts : int
 }
 projects ||--o{ samples
 projects ||--o{ gold_items
@@ -500,7 +497,7 @@ attempts ||--o{ annotations
 samples ||--o{ annotations
 samples ||--o| sample_results
 projects ||--o{ entrance_attempts
-projects ||--o{ export_jobs
+projects ||--o{ jobs
 """
 
 # ============================================================== LEDGER
@@ -509,22 +506,22 @@ class Account {
   -Code: string
   -Balance: long
 }
-class JournalEntry {
-  -Id: Guid
-  -Seq: long
-  -Type: string
+class Transfer {
+  -Id: long
+  -Type: TransferType
   -Reference: string
-  -Description: string
-  -PrevHash: string
-  -Hash: string
+  -FromAccount: string
+  -ToAccount: string
+  -Amount: long
   --
-  +Tao()
-  +NoiChuoi()
-  +HashKhop()
+  +MoTa(type)
 }
-class JournalLine {
-  -AccountCode: string
-  -AmountVnd: long
+class Posting {
+  -Type: TransferType
+  -Reference: string
+  --
+  +Chuyen(from, to, amount)
+  +ThayDoiSoDu()
 }
 class ProjectEscrow {
   -ProjectId: Guid
@@ -575,11 +572,11 @@ class Invoice {
   -TotalNetVnd, TotalVatVnd, TotalVnd: long
   -Items: json
 }
-JournalEntry "1" *-down- "2..*" JournalLine
-Account "1" -right- "0..*" JournalLine
+Posting "1" *-down- "1..*" Transfer
+Account "1" -right- "0..*" Transfer : from / to
 ProjectEscrow "1" -down- "0..*" FundsHold
 Account -[hidden]down- ProjectEscrow
-JournalEntry -[hidden]down- Withdrawal
+Transfer -[hidden]down- Withdrawal
 Withdrawal -[hidden]right- Invoice
 """
 
@@ -590,21 +587,14 @@ entity accounts {
   balance : bigint
   created_at : timestamptz
 }
-entity journal_entries {
-  * id : uuid <<PK>>
+entity transfers {
+  * id : bigint <<PK>>
   --
-  seq : bigint
-  type : varchar
-  reference : varchar
-  description : varchar
-  prev_hash, hash : varchar
+  type, reference : varchar
+  from_account : varchar
+  to_account : varchar
+  amount : bigint (> 0)
   created_at : timestamptz
-}
-entity journal_lines {
-  * entry_id : uuid <<PK, FK>>
-  * account_code : varchar <<PK, FK>>
-  --
-  amount_vnd : bigint
 }
 entity project_escrows {
   * project_id : uuid <<PK>>
@@ -651,11 +641,10 @@ entity invoices {
   total_vnd : bigint
   items : jsonb
 }
-journal_entries ||-right-|{ journal_lines
-accounts ||-left-o{ journal_lines
+accounts ||-right-o{ transfers
 project_escrows ||-down-o{ holds
 accounts -[hidden]down- project_escrows
-journal_entries -[hidden]down- withdrawals
+transfers -[hidden]down- withdrawals
 withdrawals -[hidden]down- gate_clicks
 project_escrows -[hidden]right- invoices
 """
@@ -730,11 +719,12 @@ entity fraud_cases {
   blocked : bool
   penalties : jsonb
 }
-entity review_jobs {
-  * project_id : uuid <<PK>>
+entity jobs {
+  * id : uuid <<PK>>
   --
-  state : varchar
-  requested_at, computed_at : timestamptz
+  kind, dedupe_key, state : varchar
+  project_id : uuid
+  attempts : int
   expires_at : timestamptz
 }
 entity review_results {
@@ -745,8 +735,8 @@ entity review_results {
   questions : jsonb
 }
 project_gradings ||-down-o{ sample_majorities
-project_gradings ||-down-o| review_jobs
-review_jobs ||-down-o{ review_results
+project_gradings ||-down-o{ jobs
+jobs ||-down-o{ review_results
 project_gradings -[hidden]right- pending_attempts
 pending_attempts -[hidden]right- reputations
 reputations -[hidden]right- fraud_cases
