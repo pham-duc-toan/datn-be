@@ -6,7 +6,7 @@ import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from moi_truong import dat_cau_hoi_cong_cu  # noqa: E402
 from moi_truong import G, GOC_REPO, RABBIT_MGMT, TIEN_TO_CONTAINER, URL_GATE, URL_LINK, cho_moi_noi_doc_lai_setting, rabbit_container, sql_container  # noqa: E402,F401
-from tro_giup import nap_mau  # noqa: E402
+from tro_giup import chi_tien_rut, nap_mau  # noqa: E402
 from tro_giup import HAN_CHOT  # noqa: E402
 SO_KHOA = len(json.load(open(os.path.join(GOC_REPO, "shared", "settings", "catalog.json"), encoding="utf-8")))
 
@@ -189,8 +189,9 @@ try:
                                  json={"amountVnd": so, "bankAccount": "VCB 0123456789"})
 
         r = rut(15000)
-        kiem("rut 15.000 (≤ nguong 20.000) → tu duyet, gui cong", r.status_code == 200 and r.json()["state"] in ("requested", "completed"), r.text)
+        kiem("rut 15.000 (≤ nguong 20.000) → tu duyet, cho admin chuyen khoan", r.status_code == 200 and r.json()["state"] == "requested", r.text)
         w1 = r.json()["id"]
+        chi_tien_rut(w1)
         xong = cho(lambda: sql("ledger", f"select state from withdrawals where id='{w1}'") == "Completed", 30)
         kiem("lenh tu duyet chuyen khoan xong", xong, sql("ledger", f"select state from withdrawals where id='{w1}'"))
         r = rut(30000)
@@ -206,6 +207,7 @@ try:
         kiem("admin duyet → requested", r.status_code == 200 and r.json()["state"] == "requested", r.text)
         r = requests.post(G + f"/ledger/admin/withdrawals/{w2}/approve", headers=admin)
         kiem("duyet lan 2 → 409", r.status_code == 409, r.text)
+        chi_tien_rut(w2)
         xong = cho(lambda: sql("ledger", f"select state from withdrawals where id='{w2}'") == "Completed", 30)
         kiem("lenh admin duyet chuyen khoan xong", xong, sql("ledger", f"select state from withdrawals where id='{w2}'"))
         r = rut(25000); w3 = r.json()["id"]

@@ -332,7 +332,7 @@ namespace Crowd.Seeding
         }
     }
 
-    /// <summary>Lenh nap tien. ProviderTxnId null = chua thanh toan (de test trang sandbox).</summary>
+    /// <summary>Lenh nap chuyen khoan. ProviderTxnId = ma giao dich ngan hang admin da duyet; null = chua chuyen.</summary>
     public sealed class SeedDeposit
     {
         public required Guid IntentId { get; init; }

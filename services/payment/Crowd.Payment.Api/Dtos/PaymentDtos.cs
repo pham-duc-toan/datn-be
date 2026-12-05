@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Crowd.Payment.Domain.Deposits;
+using Crowd.Payment.Domain.Payouts;
 
 namespace Crowd.Payment.Api.Dtos
 {
@@ -8,7 +9,7 @@ namespace Crowd.Payment.Api.Dtos
     {
         public long AmountVnd { get; init; }
 
-        /// <summary>sandbox | vnpay | momo (bo trong = sandbox). Chuyen khoan thu cong di /deposits/manual.</summary>
+        /// <summary>vnpay | momo | zalopay (bat buoc). Chuyen khoan thu cong di /deposits/manual.</summary>
         public string? Provider { get; init; }
     }
 
@@ -26,7 +27,7 @@ namespace Crowd.Payment.Api.Dtos
 
         public required long AmountVnd { get; init; }
 
-        /// <summary>sandbox | vnpay | momo (cong) hoac manual_transfer (chuyen khoan thu cong).</summary>
+        /// <summary>vnpay | momo | zalopay (cong) hoac manual_transfer (chuyen khoan thu cong).</summary>
         public required string Provider { get; init; }
 
         public required PaymentIntentStatus Status { get; init; }
@@ -63,6 +64,45 @@ namespace Crowd.Payment.Api.Dtos
         public string? Reason { get; init; }
     }
 
+    /// <summary>Mot lenh chi tien rut (admin chuyen khoan tay cho nguoi nhan).</summary>
+    public sealed class PayoutResponse
+    {
+        /// <summary>= ma lenh rut ben ledger.</summary>
+        public required Guid Id { get; init; }
+
+        public required Guid LabelerId { get; init; }
+
+        /// <summary>So tien phai chuyen (da tru thue).</summary>
+        public required long NetVnd { get; init; }
+
+        public required string BankAccount { get; init; }
+
+        public required PayoutStatus Status { get; init; }
+
+        /// <summary>Ma giao dich ngan hang khi da chuyen.</summary>
+        public string? BankTxnRef { get; init; }
+
+        public string? FailureReason { get; init; }
+
+        public Guid? ReviewedBy { get; init; }
+
+        public required DateTimeOffset CreatedAt { get; init; }
+
+        public DateTimeOffset? CompletedAt { get; init; }
+    }
+
+    public sealed class MarkPayoutPaidRequest
+    {
+        /// <summary>Ma giao dich tren sao ke ngan hang cua lan chuyen khoan (bat buoc).</summary>
+        public string? BankTxnRef { get; init; }
+    }
+
+    public sealed class MarkPayoutFailedRequest
+    {
+        /// <summary>Ly do khong chuyen duoc — hien cho nguoi nhan.</summary>
+        public string? Reason { get; init; }
+    }
+
     public sealed class PagedResponse<T>
     {
         public required IReadOnlyList<T> Items { get; init; }
@@ -72,5 +112,8 @@ namespace Crowd.Payment.Api.Dtos
         public required int PageSize { get; init; }
 
         public required int Total { get; init; }
+
+        /// <summary>Con trang sau. Danh sach lich su (khong dem toan bo) dung truong nay; Total khi do chi la so da thay toi trang nay.</summary>
+        public bool? HasMore { get; init; }
     }
 }

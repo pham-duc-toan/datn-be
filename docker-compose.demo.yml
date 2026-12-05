@@ -385,31 +385,28 @@ services:
       <<: *dotnet-env
       ASPNETCORE_URLS: http://+:8106
       ConnectionStrings__PaymentDb: Host=db-payment;Port=5432;Database=payment_db;Username=payment_user;Password=${DB_PAYMENT_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=10
-      # Doi soat voi cong (kien truc 3.48): doc view v_chuyen_cong cua ledger bang role CHI DOC payment_reader.
+      # Doi soat payment ↔ so cai (kien truc 3.48): doc view v_chuyen_cong cua ledger bang role CHI DOC payment_reader.
       ConnectionStrings__LedgerRead: Host=db-ledger;Port=5432;Database=ledger_db;Username=payment_reader;Password=${DB_READER_PAYMENT_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=3
-      PaymentProviders__Sandbox__CheckoutBaseUrl: http://localhost:18080/payments/sandbox/checkout/
-      PaymentProviders__Sandbox__PublicUrl: http://localhost:18080
       ForwardedHeaders__TrustedNetworks__0: 10.88.0.0/24
      
-      # VNPay: .env co khoa -> sandbox THAT (sandbox.vnpayment.vn); khong co -> cong GIA LAP.
-      PaymentProviders__VnPay__TmnCode: ${VNPAY_TMN_CODE:-DATNDEV1}
-      PaymentProviders__VnPay__HashSecret: ${VNPAY_HASH_SECRET:-dev_vnpay_hash_secret_gia_lap}
-      PaymentProviders__VnPay__PayUrl: ${VNPAY_PAY_URL:-http://localhost:18080/payments/sandbox/vnpay/pay}
-      PaymentProviders__VnPay__ApiUrl: ${VNPAY_API_URL:-http://payment:8106/payments/sandbox/vnpay/api}
+      # Cong nap that: .env co khoa -> bat cong (moi truong thu nghiem cua cong hoac that); khong co khoa -> cong TAT.
+      # Tien rut: admin chuyen khoan tay (khong qua cong).
+      PaymentProviders__VnPay__TmnCode: ${VNPAY_TMN_CODE:-}
+      PaymentProviders__VnPay__HashSecret: ${VNPAY_HASH_SECRET:-}
+      PaymentProviders__VnPay__PayUrl: ${VNPAY_PAY_URL:-https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+      PaymentProviders__VnPay__ApiUrl: ${VNPAY_API_URL:-https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
       PaymentProviders__VnPay__ReturnUrl: ${PUBLIC_FE_URL:-http://localhost:5173}/nap-tien/ket-qua
       PaymentProviders__VnPay__IpnUrl: ${PUBLIC_API_URL:-http://payment:8106}/payments/webhooks/vnpay
 
-      # MoMo: .env co khoa -> sandbox THAT (test-payment.momo.vn); khong co -> cong GIA LAP.
-      PaymentProviders__MoMo__PartnerCode: ${MOMO_PARTNER_CODE:-MOMODATN}
-      PaymentProviders__MoMo__AccessKey: ${MOMO_ACCESS_KEY:-dev_momo_access_key}
-      PaymentProviders__MoMo__SecretKey: ${MOMO_SECRET_KEY:-dev_momo_secret_key_gia_lap}
-      PaymentProviders__MoMo__ApiUrl: ${MOMO_API_URL:-http://payment:8106/payments/sandbox/momo}
+      PaymentProviders__MoMo__PartnerCode: ${MOMO_PARTNER_CODE:-}
+      PaymentProviders__MoMo__AccessKey: ${MOMO_ACCESS_KEY:-}
+      PaymentProviders__MoMo__SecretKey: ${MOMO_SECRET_KEY:-}
+      PaymentProviders__MoMo__ApiUrl: ${MOMO_API_URL:-https://test-payment.momo.vn}
       PaymentProviders__MoMo__RedirectUrl: ${PUBLIC_FE_URL:-http://localhost:5173}/nap-tien/ket-qua
       PaymentProviders__MoMo__IpnUrl: ${PUBLIC_API_URL:-http://payment:8106}/payments/webhooks/momo
       # payWithMethod: trang MoMo cho chon QR vi / the ATM / the quoc te.
       PaymentProviders__MoMo__RequestType: ${MOMO_REQUEST_TYPE:-payWithMethod}
 
-      # ZaloPay: .env co khoa -> sandbox THAT (sb-openapi.zalopay.vn); khong co -> cong ZaloPay TAT.
       PaymentProviders__ZaloPay__AppId: ${ZALOPAY_APP_ID:-}
       PaymentProviders__ZaloPay__Key1: ${ZALOPAY_KEY1:-}
       PaymentProviders__ZaloPay__Key2: ${ZALOPAY_KEY2:-}

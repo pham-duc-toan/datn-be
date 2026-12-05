@@ -42,24 +42,30 @@ try:
     kiem("refresh sau dang xuat → 401", requests.post(G + "/auth/refresh", json={"refreshToken": moi["refreshToken"]}).status_code == 401)
 
     # =================================================================================
-    print("\n[2] Nap tien qua cong (sandbox), idempotency, phan quyen")
+    print("\n[2] Nap tien chuyen khoan (admin duyet), idempotency, phan quyen")
     k = "e2e-" + uuid.uuid4().hex
-    r = requests.post(G + "/payments/deposits", headers=dict(biz["h"], **{"Idempotency-Key": k}), json={"amountVnd": 3000000})
-    kiem("tao lenh nap 3.000.000", r.status_code == 200, r.text)
+    r = requests.post(G + "/payments/deposits/manual", headers=dict(biz["h"], **{"Idempotency-Key": k}), json={"amountVnd": 3000000})
+    kiem("tao lenh nap 3.000.000 (co noi dung chuyen khoan)", r.status_code == 200 and bool(r.json()["transferCode"]), r.text)
     intent = r.json()["intentId"]
-    r2 = requests.post(G + "/payments/deposits", headers=dict(biz["h"], **{"Idempotency-Key": k}), json={"amountVnd": 3000000})
+    r2 = requests.post(G + "/payments/deposits/manual", headers=dict(biz["h"], **{"Idempotency-Key": k}), json={"amountVnd": 3000000})
     kiem("cung Idempotency-Key → cung lenh", r2.json()["intentId"] == intent, r2.text)
-    kiem("labeler nap tien → 403 (RBAC)", requests.post(G + "/payments/deposits", headers=dict(lab["lab1"]["h"], **{"Idempotency-Key": uuid.uuid4().hex}),
+    kiem("labeler nap tien → 403 (RBAC)", requests.post(G + "/payments/deposits/manual", headers=dict(lab["lab1"]["h"], **{"Idempotency-Key": uuid.uuid4().hex}),
                                                     json={"amountVnd": 100000}).status_code == 403)
-    r = requests.post(G + "/payments/deposits", headers=dict(biz["h"], **{"Idempotency-Key": uuid.uuid4().hex}), json={"amountVnd": 0})
+    r = requests.post(G + "/payments/deposits/manual", headers=dict(biz["h"], **{"Idempotency-Key": uuid.uuid4().hex}), json={"amountVnd": 0})
     kiem("nap 0 dong → 400", r.status_code == 400, r.text)
+    r = requests.post(G + "/payments/deposits", headers=dict(biz["h"], **{"Idempotency-Key": uuid.uuid4().hex}), json={"amountVnd": 100000})
+    kiem("nap qua cong ma khong chon cong → 400", r.status_code == 400, r.text)
     kiem("biz2 xem lenh nap cua biz → 404 (BOLA)", requests.get(G + f"/payments/deposits/{intent}", headers=biz2["h"]).status_code == 404)
-    requests.post(G + f"/payments/sandbox/checkout/{intent}/pay?amount=3000000")
+    requests.post(G + f"/payments/deposits/{intent}/transferred", headers=biz["h"]).raise_for_status()
+    kiem("doanh nghiep tu duyet lenh nap → 403", requests.post(G + f"/payments/admin/deposits/{intent}/approve", headers=biz["h"], json={}).status_code == 403)
+    ma_ck = "E2E-TT-" + uuid.uuid4().hex[:12]
+    r = requests.post(G + f"/payments/admin/deposits/{intent}/approve", headers=admin, json={"bankTxnRef": ma_ck})
+    kiem("admin doi chieu sao ke va duyet", r.status_code == 200 and r.json()["status"] == "succeeded", r.text)
     ok = cho(lambda: vi(biz)["businessAvailableVnd"] == 3000000, 20)
     kiem("ledger cong 3.000.000 vao vi doanh nghiep", ok, vi(biz))
-    requests.post(G + f"/payments/sandbox/checkout/{intent}/pay?amount=3000000")
+    r = requests.post(G + f"/payments/admin/deposits/{intent}/approve", headers=admin, json={"bankTxnRef": ma_ck})
     time.sleep(2)
-    kiem("thanh toan lai cung lenh → khong cong hai lan", vi(biz)["businessAvailableVnd"] == 3000000, vi(biz))
+    kiem("duyet lai cung lenh → bi chan, khong cong hai lan", r.status_code >= 400 and vi(biz)["businessAvailableVnd"] == 3000000, (r.text, vi(biz)))
 
     # =================================================================================
     print("\n[3] Vong doi du an: tao, gia CA DU AN, ky quy theo suat (saga), duyet, thieu tien")
@@ -294,21 +300,35 @@ try:
     kiem("rut 10.000 ≤ nguong 15.000 → tu duyet", r.status_code == 200 and r.json()["state"] in ("requested", "completed"), r.text)
     w1 = r.json()["id"]
     kiem("cung Idempotency-Key → cung lenh, khong tru hai lan", rut(l1, 10000, key).json()["id"] == w1)
-    kiem("lenh tu duyet → completed", cho(lambda: sql("ledger", f"select state from withdrawals where id='{w1}'") == "Completed", 30))
+    kiem("chua chuyen khoan → van requested (cho admin chi)", sql("ledger", f"select state from withdrawals where id='{w1}'") == "Requested")
+    kiem("labeler vao hang chi tien → 403", requests.get(G + "/payments/admin/payouts", headers=l1["h"]).status_code == 403)
+    chi_tien_rut(w1)
+    kiem("admin xac nhan da chuyen → completed", cho(lambda: sql("ledger", f"select state from withdrawals where id='{w1}'") == "Completed", 30))
     r = rut(l1, 20000)
     kiem("rut 20.000 > nguong → pendingApproval", r.status_code == 200 and r.json()["state"] == "pendingApproval", r.text)
     w2 = r.json()["id"]
     kiem("labeler vao hang duyet rut → 403", requests.get(G + "/ledger/admin/withdrawals", headers=l1["h"]).status_code == 403)
     kiem("admin duyet", requests.post(G + f"/ledger/admin/withdrawals/{w2}/approve", headers=admin).status_code == 200)
     kiem("duyet lai → 409", requests.post(G + f"/ledger/admin/withdrawals/{w2}/approve", headers=admin).status_code == 409)
-    kiem("lenh admin duyet → completed", cho(lambda: sql("ledger", f"select state from withdrawals where id='{w2}'") == "Completed", 30))
+    chi_tien_rut(w2)
+    kiem("lenh admin duyet + da chuyen → completed", cho(lambda: sql("ledger", f"select state from withdrawals where id='{w2}'") == "Completed", 30))
     w3 = rut(l1, 20000).json()["id"]
     kiem("dang cho duyet: tien da bi giu (goc - 50.000)", vi(l1)["availableVnd"] == goc - 50000, (goc, vi(l1)))
     kiem("tu choi khong ly do → 400", requests.post(G + f"/ledger/admin/withdrawals/{w3}/reject", headers=admin, json={"reason": ""}).status_code == 400)
     kiem("tu choi co ly do", requests.post(G + f"/ledger/admin/withdrawals/{w3}/reject", headers=admin, json={"reason": "Sai so tai khoan"}).status_code == 200)
     kiem("tu choi → but toan dao, tien ve vi (goc - 30.000)", cho(lambda: vi(l1)["availableVnd"] == goc - 30000, 15), (goc, vi(l1)))
+    w4 = rut(l1, 10000).json()["id"]
+    kiem("lenh tu duyet: tien da tru (goc - 40.000)", vi(l1)["availableVnd"] == goc - 40000, (goc, vi(l1)))
+    cho(lambda: requests.post(G + f"/payments/admin/payouts/{w4}/fail", headers=admin, json={"reason": ""}).status_code == 400, 30)
+    r = requests.post(G + f"/payments/admin/payouts/{w4}/fail", headers=admin, json={"reason": "Số tài khoản không tồn tại"})
+    kiem("admin bao khong chuyen duoc (co ly do)", r.status_code == 200 and r.json()["status"] == "failed", r.text)
+    kiem("khong chuyen duoc → tien tra lai vi (goc - 30.000), lenh failed",
+         cho(lambda: vi(l1)["availableVnd"] == goc - 30000 and sql("ledger", f"select state from withdrawals where id='{w4}'") == "Failed", 20),
+         (goc, vi(l1), sql("ledger", f"select state from withdrawals where id='{w4}'")))
+    r = requests.post(G + f"/payments/admin/payouts/{w4}/paid", headers=admin, json={"bankTxnRef": "E2E-SAU-" + uuid.uuid4().hex[:8]})
+    kiem("lenh da chot khong xac nhan lai duoc → 409", r.status_code == 409, r.text)
     ls = ds(requests.get(G + "/ledger/withdrawals/mine", headers=l1["h"]).json())
-    kiem("lich su rut 3 lenh", len(ls) == 3, ls)
+    kiem("lich su rut 4 lenh", len(ls) == 4, ls)
     gd = requests.get(G + "/ledger/me/transactions?pageSize=50", headers=l1["h"]).json()
     kiem("so giao dich vi co ban ghi", len(ds(gd)) >= 4, str(gd)[:300])
 

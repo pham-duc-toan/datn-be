@@ -63,8 +63,7 @@ try:
     lab1 = dang_ky(["labeler"], "bvdl-lab1")
     lab2 = dang_ky(["labeler"], "bvdl-lab2")
     rev = dang_ky(["labeler"], "bvdl-rev")
-    nap_tien = requests.post(G + "/payments/deposits", headers=dict(biz["h"], **{"Idempotency-Key": TAG + "bvdl"}), json={"amountVnd": 1000000}).json()
-    requests.post(G + f"/payments/sandbox/checkout/{nap_tien['intentId']}/pay?amount=1000000")
+    nap_chuyen_khoan(biz, 1000000, TAG + "bvdl")
     cho(lambda: vi(biz)["businessAvailableVnd"] >= 1000000, 30)
 
     # =================================================================================

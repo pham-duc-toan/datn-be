@@ -4,7 +4,7 @@ import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from moi_truong import dat_cau_hoi_cong_cu  # noqa: E402
-from tro_giup import G, TAG, cho, nap_mau, vi  # noqa: E402
+from tro_giup import G, TAG, cho, nap_chuyen_khoan, nap_mau, vi  # noqa: E402
 from tro_giup import HAN_CHOT  # noqa: E402
 import tao_media  # noqa: E402
 
@@ -14,9 +14,7 @@ GIA = 1000
 
 
 def nap(u, so):
-    k = uuid.uuid4().hex
-    d = requests.post(G + "/payments/deposits", headers=dict(u["h"], **{"Idempotency-Key": k}), json={"amountVnd": so}).json()
-    requests.post(G + f"/payments/sandbox/checkout/{d['intentId']}/pay?amount={so}")
+    nap_chuyen_khoan(u, so)
     assert cho(lambda: vi(u)["businessAvailableVnd"] >= so, 30), vi(u)
 
 

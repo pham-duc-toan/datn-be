@@ -2,8 +2,6 @@ using System;
 using Crowd.Payment.Domain.Common;
 using Crowd.Payment.Domain.Deposits;
 using Crowd.Payment.Domain.Payouts;
-using Crowd.Payment.Infrastructure.Providers;
-using Microsoft.Extensions.Options;
 
 namespace Crowd.Payment.Tests
 {
@@ -20,7 +18,7 @@ namespace Crowd.Payment.Tests
 
         private static PaymentIntent LenhNap()
         {
-            return PaymentIntent.Tao(Guid.NewGuid(), 1000000, "sandbox", "k1", QuyDinh, Luc);
+            return PaymentIntent.Tao(Guid.NewGuid(), 1000000, "vnpay", "k1", QuyDinh, Luc);
         }
 
         [Fact]
@@ -43,8 +41,8 @@ namespace Crowd.Payment.Tests
         [Fact]
         public void So_tien_nap_ngoai_khoang_bi_tu_choi()
         {
-            Assert.Throws<InvalidValueException>(() => PaymentIntent.Tao(Guid.NewGuid(), -1, "sandbox", "k", QuyDinh, Luc));
-            Assert.Throws<InvalidValueException>(() => PaymentIntent.Tao(Guid.NewGuid(), 5000, "sandbox", "k", QuyDinh, Luc));
+            Assert.Throws<InvalidValueException>(() => PaymentIntent.Tao(Guid.NewGuid(), -1, "vnpay", "k", QuyDinh, Luc));
+            Assert.Throws<InvalidValueException>(() => PaymentIntent.Tao(Guid.NewGuid(), 5000, "vnpay", "k", QuyDinh, Luc));
         }
 
         [Fact]
@@ -92,66 +90,41 @@ namespace Crowd.Payment.Tests
         private static readonly DateTimeOffset Luc = new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero);
 
         [Fact]
-        public void Ba_pha_Requested_Sending_Succeeded()
+        public void Admin_xac_nhan_da_chuyen_kem_ma_giao_dich()
         {
             Payout p = Payout.Tao(Guid.NewGuid(), Guid.NewGuid(), 100000, "VCB", Luc);
+            Guid admin = Guid.NewGuid();
 
-            Assert.Throws<RuleViolationException>(() => p.ThanhCong("x", Luc));
+            Assert.Throws<InvalidValueException>(() => p.DaChuyen(admin, "  ", Luc));
 
-            p.BatDauGui(Luc);
-            Assert.Equal(PayoutStatus.Sending, p.Status);
-            Assert.Equal(1, p.Attempts);
-
-            p.ThanhCong("TXN", Luc);
+            p.DaChuyen(admin, " FT2612040001 ", Luc);
             Assert.Equal(PayoutStatus.Succeeded, p.Status);
+            Assert.Equal("FT2612040001", p.ProviderTxnId);
+            Assert.Equal(admin, p.ReviewedBy);
+            Assert.Equal(Luc, p.CompletedAt);
         }
 
         [Fact]
-        public void Ket_o_Sending_qua_lau_thi_can_tra_cuu_VD_M_09()
+        public void Khong_chuyen_duoc_phai_ghi_ly_do()
         {
             Payout p = Payout.Tao(Guid.NewGuid(), Guid.NewGuid(), 100000, "VCB", Luc);
-            p.BatDauGui(Luc);
 
-            Assert.False(p.CanTraCuu(TimeSpan.FromMinutes(15), Luc.AddMinutes(14)));
-            Assert.True(p.CanTraCuu(TimeSpan.FromMinutes(15), Luc.AddMinutes(15)));
-        }
-    }
+            Assert.Throws<InvalidValueException>(() => p.KhongChuyenDuoc(Guid.NewGuid(), null, Luc));
 
-    public sealed class SandboxProviderTests
-    {
-        private static SandboxPaymentProvider Cong()
-        {
-            SandboxOptions o = new SandboxOptions();
-            o.Secret = "bi_mat";
-            return new SandboxPaymentProvider(Options.Create(o));
+            p.KhongChuyenDuoc(Guid.NewGuid(), "Số tài khoản không tồn tại", Luc);
+            Assert.Equal(PayoutStatus.Failed, p.Status);
+            Assert.Equal("Số tài khoản không tồn tại", p.FailureReason);
         }
 
         [Fact]
-        public void Chu_ky_dung_thi_qua_sai_mot_ky_tu_thi_truot()
+        public void Lenh_da_chot_khong_xu_ly_lai()
         {
-            SandboxPaymentProvider c = Cong();
-            string body = "{\"intentId\":\"x\",\"amountVnd\":1000}";
-            string ky = c.Ky(body);
+            Payout p = Payout.Tao(Guid.NewGuid(), Guid.NewGuid(), 100000, "VCB", Luc);
+            p.DaChuyen(Guid.NewGuid(), "FT1", Luc);
 
-            Assert.True(c.KiemChuKy(body, ky));
-            Assert.False(c.KiemChuKy(body, ky.Substring(0, 63) + (ky[63] == 'a' ? 'b' : 'a')));
-            Assert.False(c.KiemChuKy(body.Replace("1000", "9000", StringComparison.Ordinal), ky));
-            Assert.False(c.KiemChuKy(body, null));
-        }
-
-        [Fact]
-        public async System.Threading.Tasks.Task Timeout_lan_dau_khong_ro_tra_cuu_sau_thi_thanh_cong()
-        {
-            SandboxPaymentProvider c = Cong();
-            Guid id = Guid.NewGuid();
-
-            ProviderPayoutResult lanDau = await c.ChuyenTienAsync(id, 1000, "VCB-TIMEOUT", default);
-            ProviderPayoutResult traCuu = await c.TraCuuAsync(id, "VCB-TIMEOUT", default);
-            ProviderPayoutResult tuChoi = await c.ChuyenTienAsync(id, 1000, "VCB-FAIL", default);
-
-            Assert.Equal(ProviderOutcome.Unknown, lanDau.Outcome);
-            Assert.Equal(ProviderOutcome.Succeeded, traCuu.Outcome);
-            Assert.Equal(ProviderOutcome.Failed, tuChoi.Outcome);
+            RuleViolationException ex = Assert.Throws<RuleViolationException>(() => p.KhongChuyenDuoc(Guid.NewGuid(), "x", Luc));
+            Assert.Equal("lenh_chi_da_chot", ex.Code);
+            Assert.Throws<RuleViolationException>(() => p.DaChuyen(Guid.NewGuid(), "FT2", Luc));
         }
     }
 }

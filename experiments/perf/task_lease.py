@@ -58,9 +58,15 @@ async def chuan_bi(c: httpx.AsyncClient, so_labeler: int, so_mau: int) -> tuple[
 
     # Nap du tien ky quy: so mau x 3 x (100 + 30).
     can = so_mau * 3 * 130 + 100000
-    r = await c.post(G + "/payments/deposits", headers=dict(biz, **{"Idempotency-Key": uuid.uuid4().hex}), json={"amountVnd": can})
+    # Nap bang chuyen khoan thu cong: bao da chuyen roi admin duyet (khong tra tien that tren cong).
+    r = await c.post(G + "/payments/deposits/manual", headers=dict(biz, **{"Idempotency-Key": uuid.uuid4().hex}), json={"amountVnd": can})
+    r.raise_for_status()
     d = r.json()
-    await c.post(G + f"/payments/sandbox/checkout/{d['intentId']}/pay", params={"amount": can})
+    r = await c.post(G + f"/payments/deposits/{d['intentId']}/transferred", headers=biz)
+    r.raise_for_status()
+    if r.json()["status"] == "awaitingApproval":  # duoi nguong tu duyet thi he thong duyet luon
+        (await c.post(G + f"/payments/admin/deposits/{d['intentId']}/approve", headers=admin,
+                      json={"bankTxnRef": "BENCH-" + uuid.uuid4().hex[:12]})).raise_for_status()
 
     r = await c.post(G + "/projects", headers=biz, json={"name": "[bench] Lay task", "description": "b06", "modality": "text", "visibility": "public"})
     pid = r.json()["id"]

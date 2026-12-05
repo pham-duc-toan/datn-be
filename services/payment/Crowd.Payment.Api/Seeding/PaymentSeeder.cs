@@ -11,11 +11,11 @@ using Microsoft.Extensions.Logging;
 namespace Crowd.Payment.Api.Seeding
 {
     /// <summary>
-    /// Seed lenh nap tien cua kich ban:
-    ///   - biz1: 2.000.000d DA THANH TOAN — khop but toan nap tien ma ledger-svc seed.
-    ///   - biz2: 1.000.000d CHUA THANH TOAN — mo trang sandbox de tra tien that.
+    /// Seed lenh nap chuyen khoan ngan hang cua kich ban:
+    ///   - biz1: 2.000.000d DA CHUYEN, admin DA DUYET — khop lan chuyen nap tien ma ledger-svc seed.
+    ///   - biz2: 1.000.000d CHUA CHUYEN — de test bao "da chuyen" va admin duyet.
     ///
-    /// Di qua PaymentIntent.Tao + XacNhanThanhCong nhu luong webhook that, nhung
+    /// Di qua PaymentIntent.TaoChuyenKhoan + BaoDaChuyen + DuyetChuyenKhoan nhu luong that, nhung
     /// KHONG phat deposit.confirmed: ledger-svc da tu seed phan tien cua no.
     /// </summary>
     public sealed class PaymentSeeder
@@ -74,23 +74,14 @@ namespace Crowd.Payment.Api.Seeding
             {
                 DateTimeOffset lucTao = bayGio - d.CreatedAgo;
 
-                PaymentIntent lenh = PaymentIntent.Tao(d.BusinessId, d.AmountVnd, KichBanSeed.CongThanhToan, d.IdempotencyKey, quyDinh, lucTao);
+                PaymentIntent lenh = PaymentIntent.TaoChuyenKhoan(d.BusinessId, d.AmountVnd, d.IdempotencyKey, quyDinh, lucTao);
                 SeedIds.GanId(lenh, d.IntentId);
 
                 if (d.ProviderTxnId != null)
                 {
-                    // Cong bao thanh cong 2 phut sau khi tao lenh.
-                    lenh.XacNhanThanhCong(d.ProviderTxnId, d.AmountVnd, lucTao + TimeSpan.FromMinutes(2));
-
-                    // So cua cong gia lap (kien truc 3.48): cong da thu tien luc do — bao cao quyet toan co dong nay.
-                    _db.GiaoDichCongGiaLap.Add(new GiaoDichCongGiaLap
-                    {
-                        ProviderTxnId = d.ProviderTxnId,
-                        Kind = "nap",
-                        Reference = d.IntentId,
-                        AmountVnd = d.AmountVnd,
-                        OccurredAt = lucTao + TimeSpan.FromMinutes(1),
-                    });
+                    // Doanh nghiep bao da chuyen 10 phut sau khi tao lenh; admin doi chieu sao ke va duyet sau 2 gio.
+                    lenh.BaoDaChuyen(lucTao + TimeSpan.FromMinutes(10));
+                    lenh.DuyetChuyenKhoan(KichBanSeed.User("admin").Id, d.ProviderTxnId, lucTao + TimeSpan.FromHours(2));
                 }
 
                 _db.Intents.Add(lenh);

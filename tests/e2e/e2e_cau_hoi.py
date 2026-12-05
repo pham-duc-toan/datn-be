@@ -14,16 +14,14 @@ import uuid
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tro_giup import G, KQ, TAG, admin, bat_dau, cho, dang_ky, kiem, nap_mau, publish_va_duyet, sql, tham_gia, vi  # noqa: E402
+from tro_giup import G, KQ, TAG, admin, bat_dau, cho, dang_ky, kiem, nap_chuyen_khoan, nap_mau, publish_va_duyet, sql, tham_gia, vi  # noqa: E402
 from tro_giup import HAN_CHOT  # noqa: E402
 
 CAU = "Cau nay mang sac thai gi?"
 
 
 def nap_tien(biz, so):
-    r = requests.post(G + "/payments/deposits", headers=dict(biz["h"], **{"Idempotency-Key": "e2e-" + uuid.uuid4().hex}), json={"amountVnd": so})
-    r.raise_for_status()
-    requests.post(G + f"/payments/sandbox/checkout/{r.json()['intentId']}/pay?amount={so}")
+    nap_chuyen_khoan(biz, so)
     assert cho(lambda: vi(biz)["businessAvailableVnd"] >= so, 30), vi(biz)
 
 

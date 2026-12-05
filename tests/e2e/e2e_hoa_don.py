@@ -18,9 +18,7 @@ try:
     print("\n[1] Tao phi nen tang: nap tien, du an 3 cau, thuong 60.000d / suat (phi 30%), labeler lam bai, ket thuc som → cham → tra thuong")
     biz = dang_ky(["business"], "hoadon")
     lab = dang_ky(["labeler"], "hoadon-lab")
-    intent = requests.post(G + "/payments/deposits", headers={**biz["h"], "Idempotency-Key": uuid.uuid4().hex},
-                           json={"amountVnd": 1000000}).json()["intentId"]
-    requests.post(G + f"/payments/sandbox/checkout/{intent}/pay?amount=1000000").raise_for_status()
+    nap_chuyen_khoan(biz, 1000000)
     cho(lambda: vi(biz)["businessAvailableVnd"] == 1000000, 20)
     pid, _ = tao_du_an(biz, "Hoa don", {"h1": "mot", "h2": "hai", "h3": "ba"}, 1, 1, 20000)
     ten_du_an = requests.get(G + f"/projects/{pid}", headers=biz["h"]).json()["name"]
@@ -63,8 +61,7 @@ try:
     kiem("tam tinh bao issued = true", requests.get(G + f"/ledger/invoices/preview?period={THANG_NAY}", headers=biz["h"]).json()["issued"] is True)
 
     biz2 = dang_ky(["business"], "hoadon2")
-    intent = requests.post(G + "/payments/deposits", headers={**biz2["h"], "Idempotency-Key": uuid.uuid4().hex}, json={"amountVnd": 500000}).json()["intentId"]
-    requests.post(G + f"/payments/sandbox/checkout/{intent}/pay?amount=500000").raise_for_status()
+    nap_chuyen_khoan(biz2, 500000)
     cho(lambda: vi(biz2)["businessAvailableVnd"] == 500000, 20)
     pid2, _ = tao_du_an(biz2, "Hoa don 2", {"k1": "mot"}, 1, 1, 10000)
     publish_va_duyet(biz2, pid2)

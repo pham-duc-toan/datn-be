@@ -256,20 +256,11 @@
     },
     {
       // Webhook / IPN cổng thanh toán: KHÔNG kiểm JWT (cổng không có token của ta),
-      // payment-svc kiểm CHỮ KÝ. VNPay gọi IPN bằng GET, MoMo / sandbox bằng POST.
+      // payment-svc kiểm CHỮ KÝ. VNPay gọi IPN bằng GET, MoMo / ZaloPay bằng POST.
       // Priority cao hơn route /payments/{everything}.
       "UpstreamPathTemplate": "/payments/webhooks/{everything}",
       "UpstreamHttpMethod": ["Get", "Post"],
       "DownstreamPathTemplate": "/payments/webhooks/{everything}",
-      "DownstreamScheme": "http",
-      "DownstreamHostAndPorts": [{ "Host": "localhost", "Port": 8106 }],
-      "Priority": 3
-    },
-    {
-      // Trang thanh toán giả lập (chỉ dev) — đóng vai trang của cổng.
-      "UpstreamPathTemplate": "/payments/sandbox/{everything}",
-      "UpstreamHttpMethod": ["Get", "Post"],
-      "DownstreamPathTemplate": "/payments/sandbox/{everything}",
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [{ "Host": "localhost", "Port": 8106 }],
       "Priority": 3

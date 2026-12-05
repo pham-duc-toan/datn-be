@@ -5,11 +5,11 @@ namespace Crowd.Ledger.Domain.Withdrawals
 {
     public enum WithdrawalState
     {
-        /// <summary>Da duyet, da gui payment-svc — cho cong chuyen khoan.</summary>
+        /// <summary>Da duyet, da gui payment-svc — cho admin chuyen khoan cho nguoi nhan.</summary>
         Requested,
         Completed,
 
-        /// <summary>Cong tu choi — da chuyen nguoc, tien ve lai labeler.</summary>
+        /// <summary>Khong chuyen duoc (admin bao, kem ly do) — da chuyen nguoc, tien ve lai labeler.</summary>
         Failed,
 
         /// <summary>

@@ -13,7 +13,6 @@ using Crowd.Payment.Domain.Deposits;
 using Crowd.Payment.Domain.DoiSoat;
 using Crowd.Payment.Domain.Payouts;
 using Crowd.Payment.Infrastructure.Persistence;
-using Crowd.Payment.Infrastructure.Providers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -22,16 +21,17 @@ using Npgsql;
 namespace Crowd.Payment.Api.Services
 {
     /// <summary>
-    /// JOB DOI SOAT VOI CONG THANH TOAN (kien truc 3.48). Moi ngay (gio Viet Nam) da khep + payment.gateway_reconcile_after,
-    /// voi tung cong, so ba ben theo MA LENH:
+    /// JOB DOI SOAT PAYMENT ↔ SO CAI (kien truc 3.48). Moi ngay (gio Viet Nam) da khep + payment.gateway_reconcile_after,
+    /// voi tung kenh tien (vnpay, momo, zalopay, manual_transfer), so hai ben theo MA LENH:
     ///
-    ///   cong (bao cao quyet toan)  ↔  payment (lenh nap / lenh chi thanh cong)  ↔  so cai (view v_chuyen_cong cua ledger)
+    ///   payment (lenh nap / lenh chi thanh cong)  ↔  so cai (view v_chuyen_cong cua ledger)
     ///
+    /// Bat duoc: tien da thu ma vi chua cong (event mat), vi duoc cong ma khong co lenh thanh cong, lech so tien. Chua so
+    /// voi file quyet toan cua cong (VNPay / MoMo / ZaloPay can hop dong merchant de lay file / API doi soat).
     /// Dong chi co o mot ben duoc tra ben kia o ngay khac truoc khi coi la lech (giao dich sat nua dem). Moi dong lech
-    /// thanh MOT viec cho admin (manual_action.required, ma viec co dinh — chay lai khong trung). Cong chua co bao cao
-    /// tu dong (VNPay / MoMo / ZaloPay chua noi file doi soat, chuyen khoan tay) → chi so payment ↔ so cai.
+    /// thanh MOT viec cho admin (manual_action.required, ma viec co dinh — chay lai khong trung).
     ///
-    /// Ket qua luu bang gateway_reconciliations (ngay, cong; cong "*" = dong tong cua ngay — ngay da doi soat).
+    /// Ket qua luu bang gateway_reconciliations (ngay, kenh; kenh "*" = dong tong cua ngay — ngay da doi soat).
     /// Nhieu ban sao payment: khoa tu van PHIEN, ban nao lay duoc thi chay.
     /// </summary>
     public sealed class DoiSoatCongService
@@ -46,19 +46,14 @@ namespace Crowd.Payment.Api.Services
 
         private readonly string _pgPayment;
         private readonly string _pgSoCai;
-        private readonly IReadOnlyList<IBaoCaoQuyetToan> _baoCao;
-        private readonly string _congChi;
         private readonly ISettings _settings;
         private readonly TimeProvider _clock;
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ILogger<DoiSoatCongService> _logger;
-        private readonly HashSet<string> _canhBaoDaPhat = new HashSet<string>(StringComparer.Ordinal);
 
         public DoiSoatCongService(
             string chuoiKetNoiPayment,
             string chuoiKetNoiSoCai,
-            IEnumerable<IBaoCaoQuyetToan> baoCao,
-            IPaymentProvider congChi,
             ISettings settings,
             TimeProvider clock,
             IServiceScopeFactory scopeFactory,
@@ -72,16 +67,6 @@ namespace Crowd.Payment.Api.Services
             if (string.IsNullOrWhiteSpace(chuoiKetNoiSoCai))
             {
                 throw new ArgumentException("Thieu ConnectionStrings:LedgerRead (role payment_reader doc view so cai).", nameof(chuoiKetNoiSoCai));
-            }
-
-            if (baoCao == null)
-            {
-                throw new ArgumentNullException(nameof(baoCao));
-            }
-
-            if (congChi == null)
-            {
-                throw new ArgumentNullException(nameof(congChi));
             }
 
             if (settings == null)
@@ -106,8 +91,6 @@ namespace Crowd.Payment.Api.Services
 
             _pgPayment = chuoiKetNoiPayment;
             _pgSoCai = chuoiKetNoiSoCai;
-            _baoCao = baoCao.ToList();
-            _congChi = congChi.Name;
             _settings = settings;
             _clock = clock;
             _scopeFactory = scopeFactory;
@@ -150,7 +133,7 @@ namespace Crowd.Payment.Api.Services
                 {
                     if (n < batDau.Value && lamLai < SoNgayToiDaMoiLan)
                     {
-                        _logger.LogInformation("Doi soat voi cong: lam lai ngay {Ngay} theo yeu cau", n);
+                        _logger.LogInformation("Doi soat payment ↔ so cai: lam lai ngay {Ngay} theo yeu cau", n);
                         await DoiSoatNgayAsync(n, ct);
                         lamLai++;
                     }
@@ -206,16 +189,12 @@ namespace Crowd.Payment.Api.Services
 
             public Guid NguoiLienQuan { get; set; }
 
-            public string TrangThai { get; set; } = string.Empty;
-
             public bool ThanhCong { get; set; }
         }
 
         private sealed class PhatHien
         {
             public string Loai { get; set; } = string.Empty;
-
-            public string Cong { get; set; } = string.Empty;
 
             public GiaoDichDoiChieu GiaoDich { get; set; } = null!;
 
@@ -231,37 +210,32 @@ namespace Crowd.Payment.Api.Services
             DateTimeOffset a = DoiChieuCong.BatDau(ngay);
             DateTimeOffset b = DoiChieuCong.KetThuc(ngay);
 
-            // B — payment: lenh thanh cong trong ngay.
+            // Payment: lenh thanh cong trong ngay.
             List<LenhHeThong> heThong = await LenhThanhCongTrongNgayAsync(a, b, ct);
 
-            // C — so cai: lan chuyen vao / ra tai khoan cong trong ngay.
+            // So cai: lan chuyen vao / ra tai khoan cong trong ngay.
             List<KeyValuePair<string, GiaoDichDoiChieu>> soCai = await SoCaiTrongNgayAsync(a, b, ct);
 
-            SortedSet<string> cacCong = new SortedSet<string>(StringComparer.Ordinal);
+            SortedSet<string> cacKenh = new SortedSet<string>(StringComparer.Ordinal);
             foreach (LenhHeThong l in heThong)
             {
-                cacCong.Add(l.Provider);
+                cacKenh.Add(l.Provider);
             }
 
             foreach (KeyValuePair<string, GiaoDichDoiChieu> c in soCai)
             {
-                cacCong.Add(c.Key);
-            }
-
-            foreach (IBaoCaoQuyetToan r in _baoCao)
-            {
-                cacCong.Add(r.Name);
+                cacKenh.Add(c.Key);
             }
 
             List<DoiSoatCongNgay> ketQua = new List<DoiSoatCongNgay>();
             List<PhatHien> phatHien = new List<PhatHien>();
-            foreach (string cong in cacCong)
+            foreach (string kenh in cacKenh)
             {
-                List<LenhHeThong> b1 = heThong.Where(x => x.Provider == cong).ToList();
-                List<GiaoDichDoiChieu> bCong = b1.Select(x => x.GiaoDich).ToList();
-                List<GiaoDichDoiChieu> cCong = soCai.Where(x => x.Key == cong).Select(x => x.Value).ToList();
+                List<LenhHeThong> cuaKenh = heThong.Where(x => x.Provider == kenh).ToList();
+                List<GiaoDichDoiChieu> benPayment = cuaKenh.Select(x => x.GiaoDich).ToList();
+                List<GiaoDichDoiChieu> benSoCai = soCai.Where(x => x.Key == kenh).Select(x => x.Value).ToList();
                 Dictionary<string, LenhHeThong> theoKhoa = new Dictionary<string, LenhHeThong>(StringComparer.Ordinal);
-                foreach (LenhHeThong l in b1)
+                foreach (LenhHeThong l in cuaKenh)
                 {
                     theoKhoa.TryAdd(l.GiaoDich.Khoa, l);
                 }
@@ -269,16 +243,15 @@ namespace Crowd.Payment.Api.Services
                 DoiSoatCongNgay dong = new DoiSoatCongNgay
                 {
                     Day = ngay,
-                    Provider = cong,
-                    SystemCount = bCong.Count,
-                    SystemTotalVnd = bCong.Sum(x => x.SoTien),
-                    LedgerCount = cCong.Count,
-                    LedgerTotalVnd = cCong.Sum(x => x.SoTien),
+                    Provider = kenh,
+                    SystemCount = benPayment.Count,
+                    SystemTotalVnd = benPayment.Sum(x => x.SoTien),
+                    LedgerCount = benSoCai.Count,
+                    LedgerTotalVnd = benSoCai.Sum(x => x.SoTien),
                     CheckedAt = _clock.GetUtcNow(),
                 };
 
-                // ---- payment ↔ so cai ----
-                KetQuaHaiBen bc = DoiChieuCong.So(bCong, cCong);
+                KetQuaHaiBen bc = DoiChieuCong.So(benPayment, benSoCai);
                 if (bc.ChiBenTrai.Count > 0)
                 {
                     DoiChieuCong.GiaiThichKhacNgay(bc.ChiBenTrai, await SoCaiTheoMaAsync(bc.ChiBenTrai, ct), bc.LechTien, true);
@@ -288,115 +261,44 @@ namespace Crowd.Payment.Api.Services
                 {
                     Dictionary<string, LenhHeThong> khacNgay = await LenhTheoMaAsync(bc.ChiBenPhai, ct);
                     DoiChieuCong.GiaiThichKhacNgay(bc.ChiBenPhai, ChiThanhCong(khacNgay), bc.LechTien, false);
+                    foreach (KeyValuePair<string, LenhHeThong> p in khacNgay)
+                    {
+                        theoKhoa.TryAdd(p.Key, p.Value);
+                    }
                 }
 
-                List<PhatHien> lechSoCai = new List<PhatHien>();
+                List<PhatHien> lech = new List<PhatHien>();
                 foreach (GiaoDichDoiChieu g in bc.ChiBenTrai)
                 {
-                    lechSoCai.Add(TaoPhatHien("chua_ghi_so", cong, g, theoKhoa));
+                    lech.Add(TaoPhatHien("chua_ghi_so", kenh, g, theoKhoa));
                 }
 
                 foreach (GiaoDichDoiChieu g in bc.ChiBenPhai)
                 {
-                    lechSoCai.Add(TaoPhatHien("so_cai_khong_co_lenh", cong, g, theoKhoa));
+                    lech.Add(TaoPhatHien("so_cai_khong_co_lenh", kenh, g, theoKhoa));
                 }
 
                 foreach (KeyValuePair<GiaoDichDoiChieu, GiaoDichDoiChieu> p in bc.LechTien)
                 {
-                    lechSoCai.Add(TaoPhatHien("lech_tien_so_cai", cong, p.Key, theoKhoa, p.Value.SoTien));
+                    lech.Add(TaoPhatHien("lech_tien_so_cai", kenh, p.Key, theoKhoa, p.Value.SoTien));
                 }
 
-                dong.LedgerStatus = lechSoCai.Count == 0 ? "khop" : "lech";
-
-                // ---- cong ↔ payment ----
-                List<PhatHien> lechCong = new List<PhatHien>();
-                IBaoCaoQuyetToan? baoCao = _baoCao.FirstOrDefault(x => x.Name == cong);
-                if (baoCao == null)
-                {
-                    dong.GatewayStatus = "khong_ho_tro";
-                }
-                else
-                {
-                    IReadOnlyList<DongQuyetToan> dongCong;
-                    try
-                    {
-                        dongCong = await baoCao.LayAsync(a, b, ct);
-                    }
-                    catch (Exception ex) when (ex is not OperationCanceledException)
-                    {
-                        _logger.LogError(ex, "Doi soat cong: khong lay duoc bao cao {Cong} ngay {Ngay}", cong, ngay);
-                        await BaoKyThuatAsync(ngay, "khong_lay_duoc_bao_cao", 1,
-                            "Không lấy được báo cáo quyết toán của cổng " + cong + " ngày " + ngay.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)
-                            + ": " + ex.Message + ". Job sẽ thử lại; các ngày sau chưa được đối soát.", ct);
-                        throw;
-                    }
-
-                    List<GiaoDichDoiChieu> aCong = dongCong.Select(TuQuyetToan).ToList();
-                    dong.GatewayCount = aCong.Count;
-                    dong.GatewayTotalVnd = aCong.Sum(x => x.SoTien);
-
-                    KetQuaHaiBen ab = DoiChieuCong.So(aCong, bCong);
-                    Dictionary<string, LenhHeThong> lenhCuaDongCong = new Dictionary<string, LenhHeThong>(StringComparer.Ordinal);
-                    if (ab.ChiBenTrai.Count > 0)
-                    {
-                        lenhCuaDongCong = await LenhTheoMaAsync(ab.ChiBenTrai, ct);
-                        DoiChieuCong.GiaiThichKhacNgay(ab.ChiBenTrai, ChiThanhCong(lenhCuaDongCong), ab.LechTien, true);
-                    }
-
-                    if (ab.ChiBenPhai.Count > 0)
-                    {
-                        IReadOnlyList<DongQuyetToan> khacNgay = await baoCao.TraTheoMaAsync(ab.ChiBenPhai.Select(x => x.Ma).ToList(), ct);
-                        Dictionary<string, GiaoDichDoiChieu> tuCong = new Dictionary<string, GiaoDichDoiChieu>(StringComparer.Ordinal);
-                        foreach (DongQuyetToan q in khacNgay)
-                        {
-                            GiaoDichDoiChieu g = TuQuyetToan(q);
-                            tuCong.TryAdd(g.Khoa, g);
-                        }
-
-                        DoiChieuCong.GiaiThichKhacNgay(ab.ChiBenPhai, tuCong, ab.LechTien, false);
-                    }
-
-                    foreach (GiaoDichDoiChieu g in ab.ChiBenTrai)
-                    {
-                        LenhHeThong? l;
-                        lenhCuaDongCong.TryGetValue(g.Khoa, out l);
-                        lechCong.Add(TaoPhatHien("cong_co_he_thong_khong", cong, g, lenhCuaDongCong, null, l == null ? "không tồn tại" : TenTrangThai(l)));
-                    }
-
-                    foreach (GiaoDichDoiChieu g in ab.ChiBenPhai)
-                    {
-                        lechCong.Add(TaoPhatHien("he_thong_co_cong_khong", cong, g, theoKhoa));
-                    }
-
-                    foreach (KeyValuePair<GiaoDichDoiChieu, GiaoDichDoiChieu> p in ab.LechTien)
-                    {
-                        lechCong.Add(TaoPhatHien("lech_tien_cong", cong, p.Value, theoKhoa, p.Key.SoTien));
-                    }
-
-                    dong.GatewayStatus = lechCong.Count == 0 ? "khop" : "lech";
-                }
-
-                dong.MismatchCount = lechCong.Count + lechSoCai.Count;
+                dong.LedgerStatus = lech.Count == 0 ? "khop" : "lech";
+                dong.MismatchCount = lech.Count;
                 dong.Summary = TomTat(dong);
                 dong.Detail = JsonSerializer.Serialize(new Dictionary<string, object>
                 {
-                    { "congVaHeThong", lechCong.Take(ToiDaMauChiTiet).Select(x => x.Loai + " " + x.GiaoDich.Chieu + " " + x.GiaoDich.Ma + " " + x.GiaoDich.SoTien).ToList() },
-                    { "heThongVaSoCai", lechSoCai.Take(ToiDaMauChiTiet).Select(x => x.Loai + " " + x.GiaoDich.Chieu + " " + x.GiaoDich.Ma + " " + x.GiaoDich.SoTien).ToList() },
+                    { "heThongVaSoCai", lech.Take(ToiDaMauChiTiet).Select(x => x.Loai + " " + x.GiaoDich.Chieu + " " + x.GiaoDich.Ma + " " + x.GiaoDich.SoTien).ToList() },
                 }, Json);
                 ketQua.Add(dong);
-                phatHien.AddRange(lechCong);
-                phatHien.AddRange(lechSoCai);
+                phatHien.AddRange(lech);
             }
 
             DoiSoatCongNgay tong = new DoiSoatCongNgay
             {
                 Day = ngay,
                 Provider = TatCa,
-                GatewayStatus = ketQua.Any(x => x.GatewayStatus == "lech") ? "lech"
-                    : ketQua.Any(x => x.GatewayStatus == "khop") ? "khop" : "khong_ho_tro",
                 LedgerStatus = ketQua.Any(x => x.LedgerStatus == "lech") ? "lech" : "khop",
-                GatewayCount = ketQua.Sum(x => x.GatewayCount),
-                GatewayTotalVnd = ketQua.Sum(x => x.GatewayTotalVnd),
                 SystemCount = ketQua.Sum(x => x.SystemCount),
                 SystemTotalVnd = ketQua.Sum(x => x.SystemTotalVnd),
                 LedgerCount = ketQua.Sum(x => x.LedgerCount),
@@ -405,13 +307,13 @@ namespace Crowd.Payment.Api.Services
                 Detail = "{}",
                 CheckedAt = _clock.GetUtcNow(),
             };
-            tong.Summary = ketQua.Count == 0 ? "Không có giao dịch qua cổng thanh toán." : TomTat(tong);
+            tong.Summary = ketQua.Count == 0 ? "Không có giao dịch nạp / rút." : TomTat(tong);
             ketQua.Add(tong);
 
             await LuuAsync(ngay, ketQua, phatHien, ct);
             if (tong.MismatchCount > 0)
             {
-                _logger.LogWarning("Doi soat cong ngay {Ngay}: {So} giao dich lech", ngay, tong.MismatchCount);
+                _logger.LogWarning("Doi soat payment ↔ so cai ngay {Ngay}: {So} giao dich lech", ngay, tong.MismatchCount);
             }
         }
 
@@ -449,7 +351,7 @@ namespace Crowd.Payment.Api.Services
         }
 
         // =====================================================================
-        // Doc ba ben
+        // Doc hai ben
         // =====================================================================
 
         private async Task<List<LenhHeThong>> LenhThanhCongTrongNgayAsync(DateTimeOffset a, DateTimeOffset b, CancellationToken ct)
@@ -469,7 +371,6 @@ namespace Crowd.Payment.Api.Services
                         GiaoDich = new GiaoDichDoiChieu(ChieuTien.Nap, x.Id, x.AmountVnd, x.ProviderTxnId),
                         Provider = x.Provider,
                         NguoiLienQuan = x.BusinessId,
-                        TrangThai = PaymentIntentStatus.Succeeded.ToString(),
                         ThanhCong = true,
                     });
                 }
@@ -483,9 +384,8 @@ namespace Crowd.Payment.Api.Services
                     kq.Add(new LenhHeThong
                     {
                         GiaoDich = new GiaoDichDoiChieu(ChieuTien.Chi, x.Id, x.NetVnd, x.ProviderTxnId),
-                        Provider = _congChi,
+                        Provider = PayoutService.KenhChi,
                         NguoiLienQuan = x.LabelerId,
-                        TrangThai = PayoutStatus.Succeeded.ToString(),
                         ThanhCong = true,
                     });
                 }
@@ -516,7 +416,6 @@ namespace Crowd.Payment.Api.Services
                             GiaoDich = g,
                             Provider = x.Provider,
                             NguoiLienQuan = x.BusinessId,
-                            TrangThai = x.Status.ToString(),
                             ThanhCong = x.Status == PaymentIntentStatus.Succeeded,
                         });
                     }
@@ -533,9 +432,8 @@ namespace Crowd.Payment.Api.Services
                         kq.TryAdd(g.Khoa, new LenhHeThong
                         {
                             GiaoDich = g,
-                            Provider = _congChi,
+                            Provider = PayoutService.KenhChi,
                             NguoiLienQuan = x.LabelerId,
-                            TrangThai = x.Status.ToString(),
                             ThanhCong = x.Status == PayoutStatus.Succeeded,
                         });
                     }
@@ -559,7 +457,7 @@ namespace Crowd.Payment.Api.Services
             return kq;
         }
 
-        /// <summary>Lan chuyen qua cong trong ngay tu view v_chuyen_cong (role chi doc payment_reader). Key = cong.</summary>
+        /// <summary>Lan chuyen qua cong trong ngay tu view v_chuyen_cong (role chi doc payment_reader). Key = kenh.</summary>
         private async Task<List<KeyValuePair<string, GiaoDichDoiChieu>>> SoCaiTrongNgayAsync(DateTimeOffset a, DateTimeOffset b, CancellationToken ct)
         {
             List<KeyValuePair<string, GiaoDichDoiChieu>> kq = new List<KeyValuePair<string, GiaoDichDoiChieu>>();
@@ -642,65 +540,55 @@ namespace Crowd.Payment.Api.Services
             return null;
         }
 
-        private static GiaoDichDoiChieu TuQuyetToan(DongQuyetToan q)
-        {
-            return new GiaoDichDoiChieu(q.Kind == "chi" ? ChieuTien.Chi : ChieuTien.Nap, q.Reference, q.AmountVnd, q.ProviderTxnId);
-        }
-
         // =====================================================================
         // Loi cho admin
         // =====================================================================
 
-        private static PhatHien TaoPhatHien(string loai, string cong, GiaoDichDoiChieu g, Dictionary<string, LenhHeThong> lenh,
-            long? soTienBenKia = null, string? trangThaiHeThong = null)
+        private static string TenKenh(string kenh)
+        {
+            switch (kenh)
+            {
+                case "vnpay":
+                    return "VNPay";
+                case "momo":
+                    return "MoMo";
+                case "zalopay":
+                    return "ZaloPay";
+                case PaymentIntent.ChuyenKhoanThuCong:
+                    return "chuyển khoản ngân hàng";
+                default:
+                    return kenh;
+            }
+        }
+
+        private static PhatHien TaoPhatHien(string loai, string kenh, GiaoDichDoiChieu g, Dictionary<string, LenhHeThong> lenh,
+            long? soTienBenKia = null)
         {
             LenhHeThong? l;
             lenh.TryGetValue(g.Khoa, out l);
             bool nap = g.Chieu == ChieuTien.Nap;
             string ma = (nap ? "lệnh nạp " : "lệnh rút ") + g.Ma.ToString("N").Substring(0, 8).ToUpperInvariant();
             string tien = ViecCanXuLyTay.Tien(g.SoTien);
-            string tenCong = "cổng " + cong;
+            string qua = "qua " + TenKenh(kenh);
             string tieuDe;
             string moTa;
             switch (loai)
             {
-                case "cong_co_he_thong_khong":
-                    tieuDe = nap ? "Cổng đã thu tiền nạp nhưng hệ thống chưa ghi nhận" : "Cổng đã chuyển tiền rút nhưng hệ thống chưa ghi nhận";
-                    moTa = nap
-                        ? "Báo cáo của " + tenCong + " ghi đã thu " + tien + " cho " + ma + ", nhưng hệ thống ghi lệnh này là "
-                          + trangThaiHeThong + ". Doanh nghiệp có thể đã trả tiền mà chưa được cộng ví. Đối chiếu trên trang quản lý của cổng, "
-                          + "rồi báo đội kỹ thuật cộng tiền cho doanh nghiệp."
-                        : "Báo cáo của " + tenCong + " ghi đã chuyển " + tien + " cho " + ma + ", nhưng hệ thống ghi lệnh này là "
-                          + trangThaiHeThong + ". Nếu hệ thống trả tiền lại vào ví, người nhận sẽ nhận hai lần — kiểm tra ngay với cổng và đội kỹ thuật.";
-                    break;
-                case "he_thong_co_cong_khong":
-                    tieuDe = nap ? "Hệ thống ghi đã nạp nhưng cổng không có giao dịch" : "Hệ thống ghi đã chuyển tiền rút nhưng cổng không có giao dịch";
-                    moTa = nap
-                        ? "Hệ thống ghi " + ma + " (" + tien + ") đã thanh toán qua " + tenCong + ", nhưng báo cáo của cổng không có giao dịch này. "
-                          + "Ví doanh nghiệp có thể đã được cộng tiền mà cổng không thu. Đối chiếu với cổng trước khi doanh nghiệp dùng số tiền này."
-                        : "Hệ thống ghi " + ma + " (" + tien + ") đã chuyển xong qua " + tenCong + ", nhưng báo cáo của cổng không có giao dịch này. "
-                          + "Người nhận có thể chưa nhận được tiền. Đối chiếu với cổng.";
-                    break;
-                case "lech_tien_cong":
-                    tieuDe = "Số tiền trên cổng khác số tiền hệ thống ghi";
-                    moTa = "Với " + ma + ": " + tenCong + " ghi " + ViecCanXuLyTay.Tien(soTienBenKia ?? 0) + ", hệ thống ghi " + tien
-                           + ". Đối chiếu với cổng rồi báo đội kỹ thuật điều chỉnh.";
-                    break;
                 case "chua_ghi_so":
                     tieuDe = nap ? "Nạp tiền thành công nhưng ví chưa được cộng" : "Rút tiền đã chuyển xong nhưng sổ sách chưa ghi hoàn tất";
                     moTa = nap
-                        ? ma + " (" + tien + ") đã thanh toán thành công qua " + tenCong + " nhưng ví doanh nghiệp chưa được cộng tiền. Báo đội kỹ thuật kiểm tra."
-                        : ma + " (" + tien + ") đã chuyển xong qua " + tenCong + " nhưng sổ sách chưa ghi hoàn tất. Báo đội kỹ thuật kiểm tra.";
+                        ? ma + " (" + tien + ") đã thanh toán thành công " + qua + " nhưng ví doanh nghiệp chưa được cộng tiền. Báo đội kỹ thuật kiểm tra."
+                        : ma + " (" + tien + ") đã chuyển xong " + qua + " nhưng sổ sách chưa ghi hoàn tất. Báo đội kỹ thuật kiểm tra.";
                     break;
                 case "so_cai_khong_co_lenh":
                     tieuDe = nap ? "Ví được cộng tiền nạp nhưng không có lệnh nạp thành công" : "Sổ sách ghi đã chuyển tiền rút nhưng không có lệnh chuyển thành công";
                     moTa = nap
-                        ? "Ví doanh nghiệp được cộng " + tien + " cho " + ma + " qua " + tenCong + " nhưng không có lệnh nạp thành công tương ứng. Báo đội kỹ thuật kiểm tra."
-                        : "Sổ sách ghi đã chuyển " + tien + " cho " + ma + " qua " + tenCong + " nhưng không có lệnh chuyển thành công tương ứng. Báo đội kỹ thuật kiểm tra.";
+                        ? "Ví doanh nghiệp được cộng " + tien + " cho " + ma + " " + qua + " nhưng không có lệnh nạp thành công tương ứng. Báo đội kỹ thuật kiểm tra."
+                        : "Sổ sách ghi đã chuyển " + tien + " cho " + ma + " " + qua + " nhưng không có lệnh chuyển thành công tương ứng. Báo đội kỹ thuật kiểm tra.";
                     break;
                 default:
                     tieuDe = "Số tiền thanh toán khác số tiền ghi sổ";
-                    moTa = "Với " + ma + ": số tiền thanh toán qua " + tenCong + " là " + tien + " nhưng sổ sách ghi "
+                    moTa = "Với " + ma + ": số tiền thanh toán " + qua + " là " + tien + " nhưng sổ sách ghi "
                            + ViecCanXuLyTay.Tien(soTienBenKia ?? 0) + ". Báo đội kỹ thuật kiểm tra.";
                     break;
             }
@@ -708,32 +596,11 @@ namespace Crowd.Payment.Api.Services
             return new PhatHien
             {
                 Loai = loai,
-                Cong = cong,
                 GiaoDich = g,
                 TieuDe = tieuDe,
                 MoTa = moTa,
                 NguoiLienQuan = l?.NguoiLienQuan,
             };
-        }
-
-        private static string TenTrangThai(LenhHeThong l)
-        {
-            switch (l.TrangThai)
-            {
-                case "Pending":
-                case "Requested":
-                    return "chưa thanh toán xong";
-                case "Sending":
-                    return "đang chờ kết quả";
-                case "Failed":
-                    return "thất bại";
-                case "Expired":
-                    return "hết hạn";
-                case "Succeeded":
-                    return "thành công ở ngày khác với số tiền khác";
-                default:
-                    return "chưa hoàn tất";
-            }
         }
 
         private static string TomTat(DoiSoatCongNgay d)
@@ -743,36 +610,7 @@ namespace Crowd.Payment.Api.Services
                 return "Lệch " + d.MismatchCount + " giao dịch — đã tạo việc cần xử lý cho admin.";
             }
 
-            string phan = d.SystemCount.ToString("N0", Vn) + " giao dịch (" + ViecCanXuLyTay.Tien(d.SystemTotalVnd) + ")";
-            return d.GatewayStatus == "khong_ho_tro"
-                ? "Khớp sổ sách: " + phan + ". Cổng chưa có báo cáo đối soát tự động."
-                : "Khớp với cổng và sổ sách: " + phan + ".";
-        }
-
-        private async Task BaoKyThuatAsync(DateOnly ngay, string loai, int soLuong, string tomTat, CancellationToken ct)
-        {
-            string khoa = ngay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ":" + loai;
-            if (_canhBaoDaPhat.Contains(khoa))
-            {
-                return;
-            }
-
-            using (IServiceScope scope = _scopeFactory.CreateScope())
-            {
-                PaymentDbContext db = scope.ServiceProvider.GetRequiredService<PaymentDbContext>();
-                PaymentEventPublisher events = scope.ServiceProvider.GetRequiredService<PaymentEventPublisher>();
-                events.Phat(Caller.HeThong(Guid.CreateVersion7(), null), new OpsReconciliationAlert
-                {
-                    Area = "cong_thanh_toan",
-                    Day = ngay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                    Kind = loai,
-                    Count = soLuong,
-                    Summary = tomTat.Length > 1500 ? tomTat.Substring(0, 1500) : tomTat,
-                });
-                await db.SaveChangesAsync(ct);
-            }
-
-            _canhBaoDaPhat.Add(khoa);
+            return "Khớp sổ sách: " + d.SystemCount.ToString("N0", Vn) + " giao dịch (" + ViecCanXuLyTay.Tien(d.SystemTotalVnd) + ").";
         }
     }
 }

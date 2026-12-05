@@ -231,6 +231,7 @@ Lưu ý: mốc thu hồi tính theo **giây** — token cấp trong cùng giây 
 | | Setting hệ thống (phí, tự duyệt, hạn mức…) | `GET /admin/settings`, `PUT /admin/settings/{key}`, `GET /admin/settings/{key}/history` |
 | | Duyệt rút tiền | `GET /ledger/admin/withdrawals`, `POST /ledger/admin/withdrawals/{id}/approve` / `reject` |
 | | Đối chiếu nạp chuyển khoản | `GET /payments/admin/deposits`, `POST /payments/admin/deposits/{id}/approve` / `reject` |
+| | Chi tiền rút | `GET /payments/admin/payouts`, `POST /payments/admin/payouts/{id}/paid` / `fail` |
 | | Kiểm duyệt link | `GET /links/admin/review-queue`, `POST /links/admin/{id}/disable` / `dismiss-reports`, `GET/POST/DELETE /links/admin/blocked-domains` |
 | | Phân xử tranh chấp | `GET /ledger/admin/disputes`, `POST /ledger/admin/disputes/{id}/resolve` (mục 7.5) |
 | | Hồ sơ nghi gian lận | `GET /quality/admin/fraud-cases`, `GET /quality/admin/fraud-cases/{id}`, `POST /quality/admin/fraud-cases/{id}/resolve` (mục 7.6) |
@@ -249,14 +250,14 @@ Dự án cần **ký quỹ** trước khi chạy: tiền được khóa từ s�
 ```http
 POST /payments/deposits
 Idempotency-Key: <uuid sinh ở client, giữ nguyên khi bấm lại>
-{ "amountVnd": 1000000 }
-→ 200 { "intentId": "...", "businessId": "...", "amountVnd": 1000000, "provider": "sandbox", "status": "pending",
+{ "amountVnd": 1000000, "provider": "vnpay" }          (vnpay | momo | zalopay — lấy từ GET /payments/deposits/providers)
+→ 200 { "intentId": "...", "businessId": "...", "amountVnd": 1000000, "provider": "vnpay", "status": "pending",
         "checkoutUrl": "http://...", "transferCode": null, "bankInfo": null, "transferredAt": null,
         "rejectReason": null, "createdAt": "...", "completedAt": null }
 ```
 
 1. Sinh `Idempotency-Key` **một lần cho mỗi lần người dùng định nạp**. Bấm lại, mạng chập chờn gửi lại thì vẫn dùng key cũ: backend trả lại đúng lệnh cũ chứ không tạo lệnh thứ hai.
-2. Chuyển người dùng tới `checkoutUrl` (trang của cổng thanh toán; dev là cổng giả lập).
+2. Chuyển người dùng tới `checkoutUrl` (trang của cổng thanh toán thật). Không chọn cổng → **400** `thieu_cong`; cổng không mở → **400** `cong_khong_ho_tro`. Không có cổng giả lập: môi trường chưa có khoá cổng thì chỉ có nạp chuyển khoản thủ công (bên dưới).
 3. Sau khi quay về: gọi `GET /payments/deposits/{intentId}` mỗi 2–3 giây đến khi `status` là `succeeded` hoặc `failed`. Rồi gọi `GET /ledger/me/balance` (tiền vào ví sau thêm khoảng 1–2 giây, xem mục 8).
 
 ```http
@@ -1143,9 +1144,9 @@ GET /ledger/withdrawals/mine
 | `state` | Ý nghĩa | Hiển thị |
 |---|---|---|
 | `pendingApproval` | Lệnh vượt ngưỡng tự duyệt (mặc định > 2.000.000đ) hoặc admin đang tắt tự duyệt: **tiền đã bị giữ** (khả dụng giảm), chờ admin | "Đang chờ duyệt" |
-| `requested` | Đã duyệt, đang chuyển khoản | "Đang chuyển" |
+| `requested` | Đã duyệt, chờ admin chuyển khoản (mục 7.3b) | "Đang chuyển" |
 | `completed` | Đã chuyển | |
-| `failed` | Cổng chuyển khoản lỗi — tiền tự hoàn lại ví, lý do ở `failureReason` | |
+| `failed` | Admin không chuyển được (vd sai số tài khoản) — tiền tự hoàn lại ví, lý do ở `failureReason` | |
 | `rejected` | Admin từ chối — tiền hoàn lại ví, lý do ở `failureReason` | |
 
 Response có thêm `reviewedAt` (lúc duyệt / từ chối). Hỏi lại `GET /ledger/withdrawals/mine` để cập nhật.
@@ -2024,6 +2025,23 @@ POST /payments/admin/deposits/{intentId}/reject   { "reason": "..." }           
 - Admin tìm giao dịch trong sao kê theo `transferCode` và `amountVnd`, nhập **mã giao dịch ngân hàng** vào `bankTxnRef` (tùy chọn nhưng nên có). Một mã chỉ dùng cho một lệnh: dùng lại → **409** `ma_giao_dich_trung`.
 - Duyệt được cả lệnh `pending` (tiền đã về nhưng doanh nghiệp chưa bấm "đã chuyển").
 
+### 7.3b Chi tiền rút bằng tay (kiến trúc 3.49)
+
+Lệnh rút đã duyệt (`requested`) **không tự chuyển**: admin chuyển khoản ở ngân hàng rồi xác nhận trên hệ thống.
+
+```http
+GET  /payments/admin/payouts?status=requested&page=1&pageSize=20      (mặc định requested, cũ nhất trước; succeeded | failed: mới nhất trước)
+→ { "items": [ { "id", "labelerId", "netVnd", "bankAccount", "status", "bankTxnRef", "failureReason",
+                 "reviewedBy", "createdAt", "completedAt" } ], "page", "pageSize", "total", "hasMore" }
+POST /payments/admin/payouts/{id}/paid  { "bankTxnRef": "FT26120512345" }   → succeeded; lệnh rút của labeler thành completed
+POST /payments/admin/payouts/{id}/fail  { "reason": "Sai số tài khoản" }   → failed; tiền (kể cả thuế đã giữ) về lại ví labeler
+```
+
+- `id` = id lệnh rút bên ledger. `netVnd` = số phải chuyển (đã trừ thuế); chuyển đúng số này tới `bankAccount`.
+- Hàng chờ (`requested`) có `total` thật. Lịch sử (`succeeded` / `failed`) **không đếm toàn bộ**: `total` chỉ là số đã thấy tới trang này, dùng `hasMore` để hiện nút "Trang sau".
+- Thiếu mã giao dịch / lý do → **400** (`thieu_ma_giao_dich` / `thieu_ly_do`). Lệnh đã được admin khác chốt → **409** `lenh_chi_da_chot` (tải lại danh sách). Mã giao dịch đã dùng cho lệnh khác → **409** `ma_giao_dich_trung`.
+- Lệnh chờ quá `ledger.stuck_payout_after` (1 ngày) hiện thêm thành việc cần xử lý "rút tiền treo".
+
 ### 7.4 Quản lý tài khoản, khoá / mở khoá
 
 ```http
@@ -2708,7 +2726,7 @@ Sau khi được duyệt, **làm mới token** (`/auth/refresh`) để token man
 ### 17.3 Nạp tiền qua VNPay / MoMo (FB-03) — **(đổi)** mục 4.1
 
 ```http
-GET  /payments/deposits/providers                         → [ "sandbox", "vnpay", "momo" ]  (theo setting payment.enabled_providers)
+GET  /payments/deposits/providers                         → { "providers": [ "vnpay", "momo", "zalopay", "manual_transfer" ] }  (cổng có khoá trong .env ∩ setting payment.enabled_providers; manual_transfer khi bật chuyển khoản)
 POST /payments/deposits   { amountVnd, provider: "vnpay" }  (header Idempotency-Key)  → { intentId, checkoutUrl, … }
 ```
 
@@ -2719,7 +2737,7 @@ POST /payments/deposits/{intentId}/sync     → trạng thái lệnh (backend h�
 GET  /payments/deposits/{intentId}
 ```
 
-Tiền chỉ vào ví khi cổng báo qua IPN (`/payments/webhooks/vnpay`, `/payments/webhooks/momo` — cổng gọi, không phải frontend) hoặc khi `sync` / worker đối soát xác nhận. Lệnh treo quá `payment.deposit_expire_after` thành hết hạn. Dev / demo: `checkoutUrl` trỏ tới **cổng giả lập** trong payment-svc (trang "thanh toán" có nút thành công / huỷ, ký đúng thuật toán của VNPay / MoMo).
+Tiền chỉ vào ví khi cổng báo qua IPN (`/payments/webhooks/vnpay`, `/payments/webhooks/momo` — cổng gọi, không phải frontend) hoặc khi `sync` / worker đối soát xác nhận. Lệnh treo quá `payment.deposit_expire_after` thành hết hạn. Không có cổng giả lập (bỏ ở kiến trúc 3.49): môi trường chưa có khoá cổng thì danh sách chỉ có `manual_transfer`.
 
 ### 17.4 Hoá đơn VAT phí nền tảng (FB-05)
 
@@ -3003,7 +3021,7 @@ Công cụ `freeText` (payload `{"text": "..."}`) giờ được **chấm**: lú
 - Dự án chưa được admin duyệt: thêm thành viên / tạo mã mời → 409 `du_an_chua_duoc_duyet`; FE ẩn phần mời và ẩn tab Kết quả / Chất lượng / Câu bị báo lỗi.
 - ~~`PUT /projects/{id}/protection` trả điều khoản~~ — đã thay bằng nhóm `protection` của `PATCH /projects/{id}` (mục 21), trả về dự án như mọi nhóm khác.
 - Bỏ cảnh báo `khong_co_cau_vang_kiem_tra`.
-- Cổng thanh toán thử nghiệm (sandbox / VNPay / MoMo, chỉ Development): mở `checkoutUrl` bằng trình duyệt ra trang thanh toán có nút Thanh toán / Huỷ (trước đây 404 / 405 / JSON).
+- ~~Cổng thanh toán thử nghiệm (sandbox / VNPay / MoMo giả, chỉ Development)~~ — đã bỏ (kiến trúc 3.49); dùng cổng thật khi có khoá, hoặc nạp chuyển khoản thủ công.
 - `GET /admin/settings` thêm `name` (tên hiển thị có dấu); mô tả, nhóm, đơn vị đều có dấu.
 - Khoá công cụ của tập nhãn và tên lô dữ liệu do FE tự sinh (tên dự án không dấu + loại công cụ; tên dự án + ngày giờ nạp) — không còn ô nhập. Trình soạn tập nhãn có popup “Hướng dẫn các loại công cụ” kèm ví dụ và giải thích từng trường.
 - Thông báo lỗi backend trả cho người dùng là tiếng Việt có dấu; FE ưu tiên hiện nguyên văn câu của backend khi câu đó có dấu (giữ chi tiết như “Mật khẩu link phải từ 4 đến 100 ký tự.”).

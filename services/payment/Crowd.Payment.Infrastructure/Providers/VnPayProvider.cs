@@ -35,8 +35,8 @@ namespace Crowd.Payment.Infrastructure.Providers
         public string ReturnUrl { get; set; } = string.Empty;
 
         /// <summary>
-        /// URL IPN cua payment-svc. Voi VNPay that, URL nay khai o trang quan tri merchant chu khong
-        /// gui kem lenh; o day chi de cong gia lap biet goi ve dau.
+        /// URL IPN cua payment-svc. VNPay KHONG nhan URL nay theo lenh — phai khai o trang quan tri merchant;
+        /// giu o cau hinh de tai lieu trien khai va log biet dia chi dang khai.
         /// </summary>
         public string IpnUrl { get; set; } = string.Empty;
 
@@ -53,8 +53,7 @@ namespace Crowd.Payment.Infrastructure.Providers
     }
 
     /// <summary>
-    /// Ky va kiem chu ky theo tai lieu VNPay 2.1.0 — tach rieng de cong gia lap (dev) va unit test
-    /// dung DUNG MOT cach ky voi adapter that.
+    /// Ky va kiem chu ky theo tai lieu VNPay 2.1.0 — tach rieng de unit test dung DUNG MOT cach ky voi adapter.
     /// </summary>
     public static class VnPayKy
     {

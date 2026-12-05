@@ -22,7 +22,7 @@ namespace Crowd.Payment.Api.Services
     /// <summary>
     /// Nap tien (FB-03), hai duong:
     ///
-    ///   Cong thanh toan (sandbox / VNPay / MoMo — doanh nghiep chon): tao lenh nap → doanh nghiep tra
+    ///   Cong thanh toan (VNPay / MoMo / ZaloPay — doanh nghiep chon): tao lenh nap → doanh nghiep tra
     ///   tien tren trang cong → cong goi IPN / webhook CO CHU KY → payment HOI NGUOC cong xac nhan so
     ///   tien (VD-S-02) → phat deposit.confirmed → ledger ghi so. IPN bi lac thi worker doi soat hoi
     ///   nguoc cong cac lenh treo (VD-M-09); doanh nghiep cung bam "kiem tra" duoc (POST .../sync).
@@ -132,7 +132,12 @@ namespace Crowd.Payment.Api.Services
         /// </summary>
         public async Task<DepositResponse> TaoAsync(long amountVnd, string? tenCong, string? ipKhach, string? idempotencyKey, Caller caller, CancellationToken ct)
         {
-            string ten = string.IsNullOrWhiteSpace(tenCong) ? "sandbox" : tenCong.Trim().ToLowerInvariant();
+            if (string.IsNullOrWhiteSpace(tenCong))
+            {
+                throw new InvalidValueException("thieu_cong", "Chọn cổng thanh toán. Cổng đang mở: " + string.Join(", ", CacCongDangMo()) + ".");
+            }
+
+            string ten = tenCong.Trim().ToLowerInvariant();
             ICongNap? cong = _congNap.Tim(ten);
             if (cong == null || ten == PaymentIntent.ChuyenKhoanThuCong || !CacCongDangMo().Contains(ten))
             {
@@ -323,7 +328,7 @@ namespace Crowd.Payment.Api.Services
         /// <summary>
         /// Xu ly thong bao ket qua cua cong. Adapter DA kiem chu ky (thongBao = null nghia la chu ky sai).
         /// Thanh cong thi HOI NGUOC cong (VD-S-02): chu ky dung chi chung minh tin den tu cong, hoi nguoc
-        /// chung minh giao dich con hieu luc va dung so tien. Sandbox khong tra cuu duoc → tin chu ky.
+        /// chung minh giao dich con hieu luc va dung so tien.
         /// Rieng VNPay: tin IPN (chu ky + so tien khop), khong hoi nguoc querydr.
         /// Thong bao lap lai (cong gui nhieu lan) → lan sau khong lam gi.
         /// Loi nem ra: ForbiddenException chu_ky_sai | NotFoundException | RuleViolationException
@@ -378,7 +383,7 @@ namespace Crowd.Payment.Api.Services
             }
 
             // VNPay: TIN IPN (chu ky HMAC-SHA512 da kiem o adapter + so tien da khop o tren), KHONG hoi nguoc
-            // querydr. Theo tai lieu VNPay, IPN la noi cap nhat ket qua; querydr sandbox luon tra 99 nen neu
+            // querydr. Theo tai lieu VNPay, IPN la noi cap nhat ket qua; querydr o moi truong thu nghiem cua VNPay luon tra 99 nen neu
             // bat buoc hoi nguoc thi lenh nap VNPay khong bao gio duoc cong tien.
             if (cong is VnPayProvider)
             {
@@ -386,11 +391,6 @@ namespace Crowd.Payment.Api.Services
             }
 
             KetQuaTraCuuNap kq = await cong.TraCuuNapAsync(YeuCau(intent, null), ct);
-            if (kq.TrangThai == TrangThaiTraCuu.KhongRo && cong is SandboxPaymentProvider)
-            {
-                return await ChotThanhCongAsync(intent, thongBao.ProviderTxnId, thongBao.AmountVnd, correlationId, ct);
-            }
-
             if (kq.TrangThai == TrangThaiTraCuu.KhongRo)
             {
                 // Chua hoi duoc: KHONG cong tien theo mot minh IPN. Cong gui lai IPN / worker doi soat se chot.

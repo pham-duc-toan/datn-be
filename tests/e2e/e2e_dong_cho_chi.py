@@ -30,9 +30,7 @@ if os.environ.get("E2E_PROFILE", "dev").lower() != "demo":
     sys.exit(0)
 
 biz = L.dang_ky(["business"], "dongchochi")
-k = uuid.uuid4().hex
-d = requests.post(L.G + "/payments/deposits", headers=dict(biz["h"], **{"Idempotency-Key": k}), json={"amountVnd": 2000000}).json()
-requests.post(L.G + f"/payments/sandbox/checkout/{d['intentId']}/pay?amount=2000000")
+L.nap_chuyen_khoan(biz, 2000000)
 L.cho(lambda: L.vi(biz)["businessAvailableVnd"] == 2000000, 30)
 
 try:

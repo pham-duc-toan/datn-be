@@ -13,9 +13,7 @@ import tro_giup as L  # noqa: E402
 
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 10
 biz = L.dang_ky(["business"], "racebiz")
-k = uuid.uuid4().hex
-d = requests.post(L.G + "/payments/deposits", headers=dict(biz["h"], **{"Idempotency-Key": k}), json={"amountVnd": 2000000}).json()
-requests.post(L.G + f"/payments/sandbox/checkout/{d['intentId']}/pay?amount=2000000")
+L.nap_chuyen_khoan(biz, 2000000)
 L.cho(lambda: L.vi(biz)["businessAvailableVnd"] == 2000000, 20)
 lab = [L.dang_ky(["labeler"], f"race{i}") for i in range(3)]
 

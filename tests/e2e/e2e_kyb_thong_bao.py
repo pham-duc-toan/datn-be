@@ -114,9 +114,7 @@ try:
     r = requests.put(G + "/notifications/me/preferences", headers=biz["h"], json={"items": [{"type": "du_an", "emailEnabled": False}]})
     kiem("tat email loai du_an", r.status_code == 200 and not next(x for x in r.json() if x["type"] == "du_an")["emailEnabled"], r.text)
 
-    k = uuid.uuid4().hex
-    d = requests.post(G + "/payments/deposits", headers=dict(biz["h"], **{"Idempotency-Key": k}), json={"amountVnd": 1000000}).json()
-    requests.post(G + f"/payments/sandbox/checkout/{d['intentId']}/pay?amount=1000000")
+    nap_chuyen_khoan(biz, 1000000)
     kiem("nap tien → thong bao + email 'Nap tien thanh cong'",
          co_tb(biz, "Nạp tiền thành công") and co_thu(biz, "Nạp tiền thành công"), thu_cua(biz["email"]))
     publish_va_duyet(biz, P)

@@ -12,7 +12,7 @@ namespace Crowd.Payment.Domain.DoiSoat
         Chi,
     }
 
-    /// <summary>Mot giao dich o MOT ben (cong, payment, so cai), dinh danh bang ma lenh cua he thong.</summary>
+    /// <summary>Mot giao dich o MOT ben (payment hoac so cai), dinh danh bang ma lenh cua he thong.</summary>
     public sealed class GiaoDichDoiChieu
     {
         public GiaoDichDoiChieu(ChieuTien chieu, Guid ma, long soTien, string? maCong)
@@ -30,7 +30,7 @@ namespace Crowd.Payment.Domain.DoiSoat
 
         public long SoTien { get; }
 
-        /// <summary>Ma giao dich phia cong (neu ben do biet).</summary>
+        /// <summary>Ma giao dich phia cong / ngan hang (neu ben do biet).</summary>
         public string? MaCong { get; }
 
         public string Khoa
@@ -58,11 +58,11 @@ namespace Crowd.Payment.Domain.DoiSoat
     }
 
     /// <summary>
-    /// DOI SOAT VOI CONG THANH TOAN (kien truc 3.48) — ba ben cho MOT ngay, MOT cong:
-    ///   cong (bao cao quyet toan) ↔ payment (lenh nap / lenh chi thanh cong) ↔ so cai (lan chuyen vao / ra tai khoan cong).
-    /// Khop theo MA LENH cua he thong (cong nhan ma nay luc tao giao dich nen bao cao co). Mot giao dich sat nua dem
-    /// co the nam o ngay khac nhau tren hai ben: dong "chi mot ben" duoc service tra ben kia o ngay truoc / sau
-    /// truoc khi coi la lech (DaGiaiThich).
+    /// DOI SOAT PAYMENT ↔ SO CAI (kien truc 3.48) cho MOT ngay, MOT kenh tien:
+    ///   payment (lenh nap / lenh chi thanh cong) ↔ so cai (lan chuyen vao / ra tai khoan gateway:{kenh}).
+    /// Khop theo MA LENH cua he thong (so cai nhung ma nay vao reference: deposit:{id}, withdrawal:{id}). Mot giao dich
+    /// sat nua dem co the nam o ngay khac nhau tren hai ben: dong "chi mot ben" duoc service tra ben kia o moi ngay
+    /// truoc khi coi la lech (GiaiThichKhacNgay).
     /// </summary>
     public static class DoiChieuCong
     {

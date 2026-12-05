@@ -556,12 +556,12 @@ namespace Crowd.Ledger.Api.Services
                             {
                                 ActionId = MaCoDinh.Tu("rut_tien_treo:" + id),
                                 Kind = "rut_tien_treo",
-                                Title = "Lệnh rút tiền đã duyệt nhưng chưa chuyển xong",
+                                Title = "Lệnh rút tiền đã duyệt nhưng chưa được chuyển khoản",
                                 Description = "Lệnh rút " + ViecCanXuLyTay.Tien(net) + " (số người nhận thực nhận) được duyệt lúc "
                                               + GioVietNam(r.GetFieldValue<DateTimeOffset>(3)) + " nhưng sau hơn " + SoGio(sauRut)
-                                              + " vẫn chưa có kết quả từ cổng thanh toán. Tiền đã trừ khỏi ví người nhận và đang chờ chuyển. "
-                                              + "Kiểm tra giao dịch trên trang quản lý của cổng thanh toán: cổng đã chuyển thì báo đội kỹ thuật cập nhật, "
-                                              + "cổng chưa nhận lệnh thì liên hệ cổng.",
+                                              + " vẫn chưa được xác nhận đã chuyển khoản. Tiền đã trừ khỏi ví người nhận và đang chờ chuyển. "
+                                              + "Vào mục Chi tiền rút: chuyển khoản cho người nhận rồi bấm \"Đã chuyển\" kèm mã giao dịch ngân hàng, "
+                                              + "hoặc bấm \"Không chuyển được\" để trả tiền lại vào ví.",
                                 UserId = r.GetGuid(1),
                                 AmountVnd = net,
                                 SourceEventType = "ledger.reconciliation",

@@ -1,11 +1,11 @@
 # E2E DOI SOAT BANG JOB (kien truc 3.48): so cai chep sang ClickHouse, khep so tung ngay, doi chieu toan bo dinh ky,
-# quet tien treo, doi soat ba ben voi cong thanh toan (bao cao cong ↔ lenh payment ↔ so cai).
+# quet tien treo, doi soat lenh nap / rut cua payment voi so cai.
 # Kiem:
 #   [1] ket qua co san, khop; ban sao ClickHouse du so lan chuyen cua ngay da khep
 #   [2] sua thang so du mot tai khoan (gia lap gian lan) → doi chieu toan bo bao LECH + email doi ky thuat; tra lai → khop
-#   [3] cong bao mot giao dich he thong khong co → doi soat lai ngay do bao lech + viec can xu ly tay; xoa → khop
-#   [4] lenh rut da duyet ma cong khong tra ket qua (tat payment-svc, lui gio lenh) → viec "rut tien treo"
-# Chay: python e2e_doi_soat.py   (stack demo: E2E_PROFILE=demo). Chay MOT MINH (sua so du / tat payment-svc).
+#   [3] payment co lenh nap thanh cong ma so cai khong ghi → doi soat lai ngay do bao lech + viec can xu ly tay; xoa → khop
+#   [4] lenh rut da duyet ma admin chua chuyen khoan (lui gio lenh) → viec "rut tien treo"; admin bam "Da chuyen" → het treo
+# Chay: python e2e_doi_soat.py   (stack demo: E2E_PROFILE=demo). Chay MOT MINH (sua so du tai khoan).
 import os, subprocess, sys, time, uuid
 from datetime import datetime, timedelta, timezone
 import requests
@@ -16,7 +16,6 @@ from moi_truong import MAILPIT  # noqa: E402
 
 VN = timezone(timedelta(hours=7))
 OPS = "ops-e2e@crowd.local"
-PAYMENT = f"{TIEN_TO_CONTAINER}payment"
 
 
 def ch(q):
@@ -43,13 +42,8 @@ def email_canh_bao(tu_khoa, t0):
             if tu_khoa in m["Subject"] and datetime.fromisoformat(m["Created"].replace("Z", "+00:00")) > t0]
 
 
-def docker(*lenh):
-    return subprocess.run(["docker", *lenh], capture_output=True, text=True, encoding="utf-8")
-
-
 tai_khoan_sua = None
-gd_gia = None
-payment_tat = False
+lenh_gia = None
 lenh_rut = None
 t_bat_dau = datetime.now(timezone.utc)
 try:
@@ -101,16 +95,22 @@ try:
          cho(lambda: moi_hon(so_cai().get("lastFullCheck"), t1) and so_cai()["lastFullCheck"]["status"] == "khop", 90),
          so_cai().get("lastFullCheck"))
 
-    print("\n[3] Cong bao mot giao dich he thong khong co → doi soat lai ngay do")
+    print("\n[3] Payment co lenh nap thanh cong ma so cai khong ghi → doi soat lai ngay do")
     ds = [d for d in cong() if d["provider"] == "*"]
-    kiem("doi soat voi cong co ket qua, moi ngay khop", ds and all(d["gatewayStatus"] != "lech" and d["ledgerStatus"] == "khop" for d in ds),
-         [(d["day"], d["gatewayStatus"], d["ledgerStatus"]) for d in ds if d["gatewayStatus"] == "lech" or d["ledgerStatus"] != "khop"])
+    kiem("doi soat payment ↔ so cai co ket qua, moi ngay khop", ds and all(d["ledgerStatus"] == "khop" for d in ds),
+         [(d["day"], d["ledgerStatus"]) for d in ds if d["ledgerStatus"] != "khop"])
     ngay_cong = ds[0]["day"]
     luc = datetime.fromisoformat(ngay_cong).replace(tzinfo=VN) + timedelta(hours=10)
-    gd_gia = "E2E-" + uuid.uuid4().hex[:12]
     ma_gia = str(uuid.uuid4())
-    sql("payment", f"insert into sandbox_gateway_txns (provider_txn_id, kind, reference, amount_vnd, occurred_at) "
-                   f"values ('{gd_gia}', 'nap', '{ma_gia}', 123000, '{luc.isoformat()}')")
+    # Chep mot lenh nap thanh cong co san, doi ma + so tien + ngay: payment noi "da thu tien" nhung so cai khong co lan chuyen.
+    sql("payment", f"create temp table t as select * from payment_intents where status = 'Succeeded' limit 1; "
+                   f"update t set id = '{ma_gia}', idempotency_key = 'e2e-doisoat-{ma_gia}', provider = 'manual_transfer', "
+                   f"provider_txn_id = 'E2E-{ma_gia[:12]}', transfer_code = null, amount_vnd = 123000, "
+                   f"created_at = '{luc.isoformat()}', completed_at = '{luc.isoformat()}'; "
+                   f"insert into payment_intents select * from t")
+    lenh_gia = ma_gia
+    kiem("da chen lenh nap gia (can it nhat mot lenh nap thanh cong trong seed)",
+         sql("payment", f"select count(*) from payment_intents where id = '{ma_gia}'") == "1")
     t2 = datetime.now(timezone.utc)
     kiem("ngay sai dinh dang → 400", requests.post(G + "/payments/admin/reconciliation/run?day=04-12-2026", headers=admin).status_code == 400)
     requests.post(G + f"/payments/admin/reconciliation/run?day={ngay_cong}", headers=admin).raise_for_status()
@@ -118,29 +118,34 @@ try:
     def dong_cong(p):
         ds = [d for d in cong(ngay_cong) if d["provider"] == p]
         return ds[0] if ds else None
-    kiem(f"doi soat lai ngay {ngay_cong}: cong sandbox lech",
-         cho(lambda: moi_hon(dong_cong("sandbox"), t2) and dong_cong("sandbox")["gatewayStatus"] == "lech", 60), dong_cong("sandbox"))
-    kiem("dong tong ngay cung lech, 1 truong hop", dong_cong("*")["gatewayStatus"] == "lech" and dong_cong("*")["mismatchCount"] == 1, dong_cong("*"))
-    kiem("so cai van khop (lech chi o phia cong)", dong_cong("*")["ledgerStatus"] == "khop", dong_cong("*"))
-    kiem("tom tat bang loi thuong (khong lo ma giao dich)", "giao dịch" in dong_cong("sandbox")["summary"]
-         and gd_gia not in dong_cong("sandbox")["summary"], dong_cong("sandbox")["summary"])
-    kiem("chi tiet ky thuat neu dung ma lenh", ma_gia in dong_cong("sandbox")["technicalDetail"],
-         dong_cong("sandbox")["technicalDetail"][:300])
-    kiem("admin co viec can xu ly tay: giao dich cong co ma he thong khong co",
-         cho(lambda: sql("admin", f"select count(*) from manual_actions where kind = 'doi_soat_cong' and detail like '%{ma_gia[:8].upper()}%'") == "1", 30),
+    kiem(f"doi soat lai ngay {ngay_cong}: kenh chuyen khoan lech so cai",
+         cho(lambda: moi_hon(dong_cong("manual_transfer"), t2) and dong_cong("manual_transfer")["ledgerStatus"] == "lech", 60),
+         dong_cong("manual_transfer"))
+    kiem("dong tong ngay cung lech, 1 truong hop", dong_cong("*")["ledgerStatus"] == "lech" and dong_cong("*")["mismatchCount"] == 1, dong_cong("*"))
+    kiem("ket qua khong con cot phia cong", "gatewayStatus" not in dong_cong("*"), list(dong_cong("*").keys()))
+    kiem("tom tat bang loi thuong (khong lo ma lenh)", "giao dịch" in dong_cong("manual_transfer")["summary"]
+         and ma_gia not in dong_cong("manual_transfer")["summary"], dong_cong("manual_transfer")["summary"])
+    kiem("chi tiet ky thuat neu dung ma lenh, loai chua_ghi_so",
+         ma_gia in dong_cong("manual_transfer")["technicalDetail"] and "chua_ghi_so" in dong_cong("manual_transfer")["technicalDetail"],
+         dong_cong("manual_transfer")["technicalDetail"][:300])
+    ma_ngan = ma_gia.replace("-", "")[:8].upper()
+    kiem("admin co viec can xu ly tay: nap thanh cong nhung vi chua duoc cong",
+         cho(lambda: sql("admin", f"select count(*) from manual_actions where kind = 'doi_soat_cong' and detail like '%{ma_ngan}%'") == "1", 30),
          sql("admin", "select title, detail from manual_actions where kind = 'doi_soat_cong' order by opened_at desc limit 1"))
+    kiem("noi dung viec bang loi thuong", "chưa được cộng" in sql("admin", f"select title from manual_actions where kind = 'doi_soat_cong' "
+                                                                           f"and detail like '%{ma_ngan}%'"))
     requests.post(G + f"/payments/admin/reconciliation/run?day={ngay_cong}", headers=admin).raise_for_status()
     time.sleep(3)
     kiem("doi soat lai lan nua khong tao viec trung",
-         sql("admin", f"select count(*) from manual_actions where kind = 'doi_soat_cong' and detail like '%{ma_gia[:8].upper()}%'") == "1")
-    sql("payment", f"delete from sandbox_gateway_txns where provider_txn_id = '{gd_gia}'")
-    gd_gia = None
+         sql("admin", f"select count(*) from manual_actions where kind = 'doi_soat_cong' and detail like '%{ma_ngan}%'") == "1")
+    sql("payment", f"delete from payment_intents where id = '{ma_gia}'")
+    lenh_gia = None
     t3 = datetime.now(timezone.utc)
     requests.post(G + f"/payments/admin/reconciliation/run?day={ngay_cong}", headers=admin).raise_for_status()
-    kiem("bo giao dich gia → ngay do khop lai",
-         cho(lambda: moi_hon(dong_cong("*"), t3) and dong_cong("*")["gatewayStatus"] == "khop", 60), dong_cong("*"))
+    kiem("bo lenh gia → ngay do khop lai",
+         cho(lambda: moi_hon(dong_cong("*"), t3) and dong_cong("*")["ledgerStatus"] == "khop", 60), dong_cong("*"))
 
-    print("\n[4] Lenh rut da duyet ma cong khong tra ket qua → viec 'rut tien treo'")
+    print("\n[4] Lenh rut da duyet ma admin chua chuyen khoan qua lau → viec 'rut tien treo'")
     toi_thieu = int(sql("admin", "select value from v_settings where key = 'ledger.withdraw_min_vnd'") or "50000")
     lab = None
     for dong in sql("ledger", f"select split_part(code, ':', 2) from accounts where code like 'labeler:%:available' "
@@ -154,14 +159,15 @@ try:
     kiem("co labeler E2E du tien de rut (chay e2e_so_cai_chuyen_khoan truoc neu DB vua seed lai)", lab is not None)
     dat_va_cho("ledger.withdraw_auto_approve", True, ("ledger",))
     dat_va_cho("ledger.withdraw_auto_approve_max_vnd", 100000000, ("ledger",))
-    docker("stop", PAYMENT)
-    payment_tat = True
     r = requests.post(G + "/ledger/withdrawals", headers=dict(lab["h"], **{"Idempotency-Key": uuid.uuid4().hex}),
                       json={"amountVnd": toi_thieu, "bankAccount": "VCB-0123456789"})
-    kiem("rut tien khi payment-svc tat → lenh duoc tu duyet, cho cong", r.status_code == 200, r.text[:200])
+    kiem("rut tien → lenh duoc tu duyet, cho admin chuyen khoan", r.status_code == 200, r.text[:200])
     lenh_rut = r.json().get("withdrawalId") or r.json().get("id")
     kiem("lenh o trang thai Requested", sql("ledger", f"select state from withdrawals where id = '{lenh_rut}'") == "Requested",
          sql("ledger", f"select state from withdrawals where id = '{lenh_rut}'"))
+    kiem("lenh chi nam trong hang cho chi cua admin",
+         cho(lambda: sql("payment", f"select status from payouts where id = '{lenh_rut}'") == "Requested", 30),
+         sql("payment", f"select status from payouts where id = '{lenh_rut}'"))
     # Gia lap da 2 ngay (setting nho nhat 15 phut — khong cho that).
     sql("ledger", f"update withdrawals set created_at = created_at - interval '2 days', "
                   f"reviewed_at = reviewed_at - interval '2 days' where id = '{lenh_rut}'")
@@ -173,12 +179,11 @@ try:
          sql("admin", f"select kind, status, amount_vnd from manual_actions where user_id = '{lab['id']}'"))
     kiem("ket qua quet tien treo bao lech", cho(lambda: moi_hon(so_cai().get("stuck"), t4) and so_cai()["stuck"]["status"] == "lech", 30),
          so_cai().get("stuck"))
-    kiem("noi dung viec bang loi thuong", "cổng thanh toán" in sql("admin", f"select detail from manual_actions where kind = 'rut_tien_treo' "
-                                                                       f"and user_id = '{lab['id']}'"))
-    docker("start", PAYMENT)
-    payment_tat = False
-    kiem("bat lai payment-svc → lenh rut hoan tat (event cho trong queue)",
-         cho(lambda: sql("ledger", f"select state from withdrawals where id = '{lenh_rut}'") == "Completed", 120),
+    kiem("noi dung viec bang loi thuong, chi cho admin cach xu ly",
+         "chuyển khoản" in sql("admin", f"select detail from manual_actions where kind = 'rut_tien_treo' and user_id = '{lab['id']}'"))
+    chi_tien_rut(lenh_rut, "E2E-DOISOAT-" + uuid.uuid4().hex[:8])
+    kiem("admin xac nhan da chuyen → lenh rut hoan tat",
+         cho(lambda: sql("ledger", f"select state from withdrawals where id = '{lenh_rut}'") == "Completed", 60),
          sql("ledger", f"select state from withdrawals where id = '{lenh_rut}'"))
     t5 = datetime.now(timezone.utc)
     requests.post(G + "/ledger/admin/reconciliation/run", headers=admin).raise_for_status()
@@ -187,11 +192,9 @@ try:
 finally:
     if tai_khoan_sua:
         sql("ledger", f"update accounts set balance = balance - 1 where code = '{tai_khoan_sua}'")
-    if gd_gia:
-        sql("payment", f"delete from sandbox_gateway_txns where provider_txn_id = '{gd_gia}'")
+    if lenh_gia:
+        sql("payment", f"delete from payment_intents where id = '{lenh_gia}'")
         requests.post(G + f"/payments/admin/reconciliation/run?day={ngay_cong}", headers=admin)  # ket qua ngay ve lai khop
-    if payment_tat:
-        docker("start", PAYMENT)
     if lenh_rut:
         sql("ledger", f"update withdrawals set created_at = created_at + interval '2 days', "
                       f"reviewed_at = reviewed_at + interval '2 days' where id = '{lenh_rut}' and created_at < now() - interval '1 day'")

@@ -14,8 +14,8 @@ namespace Crowd.Seeding
     ///     P2 benh la dau cho admin duyet, P3 binh luan dien thoai nhap san sang publish, P4 rac thai dang chay va
     ///     bat buoc test dau vao, P5 tieu de bao (lab1 dang lam), P6 ghi am tieng Viet, P7 so sanh cau tra loi AI
     ///     DA CHAM XONG (lab1, lab2 dat — moi nguoi 30.000d RUT DUOC NGAY; rev1 truot vi khac da so).
-    ///   - Doanh nghiep 2 (biz2) chua co tien, co mot lenh nap 1.000.000d chua
-    ///     thanh toan — de test trang thanh toan sandbox va nhanh "thieu tien". P8 nhap.
+    ///   - Doanh nghiep 2 (biz2) chua co tien, co mot lenh nap chuyen khoan 1.000.000d chua
+    ///     chuyen — de test luong bao "da chuyen" / admin duyet va nhanh "thieu tien". P8 nhap.
     ///   - lab3 chua tham gia du an nao — de test tham gia / bai test dau vao.
     ///   - rev1 (tai khoan labeler) lam bai o P7.
     ///
@@ -31,8 +31,9 @@ namespace Crowd.Seeding
         /// <summary>Phi nen tang chot cho moi du an seed — khop FeeOptions.PlatformFeePercent cua dev.</summary>
         public const int PhanTramPhi = 30;
 
-        /// <summary>Ten cong thanh toan cua lenh nap seed — khop SandboxPaymentProvider.Name.</summary>
-        public const string CongThanhToan = "sandbox";
+        /// <summary>Kenh cua lenh nap seed: chuyen khoan ngan hang thu cong (PaymentIntent.ChuyenKhoanThuCong) — cong
+        /// thanh toan that (VNPay / MoMo / ZaloPay) khong seed duoc giao dich da tra.</summary>
+        public const string CongThanhToan = "manual_transfer";
 
         /// <summary>Lop cua tap nhan phan loai rac thai (P1, P4) — khop nhan trong danh muc TrashNet.</summary>
         public static readonly IReadOnlyList<string> LopRacThai = new string[] { "giay", "nhua", "kim_loai", "thuy_tinh" };
@@ -418,7 +419,7 @@ namespace Crowd.Seeding
         {
             List<SeedDeposit> ds = new List<SeedDeposit>();
 
-            // biz1: da thanh toan → ledger co 2.000.000d. Tru ky quy P1 + P2 + P4 + P5 + P6 + P7
+            // biz1: da chuyen khoan, admin da duyet → ledger co 2.000.000d. Tru ky quy P1 + P2 + P4 + P5 + P6 + P7
             // (195k + 78k + 156k + 78k + 97,5k + 117k, P7 hoan lai 39k) → con hon 1.300.000d — du publish P3.
             ds.Add(new SeedDeposit
             {
@@ -426,11 +427,11 @@ namespace Crowd.Seeding
                 BusinessId = User("biz1").Id,
                 AmountVnd = 2000000,
                 IdempotencyKey = "seed-nap-biz1-1",
-                ProviderTxnId = "SANDBOX-SEED-0001",
+                ProviderTxnId = "VCB-SEED-0001",
                 CreatedAgo = NgayGio(7, 1),
             });
 
-            // biz2: CHUA thanh toan → so du 0. Dung de test trang sandbox va
+            // biz2: CHUA chuyen khoan → so du 0. Dung de test bao "da chuyen" / admin duyet va
             // nhanh "khong du tien" (escrow.rejected).
             ds.Add(new SeedDeposit
             {

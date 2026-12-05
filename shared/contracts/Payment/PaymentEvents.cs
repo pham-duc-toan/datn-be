@@ -26,7 +26,7 @@ namespace Crowd.Contracts.Payment
 
         public required long AmountVnd { get; init; }
 
-        /// <summary>"sandbox" | "vnpay" | "momo" | "zalopay"</summary>
+        /// <summary>"vnpay" | "momo" | "zalopay" | "manual_transfer"</summary>
         public required string Provider { get; init; }
 
         public required string ProviderTxnId { get; init; }
@@ -54,13 +54,15 @@ namespace Crowd.Contracts.Payment
 
         public required long NetAmountVnd { get; init; }
 
+        /// <summary>"manual_transfer": admin chuyen khoan tu tai khoan cong ty (chua co cong chi ho).</summary>
         public required string Provider { get; init; }
 
+        /// <summary>Ma giao dich ngan hang admin nhap khi xac nhan da chuyen.</summary>
         public required string ProviderTxnId { get; init; }
     }
 
     /// <summary>
-    /// Cong tu choi chuyen khoan: ledger hoan TOAN BO ve so du kha dung.
+    /// Khong chuyen duoc (admin xac nhan, kem ly do): ledger hoan TOAN BO ve so du kha dung.
     /// v2: them LabelerId, NetAmountVnd (nhu PayoutCompleted).
     /// </summary>
     public sealed record PayoutFailed : IEventPayload

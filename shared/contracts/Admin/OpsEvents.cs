@@ -52,7 +52,7 @@ namespace Crowd.Contracts.Admin
         /// <summary>Ngay (gio Viet Nam) bi lech, dang yyyy-MM-dd.</summary>
         public required string Day { get; init; }
 
-        /// <summary>Ma loai on dinh: so_du_lech, tai_khoan_am, chep_loi, lich_su_bi_sua, tien_treo_qua_han, khong_lay_duoc_bao_cao.</summary>
+        /// <summary>Ma loai on dinh: so_du_lech, tai_khoan_am, chep_loi, lich_su_bi_sua, tien_treo_qua_han.</summary>
         public required string Kind { get; init; }
 
         public required int Count { get; init; }

@@ -127,13 +127,13 @@ Các setting dùng trong ví dụ đều là giá trị mặc định: hệ số
 
 `status = Verified` nghĩa là admin đã duyệt KYB. Chỉ doanh nghiệp đã duyệt mới publish được dự án.
 
-**Gọi:** `POST /payments/deposits {"amountVnd": 500000}`. Hệ thống trả về link thanh toán; công ty trả tiền ở cổng (MoMo / VNPay / sandbox). Cổng báo về là đã trả xong.
+**Gọi:** `POST /payments/deposits {"amountVnd": 500000, "provider": "vnpay"}`. Hệ thống trả về link thanh toán; công ty trả tiền ở cổng (VNPay / MoMo / ZaloPay). Cổng báo về là đã trả xong. (Không dùng cổng thì nạp bằng chuyển khoản ngân hàng: công ty bấm "Đã chuyển", admin đối chiếu sao kê rồi duyệt — `provider = manual_transfer`.)
 
 **payment_db.`payment_intents`:**
 
 | id | business_id | amount_vnd | provider | status | provider_txn_id |
 |---|---|---|---|---|---|
-| NT1 | DN1 | 500000 | sandbox | Pending → **Succeeded** | SBX-123 |
+| NT1 | DN1 | 500000 | vnpay | Pending → **Succeeded** | 14512345 |
 
 - Tiền luôn lưu bằng **số nguyên đồng** (`bigint`), không dùng số thực, để không sai số làm tròn.
 - `provider_txn_id`: mã giao dịch phía cổng thanh toán, dùng khi đối soát.
@@ -150,7 +150,7 @@ payment-svc ──[deposit.confirmed]──► ledger-svc, notification-svc
 
 | id | type | reference | from_account | to_account | amount |
 |---|---|---|---|---|---|
-| #1 | Deposit | deposit:NT1 | gateway:sandbox | business:DN1:available | 500.000 |
+| #1 | Deposit | deposit:NT1 | gateway:vnpay | business:DN1:available | 500.000 |
 
 - `id`: số thứ tự ghi sổ toàn hệ thống.
 - `type` + `reference`: sự việc gốc. Thư `deposit.confirmed` có đến hai lần thì lần thứ hai thấy `(Deposit, deposit:NT1)` đã có, không cộng tiền hai lần.

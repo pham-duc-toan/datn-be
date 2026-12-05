@@ -93,7 +93,7 @@ Chế độ chạy service trên máy (mục 0, `docker-compose.infra.yml` + `ap
 |---|---|
 | `IDENTITY_DATA_KEY` | identity mã hoá bí mật 2FA, băm có khoá số giấy tờ (FC-04, FP-05). **Giữ nguyên mãi** — đổi khoá thì 2FA đã bật và số giấy tờ đã lưu không đọc lại được |
 | container `redis-gateway` | Gateway đếm rate limit dùng chung (`ConnectionStrings__GatewayRedis`). Redis sập thì gateway tạm đếm trong bộ nhớ |
-| Cổng thanh toán giả lập | payment-svc (chỉ Development) có trang "VNPay" / "MoMo" giả ở `/payments/sandbox/vnpay/*`, `/payments/sandbox/momo/*`, ký đúng thuật toán của cổng thật. Cấu hình cổng thật: `PaymentProviders:VnPay:*`, `PaymentProviders:MoMo:*`; bật / tắt bằng setting `payment.enabled_providers` |
+| Cổng thanh toán | Không có cổng giả lập. VNPay / MoMo / ZaloPay chỉ mở khi `.env` có khoá (`VNPAY_*`, `MOMO_*`, `ZALOPAY_*` → `PaymentProviders:*`); bật / tắt thêm bằng setting `payment.enabled_providers`. Không có khoá thì nạp bằng **chuyển khoản thủ công** (doanh nghiệp báo đã chuyển, admin duyệt). Tiền rút do **admin chi bằng tay** (`/payments/admin/payouts`, kiến trúc 3.49) |
 | `DatasetImport__AllowedPrivateHosts__0: minio` | Nhập dữ liệu từ S3 chặn mọi IP nội bộ (SSRF); stack demo cho phép riêng host `minio` để E2E nhập từ MinIO như từ S3 |
 | `InternalApi__ProjectGrpcUrl` (gate, identity, ledger: `http://project:9102`) | gate-svc kéo mẫu + câu vàng của dự án bật cổng link qua gRPC lúc publish (kiến trúc 3.23); identity đọc số câu được chấp nhận / bảng xếp hạng, ledger đọc tên dự án in hoá đơn (3.24). Dev: `http://localhost:9102` (appsettings.Development.json) |
 | `InternalApi__IdentityGrpcUrl` (project: `http://identity:9101`), `InternalApi__QualityGrpcUrl` (project: `http://quality:9201`) | project-svc hỏi identity lúc mời / vào dự án / mở bài, nhờ quality gộp nhãn cho kết quả giao doanh nghiệp (3.24). identity mở thêm cổng gRPC `Kestrel__Endpoints__Grpc__Url` (9101); quality `QUALITY_GRPC_PORT` (9201). Dev: `localhost:9101` / `localhost:9201` |
@@ -130,9 +130,9 @@ python tests/e2e/e2e_tong_the.py                   # hoặc từng bộ riêng
 | `e2e_luu_tru.py` | Lưu trữ & dọn dẹp: một dòng mỗi phiên đăng nhập (làm mới 5 lần vẫn một dòng, dùng lại token cũ → thu hồi phiên), claim `email_verified` / `kyb_verified`, không còn `task.leased`, audit không lưu chi tiết `annotation.submitted` nhưng báo cáo vẫn đếm, mẫu lưu một lần (`samples` của project-svc, nhãn chỉ trỏ `sample_id`), gate không giữ mẫu dự án không bật cổng link, **dọn outbox đã gửi ở cả 9 service** (hạ `outbox.retention` xuống 1 giờ), dọn dự án đã đóng ở project-svc + quality-svc (tiến độ, báo cáo chất lượng, mẫu, nhãn và uy tín giữ nguyên) |
 | `e2e_cong_cu.py` | Công cụ gán nhãn mở rộng + gộp nhãn (kiến trúc 3.15): ảnh có khung kèm thuộc tính (OCR), điểm mốc, đường gấp khúc, mặt nạ, số, chép chữ, văn bản tự do — nộp sai bị từ chối đúng lý do, quality-svc tính đồng thuận, kết quả gộp và file COCO / CSV / YOLO; điểm mốc lệch nhau → tranh chấp → xin thêm người → người thứ ba phá thế hoà; văn bản có **quan hệ** giữa các đoạn; dữ liệu **danh sách** với xếp hạng (Borda) + thang điểm (trung vị); **theo dõi đối tượng** trong video; bài test đầu vào và câu vàng bằng điểm mốc (chấm theo đường chéo ảnh); đổi ngưỡng ghép bằng setting lúc đang chạy. Cần ffmpeg |
 | `e2e_bao_mat_tai_khoan.py` | 2FA (bật, đăng nhập hai bước, sai mã / hết lượt, mã dự phòng, tắt, admin đặt lại), xác minh danh tính + đủ tuổi (một giấy tờ một tài khoản), rate limit dùng chung qua Redis |
-| `e2e_cong_thanh_toan.py` | Nạp qua VNPay / MoMo (cổng giả lập): chữ ký sai, IPN trùng, sửa số tiền, Return URL không ghi tiền, `sync`, đối soát lệnh treo, hết hạn |
+| `e2e_cong_thanh_toan.py` | Danh sách cổng (không còn cổng giả lập), chọn cổng không mở / không chọn cổng → 400; VNPay ký URL, IPN giả bị từ chối, lệnh hết hạn (chỉ khi `.env` có khoá VNPay; MoMo tương tự); nạp chuyển khoản: admin từ chối / duyệt, một mã giao dịch ngân hàng chỉ duyệt một lần; quyền vào hàng chờ chi tiền rút |
 | `e2e_hoa_don.py` | Hoá đơn VAT: tạm tính, xuất tháng, số hoá đơn liên tục, HTML / XML, không sửa / xoá được |
-| `e2e_doi_soat.py` | Đối soát bằng job (kiến trúc 3.48): bản sao ClickHouse đủ lần chuyển của ngày đã khép; sửa thẳng số dư → đối chiếu toàn bộ báo lệch + email đội kỹ thuật; cổng báo giao dịch lạ → đối soát lại ngày đó báo lệch + một việc tay; tắt payment-svc + lùi giờ lệnh rút → việc "rút tiền treo". **Chạy một mình** (sửa số dư, tắt payment-svc) |
+| `e2e_doi_soat.py` | Đối soát bằng job (kiến trúc 3.48): bản sao ClickHouse đủ lần chuyển của ngày đã khép; sửa thẳng số dư → đối chiếu toàn bộ báo lệch + email đội kỹ thuật; payment có lệnh nạp thành công mà sổ cái không ghi → đối soát lại ngày đó báo lệch + một việc tay; lùi giờ lệnh rút chưa được chuyển → việc "rút tiền treo", admin bấm "Đã chuyển" → hết treo. **Chạy một mình** (sửa số dư) |
 | `e2e_bao_ve_du_an.py` | Nội dung nhạy cảm / NDA / yêu cầu xác minh, ép nghỉ giải lao (429), rời dự án, lời mời (email chưa có tài khoản, cần đồng ý), danh sách ưu tiên / chặn, đánh giá, gợi ý dự án, đơn hết hạn, xoá file sau khi đóng, đơn giá tối thiểu |
 | `e2e_nhap_nguon_ngoai.py` | Nhập dữ liệu từ S3 (MinIO), danh sách URL, Google Drive; chặn SSRF |
 | `e2e_xuat_mo_rong.py` | Khung xoay, track ẩn / hiện lại, xuất yolo-obb / yolo-seg / voc / coco-keypoints / conll / mot, bộ đệm kết quả gộp |
@@ -434,29 +434,35 @@ curl -s http://localhost:8080/projects -H "Authorization: Bearer <token-lab3>"  
 
 ### 6.3 Doanh nghiệp nạp tiền (payment → ledger)
 
-biz2 có sẵn một lệnh nạp chưa trả. Trả nó qua trang sandbox:
+biz2 có sẵn một lệnh nạp **chuyển khoản thủ công** 1.000.000đ chưa chuyển. Không có cổng giả lập: không cần tài khoản cổng thật để thử luồng nạp.
 
 ```bash
-curl -s http://localhost:8080/payments/deposits/8d241233-a997-5c1a-9f2f-2924b419164c -H "Authorization: Bearer <token-biz2>"   # status: pending
+curl -s http://localhost:8080/payments/deposits/8d241233-a997-5c1a-9f2f-2924b419164c -H "Authorization: Bearer <token-biz2>"   # status: pending, có transferCode CROWD...
 
-# Cổng giả lập ký HMAC rồi gọi webhook
-curl -s -X POST "http://localhost:8080/payments/sandbox/checkout/8d241233-a997-5c1a-9f2f-2924b419164c/pay?amount=1000000"
+# Doanh nghiệp báo đã chuyển khoản → chờ admin đối chiếu sao kê
+curl -s -X POST http://localhost:8080/payments/deposits/8d241233-a997-5c1a-9f2f-2924b419164c/transferred -H "Authorization: Bearer <token-biz2>"   # status: awaitingApproval
+
+# Admin thấy lệnh trong hàng chờ rồi duyệt kèm mã giao dịch ngân hàng
+curl -s http://localhost:8080/payments/admin/deposits -H "Authorization: Bearer <token-admin>"
+curl -s -X POST http://localhost:8080/payments/admin/deposits/8d241233-a997-5c1a-9f2f-2924b419164c/approve -H "Authorization: Bearer <token-admin>" \
+  -H "Content-Type: application/json" -d '{"bankTxnRef":"VCB-THU-0001"}'                                                       # status: succeeded
 
 sleep 3
-curl -s http://localhost:8080/payments/deposits/8d241233-a997-5c1a-9f2f-2924b419164c -H "Authorization: Bearer <token-biz2>"   # status: succeeded
 curl -s http://localhost:8080/ledger/me/balance -H "Authorization: Bearer <token-biz2>"                                         # businessAvailableVnd: 1000000
 ```
 
-Gọi lại `pay` lần nữa thì không cộng tiền thêm, vì webhook lặp lại bị bỏ qua.
+Duyệt lại lần nữa thì bị chặn (lệnh đã chốt), không cộng tiền thêm. Dùng lại mã giao dịch ngân hàng cho lệnh khác → **409** `ma_giao_dich_trung`. Từ chối: `POST .../reject {"reason":"..."}` (bắt buộc có lý do).
 
 Tạo lệnh nạp mới. Header `Idempotency-Key` là bắt buộc; gửi hai lần cùng key thì vẫn chỉ có một lệnh, cùng `intentId`:
 
 ```bash
-curl -s -X POST http://localhost:8080/payments/deposits -H "Authorization: Bearer <token-biz2>" \
+curl -s -X POST http://localhost:8080/payments/deposits/manual -H "Authorization: Bearer <token-biz2>" \
   -H "Content-Type: application/json" -H "Idempotency-Key: nap-thu-1" -d '{"amountVnd":500000}'
 
-# Trả sai số tiền → 409 sai_so_tien
-curl -s -X POST "http://localhost:8080/payments/sandbox/checkout/<intentId-moi>/pay?amount=10000"
+# Qua cổng (chỉ khi .env có khoá VNPay): trả về checkoutUrl của VNPay
+curl -s -X POST http://localhost:8080/payments/deposits -H "Authorization: Bearer <token-biz2>" \
+  -H "Content-Type: application/json" -H "Idempotency-Key: nap-thu-2" -d '{"amountVnd":500000,"provider":"vnpay"}'
+# Không chọn cổng → 400 thieu_cong; cổng không mở → 400 cong_khong_ho_tro
 ```
 
 ### 6.4 Publish dự án: saga ký quỹ (project → ledger → project)
@@ -628,7 +634,15 @@ curl -s -X POST http://localhost:8080/ledger/withdrawals -H "Authorization: Bear
   -H "Content-Type: application/json" -H "Idempotency-Key: rut-001" \
   -d '{"amountVnd":50000,"bankAccount":"VCB-0123456789"}'                                       # state: requested (≤ 2.000.000 nên tự duyệt)
 
-sleep 8
+# Admin chi bằng tay: xem hàng chờ chi, chuyển khoản ở ngân hàng, rồi bấm "Đã chuyển" kèm mã giao dịch
+curl -s http://localhost:8080/payments/admin/payouts -H "Authorization: Bearer <token-admin>"    # id lệnh chi = id lệnh rút
+curl -s -X POST http://localhost:8080/payments/admin/payouts/<id>/paid -H "Authorization: Bearer <token-admin>" \
+  -H "Content-Type: application/json" -d '{"bankTxnRef":"VCB-CHI-0001"}'
+# hoặc không chuyển được (sai số tài khoản…): tiền về lại ví labeler, kể cả thuế đã giữ
+# curl -s -X POST http://localhost:8080/payments/admin/payouts/<id>/fail -H "Authorization: Bearer <token-admin>" \
+#   -H "Content-Type: application/json" -d '{"reason":"Sai số tài khoản"}'
+
+sleep 3
 curl -s http://localhost:8080/ledger/withdrawals/mine -H "Authorization: Bearer <token-lab1>"     # state: completed
 curl -s "http://localhost:8080/ledger/me/transactions?page=1&pageSize=20" -H "Authorization: Bearer <token-lab1>"
 ```
@@ -637,6 +651,8 @@ Kiểm tra thêm:
 - Gửi lại với cùng `Idempotency-Key: rut-001`: trả về đúng lệnh cũ, không trừ tiền lần hai.
 - Rút 10.000: **400** `duoi_muc_toi_thieu` (tối thiểu 50.000 — setting `ledger.withdraw_min_vnd`).
 - Lệnh vượt `ledger.withdraw_auto_approve_max_vnd` (mặc định 2.000.000) hoặc khi tắt `ledger.withdraw_auto_approve` thì nằm ở `pendingApproval` chờ admin (mục 6.16).
+- Bấm "Đã chuyển" lần hai, hoặc "Không chuyển được" sau khi đã chuyển: **409** `lenh_chi_da_chot`. Thiếu mã giao dịch / lý do: **400**.
+- Lệnh đã duyệt mà chưa ai chuyển quá `ledger.stuck_payout_after` (1 ngày) → việc tay "rút tiền treo" trên trang admin.
 - Rút nhiều hơn số dư: **409** `khong_du_so_du`.
 
 ```bash
@@ -1005,7 +1021,7 @@ curl -s -X POST http://localhost:8080/ledger/withdrawals -H "Authorization: Bear
   -d '{"amountVnd":25000,"bankAccount":"VCB-0123456789"}'                                   # state: pendingApproval, tiền đã bị giữ
 
 curl -s "http://localhost:8080/ledger/admin/withdrawals?state=pendingApproval" -H "Authorization: Bearer <token-admin>"
-curl -s -X POST http://localhost:8080/ledger/admin/withdrawals/<id>/approve -H "Authorization: Bearer <token-admin>"   # → requested → completed
+curl -s -X POST http://localhost:8080/ledger/admin/withdrawals/<id>/approve -H "Authorization: Bearer <token-admin>"   # → requested (chờ admin chi, mục 6.10) → completed
 # hoặc từ chối: tiền về lại availableVnd của labeler
 curl -s -X POST http://localhost:8080/ledger/admin/withdrawals/<id>/reject -H "Authorization: Bearer <token-admin>" \
   -H "Content-Type: application/json" -d '{"reason":"Sai so tai khoan"}'
@@ -1334,7 +1350,7 @@ curl -s "http://localhost:18080/admin/manual-actions?status=pending" -H "Authori
 # Mẫu bài toán (log lỗi / DLQ: xem Kibana http://localhost:15601 — data view "Crowd logs")
 curl -s http://localhost:18080/templates -H "Authorization: Bearer $TOKEN_BIZ"
 
-# Nạp qua VNPay giả lập: lấy checkoutUrl, mở trên trình duyệt, bấm "Thanh toán"
+# Nạp qua VNPay (cần khoá VNPay trong .env): lấy checkoutUrl, mở trên trình duyệt, trả bằng thẻ test của môi trường thử VNPay
 curl -s -X POST http://localhost:18080/payments/deposits -H "Authorization: Bearer $TOKEN_BIZ" \
   -H "Idempotency-Key: $(uuidgen)" -H "Content-Type: application/json" -d '{"amountVnd":200000,"provider":"vnpay"}'
 
@@ -1444,7 +1460,7 @@ cd perf
 ../.venv/Scripts/python ve.py                                                        # vẽ lại biểu đồ
 ```
 
-- `task_lease.py` tạo **dự án mới** (20.000 mẫu) và 400 labeler `bench-*@crowd.local` mỗi lần chạy, trong DB dev. Ký quỹ nạp qua sandbox.
+- `task_lease.py` tạo **dự án mới** (20.000 mẫu) và 400 labeler `bench-*@crowd.local` mỗi lần chạy, trong DB dev. Ký quỹ nạp bằng chuyển khoản thủ công (admin duyệt).
 - Kiểm `cpu_client_max` trong kết quả: gần 1,0 nghĩa là bộ sinh tải đã bão hoà. Khi đó tăng `--tien-trinh`, vì con số đo được là trần của client chứ không phải của service ([NC-B-06 mục 2.3](thi-nghiem/nc-b-06-hieu-nang.md#23-sai-lầm-phương-pháp-đã-sửa)).
 - Đang chạy service thì build sẽ lỗi khoá DLL. Dừng service trước khi build.
 

@@ -33,8 +33,7 @@ def thanh_vien(chu, pid):
 
 
 def nap_tien(biz, so):
-    i = requests.post(G + "/payments/deposits", headers={**biz["h"], "Idempotency-Key": uuid.uuid4().hex}, json={"amountVnd": so}).json()["intentId"]
-    requests.post(G + f"/payments/sandbox/checkout/{i}/pay?amount={so}").raise_for_status()
+    nap_chuyen_khoan(biz, so)
     cho(lambda: vi(biz)["businessAvailableVnd"] >= so, 20)
 
 

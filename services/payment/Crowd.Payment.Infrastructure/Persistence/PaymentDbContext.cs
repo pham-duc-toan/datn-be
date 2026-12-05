@@ -24,10 +24,7 @@ namespace Crowd.Payment.Infrastructure.Persistence
 
         public DbSet<ProcessedEvent> ProcessedEvents => Set<ProcessedEvent>();
 
-        /// <summary>So cua CONG GIA LAP (sandbox) — dong vai he thong cua cong (kien truc 3.48).</summary>
-        public DbSet<GiaoDichCongGiaLap> GiaoDichCongGiaLap => Set<GiaoDichCongGiaLap>();
-
-        /// <summary>Ket qua doi soat voi cong theo ngay (kien truc 3.48).</summary>
+        /// <summary>Ket qua doi soat payment ↔ so cai theo ngay (kien truc 3.48).</summary>
         public DbSet<DoiSoatCongNgay> DoiSoatCong => Set<DoiSoatCongNgay>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -87,29 +84,24 @@ namespace Crowd.Payment.Infrastructure.Persistence
                 b.Property(x => x.NetVnd).HasColumnName("net_vnd").IsRequired();
                 b.Property(x => x.BankAccount).HasColumnName("bank_account").HasMaxLength(100).IsRequired();
                 b.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20).IsRequired();
-                b.Property(x => x.Attempts).HasColumnName("attempts").IsRequired();
-                b.Property(x => x.ProviderTxnId).HasColumnName("provider_txn_id").HasMaxLength(100);
-                b.Property(x => x.LastError).HasColumnName("last_error").HasMaxLength(500);
+                b.Property(x => x.ProviderTxnId).HasColumnName("provider_txn_id").HasMaxLength(Payout.DoDaiMaToiDa);
+                b.Property(x => x.FailureReason).HasColumnName("failure_reason").HasMaxLength(Payout.DoDaiLyDoToiDa);
+                b.Property(x => x.ReviewedBy).HasColumnName("reviewed_by");
                 b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
-                b.Property(x => x.SentAt).HasColumnName("sent_at");
                 b.Property(x => x.CompletedAt).HasColumnName("completed_at");
-                b.HasIndex(x => x.Status).HasFilter("status IN ('Requested','Sending')").HasDatabaseName("ix_payouts_dang_xu_ly");
+                b.Property<uint>("RowVersion").IsRowVersion();
+
+                // Hang cho admin chuyen khoan: chi dong Requested, cu nhat truoc.
+                b.HasIndex(x => x.CreatedAt, "ix_payouts_cho_chi").HasFilter("status = 'Requested'");
+
+                // Mot lan chuyen khoan (ma giao dich ngan hang) chi xac nhan cho MOT lenh.
+                b.HasIndex(x => x.ProviderTxnId).IsUnique().HasFilter("provider_txn_id IS NOT NULL").HasDatabaseName("ux_payouts_provider_txn");
 
                 // Doi soat voi cong (3.48): lenh chi thanh cong trong mot ngay.
                 b.HasIndex(x => x.CompletedAt, "ix_payouts_thanh_cong").HasFilter("status = 'Succeeded'");
-            });
 
-            modelBuilder.Entity<GiaoDichCongGiaLap>(b =>
-            {
-                b.ToTable("sandbox_gateway_txns");
-                b.Property(x => x.ProviderTxnId).HasColumnName("provider_txn_id").HasMaxLength(100);
-                b.HasKey(x => x.ProviderTxnId);
-                b.Property(x => x.Kind).HasColumnName("kind").HasMaxLength(10).IsRequired();
-                b.Property(x => x.Reference).HasColumnName("reference").IsRequired();
-                b.Property(x => x.AmountVnd).HasColumnName("amount_vnd").IsRequired();
-                b.Property(x => x.OccurredAt).HasColumnName("occurred_at").IsRequired();
-                b.HasIndex(x => x.OccurredAt).HasDatabaseName("ix_sandbox_gateway_txns_luc");
-                b.HasIndex(x => x.Reference).HasDatabaseName("ix_sandbox_gateway_txns_ref");
+                // Lich su lenh "khong chuyen duoc" cho admin (moi nhat truoc) — khong quet bang.
+                b.HasIndex(x => x.CompletedAt, "ix_payouts_khong_chuyen").HasFilter("status = 'Failed'");
             });
 
             modelBuilder.Entity<DoiSoatCongNgay>(b =>
@@ -118,10 +110,7 @@ namespace Crowd.Payment.Infrastructure.Persistence
                 b.Property(x => x.Day).HasColumnName("day");
                 b.Property(x => x.Provider).HasColumnName("provider").HasMaxLength(20);
                 b.HasKey(x => new { x.Day, x.Provider });
-                b.Property(x => x.GatewayStatus).HasColumnName("gateway_status").HasMaxLength(20).IsRequired();
                 b.Property(x => x.LedgerStatus).HasColumnName("ledger_status").HasMaxLength(20).IsRequired();
-                b.Property(x => x.GatewayCount).HasColumnName("gateway_count").IsRequired();
-                b.Property(x => x.GatewayTotalVnd).HasColumnName("gateway_total_vnd").IsRequired();
                 b.Property(x => x.SystemCount).HasColumnName("system_count").IsRequired();
                 b.Property(x => x.SystemTotalVnd).HasColumnName("system_total_vnd").IsRequired();
                 b.Property(x => x.LedgerCount).HasColumnName("ledger_count").IsRequired();

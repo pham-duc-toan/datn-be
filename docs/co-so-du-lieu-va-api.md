@@ -135,17 +135,16 @@ Bài làm, nhãn và mẫu có **cùng vòng đời với dự án** nên nằm 
 | `withdrawals` | `id`; `labeler_id`; `amount_vnd`, `tax_vnd` (10% TNCN nếu ≥ 2 triệu/lần), `net_vnd`; `bank_account`; `state` (`Requested, PendingApproval, Completed, Failed, Rejected`); `idempotency_key`; `reviewed_by?`, `reviewed_at?`; `failure_reason?`; `completed_at?` | Lệnh rút tiền |
 | `gate_clicks` | `click_id` PK; `link_id`, `project_id`, `sharer_id`; `sharer_amount_vnd`, `platform_amount_vnd`; `state`; `batch_id?`; `received_at`, `validated_at?`, `settled_at?` | Lượt vượt link đã được gate xác nhận, chờ trả cho sharer |
 | (không có bảng giới thiệu) | | Quan hệ giới thiệu đọc view `v_referrals` của link lúc chi hoa hồng (3.32). Đã bỏ `ledger.referrals` |
-| (view) `v_chuyen_cong` | `id`, `type`, `reference`, `provider` (lấy từ `gateway:{provider}`), `amount`, `created_at` — chỉ `Deposit` / `WithdrawalComplete` | Cho payment-svc đối soát ba bên với cổng, đọc qua role chỉ đọc `payment_reader` (3.32, 3.48) |
+| (view) `v_chuyen_cong` | `id`, `type`, `reference`, `provider` (lấy từ `gateway:{provider}`), `amount`, `created_at` — chỉ `Deposit` / `WithdrawalComplete` | Cho payment-svc đối soát nạp / rút với sổ cái, đọc qua role chỉ đọc `payment_reader` (3.32, 3.48) |
 | `invoices` | `id`; `business_id`; `number`, `serial`, `period` (yyyy-MM); `seller_*`, `buyer_*` (tên, mã số thuế, địa chỉ, email); `total_net_vnd`, `vat_percent`, `total_vat_vnd`, `total_vnd`, `pass_through_vnd`; `items` jsonb, `pass_through` jsonb; `amount_in_words`; `issued_at` | Hoá đơn VAT cho doanh nghiệp |
 
 ### 2.7 payment (`payment_db`)
 
 | Bảng | Cột chính | Ý nghĩa |
 |---|---|---|
-| `payment_intents` | `id` PK; `business_id`; `amount_vnd`; `provider` (sandbox, vnpay, momo, chuyển khoản tay); `status`; `idempotency_key`; `provider_txn_id?`; `checkout_url?`; `transfer_code?`, `transferred_at?`; `failure_code?`, `reject_reason?`; `reviewed_by?`; `last_checked_at?`; `created_at`, `completed_at?` | Ý định nạp tiền. Xong thì phát `deposit.confirmed` |
-| `payouts` | `id` PK; `labeler_id`; `net_vnd`; `bank_account`; `status` (`Requested, Sending, Succeeded, Failed`); `attempts`, `last_error?`; `provider_txn_id?`; `sent_at?`, `completed_at?` | Lệnh chi tiền ra ngân hàng. Chạy 3 pha (ghi ý định, commit, gọi cổng, ghi kết quả) |
-| `gateway_reconciliations` | PK `(day, provider)` (`provider = '*'` là dòng tổng ngày, cũng là dấu ngày đã đối soát); `gateway_status` (`khop, lech, khong_ho_tro`), `ledger_status`; `gateway_count/total_vnd`, `system_count/total_vnd`, `ledger_count/total_vnd`; `mismatch_count`; `summary` (lời thường); `detail` jsonb (mã lệnh — cho đội kỹ thuật); `checked_at` | Kết quả đối soát ba bên cổng ↔ payment ↔ sổ cái theo ngày Việt Nam (3.48). Mỗi lệch còn là một việc tay `doi_soat_cong` ở admin |
-| `sandbox_gateway_txns` | `provider_txn_id` PK; `kind` (`nap, chi`); `reference` (mã lệnh); `amount_vnd`; `occurred_at`; index `occurred_at`, `reference` | Sổ riêng của **cổng giả lập** — đóng vai file quyết toán của cổng. Cổng thật thay bằng file tải từ cổng |
+| `payment_intents` | `id` PK; `business_id`; `amount_vnd`; `provider` (vnpay, momo, zalopay, manual_transfer); `status`; `idempotency_key`; `provider_txn_id?`; `checkout_url?`; `transfer_code?`, `transferred_at?`; `failure_code?`, `reject_reason?`; `reviewed_by?`; `last_checked_at?`; `created_at`, `completed_at?` | Ý định nạp tiền. Xong thì phát `deposit.confirmed` |
+| `payouts` | `id` PK (= mã lệnh rút); `labeler_id`; `net_vnd`; `bank_account`; `status` (`Requested, Succeeded, Failed`); `provider_txn_id?` (mã giao dịch ngân hàng admin nhập, UNIQUE khi có); `failure_reason?`; `reviewed_by?` (admin chốt); `created_at`, `completed_at?`; `xmin` (chốt đồng thời); index lọc `ix_payouts_cho_chi (created_at) WHERE status = 'Requested'` | Lệnh chi tiền rút, **admin chi bằng tay**: chuyển khoản ở ngân hàng rồi bấm "Đã chuyển" (mã giao dịch) hoặc "Không chuyển được" (lý do → tiền về ví). Kiến trúc 3.49 |
+| `gateway_reconciliations` | PK `(day, provider)` (`provider = '*'` là dòng tổng ngày, cũng là dấu ngày đã đối soát); `ledger_status` (`khop, lech`); `system_count/total_vnd`, `ledger_count/total_vnd`; `mismatch_count`; `summary` (lời thường); `detail` jsonb (mã lệnh — cho đội kỹ thuật); `checked_at` | Kết quả đối soát lệnh nạp / rút của payment ↔ sổ cái theo ngày Việt Nam và kênh (3.48; bỏ phía cổng ở 3.49). Mỗi lệch còn là một việc tay `doi_soat_cong` ở admin |
 
 ### 2.8 link (`link_db`)
 
@@ -237,7 +236,7 @@ Mọi API client đi qua **gateway** (`:8080`, ở demo là `:18080`). Gateway k
 | `/tasks/*` | project (phần làm bài) | Bearer |
 | `/annotations/*` | project (phần nhãn) | Bearer |
 | `/ledger/*` | ledger | Bearer |
-| `/payments/webhooks/*`, `/payments/sandbox/*` | payment | không (webhook ký HMAC, trang giả lập) |
+| `/payments/webhooks/*` | payment | không (webhook ký HMAC của cổng) |
 | `/payments/*` | payment | Bearer |
 | `/links`, `/links/*` | link | không ở gateway (tạo ẩn danh được); từng action tự kiểm quyền |
 | `/g/*`, `/go/*` | gate | không (trang vượt link công khai) |
@@ -265,7 +264,7 @@ Mọi API client đi qua **gateway** (`:8080`, ở demo là `:18080`). Gateway k
 
 **ledger** — `GET /ledger/me/balance|transactions|earnings`, `POST /ledger/withdrawals`, `GET /ledger/withdrawals/mine`, `GET /ledger/projects/{p}/cost`; hoá đơn `GET|POST /ledger/invoices`, `/preview`, `/{id}`, `/{id}/html`, `/{id}/xml`; admin `GET /ledger/admin/reconciliation` (đọc kết quả job đối soát: từng ngày đã khép, lần đối chiếu toàn bộ, tiền treo — 3.48), `POST /ledger/admin/reconciliation/run[?full=true]` (202), `/admin/withdrawals`, `POST .../withdrawals/{id}/approve|reject`, `GET /ledger/invoices/admin`.
 
-**payment** — `GET /payments/deposits/providers`, `POST /payments/deposits` (+ `/manual`, `/{id}/transferred`, `/{id}/sync`), `GET /payments/deposits/{id}`; admin `GET /payments/admin/deposits`, `POST .../{id}/approve|reject`, đối soát với cổng `GET /payments/admin/reconciliation?days=30`, `POST /payments/admin/reconciliation/run[?day=yyyy-MM-dd]` (202; có `day` = đối soát lại ngày đã xong, 3.48); webhook `POST /payments/webhooks/sandbox|momo`, `GET /payments/webhooks/vnpay`; giả lập cổng `/payments/sandbox/*`.
+**payment** — `GET /payments/deposits/providers`, `POST /payments/deposits` (+ `/manual`, `/{id}/transferred`, `/{id}/sync`), `GET /payments/deposits/{id}`; admin `GET /payments/admin/deposits`, `POST .../{id}/approve|reject`; chi tiền rút bằng tay `GET /payments/admin/payouts?status=requested|succeeded|failed&page&pageSize`, `POST /payments/admin/payouts/{id}/paid {bankTxnRef}`, `POST /payments/admin/payouts/{id}/fail {reason}` (409 `lenh_chi_da_chot` / `ma_giao_dich_trung`); đối soát nạp / rút `GET /payments/admin/reconciliation?days=30`, `POST /payments/admin/reconciliation/run[?day=yyyy-MM-dd]` (202; có `day` = đối soát lại ngày đã xong, 3.48); webhook `POST /payments/webhooks/momo|zalopay`, `GET /payments/webhooks/vnpay`.
 
 **link** — công khai: `POST /links`, `/links/bulk`, `GET /links/quick`, `/links/api-shorten`, `POST /links/r/{code}/report`; sharer: `GET|PUT|DELETE /links[/{id}]`, `POST|GET /links/campaigns`, `POST|GET /links/api-key`; giới thiệu: `GET /links/referrals/me`, `POST /links/referrals/claim`; admin: `GET /links/admin/review-queue`, `POST /links/admin/{id}/disable|dismiss-reports`, tên miền cấm `GET|POST|DELETE /links/admin/blocked-domains`, giới thiệu nghi ngờ `GET /links/admin/referrals/flagged`, `POST .../{id}/approve|reject`.
 
@@ -383,7 +382,8 @@ Client → POST /auth/refresh: xoay refresh token (generation+1); dùng lại to
 ### 5.2 Nạp tiền
 ```
 Doanh nghiệp → POST /payments/deposits ──► payment: tạo payment_intents, trả checkout_url
-→ thanh toán ở cổng (MoMo / VNPay / sandbox) → cổng gọi webhook /payments/webhooks/*
+→ thanh toán ở cổng (VNPay / MoMo / ZaloPay) → cổng gọi webhook /payments/webhooks/*
+   (hoặc chuyển khoản thủ công: POST /payments/deposits/manual → /transferred → admin duyệt)
 payment: xác minh HMAC, cập nhật intent ──deposit.confirmed──► ledger: gateway:… → business:{id}:available
                                                            └──► notification
 ```
@@ -464,9 +464,9 @@ Labeler → POST /ledger/withdrawals (Idempotency-Key): ledger hỏi identity (k
    Withdrawal luôn khởi tạo ở PendingApproval; ledger tự duyệt (Duyet(null) = hệ thống) hoặc phát
    withdrawal.review_requested để admin duyệt (POST /ledger/admin/withdrawals/{id}/approve|reject)
    khi duyệt: Requested, chuyển available → payout:in_flight (+ tax_withheld) ──payout.requested──► payment
-payment: ba pha (ghi payouts → commit → gọi cổng → ghi kết quả)
-   thành công: payout.completed ─► ledger: in_flight → gateway;  notification
-   thất bại  : payout.failed    ─► ledger: chuyển NGƯỢC, trả lại toàn bộ kể cả thuế
+payment: ghi payouts (Requested) vào hàng chờ chi; admin chuyển khoản ở ngân hàng rồi bấm
+   "Đã chuyển"        : payout.completed ─► ledger: in_flight → gateway:manual_transfer;  notification
+   "Không chuyển được": payout.failed    ─► ledger: chuyển NGƯỢC, trả lại toàn bộ kể cả thuế
 ```
 
 ### 5.8 Cổng vượt link (sharer)

@@ -14,13 +14,11 @@ import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from moi_truong import dat_cau_hoi_cong_cu  # noqa: E402
-from tro_giup import G, GOC, HAN_CHOT, KQ, TAG, admin, cho, dang_ky, dat_va_cho, khong_tu_dong, kiem, luu, nap_mau, nop_bai, tham_gia, vi  # noqa: E402,F401
+from tro_giup import G, GOC, HAN_CHOT, KQ, TAG, admin, cho, dang_ky, dat_va_cho, khong_tu_dong, kiem, luu, nap_chuyen_khoan, nap_mau, nop_bai, tham_gia, vi  # noqa: E402,F401
 
 
 def nap(biz, so):
-    r = requests.post(G + "/payments/deposits", headers=dict(biz["h"], **{"Idempotency-Key": "e2e-" + uuid.uuid4().hex}), json={"amountVnd": so})
-    r.raise_for_status()
-    requests.post(G + f"/payments/sandbox/checkout/{r.json()['intentId']}/pay?amount={so}")
+    nap_chuyen_khoan(biz, so)
     assert cho(lambda: vi(biz)["businessAvailableVnd"] >= so, 30), vi(biz)
 
 

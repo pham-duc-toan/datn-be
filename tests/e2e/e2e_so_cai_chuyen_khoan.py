@@ -3,7 +3,7 @@
 # Kiem: hinh dang cac lan chuyen cua thuong bai dat / rut tien, rang buoc database, rut tien SONG SONG
 # (nhieu nguoi, mot nguoi bam don dap, cung Idempotency-Key), lich su vi, doi soat.
 # Chay: python e2e_so_cai_chuyen_khoan.py   (stack demo: E2E_PROFILE=demo)
-import os, sys, uuid
+import os, sys, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 import requests
 
@@ -28,13 +28,11 @@ try:
     print("\n[1] Nap 2.000.000d, du an 4 suat x thuong 200.000d, 4 labeler lam dung het → tra thuong")
     biz = dang_ky(["business"], "socai")
     labs = [dang_ky(["labeler"], f"socai-lab{i}") for i in range(4)]
-    intent = requests.post(G + "/payments/deposits", headers={**biz["h"], "Idempotency-Key": uuid.uuid4().hex},
-                           json={"amountVnd": 2000000}).json()["intentId"]
-    requests.post(G + f"/payments/sandbox/checkout/{intent}/pay?amount=2000000").raise_for_status()
+    intent = nap_chuyen_khoan(biz, 2000000)
     kiem("nap xong: vi doanh nghiep 2.000.000", cho(lambda: vi(biz)["businessAvailableVnd"] == 2000000, 20), vi(biz))
-    kiem("nap = MOT lan chuyen gateway:sandbox → business",
+    kiem("nap = MOT lan chuyen gateway:manual_transfer → business",
          sql("ledger", f"select from_account || '>' || to_account || '=' || amount from transfers where reference = 'deposit:{intent}'")
-         == f"gateway:sandbox>business:{biz['id']}:available=2000000")
+         == f"gateway:manual_transfer>business:{biz['id']}:available=2000000")
 
     pid, _ = tao_du_an(biz, "So cai", {"c1": "mot", "c2": "hai"}, thuong=THUONG, suat=4)
     publish_va_duyet(biz, pid)
@@ -86,9 +84,13 @@ try:
     kiem("xin rut = MOT lan chuyen labeler kha dung → payout:in_flight 50.000 (duoi nguong thue)",
          sql("ledger", f"select from_account || '>' || to_account || '=' || amount from transfers "
                        f"where type = 'WithdrawalRequest' and reference = 'withdrawal:{w}'") == f"labeler:{l2['id']}:available>payout:in_flight=50000")
-    kiem("cong chuyen xong: payout:in_flight → gateway",
+    time.sleep(2)
+    kiem("chua chuyen khoan: tien van o payout:in_flight (chua co WithdrawalComplete)",
+         sql("ledger", f"select count(*) from transfers where type = 'WithdrawalComplete' and reference = 'withdrawal:{w}'") == "0")
+    chi_tien_rut(w)
+    kiem("admin xac nhan da chuyen: payout:in_flight → gateway:manual_transfer",
          cho(lambda: sql("ledger", f"select count(*) from transfers where type = 'WithdrawalComplete' and reference = 'withdrawal:{w}' "
-                                   "and from_account = 'payout:in_flight' and to_account like 'gateway:%'") == "1", 60))
+                                   "and from_account = 'payout:in_flight' and to_account = 'gateway:manual_transfer'") == "1", 60))
     kiem("ledger khong gap deadlock", "deadlock" not in subprocess.run(
         ["docker", "logs", "--since", "5m", sql_container("ledger").replace("db-", "")], capture_output=True, text=True).stderr.lower())
 

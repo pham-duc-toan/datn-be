@@ -7,9 +7,8 @@ using System.Threading.Tasks;
 namespace Crowd.Payment.Infrastructure.Providers
 {
     /// <summary>
-    /// Mot cong NHAN tien nap (FB-03): sandbox, VNPay, MoMo. Tach khoi IPaymentProvider (cong CHI
-    /// tien ra) vi hai chieu khac han nhau: VNPay / MoMo cho doanh nghiep tra tien vao, con chi tien
-    /// cho labeler di qua cong khac (ngan hang / ung dung chi ho).
+    /// Mot cong NHAN tien nap (FB-03): VNPay, MoMo, ZaloPay. Chi co chieu NAP: chi tien rut cho labeler can
+    /// hop dong chi ho rieng voi cong, hien la chi tay qua admin (PayoutService).
     ///
     /// Moi cong co ba viec:
     ///   1. TaoLinkThanhToanAsync — dung link trang thanh toan (VNPay: tu ky URL; MoMo: goi API tao don);
@@ -19,7 +18,7 @@ namespace Crowd.Payment.Infrastructure.Providers
     /// </summary>
     public interface ICongNap
     {
-        /// <summary>Ten cong luu vao payment_intents.provider: sandbox | vnpay | momo.</summary>
+        /// <summary>Ten cong luu vao payment_intents.provider: vnpay | momo | zalopay.</summary>
         string Name { get; }
 
         Task<string> TaoLinkThanhToanAsync(YeuCauThanhToan yeuCau, CancellationToken ct);

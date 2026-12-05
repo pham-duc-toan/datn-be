@@ -53,13 +53,13 @@ namespace Crowd.Ledger.Tests
         {
             List<Posting> tatCa = new List<Posting>
             {
-                Postings.NapTien(Guid.NewGuid(), DoanhNghiep, 1000000, "sandbox", Luc),
+                Postings.NapTien(Guid.NewGuid(), DoanhNghiep, 1000000, "vnpay", Luc),
                 Postings.DatKyQuy(DuAn, DoanhNghiep, 520000, Luc),
                 Postings.ChiThuongBaiDat(Guid.NewGuid(), DuAn, Labeler, 200000, 60000, Luc),
                 Postings.GiaiPhongTreo(Guid.NewGuid(), Labeler, 200000, Luc),
                 Postings.TraKyQuy(DuAn, DoanhNghiep, 260000, true, Luc),
                 Postings.YeuCauRut(Guid.NewGuid(), Labeler, 2000000, 200000, Luc),
-                Postings.HoanTatRut(Guid.NewGuid(), 1800000, "sandbox", Luc),
+                Postings.HoanTatRut(Guid.NewGuid(), 1800000, "manual_transfer", Luc),
                 Postings.DaoRut(Guid.NewGuid(), Labeler, 1800000, 200000, Luc),
             };
 
@@ -99,7 +99,7 @@ namespace Crowd.Ledger.Tests
         [Fact]
         public void So_tien_nguoi_dung_xin_phai_duong_VD_M_05()
         {
-            Assert.Throws<InvalidValueException>(() => Postings.NapTien(Guid.NewGuid(), DoanhNghiep, -500, "sandbox", Luc));
+            Assert.Throws<InvalidValueException>(() => Postings.NapTien(Guid.NewGuid(), DoanhNghiep, -500, "vnpay", Luc));
             Assert.Throws<InvalidValueException>(() => Postings.YeuCauRut(Guid.NewGuid(), Labeler, 0, 0, Luc));
         }
 

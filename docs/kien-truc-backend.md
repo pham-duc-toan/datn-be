@@ -75,7 +75,7 @@ quality_db   ml_db   fraud_db        ledger_db  payment_db  collab_db  admin_db
 | `identity-svc` | 8101 | identity_db | C# | users, credentials, sessions, roles, 2fa, profiles, reputation, badges | Bảo mật: DB chứa hash mật khẩu tách khỏi mọi thứ |
 | `project-svc` | 8102 | project_db | C# | projects (tập nhãn, mỗi công cụ kèm câu hỏi — mục 3.34, 3.35), samples (kèm tiến trình nạp `ingest_state`, ngữ cảnh riêng `question`; không còn bảng `datasets`), gold_items, entrance_tests, **project_members**; làm bài: project_collections, attempts, sample_reports; nhãn: annotations (6 cột — mục 3.25), sample_results — bảng đệm kết quả gộp, quality-svc gộp qua gRPC (mục 3.21, 3.24) | State machine vòng đời dự án — bài làm và nhãn cùng vòng đời nên cùng database (trước là task-svc :8103 và annotation-svc :8104) |
 | `ledger-svc` | 8105 | ledger_db | C# | accounts, transfers, holds, escrows | **Nhất quán tuyệt đối** |
-| `payment-svc` | 8106 | payment_db | C# | payment_intents, payouts, provider_txns, reconciliations | Tích hợp ngoài, webhook + retry, cô lập rủi ro |
+| `payment-svc` | 8106 | payment_db | C# | payment_intents, payouts, gateway_reconciliations | Tích hợp ngoài, webhook + retry, cô lập rủi ro |
 | `link-svc` | 8107 | link_db | C# | links, campaigns, api_keys, referral_codes, referrals, blocked_domains, link_reports | Bounded context của Sharer (**đã có**, mục 3.6) |
 | `gate-svc` | 8108 | **ClickHouse** + redis-gate + Postgres gate_db (outbox) | C# | Redis: phiên, jti, chống trùng IP, stream; ClickHouse: click_events; Postgres: chỉ outbox, processed_events. Dự án / mẫu / câu vàng / ngân sách / link đọc thẳng view `v_gate_*` của project / ledger / link vào bộ nhớ (mục 3.32) | **Traffic ~100× phần còn lại**, sập độc lập (**đã có**, mục 3.6) |
 | `media-svc` | 8109 | **không có** | **Python** | — (chữ watermark nằm trong token / event, setting giữ trong bộ nhớ) (**đã có**, mục 3.13, 3.37) | Phát file mẫu qua token: ảnh / video chữ nổi (video HLS theo đoạn mẫu), âm thanh watermark chìm (CPU); Python vì OpenCV / numpy / PyAV |
@@ -212,15 +212,15 @@ Tài khoản:
   payout:in_flight                                     ← tiền rút đang trên đường tới ngân hàng
   gateway:{provider}                                   ← đối ứng thế giới ngoài, DUY NHẤT được âm
 
-Nạp tiền           gateway:sandbox        → business:X:available
+Nạp tiền           gateway:{cổng}         → business:X:available   (cổng: vnpay, momo, zalopay, manual_transfer)
 Publish dự án      business:X:available   → escrow:project:P   (số mẫu × redundancy × (đơn giá + phí))
 Duyệt nhãn         escrow:project:P       → labeler:Y:pending  (đơn giá)
                    escrow:project:P       → platform:fee       (phí, VD-M-15)
 Hết treo 3–7 ngày  labeler:Y:pending      → labeler:Y:available
 Xin rút            labeler:Y:available    → payout:in_flight   (thực nhận)
                    labeler:Y:available    → platform:tax_withheld (10% TNCN nếu ≥ 2 triệu/lần)
-Cổng chuyển xong   payout:in_flight       → gateway:sandbox
-Cổng thất bại      chuyển NGƯỢC: payout:in_flight → labeler, platform:tax_withheld → labeler (trả toàn bộ, kể cả thuế)
+Admin đã chuyển    payout:in_flight       → gateway:manual_transfer   (chi tiền rút bằng tay, 3.49)
+Không chuyển được  chuyển NGƯỢC: payout:in_flight → labeler, platform:tax_withheld → labeler (trả toàn bộ, kể cả thuế)
 Hủy / hoàn thành   escrow:project:P       → business:X:available   (toàn bộ số dư còn lại, VD-M-10)
 ```
 
@@ -264,7 +264,7 @@ Compensation: [Chờ duyệt] quá 72h không ai duyệt → project.cancelled �
 | Publish dự án | project → ledger → project | Hoàn escrow nếu timeout hoặc admin từ chối |
 | Thu bài → chấm → trả thưởng (3.18) | task (đóng thu bài) → quality (`project.graded`) → ledger (trả bài đạt) → task (hết hạn khiếu nại, `project.settled`) → project (`project.completed`) → ledger (hoàn suất thừa) | Khiếu nại được chấp nhận → `attempt.appeal_resolved` trả thêm; ký quỹ `Closing` chờ trả đủ số bài đạt |
 | Huỷ dự án | project (đã **tạm dừng**, hỏi task: chưa có bài nộp) → `project.cancelled` → ledger hoàn toàn bộ | Có bài nộp → 409 `da_co_bai_nop`, dùng kết thúc sớm |
-| Rút tiền | ledger (giữ) → payment (gọi ngoài) → ledger (chốt hoặc hoàn) | `payout.failed` → trả về số dư khả dụng |
+| Rút tiền | ledger (giữ) → payment (admin chuyển khoản rồi xác nhận, 3.49) → ledger (chốt hoặc hoàn) | `payout.failed` → trả về số dư khả dụng |
 | Vượt link | gate → annotation (ghi nhãn) + ledger (CPM) | Không cần: at-least-once + consumer idempotent |
 | Chốt phiên collab | collab → annotation (1 bản chung) → ledger (chia theo đóng góp) | Leader chỉnh ±20% → bút toán điều chỉnh, ghi log |
 
@@ -841,7 +841,7 @@ Trước bản này chỉ có hai đường: dự án **công khai** thì labele
 
 **Rate limit dùng chung (S-12) — gateway.** Đếm cửa sổ cố định bằng script Lua `INCR` + `PEXPIRE` trên Redis riêng của gateway (một round-trip, nguyên tử); Redis lỗi thì rơi về bộ đếm trong bộ nhớ thay vì chặn hay thả hết — thà hạn mức tạm thời lỏng hơn còn hơn sập đăng nhập.
 
-**Cổng VNPay / MoMo (FB-03) — payment.** Mỗi cổng là một `ICongNap` (tạo URL / gọi API tạo đơn, kiểm chữ ký IPN, tra cứu). Tiền chỉ ghi từ **IPN đã kiểm chữ ký** hoặc từ **API tra cứu server-to-server** (`sync`, worker đối soát) — Return URL chỉ để biết người dùng đã quay về (S-01). Chốt lệnh bằng cập nhật có điều kiện trạng thái, IPN đến hai lần không cộng hai lần. Dev / CI không có tài khoản cổng thật nên payment-svc có **cổng giả lập** (chỉ Development) ký đúng thuật toán HMAC-SHA512 / SHA256 của từng cổng — luồng thật chạy end-to-end trong E2E.
+**Cổng VNPay / MoMo (FB-03) — payment.** Mỗi cổng là một `ICongNap` (tạo URL / gọi API tạo đơn, kiểm chữ ký IPN, tra cứu). Tiền chỉ ghi từ **IPN đã kiểm chữ ký** hoặc từ **API tra cứu server-to-server** (`sync`, worker đối soát) — Return URL chỉ để biết người dùng đã quay về (S-01). Chốt lệnh bằng cập nhật có điều kiện trạng thái, IPN đến hai lần không cộng hai lần. Cổng chỉ mở khi `.env` có khoá; dev / CI không có khoá thì nạp bằng chuyển khoản thủ công (cổng giả lập đã bỏ ở 3.49).
 
 **Hoá đơn VAT (FB-05) — ledger.** Phí nền tảng đã thu là giá gồm thuế, hoá đơn tách ngược `tiền hàng = round(phí / (1 + VAT))`. Số hoá đơn cấp từ bảng đếm theo ký hiệu + năm trong cùng transaction (không nhảy số, không trùng). Bảng `invoices` có trigger cấm `UPDATE` / `DELETE` / `TRUNCATE` như sổ cái. Xuất hai dạng: HTML in được và XML theo cấu trúc Thông tư 78 (chưa ký số, chưa gửi cơ quan thuế).
 
@@ -1937,42 +1937,100 @@ Mục này làm theo đúng bốn điểm đó.
    - Khoản treo `Held` quá hạn `ledger.stuck_hold_after` (6 giờ) → cảnh báo kỹ thuật `tien_treo_qua_han` (worker giải phóng có thể đã dừng; không phải việc nghiệp vụ).
    - `ActionId` của việc tay **tất định** theo khoá (`MaCoDinh.Tu("rut_tien_treo:" + id)`). admin-svc ghi `ON CONFLICT (action_id) DO NOTHING`, nên quét lại nhiều lần vẫn chỉ một việc.
 
-5. **Đối soát ba bên với cổng** (payment-svc, `DoiSoatCongWorker`, mỗi `payment.gateway_reconcile_interval` = 10 phút). Ngày D được đối soát sau nửa đêm + `payment.gateway_reconcile_after` (1 giờ, chờ cổng ra file quyết toán), theo từng cổng:
-   - **A — cổng:** `IBaoCaoQuyetToan.LayAsync(từ, đến)`. Hiện chỉ cổng sandbox có (sổ `sandbox_gateway_txns`, ghi lúc khách trả tiền trên trang sandbox và lúc chi tiền thành công). Cổng khác ghi `khong_ho_tro`, chỉ đối soát hai bên còn lại.
+5. **Đối soát nạp / rút với sổ cái** (payment-svc, `DoiSoatCongWorker`, mỗi `payment.gateway_reconcile_interval` = 10 phút). Ngày D được đối soát sau nửa đêm + `payment.gateway_reconcile_after` (1 giờ, chờ sổ cái ghi xong), theo từng kênh. Bản đầu có thêm phía **cổng** (file quyết toán, chỉ cổng giả lập có); đã bỏ ở 3.49.
    - **B — payment:** lệnh nạp / lệnh chi `Succeeded` trong ngày, theo `completed_at` (index lọc `ix_intents_thanh_cong`, `ix_payouts_thanh_cong`).
    - **C — sổ cái:** view `v_chuyen_cong` của ledger_db (lần chuyển `Deposit` / `WithdrawalComplete` chạm `gateway:*`). payment-svc đọc qua role chỉ đọc `payment_reader`, theo luật 3.32 (view của chủ + role chỉ đọc, không bảng bản sao).
-   - Khớp theo `(chiều, mã lệnh)`. Giao dịch chỉ có ở một bên được tra thêm **ngày khác** trước khi báo, vì giao dịch sát nửa đêm có thể rơi sang hai ngày ở hai bên. Mỗi trường hợp còn lại thành **một việc tay** `doi_soat_cong`, viết bằng lời thường: "Cổng đã thu tiền nạp nhưng hệ thống chưa ghi nhận…", "Hệ thống ghi đã chi nhưng cổng không có…", "Lệch tiền…".
+   - Khớp theo `(chiều, mã lệnh)`. Giao dịch chỉ có ở một bên được tra thêm **ngày khác** trước khi báo, vì giao dịch sát nửa đêm có thể rơi sang hai ngày ở hai bên. Mỗi trường hợp còn lại thành **một việc tay** `doi_soat_cong`, viết bằng lời thường: "Nạp tiền thành công nhưng ví chưa được cộng…", "Ví được cộng tiền nạp nhưng không có lệnh nạp thành công…", "Số tiền thanh toán khác số tiền ghi sổ…".
    - Kết quả lưu `gateway_reconciliations` (khoá `(day, provider)`; hàng `provider = '*'` là tổng ngày và đánh dấu ngày đã xong), ghi cùng transaction với outbox của việc tay.
-   - Admin bấm "đối soát lại ngày X" (`POST /payments/admin/reconciliation/run?day=`): cổng gửi file quyết toán bổ sung/điều chỉnh muộn thì chạy lại được ngày đã xong.
+   - Admin bấm "đối soát lại ngày X" (`POST /payments/admin/reconciliation/run?day=`): chạy lại được ngày đã xong, vd sau khi đội kỹ thuật sửa xong một lệnh lệch.
 
 6. **Một job một lúc trên nhiều bản chạy.** Mỗi job giữ `pg_try_advisory_lock` (phiên) trên DB của service: ledger dùng khoá 3480001 (chép) và 3480002 (đối soát), payment dùng 3480011. Bản không lấy được khoá thì bỏ vòng đó.
 
 7. **Báo đội kỹ thuật.** Event mới `ops.reconciliation_alert` `{area, day, kind, count, summary}` → notification-svc gửi email tới `ops.alert_email`. Chống báo trùng theo `(ngày, loại)` trong RAM; lần kiểm sau mà sạch loại đó thì quên, để lỗi tái diễn được báo lại.
 
-8. **Trang admin "Đối soát tiền"** (`/admin/doi-soat`): bảng từng ngày của sổ nội bộ, lần đối chiếu toàn bộ gần nhất, tiền treo, bảng đối soát với cổng theo ngày và cổng. Lời thường; chi tiết kỹ thuật (mã tài khoản, mã lệnh) để trong mục thu gọn "dành cho đội kỹ thuật". Trang chủ admin chỉ đọc kết quả đã lưu (`GET /ledger/admin/reconciliation` không còn quét bảng).
+8. **Trang admin "Đối soát tiền"** (`/admin/doi-soat`): bảng từng ngày của sổ nội bộ, lần đối chiếu toàn bộ gần nhất, tiền treo, bảng đối soát nạp / rút theo ngày và kênh. Lời thường; chi tiết kỹ thuật (mã tài khoản, mã lệnh) để trong mục thu gọn "dành cho đội kỹ thuật". Trang chủ admin chỉ đọc kết quả đã lưu (`GET /ledger/admin/reconciliation` không còn quét bảng).
 
 **Không chọn: chia bảng `transfers` theo tháng (partition).** Postgres bắt mọi ràng buộc UNIQUE của bảng chia phải chứa khoá chia. `ux_transfers_su_viec (type, reference, from_account, to_account)` là thứ chống ghi trùng tiền (3.47), nên thêm `created_at` vào sẽ làm cùng một sự việc ghi lại ở thời điểm khác thành hai hàng hợp lệ. Bản sao ClickHouse đã gánh phần đọc nặng; Postgres giữ một bảng với index theo tài khoản.
 
 **Đánh đổi.**
 - Kết quả đối soát **chậm tối đa một ngày** (+15 phút). Lệch trong ngày hôm nay chỉ thấy khi khép ngày, hoặc khi admin bấm "Đối chiếu toàn bộ", vì lần này so số dư **hiện tại** với lịch sử.
 - Thêm ClickHouse vào đường đối soát (không vào đường tiền). Bản sao có thể chậm vài giây; bước khép ngày tự chép bù.
-- Chỉ cổng sandbox có báo cáo quyết toán thật. Cổng thật (VNPay, MoMo) cần tải file quyết toán qua API/SFTP của cổng, cắm vào cùng interface `IBaoCaoQuyetToan`. Trước khi có, hai cổng đó chỉ được đối soát payment ↔ sổ cái.
+- Không đối chiếu với file quyết toán của cổng (3.49): chỉ bắt lệch giữa payment và sổ cái.
 - Ngưỡng tiền treo nhỏ nhất là 15 phút (ràng buộc setting), nên e2e phải lùi giờ lệnh rút trong DB để giả lập "đã treo 2 ngày".
 
 **Số liệu trên stack demo** (sau khi triển khai, 05/12):
 - Khép sổ 24/11 → 04/12: mọi ngày khớp; riêng ngày 03/12 có 2.901 lần chuyển trên 1.063 tài khoản.
 - Đối chiếu toàn bộ 1.719 tài khoản và kiểm lại 3 ngày cũ: khớp.
-- Đối soát cổng: sandbox khớp cả ba bên (03/12: 143 giao dịch, 374.513.000 đ). momo/vnpay/chuyển khoản tay khớp payment ↔ sổ cái.
+- Đối soát nạp / rút: mọi kênh khớp payment ↔ sổ cái (số liệu đo lúc còn cổng giả lập; seed hiện nạp bằng chuyển khoản thủ công).
 
 **Kiểm thử.**
 - Unit `DoiSoatTests` (ledger): ngày Việt Nam, chưa qua giờ chờ thì chưa khép, khép từ ngày có giao dịch đầu tiên, chọn ngày kiểm lại không trùng và lặp lại được, mã việc tất định.
 - Unit `DoiSoatCongTests` (payment): hai bên khớp, chỉ một bên / lệch tiền, cùng mã khác chiều, ghi trùng, giao dịch sát nửa đêm.
-- E2E [e2e_doi_soat.py](../tests/e2e/e2e_doi_soat.py), 33 kiểm:
+- E2E [e2e_doi_soat.py](../tests/e2e/e2e_doi_soat.py), 36 kiểm:
   - Kết quả có sẵn và khớp; bản sao ClickHouse đủ số lần chuyển của ngày đã khép.
   - Sửa thẳng số dư một tài khoản → đối chiếu toàn bộ báo lệch đúng tài khoản và gửi email đội kỹ thuật; trả lại → khớp.
-  - Cổng báo một giao dịch hệ thống không có → đối soát lại ngày đó báo lệch, tạo một việc tay (đối soát lại không tạo trùng); xoá → khớp.
-  - Tắt payment-svc, rút tiền, lùi giờ lệnh → việc "rút tiền treo" đúng người; bật lại → lệnh hoàn tất, hết treo.
+  - Payment có lệnh nạp thành công mà sổ cái không ghi → đối soát lại ngày đó báo lệch, tạo một việc tay (đối soát lại không tạo trùng); xoá → khớp (sửa ở 3.49, trước đây là "cổng báo giao dịch hệ thống không có").
+  - Rút tiền, lùi giờ lệnh → việc "rút tiền treo" đúng người; admin bấm "Đã chuyển" → lệnh hoàn tất, hết treo.
 - [chay_hoi_quy.py](../tests/e2e/chay_hoi_quy.py) kết thúc bằng một lần đối chiếu toàn bộ, để phủ cả giao dịch hôm nay.
+
+### 3.49. Bỏ cổng giả lập; chi tiền rút bằng tay qua admin; đối soát nạp / rút chỉ còn payment ↔ sổ cái (12/2026)
+
+**Bối cảnh.**
+- payment-svc có một **cổng giả lập** (`sandbox`, chỉ Development) cùng trang "VNPay" / "MoMo" giả, để chạy luồng nạp trong E2E.
+- `PayoutWorker` chi tiền rút qua `IPaymentProvider`, nhưng chỉ cổng giả lập cài interface này. Lệnh rút "thành công" chỉ vì cổng giả lập nói vậy.
+- Phía cổng của đối soát ba bên (3.48) cũng chỉ có nhờ sổ `sandbox_gateway_txns` của cổng giả lập.
+- Chiều nạp đã tích hợp cổng thật VNPay, MoMo, ZaloPay. Chiều chi chưa tích hợp API chi hộ của cổng nào.
+
+Cổng giả lập vì vậy làm dữ liệu, trang admin và kết quả đối soát hiện những thứ không có trong vận hành thật.
+
+**Quyết định.**
+
+1. **Xoá cổng giả lập và mọi thứ đi kèm:**
+   - Code: `SandboxPaymentProvider`, `IPaymentProvider`, `CongGiaLapController` / `TrangGiaLap`, `IBaoCaoQuyetToan` + `SoCongGiaLap`.
+   - Dữ liệu và cấu hình: bảng `sandbox_gateway_txns`, route `/payments/sandbox/*` ở gateway, cấu hình `PaymentProviders:Sandbox`.
+   - Danh sách cổng còn lại = {vnpay, momo, zalopay} (setting `payment.enabled_providers`), cộng chuyển khoản thủ công luôn mở. Cổng thật chỉ mở khi `.env` có khoá.
+   - Tạo lệnh nạp không chọn cổng → `400 thieu_cong` (trước đây mặc định sandbox).
+
+2. **Chi tiền rút bằng tay.** Bỏ `PayoutWorker` cùng hai setting `payment.payout_interval` và `payment.payout_lookup_after`. `payout.requested` giờ chỉ tạo lệnh chi `Requested` trong hàng chờ. Admin chuyển khoản ở ngân hàng rồi bấm một trong hai nút:
+   - **Đã chuyển:** `POST /payments/admin/payouts/{id}/paid {bankTxnRef}`.
+     - Lệnh chi thành `Succeeded` và phát `payout.completed` (provider `manual_transfer`, `providerTxnId` = mã giao dịch ngân hàng).
+     - Ledger chuyển `payout:in_flight → gateway:manual_transfer`.
+   - **Không chuyển được:** `POST /payments/admin/payouts/{id}/fail {reason}`.
+     - Lệnh chi thành `Failed` và phát `payout.failed`.
+     - Ledger chuyển ngược, tiền về ví người nhận (gồm cả thuế đã giữ).
+   - **Chốt lệnh bằng `xmin`.** Hai admin bấm cùng lúc thì một người thắng, người kia nhận `409 lenh_chi_da_chot`.
+   - **Một mã giao dịch ngân hàng chỉ dùng cho một lệnh.** Index duy nhất `ux_payouts_provider_txn` chặn trùng, trả `409 ma_giao_dich_trung`.
+   - **Hàng chờ không quét bảng.** Đọc qua index lọc `ix_payouts_cho_chi (created_at) WHERE status = 'Requested'`, phân trang.
+   - **Lệnh chờ quá lâu.** Quá `ledger.stuck_payout_after` thì vẫn thành việc tay `rut_tien_treo` (3.48). Lời nhắc chỉ admin vào mục "Chi tiền rút".
+
+3. **Đối soát nạp / rút chỉ còn hai bên.** `DoiSoatCongService` so lệnh `Succeeded` của payment với `v_chuyen_cong` của sổ cái, theo từng kênh (vnpay, momo, zalopay, manual_transfer).
+   - Ba loại lệch: `chua_ghi_so` (payment thành công, sổ cái chưa ghi), `so_cai_khong_co_lenh`, `lech_tien_so_cai`.
+   - Bảng `gateway_reconciliations` bỏ ba cột `gateway_status`, `gateway_count`, `gateway_total_vnd`.
+   - Bỏ cảnh báo kỹ thuật `khong_lay_duoc_bao_cao`.
+
+4. **Seed và E2E dùng chuyển khoản thủ công.**
+   - Nạp tiền bằng `nap_chuyen_khoan` trong `tro_giup.py`: tạo lệnh → báo đã chuyển → admin duyệt. Dưới ngưỡng tự duyệt thì hệ thống duyệt luôn.
+   - Lệnh rút hoàn tất bằng `chi_tien_rut`, tức admin bấm "Đã chuyển".
+
+**Migration `ChiTayBoCongGiaLap`:**
+- Lệnh chi `Sending` cũ trả về `Requested`.
+- Xoá bảng `sandbox_gateway_txns` và hai cột `attempts`, `sent_at`.
+- Đổi tên `last_error` → `failure_reason`, thêm cột `reviewed_by`.
+
+**Đánh đổi.**
+- **Tiền rút không còn tự động.** Người nhận chờ theo tốc độ admin xử lý hàng chờ. Khi tích hợp API chi hộ của một cổng thì thêm lại một worker gọi cổng, dùng cùng lệnh chi và cùng event; luồng tay giữ làm đường dự phòng.
+- **Đối soát mất phía cổng.** Muốn so với file quyết toán của VNPay / MoMo / ZaloPay phải tải file qua kênh riêng của từng cổng, việc này chưa làm. Hiện chỉ bắt được lệch giữa payment và sổ cái.
+- **E2E không còn chạy hết luồng cổng.** Luồng "trả tiền trên cổng → IPN đúng chữ ký → cộng tiền" không chạy end-to-end nữa.
+  - Chữ ký và IPN của từng cổng được phủ bằng unit test `VnPayTests`, `MoMoTests`, `ZaloPayTests`.
+  - `e2e_cong_thanh_toan.py` chỉ kiểm ký URL, IPN giả bị từ chối và lệnh hết hạn khi `.env` có khoá cổng.
+
+**Kiểm thử.**
+- Unit `PayoutTests` (payment): xác nhận đã chuyển phải có mã giao dịch; không chuyển được phải có lý do; lệnh đã chốt không đổi được nữa.
+- E2E:
+  - [e2e_tong_the.py](../tests/e2e/e2e_tong_the.py): rút → admin xác nhận đã chuyển → `Completed`. Lệnh khác bị đánh dấu không chuyển được thì hoàn về ví; bấm "Đã chuyển" sau đó → 409.
+  - [e2e_cong_thanh_toan.py](../tests/e2e/e2e_cong_thanh_toan.py): quyền vào hàng chờ chi.
+  - [e2e_doi_soat.py](../tests/e2e/e2e_doi_soat.py): lệnh nạp thành công mà sổ cái không ghi → lệch và một việc tay. Lệnh rút chưa được chuyển quá hạn → "rút tiền treo"; admin bấm "Đã chuyển" → hết treo.
+  - [e2e_so_cai_chuyen_khoan.py](../tests/e2e/e2e_so_cai_chuyen_khoan.py): lần chuyển `payout:in_flight → gateway:manual_transfer` chỉ có sau khi admin xác nhận.
 
 ## 4. Dữ liệu chéo — ba luật cứng
 

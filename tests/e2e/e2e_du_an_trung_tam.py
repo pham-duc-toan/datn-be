@@ -24,10 +24,7 @@ LOP = ("a", "b")
 
 
 def nap(biz, so):
-    k = "e2e-" + uuid.uuid4().hex
-    r = requests.post(G + "/payments/deposits", headers=dict(biz["h"], **{"Idempotency-Key": k}), json={"amountVnd": so})
-    r.raise_for_status()
-    requests.post(G + f"/payments/sandbox/checkout/{r.json()['intentId']}/pay?amount={so}")
+    tro_giup.nap_chuyen_khoan(biz, so)
     assert cho(lambda: vi(biz)["businessAvailableVnd"] >= so, 30), vi(biz)
 
 

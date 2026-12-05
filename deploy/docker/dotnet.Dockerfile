@@ -29,7 +29,7 @@ ARG APP
 WORKDIR /app
 COPY --from=build /out/${APP} .
 ENV APP_DLL=${APP}.dll
-# Demo / CI chay o Development: du lieu seed, cong thanh toan sandbox, khoa Turnstile test.
+# Demo / CI chay o Development: du lieu seed, khoa Turnstile test.
 # Production PHAI dat lai ASPNETCORE_ENVIRONMENT va moi bi mat bang bien moi truong.
 ENV ASPNETCORE_ENVIRONMENT=Development
 ENTRYPOINT ["sh", "-c", "exec dotnet \"$APP_DLL\""]

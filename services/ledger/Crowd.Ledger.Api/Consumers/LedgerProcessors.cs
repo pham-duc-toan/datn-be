@@ -321,9 +321,9 @@ namespace Crowd.Ledger.Api.Consumers
                 ex => ex.Code != "khong_co_lenh_rut" ? null : new ViecCanXuLyTay
                 {
                     Loai = "doi_soat_rut_tien",
-                    TieuDe = "Cổng thanh toán báo đã chuyển tiền cho lệnh rút không có trong hệ thống",
-                    MoTa = "Cổng thanh toán " + p.Provider + " báo đã chuyển " + ViecCanXuLyTay.Tien(p.NetAmountVnd) + " (mã giao dịch "
-                        + p.ProviderTxnId + ") cho một lệnh rút mà hệ thống không tìm thấy. Đối soát với cổng thanh toán và ví của người nhận.",
+                    TieuDe = "Đã xác nhận chuyển tiền cho lệnh rút không có trong hệ thống",
+                    MoTa = "Có xác nhận đã chuyển " + ViecCanXuLyTay.Tien(p.NetAmountVnd) + " (mã giao dịch "
+                        + p.ProviderTxnId + ") cho một lệnh rút mà hệ thống không tìm thấy. Đối chiếu sao kê ngân hàng và ví của người nhận.",
                     UserId = p.LabelerId,
                     AmountVnd = p.NetAmountVnd,
                 });
@@ -357,9 +357,9 @@ namespace Crowd.Ledger.Api.Consumers
                 ex => ex.Code != "khong_co_lenh_rut" ? null : new ViecCanXuLyTay
                 {
                     Loai = "doi_soat_rut_tien",
-                    TieuDe = "Cổng thanh toán báo chuyển tiền thất bại cho lệnh rút không có trong hệ thống",
-                    MoTa = "Cổng thanh toán báo chuyển " + ViecCanXuLyTay.Tien(p.NetAmountVnd) + " thất bại (" + p.Reason
-                        + ") cho một lệnh rút mà hệ thống không tìm thấy. Đối soát với cổng thanh toán và ví của người nhận.",
+                    TieuDe = "Báo không chuyển được tiền cho lệnh rút không có trong hệ thống",
+                    MoTa = "Có báo không chuyển được " + ViecCanXuLyTay.Tien(p.NetAmountVnd) + " (" + p.Reason
+                        + ") cho một lệnh rút mà hệ thống không tìm thấy. Đối chiếu sao kê ngân hàng và ví của người nhận.",
                     UserId = p.LabelerId,
                     AmountVnd = p.NetAmountVnd,
                 });

@@ -25,9 +25,7 @@ GIA = 1000
 
 
 def nap(u, so):
-    k = uuid.uuid4().hex
-    d = requests.post(G + "/payments/deposits", headers=dict(u["h"], **{"Idempotency-Key": k}), json={"amountVnd": so}).json()
-    requests.post(G + f"/payments/sandbox/checkout/{d['intentId']}/pay?amount={so}")
+    nap_chuyen_khoan(u, so)
     assert cho(lambda: vi(u)["businessAvailableVnd"] >= so, 30), vi(u)
 
 

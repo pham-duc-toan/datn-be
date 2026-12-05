@@ -54,8 +54,7 @@ try:
 
     # =================================================================================
     print("\n[2] Duyet du an (API cua project: cho ky quy → cho duyet → tu choi / duyet)")
-    vi_nap = requests.post(G + "/payments/deposits", headers=dict(biz["h"], **{"Idempotency-Key": uuid.uuid4().hex}), json={"amountVnd": 500000}).json()
-    requests.post(G + f"/payments/sandbox/checkout/{vi_nap['intentId']}/pay?amount=500000")
+    nap_chuyen_khoan(biz, 500000)
     cho(lambda: vi(biz)["businessAvailableVnd"] >= 500000, 30)
     P, _ = tao_du_an(biz, "hang doi", {f"c{i}": f"cau {i} {TAG}" for i in range(2)}, 1, 1, 1000)
     R, _ = tao_du_an(biz, "bi tu choi", {f"r{i}": f"cau r{i} {TAG}" for i in range(2)}, 1, 1, 1000)

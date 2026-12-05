@@ -14,8 +14,6 @@ namespace Crowd.BuildingBlocks.Settings
         public const string PaymentManualTransferEnabled = "payment.manual_transfer_enabled";
         public const string PaymentManualTransferAutoApproveMaxVnd = "payment.manual_transfer_auto_approve_max_vnd";
         public const string PaymentManualTransferBankInfo = "payment.manual_transfer_bank_info";
-        public const string PaymentPayoutInterval = "payment.payout_interval";
-        public const string PaymentPayoutLookupAfter = "payment.payout_lookup_after";
         public const string PaymentEnabledProviders = "payment.enabled_providers";
         public const string PaymentDepositLookupAfter = "payment.deposit_lookup_after";
         public const string PaymentDepositExpireAfter = "payment.deposit_expire_after";
@@ -287,7 +285,7 @@ namespace Crowd.BuildingBlocks.Settings
         private static readonly string[] CheDoChiCongLink = new string[] { "perClick", "batched" };
 
         /// <summary>Cong nap tien co adapter (payment-svc PaymentProviders).</summary>
-        private static readonly string[] CongNap = new string[] { "sandbox", "vnpay", "momo", "zalopay" };
+        private static readonly string[] CongNap = new string[] { "vnpay", "momo", "zalopay" };
 
         /// <summary>Moi loai cong cu gan nhan — giu khop Crowd.Labeling.ToolKinds.</summary>
         private static readonly string[] CongCuGanNhan = new string[]
@@ -373,11 +371,7 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Text(SettingKeys.PaymentManualTransferBankInfo, NhomTien,
                 "Ngan hang DATN Bank - STK 0123456789 - CONG TY DATN", 500,
                 "Thông tin tài khoản nhận tiền hiện cho doanh nghiệp khi nạp chuyển khoản."));
-            ds.Add(Seconds(SettingKeys.PaymentPayoutInterval, NhomKyThuat, 5, 1, 3600,
-                "Chu kỳ worker gửi lệnh chi tiền ra cổng thanh toán."));
-            ds.Add(Seconds(SettingKeys.PaymentPayoutLookupAfter, NhomKyThuat, 15 * 60, 60, Ngay,
-                "Lệnh chi treo quá lâu thì hỏi ngược cổng về trạng thái (đối soát)."));
-            ds.Add(Many(SettingKeys.PaymentEnabledProviders, NhomTien, "sandbox,vnpay,momo,zalopay", 100, CongNap,
+            ds.Add(Many(SettingKeys.PaymentEnabledProviders, NhomTien, "vnpay,momo,zalopay", 100, CongNap,
                 "Cổng nạp tiền đang mở. Cổng phải được đội kỹ thuật kết nối trước mới dùng được; tắt một cổng khi cổng đó gặp sự cố."));
             ds.Add(Seconds(SettingKeys.PaymentDepositLookupAfter, NhomKyThuat, 15 * 60, 60, Ngay,
                 "Lệnh nạp qua cổng chưa có kết quả sau bấy nhiêu thì hỏi ngược cổng (đối soát, VD-M-09) — phòng khi IPN bị lạc."));
@@ -386,9 +380,9 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Seconds(SettingKeys.PaymentDepositReconcileInterval, NhomKyThuat, 60, 5, 3600,
                 "Chu kỳ worker đối soát lệnh nạp treo."));
             ds.Add(Seconds(SettingKeys.PaymentGatewayReconcileInterval, NhomKyThuat, 600, 30, Ngay,
-                "Chu kỳ job đối soát với cổng thanh toán kiểm xem có ngày nào đã khép mà chưa đối soát."));
+                "Chu kỳ job đối soát lệnh nạp / rút với sổ sách kiểm xem có ngày nào đã khép mà chưa đối soát."));
             ds.Add(Seconds(SettingKeys.PaymentGatewayReconcileAfter, NhomKyThuat, 60 * 60, 15 * 60, 2 * Ngay,
-                "Sau nửa đêm bao lâu mới đối soát ngày hôm trước với cổng thanh toán (chờ cổng chốt báo cáo và sổ cái ghi xong)."));
+                "Sau nửa đêm bao lâu mới đối soát lệnh nạp / rút của ngày hôm trước với sổ sách (chờ sổ cái ghi xong)."));
             ds.Add(Int(SettingKeys.PaymentDepositReconcileBatch, NhomKyThuat, 50, 1, 1000, "lệnh",
                 "Số lệnh nạp treo hỏi ngược cổng mỗi lần đối soát."));
             ds.Add(Seconds(SettingKeys.LedgerRewardHold, NhomTien, 0, 0, 90 * Ngay,

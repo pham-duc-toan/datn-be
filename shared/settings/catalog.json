@@ -60,42 +60,17 @@
     "description": "Thông tin tài khoản nhận tiền hiện cho doanh nghiệp khi nạp chuyển khoản."
   },
   {
-    "key": "payment.payout_interval",
-    "name": "Chu kỳ chi tiền",
-    "group": "Kỹ thuật",
-    "type": "durationSeconds",
-    "default": 5,
-    "min": 1,
-    "max": 3600,
-    "unit": "giây",
-    "effect": "newOperations",
-    "description": "Chu kỳ worker gửi lệnh chi tiền ra cổng thanh toán."
-  },
-  {
-    "key": "payment.payout_lookup_after",
-    "name": "Hỏi lại lệnh chi treo sau",
-    "group": "Kỹ thuật",
-    "type": "durationSeconds",
-    "default": 900,
-    "min": 60,
-    "max": 86400,
-    "unit": "giây",
-    "effect": "newOperations",
-    "description": "Lệnh chi treo quá lâu thì hỏi ngược cổng về trạng thái (đối soát)."
-  },
-  {
     "key": "payment.enabled_providers",
     "name": "Cổng nạp tiền đang mở",
     "group": "Phí và tiền",
     "type": "text",
-    "default": "sandbox,vnpay,momo,zalopay",
+    "default": "vnpay,momo,zalopay",
     "min": null,
     "max": 100,
     "unit": "ký tự",
     "effect": "newOperations",
     "description": "Cổng nạp tiền đang mở. Cổng phải được đội kỹ thuật kết nối trước mới dùng được; tắt một cổng khi cổng đó gặp sự cố.",
     "multiChoices": [
-      "sandbox",
       "vnpay",
       "momo",
       "zalopay"
@@ -140,7 +115,7 @@
   },
   {
     "key": "payment.gateway_reconcile_interval",
-    "name": "Chu kỳ job đối soát với cổng",
+    "name": "Chu kỳ job đối soát nạp / rút",
     "group": "Kỹ thuật",
     "type": "durationSeconds",
     "default": 600,
@@ -148,11 +123,11 @@
     "max": 86400,
     "unit": "giây",
     "effect": "newOperations",
-    "description": "Chu kỳ job đối soát với cổng thanh toán kiểm xem có ngày nào đã khép mà chưa đối soát."
+    "description": "Chu kỳ job đối soát lệnh nạp / rút với sổ sách kiểm xem có ngày nào đã khép mà chưa đối soát."
   },
   {
     "key": "payment.gateway_reconcile_after",
-    "name": "Đối soát với cổng sau nửa đêm",
+    "name": "Đối soát nạp / rút sau nửa đêm",
     "group": "Kỹ thuật",
     "type": "durationSeconds",
     "default": 3600,
@@ -160,7 +135,7 @@
     "max": 172800,
     "unit": "giây",
     "effect": "newOperations",
-    "description": "Sau nửa đêm bao lâu mới đối soát ngày hôm trước với cổng thanh toán (chờ cổng chốt báo cáo và sổ cái ghi xong)."
+    "description": "Sau nửa đêm bao lâu mới đối soát lệnh nạp / rút của ngày hôm trước với sổ sách (chờ sổ cái ghi xong)."
   },
   {
     "key": "payment.deposit_reconcile_batch",

@@ -16,11 +16,9 @@ using Crowd.Payment.Domain.Common;
 using Crowd.Payment.Domain.Deposits;
 using Crowd.Payment.Infrastructure.Providers;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Crowd.Payment.Api.Controllers
@@ -50,7 +48,7 @@ namespace Crowd.Payment.Api.Controllers
             return Ok(new PaymentProvidersResponse { Providers = _service.CacCongDangMo() });
         }
 
-        /// <summary>POST /payments/deposits { amountVnd, provider: sandbox|vnpay|momo } — header Idempotency-Key bat buoc.</summary>
+        /// <summary>POST /payments/deposits { amountVnd, provider: vnpay|momo|zalopay } — header Idempotency-Key bat buoc.</summary>
         [HttpPost]
         public async Task<IActionResult> Tao(
             [FromBody] CreateDepositRequest body,
@@ -183,23 +181,6 @@ namespace Crowd.Payment.Api.Controllers
             _service = service;
             _sp = sp;
             _logger = logger;
-        }
-
-        /// <summary>POST /payments/webhooks/sandbox — header X-Sandbox-Signature = HMAC-SHA256(body).</summary>
-        [HttpPost("sandbox")]
-        public async Task<IActionResult> Sandbox(CancellationToken ct)
-        {
-            SandboxPaymentProvider? sandbox = _sp.GetService<SandboxPaymentProvider>();
-            if (sandbox == null)
-            {
-                return NotFound();
-            }
-
-            // Doc CHUOI GOC cua body: chu ky tinh tren dung tung byte gui len.
-            string body = await DocBodyAsync(ct);
-            string? chuKy = Request.Headers["X-Sandbox-Signature"];
-            await _service.XuLyThongBaoAsync(sandbox, sandbox.DocWebhook(body, chuKy), LayCorrelation(), ct);
-            return Ok(new { received = true });
         }
 
         /// <summary>
@@ -389,82 +370,5 @@ namespace Crowd.Payment.Api.Controllers
 
         [System.Text.Json.Serialization.JsonPropertyName("Message")]
         public required string Message { get; init; }
-    }
-
-    /// <summary>
-    /// CHI MOI TRUONG DEV: gia lap trang thanh toan cua cong sandbox. Bam "tra tien" thi cong gia lap
-    /// ky va goi webhook — di qua DUNG duong kiem chu ky nhu cong that.
-    /// </summary>
-    [ApiController]
-    [Route("payments/sandbox")]
-    [AllowAnonymous]
-    public sealed class SandboxCheckoutController : ControllerBase
-    {
-        private static readonly JsonSerializerOptions JsonWebhook = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-
-        private readonly DepositService _service;
-        private readonly IServiceProvider _sp;
-        private readonly IWebHostEnvironment _env;
-
-        public SandboxCheckoutController(DepositService service, IServiceProvider sp, IWebHostEnvironment env)
-        {
-            if (service == null)
-            {
-                throw new ArgumentNullException(nameof(service));
-            }
-
-            if (sp == null)
-            {
-                throw new ArgumentNullException(nameof(sp));
-            }
-
-            if (env == null)
-            {
-                throw new ArgumentNullException(nameof(env));
-            }
-
-            _service = service;
-            _sp = sp;
-            _env = env;
-        }
-
-        /// <summary>GET /payments/sandbox/checkout/{intentId}?amount= — trang thanh toan cho trinh duyet (tab moi).</summary>
-        [HttpGet("checkout/{intentId:guid}")]
-        public IActionResult TrangThanhToan(Guid intentId, [FromQuery] long amount)
-        {
-            if (!_env.IsDevelopment() || _sp.GetService<SandboxPaymentProvider>() == null)
-            {
-                return NotFound();
-            }
-
-            string tra = "/payments/sandbox/checkout/" + intentId.ToString() + "/pay?amount=" + amount.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            return TrangGiaLap.Tao("Cổng thử nghiệm", "#2563eb", amount, "Nạp tiền ví — mã " + intentId.ToString("N").Substring(0, 8).ToUpperInvariant(), tra, null);
-        }
-
-        /// <summary>POST /payments/sandbox/checkout/{intentId}/pay?amount=</summary>
-        [HttpPost("checkout/{intentId:guid}/pay")]
-        public async Task<IActionResult> TraTien(Guid intentId, [FromQuery] long amount, CancellationToken ct)
-        {
-            SandboxPaymentProvider? sandbox = _sp.GetService<SandboxPaymentProvider>();
-            if (!_env.IsDevelopment() || sandbox == null)
-            {
-                return NotFound();
-            }
-
-            SandboxWebhook w = new SandboxWebhook
-            {
-                IntentId = intentId,
-                AmountVnd = amount,
-                Status = "success",
-                ProviderTxnId = "SBX-D-" + intentId.ToString("N"),
-            };
-
-            // Cong da THU tien cua nguoi tra → ghi so cua cong truoc khi bao ve merchant (kien truc 3.48).
-            await sandbox.GhiDaThuAsync(intentId, w.ProviderTxnId!, amount, ct);
-
-            string body = JsonSerializer.Serialize(w, JsonWebhook);
-            await _service.XuLyThongBaoAsync(sandbox, sandbox.DocWebhook(body, sandbox.Ky(body)), Guid.CreateVersion7(), ct);
-            return Ok(new { paid = true, providerTxnId = w.ProviderTxnId });
-        }
     }
 }

@@ -222,10 +222,6 @@ namespace Crowd.Payment.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<int>("Attempts")
-                        .HasColumnType("integer")
-                        .HasColumnName("attempts");
-
                     b.Property<string>("BankAccount")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -240,14 +236,14 @@ namespace Crowd.Payment.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("failure_reason");
+
                     b.Property<Guid>("LabelerId")
                         .HasColumnType("uuid")
                         .HasColumnName("labeler_id");
-
-                    b.Property<string>("LastError")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("last_error");
 
                     b.Property<long>("NetVnd")
                         .HasColumnType("bigint")
@@ -258,9 +254,15 @@ namespace Crowd.Payment.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("provider_txn_id");
 
-                    b.Property<DateTimeOffset?>("SentAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("sent_at");
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -270,9 +272,16 @@ namespace Crowd.Payment.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Status")
-                        .HasDatabaseName("ix_payouts_dang_xu_ly")
-                        .HasFilter("status IN ('Requested','Sending')");
+                    b.HasIndex("ProviderTxnId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_payouts_provider_txn")
+                        .HasFilter("provider_txn_id IS NOT NULL");
+
+                    b.HasIndex(new[] { "CreatedAt" }, "ix_payouts_cho_chi")
+                        .HasFilter("status = 'Requested'");
+
+                    b.HasIndex(new[] { "CompletedAt" }, "ix_payouts_khong_chuyen")
+                        .HasFilter("status = 'Failed'");
 
                     b.HasIndex(new[] { "CompletedAt" }, "ix_payouts_thanh_cong")
                         .HasFilter("status = 'Succeeded'");
@@ -299,20 +308,6 @@ namespace Crowd.Payment.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb")
                         .HasColumnName("detail");
-
-                    b.Property<int>("GatewayCount")
-                        .HasColumnType("integer")
-                        .HasColumnName("gateway_count");
-
-                    b.Property<string>("GatewayStatus")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("gateway_status");
-
-                    b.Property<long>("GatewayTotalVnd")
-                        .HasColumnType("bigint")
-                        .HasColumnName("gateway_total_vnd");
 
                     b.Property<int>("LedgerCount")
                         .HasColumnType("integer")
@@ -349,42 +344,6 @@ namespace Crowd.Payment.Infrastructure.Persistence.Migrations
                     b.HasKey("Day", "Provider");
 
                     b.ToTable("gateway_reconciliations", (string)null);
-                });
-
-            modelBuilder.Entity("Crowd.Payment.Infrastructure.Persistence.GiaoDichCongGiaLap", b =>
-                {
-                    b.Property<string>("ProviderTxnId")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("provider_txn_id");
-
-                    b.Property<long>("AmountVnd")
-                        .HasColumnType("bigint")
-                        .HasColumnName("amount_vnd");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("character varying(10)")
-                        .HasColumnName("kind");
-
-                    b.Property<DateTimeOffset>("OccurredAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("occurred_at");
-
-                    b.Property<Guid>("Reference")
-                        .HasColumnType("uuid")
-                        .HasColumnName("reference");
-
-                    b.HasKey("ProviderTxnId");
-
-                    b.HasIndex("OccurredAt")
-                        .HasDatabaseName("ix_sandbox_gateway_txns_luc");
-
-                    b.HasIndex("Reference")
-                        .HasDatabaseName("ix_sandbox_gateway_txns_ref");
-
-                    b.ToTable("sandbox_gateway_txns", (string)null);
                 });
 #pragma warning restore 612, 618
         }

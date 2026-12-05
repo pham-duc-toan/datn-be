@@ -14,22 +14,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Crowd.Payment.Api.Controllers
 {
-    /// <summary>Mot dong ket qua doi soat voi cong (mot ngay, mot cong; provider "*" = tong cua ngay).</summary>
+    /// <summary>Mot dong ket qua doi soat payment ↔ so cai (mot ngay, mot kenh tien; provider "*" = tong cua ngay).</summary>
     public sealed class GatewayReconciliationResponse
     {
         public required string Day { get; init; }
 
         public required string Provider { get; init; }
 
-        /// <summary>khop | lech | khong_ho_tro.</summary>
-        public required string GatewayStatus { get; init; }
-
         /// <summary>khop | lech.</summary>
         public required string LedgerStatus { get; init; }
-
-        public required int GatewayCount { get; init; }
-
-        public required long GatewayTotalVnd { get; init; }
 
         public required int SystemCount { get; init; }
 
@@ -48,7 +41,7 @@ namespace Crowd.Payment.Api.Controllers
         public required DateTimeOffset CheckedAt { get; init; }
     }
 
-    /// <summary>Doi soat voi cong thanh toan (kien truc 3.48) — admin xem ket qua theo ngay.</summary>
+    /// <summary>Doi soat payment ↔ so cai (kien truc 3.48) — admin xem ket qua theo ngay.</summary>
     [ApiController]
     [Route("payments/admin/reconciliation")]
     [Authorize(Roles = CrowdRoles.Admin)]
@@ -99,10 +92,7 @@ namespace Crowd.Payment.Api.Controllers
             {
                 Day = x.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 Provider = x.Provider,
-                GatewayStatus = x.GatewayStatus,
                 LedgerStatus = x.LedgerStatus,
-                GatewayCount = x.GatewayCount,
-                GatewayTotalVnd = x.GatewayTotalVnd,
                 SystemCount = x.SystemCount,
                 SystemTotalVnd = x.SystemTotalVnd,
                 LedgerCount = x.LedgerCount,
@@ -115,7 +105,7 @@ namespace Crowd.Payment.Api.Controllers
         }
 
         /// <summary>POST /payments/admin/reconciliation/run[?day=yyyy-MM-dd] — danh thuc job ngay; co day = doi soat lai
-        /// ngay do (vd cong gui file quyet toan dieu chinh). 202.</summary>
+        /// ngay do (vd sau khi doi ky thuat sua so lieu). 202.</summary>
         [HttpPost("run")]
         public IActionResult Chay([FromQuery] string? day)
         {

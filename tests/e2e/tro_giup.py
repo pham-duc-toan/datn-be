@@ -187,6 +187,30 @@ admin = hdr(login_raw("admin@crowd.local").json()["accessToken"])
 GOC.update(mo_rong_gioi_han(admin))  # cac bo goi tra GOC luc ket thuc → han muc ve nhu cu
 
 
+def nap_chuyen_khoan(biz, so, khoa=None):
+    """Nap tien bang chuyen khoan ngan hang (luong that, khong can cong thanh toan): doanh nghiep tao lenh → bao
+    "da chuyen" → admin doi chieu sao ke va duyet (duoi nguong tu duyet thi he thong duyet luon). Tra ma lenh nap.
+    Khong cho vi — ben goi tu cho vi(biz) neu can."""
+    k = khoa or "e2e-" + uuid.uuid4().hex
+    r = requests.post(G + "/payments/deposits/manual", headers=dict(biz["h"], **{"Idempotency-Key": k}), json={"amountVnd": so})
+    r.raise_for_status()
+    i = r.json()["intentId"]
+    r = requests.post(G + f"/payments/deposits/{i}/transferred", headers=biz["h"])
+    r.raise_for_status()
+    if r.json()["status"] == "awaitingApproval":
+        requests.post(G + f"/payments/admin/deposits/{i}/approve", headers=admin,
+                      json={"bankTxnRef": "E2E-" + uuid.uuid4().hex[:20]}).raise_for_status()
+    return i
+
+
+def chi_tien_rut(wid, ma=None):
+    """Admin chuyen khoan tay cho lenh rut roi xac nhan "da chuyen" (payment-svc). Lenh chi xuat hien sau khi ledger
+    phat payout.requested — cho toi khi co."""
+    ok = cho(lambda: requests.post(G + f"/payments/admin/payouts/{wid}/paid", headers=admin,
+                                   json={"bankTxnRef": ma or "E2E-P-" + uuid.uuid4().hex[:20]}).status_code == 200, 30)
+    assert ok, f"lenh chi {wid} chua toi payment-svc"
+
+
 def dat(key, value):
     if key not in GOC:
         GOC[key] = requests.get(G + f"/admin/settings/{key}", headers=admin).json()["value"]
