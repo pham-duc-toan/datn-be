@@ -20,6 +20,7 @@ using Crowd.Ledger.Api.Seeding;
 using Crowd.Ledger.Api.Helpers;
 using Crowd.Ledger.Api.Services;
 using Crowd.Ledger.Api.Workers;
+using Crowd.Ledger.Infrastructure.ClickHouse;
 using Crowd.Ledger.Infrastructure.Persistence;
 using Crowd.Seeding;
 using Crowd.Settings;
@@ -92,6 +93,21 @@ builder.Services.AddScoped<TenDuAnClient>();
 builder.Services.AddScoped<InvoiceService>();
 builder.Services.AddHostedService<InvoiceWorker>();
 builder.Services.AddHostedService<GateBatchWorker>();
+// Doi soat bang job (kien truc 3.48): ban sao lich su tren ClickHouse (database "ledger" tren ch-gate), khep ngay,
+// doi chieu toan bo dinh ky, quet tien treo. Trang admin chi doc ket qua. ClickHouse chet thi chi job dung lai.
+string khoDoiSoat = cfg["Ledger:ClickHouse"]
+    ?? throw new InvalidOperationException("Thieu Ledger:ClickHouse (kho doi soat) trong appsettings.");
+builder.Services.AddSingleton(new SoCaiClickStore(khoDoiSoat));
+builder.Services.AddSingleton(sp => new DoiSoatSoCaiService(
+    chuoiKetNoi,
+    sp.GetRequiredService<SoCaiClickStore>(),
+    sp.GetRequiredService<Crowd.BuildingBlocks.Settings.ISettings>(),
+    sp.GetRequiredService<TimeProvider>(),
+    sp.GetRequiredService<IServiceScopeFactory>(),
+    sp.GetRequiredService<ILogger<DoiSoatSoCaiService>>()));
+builder.Services.AddSingleton<DoiSoatTrigger>();
+builder.Services.AddHostedService<ChepSoCaiWorker>();
+builder.Services.AddHostedService<DoiSoatSoCaiWorker>();
 builder.Services.AddScoped<ReconciliationService>();
 builder.Services.AddHostedService<HoldReleaseWorker>();
 builder.Services.AddScoped<LedgerSeeder>();

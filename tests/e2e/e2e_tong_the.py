@@ -451,7 +451,7 @@ try:
     time.sleep(5)
     rec = requests.get(G + "/ledger/admin/reconciliation", headers=admin).json()
     kiem("doi soat so cai lanh (can bang, khop so du, khong am, chuoi bam nguyen ven)",
-         rec.get("healthy") is True and all(not v for v in rec.values() if isinstance(v, list)), rec)
+         rec.get("healthy") is True and all(d["status"] != "lech" for d in rec.get("days", [])), rec)
     kiem("labeler khong xem doi soat → 403", requests.get(G + "/ledger/admin/reconciliation", headers=l1["h"]).status_code == 403)
 
 finally:

@@ -459,6 +459,9 @@ namespace Crowd.Payment.Api.Controllers
                 ProviderTxnId = "SBX-D-" + intentId.ToString("N"),
             };
 
+            // Cong da THU tien cua nguoi tra → ghi so cua cong truoc khi bao ve merchant (kien truc 3.48).
+            await sandbox.GhiDaThuAsync(intentId, w.ProviderTxnId!, amount, ct);
+
             string body = JsonSerializer.Serialize(w, JsonWebhook);
             await _service.XuLyThongBaoAsync(sandbox, sandbox.DocWebhook(body, sandbox.Ky(body)), Guid.CreateVersion7(), ct);
             return Ok(new { paid = true, providerTxnId = w.ProviderTxnId });

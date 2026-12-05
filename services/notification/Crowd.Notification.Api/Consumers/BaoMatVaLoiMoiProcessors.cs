@@ -133,6 +133,35 @@ namespace Crowd.Notification.Api.Consumers
         }
     }
 
+    /// <summary>ops.reconciliation_alert (ledger-svc / payment-svc, kien truc 3.48) → email toi ops.alert_email.</summary>
+    public sealed class OpsReconciliationAlertProcessor : ThongBaoProcessor<OpsReconciliationAlert>
+    {
+        private readonly ISettings _settings;
+
+        public OpsReconciliationAlertProcessor(ThongBaoWriter writer, NotificationDbContext db, ISettings settings)
+            : base(writer, db)
+        {
+            if (settings == null)
+            {
+                throw new ArgumentNullException(nameof(settings));
+            }
+
+            _settings = settings;
+        }
+
+        protected override Task XuLyPayloadAsync(OpsReconciliationAlert p, CancellationToken ct)
+        {
+            string toi = _settings.Chuoi(SettingKeys.OpsAlertEmail).Trim();
+            if (toi.Length == 0)
+            {
+                return Task.CompletedTask;
+            }
+
+            return Writer.GhiEmailGiaoDichAsync(null, toi, "Đội kỹ thuật",
+                NoiDungThongBao.EmailCanhBaoDoiSoat(p.Area, p.Day, p.Kind, p.Count, p.Summary), ct);
+        }
+    }
+
     /// <summary>liked_project.deadline_soon (reco-svc, 3.40) → nhac labeler du an da thich sap het han.</summary>
     public sealed class LikedProjectDeadlineSoonProcessor : ThongBaoProcessor<LikedProjectDeadlineSoon>
     {

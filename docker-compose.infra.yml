@@ -411,6 +411,9 @@ services:
       GRANT ALL ON reco.* TO reco_user;
       CREATE USER IF NOT EXISTS ml_reader IDENTIFIED WITH sha256_password BY 'dev_ch_ml_reader_pw';
       GRANT SELECT ON reco.* TO ml_reader;
+      CREATE DATABASE IF NOT EXISTS ledger;
+      CREATE USER IF NOT EXISTS ledger_ch IDENTIFIED WITH sha256_password BY 'dev_ch_ledger_pw';
+      GRANT ALL ON ledger.* TO ledger_ch;
       \"
       "
 

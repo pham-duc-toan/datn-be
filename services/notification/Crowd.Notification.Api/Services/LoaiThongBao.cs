@@ -458,6 +458,17 @@ namespace Crowd.Notification.Api.Services
                 null);
         }
 
+        public static NoiDung EmailCanhBaoDoiSoat(string khuVuc, string ngay, string loai, int soLuong, string tomTat)
+        {
+            string ten = khuVuc == "cong_thanh_toan" ? "đối soát với cổng thanh toán" : "đối soát sổ cái";
+            return new NoiDung("[Crowd Label] Lỗi " + ten + " ngày " + ngay + ": " + loai + " (" + soLuong + ")",
+                "Job " + ten + " ngày " + ngay + " phát hiện " + soLuong + " trường hợp loại " + loai + ".\n\n"
+                + tomTat + "\n\n"
+                + "Chi tiết từng tài khoản / giao dịch xem ở trang Đối soát của admin (mục dành cho đội kỹ thuật) "
+                + "và log Error của service trên Kibana (app.Message : doi soat).\n\n— " + (khuVuc == "cong_thanh_toan" ? "payment-svc" : "ledger-svc"),
+                null);
+        }
+
         // ---- email giao dich (FC-01, FC-03) ----
 
         public static string EmailXacThuc(string ten, string link, DateTimeOffset hetHan)

@@ -122,7 +122,7 @@ def nap_zip(pid, h, noi_dung, ten="anh.zip", giay=120):
 
 def sql(db, q):
     return subprocess.run(["docker", "exec", sql_container(db), "psql", "-U", f"{db}_user", "-d", f"{db}_db", "-tAc", q],
-                          capture_output=True, text=True).stdout.strip()
+                          capture_output=True, text=True, encoding="utf-8").stdout.strip()
 
 
 def login_raw(email, pw=PW):

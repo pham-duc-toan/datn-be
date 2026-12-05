@@ -1,5 +1,6 @@
 # Chay lan luot moi bo E2E, tom tat PASS/FAIL tung bo. e2e_p2 chay hai lan: perClick va batched.
 import os, re, subprocess, sys, time
+from datetime import datetime, timezone
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -85,6 +86,10 @@ ok &= chay("cho_du_an", "e2e_cho_du_an.py")
 ok &= chay("cau_hoi", "e2e_cau_hoi.py")
 # Goi y du an (3.39): feed reco-svc, du an moi chen trang ke, khong quan tam, mau xem truoc, bai xem thu, mo hinh hoc may.
 ok &= chay("goi_y", "e2e_goi_y.py")
+# So cai dang lan chuyen (transfers) + doi soat bang job (3.48): ban sao ClickHouse, khep ngay, doi soat voi cong, tien treo.
+# doi_soat sua thang so du / tat payment-svc trong luc chay — dat cuoi, khong bo nao chay song song.
+ok &= chay("so_cai_chuyen_khoan", "e2e_so_cai_chuyen_khoan.py")
+ok &= chay("doi_soat", "e2e_doi_soat.py")
 
 dat("ledger.gate_batch_interval", 2)
 dat("ledger.gate_payout_mode", "batched")
@@ -111,8 +116,16 @@ r = subprocess.run(["docker", "exec", sql_container("notification"), "psql", "-U
                     "-tAc", "select count(*) from notifications where email_state = 'Failed'"], capture_output=True, text=True)
 print("  email thong bao gui hong (Failed):", r.stdout.strip() or r.stderr.strip()[:60])
 ok &= r.stdout.strip() == "0"
-rec = requests.get(G + "/ledger/admin/reconciliation", headers=admin()).json()
-print("  doi soat so cai:", "LANH" if rec.get("healthy") else rec)
-ok &= rec.get("healthy") is True
+# 3.48: ket qua doi soat chi phu cac ngay da khep — chay doi chieu toan bo (so du hien tai ↔ lich su) de phu ca hom nay.
+luc = datetime.now(timezone.utc)
+requests.post(G + "/ledger/admin/reconciliation/run?full=true", headers=admin())
+for _ in range(90):
+    rec = requests.get(G + "/ledger/admin/reconciliation", headers=admin()).json()
+    full = rec.get("lastFullCheck") or {}
+    if full.get("checkedAt") and datetime.fromisoformat(full["checkedAt"]) > luc:
+        break
+    time.sleep(1)
+print("  doi soat so cai:", "LANH" if rec.get("healthy") and full.get("status") == "khop" else rec)
+ok &= rec.get("healthy") is True and full.get("status") == "khop"
 tra_gioi_han(admin(), HAN_MUC_CU)
 print("TAT CA DAT" if ok else "CO LOI")

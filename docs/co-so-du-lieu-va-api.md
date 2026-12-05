@@ -11,7 +11,7 @@ Tài liệu này **trích từ code** (model snapshot EF Core, migration SQL c�
 | gateway | 8080 | C# (Ocelot) | `redis-gateway` | Không có DB nghiệp vụ |
 | identity | 8101 | C# | Postgres `db-identity` | Phát JWKS |
 | project | 8102 (REST), 9102 (gRPC nội bộ) | C# | Postgres `db-project` | Gồm cả làm bài (`/tasks/*`) và nhãn (`/annotations/*`) — trước là task-svc :8103 và annotation-svc :8104 |
-| ledger | 8105 | C# | Postgres `db-ledger` | Chủ duy nhất của số dư |
+| ledger | 8105 | C# | Postgres `db-ledger` + database **ClickHouse** `ledger` (trên `ch-gate`, user `ledger_ch`) | Chủ duy nhất của số dư. ClickHouse chỉ giữ bản sao lịch sử cho job đối soát (3.48), không nằm trên đường chuyển tiền |
 | payment | 8106 | C# | Postgres `db-payment` | |
 | link | 8107 | C# | Postgres `db-link` | |
 | gate | 8108 | C# | **ClickHouse** `ch-gate` + Redis `redis-gate` + Postgres `db-gate` | Đường nóng: Redis + ClickHouse |
@@ -129,12 +129,13 @@ Bài làm, nhãn và mẫu có **cùng vòng đời với dự án** nên nằm 
 | Bảng | Cột chính | Ý nghĩa |
 |---|---|---|
 | `accounts` | `code` PK (vd `labeler:{id}:available`, `escrow:project:{id}`); `balance` (VND, số nguyên); `created_at` | Tài khoản sổ cái — **số dư hiện tại**. `balance` là bộ đệm (= Σ vào − Σ ra), nguồn sự thật là `transfers` |
-| `transfers` | `id` PK (bigint identity, thứ tự ghi); `type`; `reference` (sự việc gốc, vd `attempt:{id}`); `from_account`, `to_account`; `amount` (> 0, CHECK; nguồn ≠ đích, CHECK); `created_at`. UNIQUE `(type, reference, from_account, to_account)`; index `(from_account, id)`, `(to_account, id)` | **Lịch sử** — mỗi hàng một lần chuyển tiền. Một sự việc = một hoặc vài hàng chung `(type, reference)`. Trigger chặn `UPDATE/DELETE/TRUNCATE`. Mô tả sinh từ `type`, không lưu (kiến trúc 3.47) |
+| `transfers` | `id` PK (bigint identity, thứ tự ghi); `type`; `reference` (sự việc gốc, vd `attempt:{id}`); `from_account`, `to_account`; `amount` (> 0, CHECK; nguồn ≠ đích, CHECK); `created_at`. UNIQUE `(type, reference, from_account, to_account)`; index `(from_account, id)`, `(to_account, id)`, `(created_at, id)` (job chép sang ClickHouse đọc theo trang, 3.48) | **Lịch sử** — mỗi hàng một lần chuyển tiền. Một sự việc = một hoặc vài hàng chung `(type, reference)`. Trigger chặn `UPDATE/DELETE/TRUNCATE`. Mô tả sinh từ `type`, không lưu (kiến trúc 3.47) |
 | `project_escrows` | `project_id` PK; `owner_id`; `state` (`Active, Closing, Closed`); `slots`; `reward_vnd`; `platform_fee_vnd`; `reserved_vnd`, `reserved_at`; `allow_link_gateway`; `gate_budget_vnd`, `gate_spent_vnd`, `gate_budget_sequence`; `expected_paid_attempts?`; `closing_is_cancel`; `closed_at?` | Ký quỹ theo dự án. `Closing` là trạng thái chờ trả nốt cho bài đạt rồi mới hoàn tiền dư. Tên dự án in hoá đơn hỏi project-svc qua gRPC `LedgerData` lúc xuất (không chép vào đây — 3.24) |
 | `holds` | `id` PK; `kind` (`GateClick, Referral, ProjectReward`); `state` (`Held, Released, Withheld`); `source_id` (id nguồn: bài làm với `ProjectReward`, ClickId với `GateClick` / `Referral` — UNIQUE cùng `kind`); `project_id`, `link_id?`, `labeler_id`; `amount_vnd`; `held_at`, `release_at?`, `released_at?` | Khoản tiền đang treo trước khi vào số dư khả dụng |
 | `withdrawals` | `id`; `labeler_id`; `amount_vnd`, `tax_vnd` (10% TNCN nếu ≥ 2 triệu/lần), `net_vnd`; `bank_account`; `state` (`Requested, PendingApproval, Completed, Failed, Rejected`); `idempotency_key`; `reviewed_by?`, `reviewed_at?`; `failure_reason?`; `completed_at?` | Lệnh rút tiền |
 | `gate_clicks` | `click_id` PK; `link_id`, `project_id`, `sharer_id`; `sharer_amount_vnd`, `platform_amount_vnd`; `state`; `batch_id?`; `received_at`, `validated_at?`, `settled_at?` | Lượt vượt link đã được gate xác nhận, chờ trả cho sharer |
 | (không có bảng giới thiệu) | | Quan hệ giới thiệu đọc view `v_referrals` của link lúc chi hoa hồng (3.32). Đã bỏ `ledger.referrals` |
+| (view) `v_chuyen_cong` | `id`, `type`, `reference`, `provider` (lấy từ `gateway:{provider}`), `amount`, `created_at` — chỉ `Deposit` / `WithdrawalComplete` | Cho payment-svc đối soát ba bên với cổng, đọc qua role chỉ đọc `payment_reader` (3.32, 3.48) |
 | `invoices` | `id`; `business_id`; `number`, `serial`, `period` (yyyy-MM); `seller_*`, `buyer_*` (tên, mã số thuế, địa chỉ, email); `total_net_vnd`, `vat_percent`, `total_vat_vnd`, `total_vnd`, `pass_through_vnd`; `items` jsonb, `pass_through` jsonb; `amount_in_words`; `issued_at` | Hoá đơn VAT cho doanh nghiệp |
 
 ### 2.7 payment (`payment_db`)
@@ -143,6 +144,8 @@ Bài làm, nhãn và mẫu có **cùng vòng đời với dự án** nên nằm 
 |---|---|---|
 | `payment_intents` | `id` PK; `business_id`; `amount_vnd`; `provider` (sandbox, vnpay, momo, chuyển khoản tay); `status`; `idempotency_key`; `provider_txn_id?`; `checkout_url?`; `transfer_code?`, `transferred_at?`; `failure_code?`, `reject_reason?`; `reviewed_by?`; `last_checked_at?`; `created_at`, `completed_at?` | Ý định nạp tiền. Xong thì phát `deposit.confirmed` |
 | `payouts` | `id` PK; `labeler_id`; `net_vnd`; `bank_account`; `status` (`Requested, Sending, Succeeded, Failed`); `attempts`, `last_error?`; `provider_txn_id?`; `sent_at?`, `completed_at?` | Lệnh chi tiền ra ngân hàng. Chạy 3 pha (ghi ý định, commit, gọi cổng, ghi kết quả) |
+| `gateway_reconciliations` | PK `(day, provider)` (`provider = '*'` là dòng tổng ngày, cũng là dấu ngày đã đối soát); `gateway_status` (`khop, lech, khong_ho_tro`), `ledger_status`; `gateway_count/total_vnd`, `system_count/total_vnd`, `ledger_count/total_vnd`; `mismatch_count`; `summary` (lời thường); `detail` jsonb (mã lệnh — cho đội kỹ thuật); `checked_at` | Kết quả đối soát ba bên cổng ↔ payment ↔ sổ cái theo ngày Việt Nam (3.48). Mỗi lệch còn là một việc tay `doi_soat_cong` ở admin |
+| `sandbox_gateway_txns` | `provider_txn_id` PK; `kind` (`nap, chi`); `reference` (mã lệnh); `amount_vnd`; `occurred_at`; index `occurred_at`, `reference` | Sổ riêng của **cổng giả lập** — đóng vai file quyết toán của cổng. Cổng thật thay bằng file tải từ cổng |
 
 ### 2.8 link (`link_db`)
 
@@ -260,9 +263,9 @@ Mọi API client đi qua **gateway** (`:8080`, ở demo là `:18080`). Gateway k
 
 **quality** — `GET /quality/projects/{p}/summary`, `GET /quality/projects/{p}/labelers`, `GET /quality/me`, `GET /quality/projects/{p}/attempts/{a}/review` (labeler / admin — kết quả từng câu, 3.45); admin `POST /quality/admin/projects/{p}/archive`, `GET /quality/admin/fraud-cases[/{id}]`, `POST .../fraud-cases/{id}/resolve`.
 
-**ledger** — `GET /ledger/me/balance|transactions|earnings`, `POST /ledger/withdrawals`, `GET /ledger/withdrawals/mine`, `GET /ledger/projects/{p}/cost`; hoá đơn `GET|POST /ledger/invoices`, `/preview`, `/{id}`, `/{id}/html`, `/{id}/xml`; admin `GET /ledger/admin/reconciliation`, `/admin/withdrawals`, `POST .../withdrawals/{id}/approve|reject`, `GET /ledger/invoices/admin`.
+**ledger** — `GET /ledger/me/balance|transactions|earnings`, `POST /ledger/withdrawals`, `GET /ledger/withdrawals/mine`, `GET /ledger/projects/{p}/cost`; hoá đơn `GET|POST /ledger/invoices`, `/preview`, `/{id}`, `/{id}/html`, `/{id}/xml`; admin `GET /ledger/admin/reconciliation` (đọc kết quả job đối soát: từng ngày đã khép, lần đối chiếu toàn bộ, tiền treo — 3.48), `POST /ledger/admin/reconciliation/run[?full=true]` (202), `/admin/withdrawals`, `POST .../withdrawals/{id}/approve|reject`, `GET /ledger/invoices/admin`.
 
-**payment** — `GET /payments/deposits/providers`, `POST /payments/deposits` (+ `/manual`, `/{id}/transferred`, `/{id}/sync`), `GET /payments/deposits/{id}`; admin `GET /payments/admin/deposits`, `POST .../{id}/approve|reject`; webhook `POST /payments/webhooks/sandbox|momo`, `GET /payments/webhooks/vnpay`; giả lập cổng `/payments/sandbox/*`.
+**payment** — `GET /payments/deposits/providers`, `POST /payments/deposits` (+ `/manual`, `/{id}/transferred`, `/{id}/sync`), `GET /payments/deposits/{id}`; admin `GET /payments/admin/deposits`, `POST .../{id}/approve|reject`, đối soát với cổng `GET /payments/admin/reconciliation?days=30`, `POST /payments/admin/reconciliation/run[?day=yyyy-MM-dd]` (202; có `day` = đối soát lại ngày đã xong, 3.48); webhook `POST /payments/webhooks/sandbox|momo`, `GET /payments/webhooks/vnpay`; giả lập cổng `/payments/sandbox/*`.
 
 **link** — công khai: `POST /links`, `/links/bulk`, `GET /links/quick`, `/links/api-shorten`, `POST /links/r/{code}/report`; sharer: `GET|PUT|DELETE /links[/{id}]`, `POST|GET /links/campaigns`, `POST|GET /links/api-key`; giới thiệu: `GET /links/referrals/me`, `POST /links/referrals/claim`; admin: `GET /links/admin/review-queue`, `POST /links/admin/{id}/disable|dismiss-reports`, tên miền cấm `GET|POST|DELETE /links/admin/blocked-domains`, giới thiệu nghi ngờ `GET /links/admin/referrals/flagged`, `POST .../{id}/approve|reject`.
 

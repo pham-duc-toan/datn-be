@@ -147,6 +147,7 @@ services:
       CH_ADMIN_PASSWORD: ${DB_GATE_PASSWORD:?chay python deploy/tao_env.py}
       CH_RECO_PASSWORD: ${CH_RECO_PASSWORD:?chay python deploy/tao_env.py}
       CH_ML_READER_PASSWORD: ${CH_ML_READER_PASSWORD:?chay python deploy/tao_env.py}
+      CH_LEDGER_PASSWORD: ${CH_LEDGER_PASSWORD:?chay python deploy/tao_env.py}
     entrypoint: >
       /bin/sh -c "
       clickhouse-client --host ch-gate --user gate_user --password $${CH_ADMIN_PASSWORD} --multiquery --query \"
@@ -157,6 +158,10 @@ services:
       CREATE USER IF NOT EXISTS ml_reader IDENTIFIED WITH sha256_password BY '$${CH_ML_READER_PASSWORD}';
       ALTER USER ml_reader IDENTIFIED WITH sha256_password BY '$${CH_ML_READER_PASSWORD}';
       GRANT SELECT ON reco.* TO ml_reader;
+      CREATE DATABASE IF NOT EXISTS ledger;
+      CREATE USER IF NOT EXISTS ledger_ch IDENTIFIED WITH sha256_password BY '$${CH_LEDGER_PASSWORD}';
+      ALTER USER ledger_ch IDENTIFIED WITH sha256_password BY '$${CH_LEDGER_PASSWORD}';
+      GRANT ALL ON ledger.* TO ledger_ch;
       \"
       "
 
@@ -349,9 +354,12 @@ services:
       db-admin: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
       db-ledger: { condition: service_healthy }
+      # Ban sao lich su chuyen tien cho job doi soat (kien truc 3.48): database "ledger" tren ch-gate.
+      ch-init: { condition: service_completed_successfully }
     environment:
       <<: *dotnet-env
       ASPNETCORE_URLS: http://+:8105
+      Ledger__ClickHouse: Host=ch-gate;Port=8123;Username=ledger_ch;Password=${CH_LEDGER_PASSWORD:?chay python deploy/tao_env.py};Database=ledger
       InternalApi__IdentityUrl: http://identity:8101
       # Ten du an in len hoa don VAT: hoi project-svc qua gRPC luc xuat (3.24).
       InternalApi__ProjectGrpcUrl: http://project:9102
@@ -360,6 +368,8 @@ services:
       ConnectionStrings__LinkRead: Host=db-link;Port=5432;Database=link_db;Username=ledger_reader;Password=${DB_READER_LEDGER_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=3
       # Role chi doc view cho gate (kien truc 3.32): service chu bat LOGIN + dat mat khau luc khoi dong.
       ReadAccess__Readers__gate_reader: ${DB_READER_GATE_PASSWORD:?chay python deploy/tao_env.py}
+      # payment-svc doi soat voi cong: doc view v_chuyen_cong (giao dich cong trong so cai) — kien truc 3.48.
+      ReadAccess__Readers__payment_reader: ${DB_READER_PAYMENT_PASSWORD:?chay python deploy/tao_env.py}
 
   payment:
     <<: *dotnet-service
@@ -370,10 +380,13 @@ services:
       db-admin: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
       db-payment: { condition: service_healthy }
+      db-ledger: { condition: service_healthy }
     environment:
       <<: *dotnet-env
       ASPNETCORE_URLS: http://+:8106
       ConnectionStrings__PaymentDb: Host=db-payment;Port=5432;Database=payment_db;Username=payment_user;Password=${DB_PAYMENT_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=10
+      # Doi soat voi cong (kien truc 3.48): doc view v_chuyen_cong cua ledger bang role CHI DOC payment_reader.
+      ConnectionStrings__LedgerRead: Host=db-ledger;Port=5432;Database=ledger_db;Username=payment_reader;Password=${DB_READER_PAYMENT_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=3
       PaymentProviders__Sandbox__CheckoutBaseUrl: http://localhost:18080/payments/sandbox/checkout/
       PaymentProviders__Sandbox__PublicUrl: http://localhost:18080
       ForwardedHeaders__TrustedNetworks__0: 10.88.0.0/24

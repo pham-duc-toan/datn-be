@@ -215,7 +215,7 @@ try:
         kiem("admin tu choi → rejected + ly do", r.status_code == 200 and r.json()["state"] == "rejected" and r.json()["failureReason"] == "Sai so tai khoan", r.text)
         kiem("tien ve lai vi (kha dung = truoc - 45.000)", so_du() == truoc - 45000, (truoc, so_du()))
         rec = requests.get(G + "/ledger/admin/reconciliation", headers=admin).json()
-        kiem("doi soat so cai van lanh", all(not v for k, v in rec.items() if isinstance(v, list)), rec)
+        kiem("doi soat so cai van lanh", rec.get("healthy") is True and rec.get("status") != "lech", rec)
 
     print("\n[7] Nap tien chuyen khoan thu cong")
     vi_dn = lambda: requests.get(G + "/ledger/me/balance", headers=biz).json()["businessAvailableVnd"]

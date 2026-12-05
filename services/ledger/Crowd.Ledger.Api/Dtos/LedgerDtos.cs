@@ -121,21 +121,50 @@ namespace Crowd.Ledger.Api.Dtos
         public string? Reason { get; init; }
     }
 
-    /// <summary>Ket qua doi soat (FM-05). Rong o moi danh sach = so cai lanh.</summary>
+    /// <summary>
+    /// Ket qua doi soat so cai (kien truc 3.48) — doc tu ket qua cua job, khong quet so cai.
+    /// status: khop | lech (tien sai — su co nghiem trong) | loi (chua doi soat duoc ngay gan nhat) |
+    /// chua_doi_soat | khong_ro (kho doi soat chua san sang).
+    /// </summary>
     public sealed class ReconciliationResponse
     {
+        public required string Status { get; init; }
+
+        /// <summary>false CHI khi so lech that (status = lech).</summary>
         public required bool Healthy { get; init; }
 
-        /// <summary>So lan chuyen (hang transfers) trong so.</summary>
-        public required int TransferCount { get; init; }
+        /// <summary>Ngay (gio Viet Nam) khep gan nhat, yyyy-MM-dd.</summary>
+        public required string? LastClosedDay { get; init; }
 
-        /// <summary>Tong so du MOI tai khoan cua ca he thong — phai bang 0 (tien khong tu sinh / tu mat).</summary>
-        public required long GrandTotal { get; init; }
+        /// <summary>Ket qua tung ngay, moi nhat truoc (toi da 30).</summary>
+        public required IReadOnlyList<ReconciliationDayResponse> Days { get; init; }
 
-        /// <summary>Tai khoan co balance khac SUM(vao) − SUM(ra).</summary>
-        public required IReadOnlyList<string> BalanceMismatches { get; init; }
+        /// <summary>Lan doi chieu toan bo gan nhat.</summary>
+        public required ReconciliationDayResponse? LastFullCheck { get; init; }
 
-        /// <summary>Tai khoan (khong phai cong) bi am.</summary>
-        public required IReadOnlyList<string> NegativeAccounts { get; init; }
+        /// <summary>Lan quet tien treo gan nhat.</summary>
+        public required ReconciliationDayResponse? Stuck { get; init; }
+    }
+
+    public sealed class ReconciliationDayResponse
+    {
+        public required string Day { get; init; }
+
+        /// <summary>khop | lech | loi.</summary>
+        public required string Status { get; init; }
+
+        public required long TransferCount { get; init; }
+
+        public required long AccountCount { get; init; }
+
+        public required long MismatchCount { get; init; }
+
+        /// <summary>Tom tat bang loi thuong cho admin.</summary>
+        public required string Summary { get; init; }
+
+        /// <summary>JSON chi tiet cho doi ky thuat (tai khoan lech, mau...).</summary>
+        public required string TechnicalDetail { get; init; }
+
+        public required DateTimeOffset CheckedAt { get; init; }
     }
 }

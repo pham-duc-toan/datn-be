@@ -62,6 +62,9 @@ namespace Crowd.Ledger.Infrastructure.Persistence
                 b.HasKey(x => x.Code);
                 b.Property(x => x.Balance).HasColumnName("balance").IsRequired();
                 b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+
+                // Doi soat (3.48): ky quy con tien cua du an da dong — index rieng phan, chi chua vai dong.
+                b.HasIndex(x => x.Code).HasFilter("code LIKE 'escrow:%' AND balance <> 0").HasDatabaseName("ix_accounts_ky_quy_con_tien");
             });
 
             modelBuilder.Entity<Transfer>(b =>
@@ -89,6 +92,9 @@ namespace Crowd.Ledger.Infrastructure.Persistence
                 // Lich su / so du mot tai khoan: hang chuyen RA va hang chuyen VAO.
                 b.HasIndex(x => new { x.FromAccount, x.Id }).HasDatabaseName("ix_transfers_from");
                 b.HasIndex(x => new { x.ToAccount, x.Id }).HasDatabaseName("ix_transfers_to");
+
+                // Doi soat (3.48): chep sang ClickHouse va khep ngay doc theo khoang thoi gian (keyset created_at, id).
+                b.HasIndex(x => new { x.CreatedAt, x.Id }).HasDatabaseName("ix_transfers_created_at");
             });
 
             modelBuilder.Entity<FundsHold>(b =>
@@ -134,6 +140,9 @@ namespace Crowd.Ledger.Infrastructure.Persistence
                 b.Property<uint>("RowVersion").IsRowVersion();
                 b.HasIndex(x => new { x.LabelerId, x.IdempotencyKey }).IsUnique().HasDatabaseName("ux_withdrawals_idempotency");
                 b.HasIndex(x => x.CreatedAt).HasFilter("state = 'PendingApproval'").HasDatabaseName("ix_withdrawals_cho_duyet");
+
+                // Doi soat (3.48): lenh rut da duyet, tien dang tren duong (payout:in_flight) — quet lenh treo qua han.
+                b.HasIndex(x => x.CreatedAt, "ix_withdrawals_dang_chi").HasFilter("state = 'Requested'");
             });
 
             modelBuilder.Entity<ProjectEscrow>(b =>

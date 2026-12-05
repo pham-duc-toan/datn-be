@@ -21,6 +21,10 @@ namespace Crowd.BuildingBlocks.Settings
         public const string PaymentDepositExpireAfter = "payment.deposit_expire_after";
         public const string PaymentDepositReconcileInterval = "payment.deposit_reconcile_interval";
         public const string PaymentDepositReconcileBatch = "payment.deposit_reconcile_batch";
+
+        // ---- Doi soat voi cong thanh toan (kien truc 3.48) ----
+        public const string PaymentGatewayReconcileInterval = "payment.gateway_reconcile_interval";
+        public const string PaymentGatewayReconcileAfter = "payment.gateway_reconcile_after";
         public const string LedgerHoldDuration = "ledger.hold_duration";
         public const string LedgerHoldReleaseInterval = "ledger.hold_release_interval";
         public const string LedgerHoldReleaseBatchSize = "ledger.hold_release_batch_size";
@@ -32,6 +36,17 @@ namespace Crowd.BuildingBlocks.Settings
         public const string LedgerWithdrawTaxPercent = "ledger.withdraw_tax_percent";
         public const string LedgerWithdrawAutoApprove = "ledger.withdraw_auto_approve";
         public const string LedgerWithdrawAutoApproveMaxVnd = "ledger.withdraw_auto_approve_max_vnd";
+
+        // ---- Doi soat so cai bang job (kien truc 3.48) ----
+        public const string LedgerChCopyInterval = "ledger.ch_copy_interval";
+        public const string LedgerChCopyBatch = "ledger.ch_copy_batch";
+        public const string LedgerReconcileInterval = "ledger.reconcile_interval";
+        public const string LedgerReconcileCloseAfter = "ledger.reconcile_close_after";
+        public const string LedgerReconcileFullEvery = "ledger.reconcile_full_every";
+        public const string LedgerReconcileSampleDays = "ledger.reconcile_sample_days";
+        public const string LedgerStuckPayoutAfter = "ledger.stuck_payout_after";
+        public const string LedgerStuckEscrowAfter = "ledger.stuck_escrow_after";
+        public const string LedgerStuckHoldAfter = "ledger.stuck_hold_after";
         public const string InvoiceVatPercent = "invoice.vat_percent";
         public const string InvoiceSellerName = "invoice.seller_name";
         public const string InvoiceSellerTaxCode = "invoice.seller_tax_code";
@@ -370,6 +385,10 @@ namespace Crowd.BuildingBlocks.Settings
                 "Lệnh nạp qua cổng quá thời gian này mà cổng vẫn chưa báo đã thu tiền thì đánh dấu hết hạn (thất bại)."));
             ds.Add(Seconds(SettingKeys.PaymentDepositReconcileInterval, NhomKyThuat, 60, 5, 3600,
                 "Chu kỳ worker đối soát lệnh nạp treo."));
+            ds.Add(Seconds(SettingKeys.PaymentGatewayReconcileInterval, NhomKyThuat, 600, 30, Ngay,
+                "Chu kỳ job đối soát với cổng thanh toán kiểm xem có ngày nào đã khép mà chưa đối soát."));
+            ds.Add(Seconds(SettingKeys.PaymentGatewayReconcileAfter, NhomKyThuat, 60 * 60, 15 * 60, 2 * Ngay,
+                "Sau nửa đêm bao lâu mới đối soát ngày hôm trước với cổng thanh toán (chờ cổng chốt báo cáo và sổ cái ghi xong)."));
             ds.Add(Int(SettingKeys.PaymentDepositReconcileBatch, NhomKyThuat, 50, 1, 1000, "lệnh",
                 "Số lệnh nạp treo hỏi ngược cổng mỗi lần đối soát."));
             ds.Add(Seconds(SettingKeys.LedgerRewardHold, NhomTien, 0, 0, 90 * Ngay,
@@ -414,6 +433,24 @@ namespace Crowd.BuildingBlocks.Settings
                 "Bật: dự án ký quỹ xong chạy ngay, không chờ admin duyệt."));
             ds.Add(Bool(SettingKeys.LedgerWithdrawAutoApprove, NhomDuyet, true,
                 "Bật: lệnh rút không vượt ngưỡng bên dưới được chuyển tiền ngay. Tắt: mọi lệnh rút chờ admin duyệt."));
+            ds.Add(Seconds(SettingKeys.LedgerChCopyInterval, NhomKyThuat, 10, 1, 3600,
+                "Chu kỳ chép lịch sử chuyển tiền mới sang kho đối soát."));
+            ds.Add(Int(SettingKeys.LedgerChCopyBatch, NhomKyThuat, 5000, 100, 100000, "lần chuyển",
+                "Số lần chuyển tiền chép sang kho đối soát mỗi lô."));
+            ds.Add(Seconds(SettingKeys.LedgerReconcileInterval, NhomKyThuat, 300, 30, Ngay,
+                "Chu kỳ job đối soát sổ cái kiểm xem có ngày nào đã khép mà chưa đối soát, và quét tiền treo."));
+            ds.Add(Seconds(SettingKeys.LedgerReconcileCloseAfter, NhomKyThuat, 15 * 60, 60, Ngay,
+                "Sau nửa đêm bao lâu mới khép sổ ngày hôm trước (chờ các giao dịch đang dở ghi xong)."));
+            ds.Add(Seconds(SettingKeys.LedgerReconcileFullEvery, NhomKyThuat, 7 * Ngay, Ngay, 90 * Ngay,
+                "Bao lâu đối chiếu toàn bộ một lần: mọi tài khoản (kể cả tài khoản lâu không giao dịch) và kiểm lại vài ngày cũ chọn ngẫu nhiên."));
+            ds.Add(Int(SettingKeys.LedgerReconcileSampleDays, NhomKyThuat, 3, 0, 60, "ngày",
+                "Mỗi lần đối chiếu toàn bộ, kiểm lại bấy nhiêu ngày cũ chọn ngẫu nhiên xem lịch sử có bị sửa không."));
+            ds.Add(Seconds(SettingKeys.LedgerStuckPayoutAfter, NhomTien, Ngay, 15 * 60, 30 * Ngay,
+                "Lệnh rút đã duyệt mà quá thời gian này chưa có kết quả chuyển khoản thì báo admin kiểm tra."));
+            ds.Add(Seconds(SettingKeys.LedgerStuckEscrowAfter, NhomTien, 3 * Ngay, 60 * 60, 90 * Ngay,
+                "Dự án đã đóng quá thời gian này mà ký quỹ vẫn còn tiền thì báo admin kiểm tra."));
+            ds.Add(Seconds(SettingKeys.LedgerStuckHoldAfter, NhomKyThuat, 6 * 60 * 60, 15 * 60, 30 * Ngay,
+                "Khoản tiền treo đã đến hạn mà quá thời gian này chưa được trả vào ví thì báo đội kỹ thuật."));
             ds.Add(Long(SettingKeys.LedgerWithdrawAutoApproveMaxVnd, NhomDuyet, 2000000, 0, 1e13, "đồng",
                 "Ngưỡng tự duyệt rút tiền: lệnh lớn hơn số này luôn chờ admin duyệt."));
             ds.Add(Long(SettingKeys.PaymentManualTransferAutoApproveMaxVnd, NhomDuyet, 0, 0, 1e12, "đồng",

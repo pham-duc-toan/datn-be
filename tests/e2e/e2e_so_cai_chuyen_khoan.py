@@ -124,10 +124,14 @@ try:
         kiem(lenh.split()[0].upper() + " bi trigger tu choi (chi duoc them)", "chi duoc THEM" in loi, loi)
 
     print("\n[6] Doi soat")
+    # 3.48: doi soat la job (ban sao ClickHouse, khep tung ngay) — API chi doc ket qua, khong quet bang luc mo trang.
     rec = requests.get(G + "/ledger/admin/reconciliation", headers=admin).json()
-    kiem("doi soat lanh, tong so du toan he thong = 0", rec.get("healthy") is True and rec.get("grandTotal") == 0, rec)
-    kiem("phan hoi khong con truong chuoi bam / but toan lech",
-         "brokenChain" not in rec and "unbalancedEntries" not in rec and rec.get("transferCount", 0) > 0, list(rec))
+    kiem("doi soat lanh: cac ngay da khep deu khop", rec.get("healthy") is True and rec.get("status") == "khop"
+         and all(d["status"] == "khop" for d in rec.get("days", [])), {k: rec.get(k) for k in ("status", "lastClosedDay")})
+    kiem("phan hoi khong con truong chuoi bam / but toan lech / quet toan bang",
+         "brokenChain" not in rec and "unbalancedEntries" not in rec and "grandTotal" not in rec, list(rec))
+    kiem("tong so du moi tai khoan = 0 (moi lan chuyen tru mot ben, cong mot ben)", sql("ledger", "select sum(balance) from accounts") == "0",
+         sql("ledger", "select sum(balance) from accounts"))
 finally:
     print(f"\n== KET QUA: {KQ['pass']} PASS, {KQ['fail']} FAIL")
     for l in KQ["loi"]:

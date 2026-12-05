@@ -132,6 +132,7 @@ python tests/e2e/e2e_tong_the.py                   # hoặc từng bộ riêng
 | `e2e_bao_mat_tai_khoan.py` | 2FA (bật, đăng nhập hai bước, sai mã / hết lượt, mã dự phòng, tắt, admin đặt lại), xác minh danh tính + đủ tuổi (một giấy tờ một tài khoản), rate limit dùng chung qua Redis |
 | `e2e_cong_thanh_toan.py` | Nạp qua VNPay / MoMo (cổng giả lập): chữ ký sai, IPN trùng, sửa số tiền, Return URL không ghi tiền, `sync`, đối soát lệnh treo, hết hạn |
 | `e2e_hoa_don.py` | Hoá đơn VAT: tạm tính, xuất tháng, số hoá đơn liên tục, HTML / XML, không sửa / xoá được |
+| `e2e_doi_soat.py` | Đối soát bằng job (kiến trúc 3.48): bản sao ClickHouse đủ lần chuyển của ngày đã khép; sửa thẳng số dư → đối chiếu toàn bộ báo lệch + email đội kỹ thuật; cổng báo giao dịch lạ → đối soát lại ngày đó báo lệch + một việc tay; tắt payment-svc + lùi giờ lệnh rút → việc "rút tiền treo". **Chạy một mình** (sửa số dư, tắt payment-svc) |
 | `e2e_bao_ve_du_an.py` | Nội dung nhạy cảm / NDA / yêu cầu xác minh, ép nghỉ giải lao (429), rời dự án, lời mời (email chưa có tài khoản, cần đồng ý), danh sách ưu tiên / chặn, đánh giá, gợi ý dự án, đơn hết hạn, xoá file sau khi đóng, đơn giá tối thiểu |
 | `e2e_nhap_nguon_ngoai.py` | Nhập dữ liệu từ S3 (MinIO), danh sách URL, Google Drive; chặn SSRF |
 | `e2e_xuat_mo_rong.py` | Khung xoay, track ẩn / hiện lại, xuất yolo-obb / yolo-seg / voc / coco-keypoints / conll / mot, bộ đệm kết quả gộp |

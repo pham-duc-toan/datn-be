@@ -210,6 +210,9 @@ namespace Crowd.Payment.Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "CreatedAt" }, "ix_intents_doi_soat")
                         .HasFilter("status = 'Pending' AND provider <> 'manual_transfer'");
 
+                    b.HasIndex(new[] { "CompletedAt" }, "ix_intents_thanh_cong")
+                        .HasFilter("status = 'Succeeded'");
+
                     b.ToTable("payment_intents", (string)null);
                 });
 
@@ -271,7 +274,117 @@ namespace Crowd.Payment.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_payouts_dang_xu_ly")
                         .HasFilter("status IN ('Requested','Sending')");
 
+                    b.HasIndex(new[] { "CompletedAt" }, "ix_payouts_thanh_cong")
+                        .HasFilter("status = 'Succeeded'");
+
                     b.ToTable("payouts", (string)null);
+                });
+
+            modelBuilder.Entity("Crowd.Payment.Infrastructure.Persistence.DoiSoatCongNgay", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<string>("Provider")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("provider");
+
+                    b.Property<DateTimeOffset>("CheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_at");
+
+                    b.Property<string>("Detail")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("detail");
+
+                    b.Property<int>("GatewayCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("gateway_count");
+
+                    b.Property<string>("GatewayStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("gateway_status");
+
+                    b.Property<long>("GatewayTotalVnd")
+                        .HasColumnType("bigint")
+                        .HasColumnName("gateway_total_vnd");
+
+                    b.Property<int>("LedgerCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("ledger_count");
+
+                    b.Property<string>("LedgerStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("ledger_status");
+
+                    b.Property<long>("LedgerTotalVnd")
+                        .HasColumnType("bigint")
+                        .HasColumnName("ledger_total_vnd");
+
+                    b.Property<int>("MismatchCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("mismatch_count");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("summary");
+
+                    b.Property<int>("SystemCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("system_count");
+
+                    b.Property<long>("SystemTotalVnd")
+                        .HasColumnType("bigint")
+                        .HasColumnName("system_total_vnd");
+
+                    b.HasKey("Day", "Provider");
+
+                    b.ToTable("gateway_reconciliations", (string)null);
+                });
+
+            modelBuilder.Entity("Crowd.Payment.Infrastructure.Persistence.GiaoDichCongGiaLap", b =>
+                {
+                    b.Property<string>("ProviderTxnId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("provider_txn_id");
+
+                    b.Property<long>("AmountVnd")
+                        .HasColumnType("bigint")
+                        .HasColumnName("amount_vnd");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<Guid>("Reference")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reference");
+
+                    b.HasKey("ProviderTxnId");
+
+                    b.HasIndex("OccurredAt")
+                        .HasDatabaseName("ix_sandbox_gateway_txns_luc");
+
+                    b.HasIndex("Reference")
+                        .HasDatabaseName("ix_sandbox_gateway_txns_ref");
+
+                    b.ToTable("sandbox_gateway_txns", (string)null);
                 });
 #pragma warning restore 612, 618
         }

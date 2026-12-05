@@ -6,6 +6,7 @@ using Crowd.BuildingBlocks.Auth.Jwt;
 using Crowd.BuildingBlocks.Messaging;
 using Crowd.Ledger.Api.Dtos;
 using Crowd.Ledger.Api.Services;
+using Crowd.Ledger.Api.Workers;
 using Crowd.Ledger.Domain.Withdrawals;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -25,8 +26,9 @@ namespace Crowd.Ledger.Api.Controllers
         private readonly WalletService _wallet;
         private readonly ReconciliationService _recon;
         private readonly WithdrawalApprovalService _duyetRut;
+        private readonly DoiSoatTrigger _doiSoatNgay;
 
-        public LedgerController(WalletService wallet, ReconciliationService recon, WithdrawalApprovalService duyetRut)
+        public LedgerController(WalletService wallet, ReconciliationService recon, WithdrawalApprovalService duyetRut, DoiSoatTrigger doiSoatNgay)
         {
             if (duyetRut == null)
             {
@@ -45,8 +47,14 @@ namespace Crowd.Ledger.Api.Controllers
                 throw new ArgumentNullException(nameof(recon));
             }
 
+            if (doiSoatNgay == null)
+            {
+                throw new ArgumentNullException(nameof(doiSoatNgay));
+            }
+
             _wallet = wallet;
             _recon = recon;
+            _doiSoatNgay = doiSoatNgay;
         }
 
         /// <summary>GET /ledger/me/balance (FB-04, FL-10)</summary>
@@ -82,12 +90,24 @@ namespace Crowd.Ledger.Api.Controllers
             return Ok(await _wallet.LenhRutCuaToiAsync(Caller.TuHttp(HttpContext, ActorRole.Labeler), ct));
         }
 
-        /// <summary>GET /ledger/admin/reconciliation — doi soat (FM-05).</summary>
+        /// <summary>GET /ledger/admin/reconciliation — ket qua job doi soat (FM-05, kien truc 3.48).</summary>
         [HttpGet("admin/reconciliation")]
         [Authorize(Roles = CrowdRoles.Admin)]
         public async Task<IActionResult> DoiSoat(CancellationToken ct)
         {
-            return Ok(await _recon.DoiSoatAsync(ct));
+            return Ok(await _recon.KetQuaAsync(ct));
+        }
+
+        /// <summary>
+        /// POST /ledger/admin/reconciliation/run?full=true — danh thuc job doi soat ngay (full: doi chieu toan bo
+        /// luon, khong cho lich). Tra 202; ket qua xem o GET khi job chay xong.
+        /// </summary>
+        [HttpPost("admin/reconciliation/run")]
+        [Authorize(Roles = CrowdRoles.Admin)]
+        public IActionResult ChayDoiSoat([FromQuery] bool full)
+        {
+            _doiSoatNgay.Goi(full);
+            return Accepted();
         }
 
         /// <summary>GET /ledger/admin/withdrawals?state=pendingApproval — hang doi duyet rut tien.</summary>

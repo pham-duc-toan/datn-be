@@ -81,6 +81,7 @@ builder.Services.AddEventConsumer<NotificationDbContext, UserIdentityVerified, I
 builder.Services.AddEventConsumer<NotificationDbContext, UserIdentityRejected, IdentityRejectedProcessor>(cfg, "notification-svc.identity-rejected");
 builder.Services.AddEventConsumer<NotificationDbContext, ProjectInvitationCreated, InvitationCreatedProcessor>(cfg, "notification-svc.invitation-created");
 builder.Services.AddEventConsumer<NotificationDbContext, OpsDlqAlert, OpsDlqAlertProcessor>(cfg, "notification-svc.ops-dlq-alert");
+builder.Services.AddEventConsumer<NotificationDbContext, OpsReconciliationAlert, OpsReconciliationAlertProcessor>(cfg, "notification-svc.ops-reconciliation-alert");
 
 // ---- Gui email ----
 builder.Services.Configure<SmtpOptions>(cfg.GetSection(SmtpOptions.SectionName));

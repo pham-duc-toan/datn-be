@@ -208,6 +208,13 @@ ops.dlq_alert v1  (OpsDlqAlert)
     Queue                    String               required
     Threshold                Int32                required
 
+ops.reconciliation_alert v1  (OpsReconciliationAlert)
+    Area                     String               required
+    Count                    Int32                required
+    Day                      String               required
+    Kind                     String               required
+    Summary                  String               required
+
 owner_blocklist.changed v1  (OwnerBlocklistChanged)
     Blocked                  Boolean              required
     LabelerId                Guid                 required

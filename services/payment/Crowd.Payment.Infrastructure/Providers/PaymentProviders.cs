@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -70,16 +71,33 @@ namespace Crowd.Payment.Infrastructure.Providers
     ///   - so tai khoan chua "FAIL"    → cong tu choi (tai khoan khong ton tai);
     ///   - so tai khoan chua "TIMEOUT" → lan goi dau KHONG ro ket qua (gia lap dut
     ///     mang), tra cuu sau do thi thanh cong — de thu duong tra cuu cua VD-M-09.
-    /// Ket qua suy ra TAT DINH tu tham so, nen khong can luu trang thai.
+    /// Ket qua suy ra TAT DINH tu tham so. Moi lan cong THAT SU thu / chi tien, no ghi vao so cua cong
+    /// (SoCongGiaLap) — bao cao quyet toan doc tu so do (kien truc 3.48), nhu cong that giu so ben ho.
     /// </summary>
-    public sealed class SandboxPaymentProvider : IPaymentProvider, ICongNap
+    public sealed class SandboxPaymentProvider : IPaymentProvider, ICongNap, IBaoCaoQuyetToan
     {
         private static readonly JsonSerializerOptions JsonWebhook = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 
         private readonly SandboxOptions _options;
+        private readonly SoCongGiaLap? _so;
+        private readonly TimeProvider _clock;
 
+        /// <summary>Khong co so (unit test): cong van chay, chi khong co bao cao quyet toan.</summary>
         public SandboxPaymentProvider(IOptions<SandboxOptions> options)
+            : this(options, null, TimeProvider.System)
         {
+        }
+
+        public SandboxPaymentProvider(IOptions<SandboxOptions> options, SoCongGiaLap? so, TimeProvider clock)
+        {
+            if (clock == null)
+            {
+                throw new ArgumentNullException(nameof(clock));
+            }
+
+            _so = so;
+            _clock = clock;
+
             if (options == null)
             {
                 throw new ArgumentNullException(nameof(options));
@@ -176,14 +194,53 @@ namespace Crowd.Payment.Infrastructure.Providers
             return CryptographicOperations.FixedTimeEquals(mongDoi, nhanDuoc);
         }
 
-        public Task<ProviderPayoutResult> ChuyenTienAsync(Guid referenceId, long amountVnd, string bankAccount, CancellationToken ct)
+        public async Task<ProviderPayoutResult> ChuyenTienAsync(Guid referenceId, long amountVnd, string bankAccount, CancellationToken ct)
         {
-            if (bankAccount != null && bankAccount.Contains("TIMEOUT", StringComparison.OrdinalIgnoreCase))
+            ProviderPayoutResult kq = KetQua(referenceId, bankAccount);
+
+            // Cong DA chuyen (ke ca ca TIMEOUT: tien da di, chi phan hoi bi mat) → ghi so cua cong.
+            if (kq.Outcome == ProviderOutcome.Succeeded && _so != null)
             {
-                return Task.FromResult(new ProviderPayoutResult(ProviderOutcome.Unknown, null, "Het thoi gian cho cong phan hoi"));
+                await _so.GhiAsync(kq.ProviderTxnId!, "chi", referenceId, amountVnd, _clock.GetUtcNow(), ct);
             }
 
-            return Task.FromResult(KetQua(referenceId, bankAccount));
+            if (bankAccount != null && bankAccount.Contains("TIMEOUT", StringComparison.OrdinalIgnoreCase))
+            {
+                return new ProviderPayoutResult(ProviderOutcome.Unknown, null, "Het thoi gian cho cong phan hoi");
+            }
+
+            return kq;
+        }
+
+        /// <summary>Trang thanh toan gia lap: nguoi tra bam "tra tien" → cong da THU tien, ghi so cua cong.</summary>
+        public Task GhiDaThuAsync(Guid intentId, string providerTxnId, long amountVnd, CancellationToken ct)
+        {
+            if (_so == null)
+            {
+                return Task.CompletedTask;
+            }
+
+            return _so.GhiAsync(providerTxnId, "nap", intentId, amountVnd, _clock.GetUtcNow(), ct);
+        }
+
+        public Task<IReadOnlyList<DongQuyetToan>> LayAsync(DateTimeOffset tu, DateTimeOffset den, CancellationToken ct)
+        {
+            if (_so == null)
+            {
+                throw new InvalidOperationException("Cong sandbox chua noi so cua cong — khong co bao cao quyet toan.");
+            }
+
+            return _so.DocAsync(tu, den, ct);
+        }
+
+        public Task<IReadOnlyList<DongQuyetToan>> TraTheoMaAsync(IReadOnlyCollection<Guid> maLenh, CancellationToken ct)
+        {
+            if (_so == null)
+            {
+                throw new InvalidOperationException("Cong sandbox chua noi so cua cong — khong co bao cao quyet toan.");
+            }
+
+            return _so.TraAsync(maLenh, ct);
         }
 
         public Task<ProviderPayoutResult> TraCuuAsync(Guid referenceId, string bankAccount, CancellationToken ct)

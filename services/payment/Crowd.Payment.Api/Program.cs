@@ -5,6 +5,7 @@ using Crowd.BuildingBlocks.Auth.Http;
 using Crowd.BuildingBlocks.Auth.Jwt;
 using Crowd.BuildingBlocks.Persistence.Consumers;
 using Crowd.BuildingBlocks.Persistence.Outbox;
+using Crowd.BuildingBlocks.Settings;
 using Crowd.Contracts.Ledger;
 using Crowd.Payment.Api.Consumers;
 using Crowd.Payment.Api.Controllers;
@@ -21,6 +22,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 ConfigurationManager cfg = builder.Configuration;
@@ -41,7 +43,13 @@ builder.Services.AddEventConsumer<PaymentDbContext, PayoutRequested, PayoutReque
 // ---- Cong thanh toan ----
 // Sandbox: vua la cong NAP gia lap vua la cong CHI tien ra (lenh rut).
 builder.Services.Configure<SandboxOptions>(cfg.GetSection(SandboxOptions.SectionName));
-builder.Services.AddSingleton<SandboxPaymentProvider>();
+// So cua cong gia lap (kien truc 3.48): cong sandbox ghi giao dich da thu / da chi → bao cao quyet toan.
+builder.Services.AddSingleton<SoCongGiaLap>();
+builder.Services.AddSingleton(sp => new SandboxPaymentProvider(
+    sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<SandboxOptions>>(),
+    sp.GetRequiredService<SoCongGiaLap>(),
+    sp.GetRequiredService<TimeProvider>()));
+builder.Services.AddSingleton<IBaoCaoQuyetToan>(sp => sp.GetRequiredService<SandboxPaymentProvider>());
 builder.Services.AddSingleton<IPaymentProvider>(sp => sp.GetRequiredService<SandboxPaymentProvider>());
 builder.Services.AddSingleton<ICongNap>(sp => sp.GetRequiredService<SandboxPaymentProvider>());
 
@@ -90,6 +98,22 @@ builder.Services.AddHostedService<PayoutWorker>();
 
 // Doi soat lenh nap qua cong con treo — IPN bi lac / den tre (VD-M-09).
 builder.Services.AddHostedService<DepositReconcileWorker>();
+
+// Doi soat voi cong thanh toan theo ngay (kien truc 3.48): cong ↔ payment ↔ so cai (view v_chuyen_cong cua ledger,
+// role chi doc payment_reader).
+string docSoCai = cfg.GetConnectionString("LedgerRead")
+    ?? throw new InvalidOperationException("Thieu ConnectionStrings:LedgerRead (role payment_reader doc view so cai).");
+builder.Services.AddSingleton(sp => new DoiSoatCongService(
+    chuoiKetNoi,
+    docSoCai,
+    sp.GetServices<IBaoCaoQuyetToan>(),
+    sp.GetRequiredService<IPaymentProvider>(),
+    sp.GetRequiredService<ISettings>(),
+    sp.GetRequiredService<TimeProvider>(),
+    sp.GetRequiredService<IServiceScopeFactory>(),
+    sp.GetRequiredService<ILogger<DoiSoatCongService>>()));
+builder.Services.AddSingleton<DoiSoatCongTrigger>();
+builder.Services.AddHostedService<DoiSoatCongWorker>();
 builder.Services.AddScoped<PaymentSeeder>();
 
 builder.Services.AddCrowdJwtAuthentication(cfg);

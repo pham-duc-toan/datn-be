@@ -81,6 +81,16 @@ namespace Crowd.Payment.Api.Seeding
                 {
                     // Cong bao thanh cong 2 phut sau khi tao lenh.
                     lenh.XacNhanThanhCong(d.ProviderTxnId, d.AmountVnd, lucTao + TimeSpan.FromMinutes(2));
+
+                    // So cua cong gia lap (kien truc 3.48): cong da thu tien luc do — bao cao quyet toan co dong nay.
+                    _db.GiaoDichCongGiaLap.Add(new GiaoDichCongGiaLap
+                    {
+                        ProviderTxnId = d.ProviderTxnId,
+                        Kind = "nap",
+                        Reference = d.IntentId,
+                        AmountVnd = d.AmountVnd,
+                        OccurredAt = lucTao + TimeSpan.FromMinutes(1),
+                    });
                 }
 
                 _db.Intents.Add(lenh);

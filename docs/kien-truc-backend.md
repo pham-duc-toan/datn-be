@@ -1879,7 +1879,7 @@ Ví dụ thưởng một bài đạt (thưởng 100.000đ, phí 30%): trước l
 
 4. **Số hoá đơn = `MAX(number) + 1` theo ký hiệu** (ký hiệu có năm, vd `C26TDA`), tính trong transaction xuất hoá đơn sau `LOCK TABLE invoices IN SHARE ROW EXCLUSIVE MODE` (đọc vẫn chạy, hai lần xuất cùng lúc thì lần sau chờ). Rollback thì không có dòng nào, số đó được cấp lại, nên vẫn không nhảy số. `UNIQUE (serial, number)` chặn thêm một lớp. Bỏ bảng `invoice_counters`.
 
-5. **Đối soát** còn ba luật: `balance = Σ vào − Σ ra` (FULL JOIN, bắt cả tài khoản thiếu dòng `accounts`), tổng số dư = 0, không tài khoản âm trừ cổng. API trả `transferCount`, `grandTotal`, `balanceMismatches`, `negativeAccounts` (bỏ `entryCount`, `unbalancedEntries`, `brokenChain`). Lịch sử ví (`GET /ledger/me/transactions`) giữ khuôn cũ, thêm `counterpartyAccount`; mỗi lần chuyển vào / ra tài khoản của mình là một dòng (+ / −).
+5. **Đối soát** (từ 3.48 là job chạy nền, không còn quét bảng lúc mở trang) còn ba luật: `balance = Σ vào − Σ ra` (FULL JOIN, bắt cả tài khoản thiếu dòng `accounts`), tổng số dư = 0, không tài khoản âm trừ cổng. API trả `transferCount`, `grandTotal`, `balanceMismatches`, `negativeAccounts` (bỏ `entryCount`, `unbalancedEntries`, `brokenChain`). Lịch sử ví (`GET /ledger/me/transactions`) giữ khuôn cũ, thêm `counterpartyAccount`; mỗi lần chuyển vào / ra tài khoản của mình là một dòng (+ / −).
 
 **Đánh đổi.**
 - Mất khả năng phát hiện người có quyền chủ DB **tắt trigger** rồi sửa lén. Còn đối soát (`balance ≠ Σ vào − Σ ra` lộ ra nếu chỉ sửa một phía) và audit của admin-svc.
@@ -1891,6 +1891,88 @@ Ví dụ thưởng một bài đạt (thưởng 100.000đ, phí 30%): trước l
 **Kiểm thử.**
 - Unit `DoubleEntryTests` (ledger): chặn số tiền ≤ 0, chuyển vào chính nó, hai lần chuyển cùng chiều trong một posting; mọi luồng tiền cân bằng; thay đổi số dư sắp theo mã; loại nào cũng có mô tả.
 - E2E [e2e_so_cai_chuyen_khoan.py](../tests/e2e/e2e_so_cai_chuyen_khoan.py): hình dạng các lần chuyển của nạp / thưởng / rút; hai người rút cùng lúc; một người bấm rút 6 lần cùng lúc (đúng 3 lệnh, 3 lần 409); 5 request cùng `Idempotency-Key` → 1 lệnh; CHECK / trigger của database; lịch sử ví; đối soát.
+
+### 3.48. Đối soát tiền bằng job: bản sao ClickHouse, khép sổ từng ngày, đối soát ba bên với cổng, quét tiền treo (12/2026)
+
+**Vấn đề.** Đối soát ở 3.47 chạy **đồng bộ** mỗi lần admin mở trang chủ, gồm ba truy vấn quét toàn bộ `transfers` và `accounts` (`Σ vào − Σ ra` theo từng tài khoản, tổng số dư, tài khoản âm). Ở quy mô lớn (hàng chục triệu lần chuyển), mỗi lần mở trang là vài phút CPU/IO trên chính DB đang ghi tiền. Trong lúc đó có thể chưa có ai nhìn kết quả. Ngoài ra còn ba lỗ hổng:
+- Không ai đối chiếu với **cổng thanh toán**. Cổng đã thu tiền mà hệ thống không ghi, hoặc hệ thống ghi "đã chi" mà cổng không chuyển, thì sổ nội bộ vẫn cân.
+- Tiền **nằm treo** ở tài khoản trung gian không bị phát hiện: lệnh rút đã duyệt nhưng cổng không trả kết quả, ký quỹ của dự án đã đóng vẫn còn tiền, khoản treo đến hạn mà worker không giải phóng.
+- Kiểm theo kiểu "toàn bảng một lần" không cho biết lệch **từ ngày nào**.
+
+**Đã cân** (lưu bản tổng hợp ở đâu để job đối soát chạy trên đó):
+- **A. Tổng theo tháng.** Ít dòng nhất, nhưng lệch thì phải dò cả tháng, và tháng chưa hết thì chưa có gì để chốt.
+- **B. Không lưu, job quét Postgres theo khoảng.** Không thêm kho, nhưng vẫn đè lên DB ghi tiền, và mỗi lần đối chiếu toàn bộ vẫn là quét toàn bảng.
+- **C. Chép lịch sử sang ClickHouse, khép sổ theo ngày** (số dư cuối ngày từng tài khoản). **Được chọn.** Lệch thì biết ngày nào, ngày đã khép không phải tính lại, phép so nặng chạy trên ClickHouse. Người dùng chốt thêm hai việc: **quét tiền treo** và **đối soát ba bên với cổng**.
+
+**Cách các hệ thống tiền lớn làm.** Ngân hàng, ví điện tử và cổng thanh toán đều đối soát **theo lô sau khi khép sổ ngày** (end-of-day close), không đối soát trên đường ghi:
+1. **Khép sổ ngày.** Chốt số dư cuối ngày; ngày sau tính tiếp từ đó.
+2. **Đối soát ba bên với file quyết toán** (settlement report) của cổng/ngân hàng: cổng ↔ lệnh trong hệ thống ↔ sổ cái, khớp theo mã lệnh.
+3. **Theo dõi tài khoản trung gian** (clearing/suspense). Tiền không được nằm ở đó quá hạn; quá hạn thì thành việc cho người xử lý.
+4. Lệch thì **tạo việc cho người xử lý**, không tự sửa sổ.
+
+Mục này làm theo đúng bốn điểm đó.
+
+**Quyết định.**
+
+1. **Bản sao sổ cái trên ClickHouse** (database `ledger` trên `ch-gate`, user riêng `ledger_ch`):
+   - `ChepSoCaiWorker` chạy mỗi `ledger.ch_copy_interval` (10 giây). Đọc `transfers` theo trang `(created_at, id)` bằng index mới `ix_transfers_created_at`, mỗi lô `ledger.ch_copy_batch` (5.000) hàng.
+   - Mỗi vòng đọc lùi **15 giây** so với mốc đã chép, để không sót giao dịch commit trễ (`id`/`created_at` cấp trước nhưng commit sau). Bảng `transfers` trên ClickHouse là `ReplacingMergeTree` theo `(ngay, id)`, chép trùng thì tự gộp.
+   - Cột `ngay` = ngày giờ Việt Nam (`toDate(created_at, 'Asia/Ho_Chi_Minh')`).
+   - Sổ cái **không phụ thuộc** ClickHouse để chuyển tiền. ClickHouse chết thì job dừng, API đối soát trả `khong_ro`, nạp/rút/trả thưởng vẫn chạy.
+
+2. **Khép sổ ngày** (`DoiSoatSoCaiWorker`, mỗi `ledger.reconcile_interval` = 5 phút). Ngày Việt Nam D được khép sau nửa đêm + `ledger.reconcile_close_after` (15 phút); mỗi vòng tối đa 31 ngày, theo thứ tự:
+   1. Bắt kịp bản sao (một vòng chép), rồi đẩy tổng vào/ra **theo tài khoản** của ngày D từ Postgres sang bảng tạm `pg_bien_dong` và so với `transfers FINAL` trên ClickHouse.
+   2. Lệch thì **chép lại cả ngày** rồi so lại. Vẫn lệch (bản sao có hàng mà Postgres không có, tức lịch sử bị xoá) thì ghi kết quả `loi`, báo đội kỹ thuật và **dừng**, không khép các ngày sau.
+   3. Dựng `so_du_ngay`: số dư cuối D = số dư cuối D−1 + vào − ra.
+   4. Kiểm **số dư Postgres tại cuối ngày D** cho các tài khoản có biến động: số dư hiện tại − các lần chuyển sau cuối ngày. Phần "sau cuối ngày" lọc bằng `id ≥ (id đầu tiên có created_at ≥ cuối ngày)`, đi theo index `(to_account, id)` / `(from_account, id)`, không quét bảng. Kết quả đẩy sang `pg_so_du` và so trên ClickHouse. Đồng thời kiểm không tài khoản nào âm, trừ `gateway:*`.
+   - Mọi lần đọc Postgres đều trong transaction `REPEATABLE READ READ ONLY` (một ảnh chụp nhất quán) và đẩy sang ClickHouse theo lô, nên RAM của ledger-svc không phình theo số tài khoản.
+
+3. **Đối chiếu toàn bộ** mỗi `ledger.reconcile_full_every` (7 ngày), hoặc khi admin bấm "Đối chiếu toàn bộ":
+   - **Mọi** tài khoản, kể cả tài khoản lâu không có biến động: đi theo khoá chính `accounts` từng trang, so số dư Postgres tại cuối ngày đã khép với `so_du_ngay`.
+   - Kiểm lại `ledger.reconcile_sample_days` (3) **ngày cũ chọn ngẫu nhiên**: số lần chuyển trên Postgres phải bằng bản sao đã khép. Khác nhau nghĩa là lịch sử bị sửa sau khi khép. Trigger "chỉ được thêm" đã chặn đường thường, nên đây là lớp bắt người có quyền chủ DB tắt trigger, bù cho chuỗi băm đã bỏ ở 3.47.
+
+4. **Quét tiền treo** sau mỗi vòng:
+   - Lệnh rút `Requested` (đã duyệt, tiền ở `payout:in_flight`) quá `ledger.stuck_payout_after` (1 ngày) → việc tay `rut_tien_treo`. Dùng index lọc `ix_withdrawals_dang_chi`.
+   - Ký quỹ của dự án đã đóng còn tiền quá `ledger.stuck_escrow_after` (3 ngày) → việc tay `ky_quy_con_tien`. Dùng index lọc `ix_accounts_ky_quy_con_tien` (`code LIKE 'escrow:%' AND balance <> 0`), chỉ chạm vài dòng.
+   - Khoản treo `Held` quá hạn `ledger.stuck_hold_after` (6 giờ) → cảnh báo kỹ thuật `tien_treo_qua_han` (worker giải phóng có thể đã dừng; không phải việc nghiệp vụ).
+   - `ActionId` của việc tay **tất định** theo khoá (`MaCoDinh.Tu("rut_tien_treo:" + id)`). admin-svc ghi `ON CONFLICT (action_id) DO NOTHING`, nên quét lại nhiều lần vẫn chỉ một việc.
+
+5. **Đối soát ba bên với cổng** (payment-svc, `DoiSoatCongWorker`, mỗi `payment.gateway_reconcile_interval` = 10 phút). Ngày D được đối soát sau nửa đêm + `payment.gateway_reconcile_after` (1 giờ, chờ cổng ra file quyết toán), theo từng cổng:
+   - **A — cổng:** `IBaoCaoQuyetToan.LayAsync(từ, đến)`. Hiện chỉ cổng sandbox có (sổ `sandbox_gateway_txns`, ghi lúc khách trả tiền trên trang sandbox và lúc chi tiền thành công). Cổng khác ghi `khong_ho_tro`, chỉ đối soát hai bên còn lại.
+   - **B — payment:** lệnh nạp / lệnh chi `Succeeded` trong ngày, theo `completed_at` (index lọc `ix_intents_thanh_cong`, `ix_payouts_thanh_cong`).
+   - **C — sổ cái:** view `v_chuyen_cong` của ledger_db (lần chuyển `Deposit` / `WithdrawalComplete` chạm `gateway:*`). payment-svc đọc qua role chỉ đọc `payment_reader`, theo luật 3.32 (view của chủ + role chỉ đọc, không bảng bản sao).
+   - Khớp theo `(chiều, mã lệnh)`. Giao dịch chỉ có ở một bên được tra thêm **ngày khác** trước khi báo, vì giao dịch sát nửa đêm có thể rơi sang hai ngày ở hai bên. Mỗi trường hợp còn lại thành **một việc tay** `doi_soat_cong`, viết bằng lời thường: "Cổng đã thu tiền nạp nhưng hệ thống chưa ghi nhận…", "Hệ thống ghi đã chi nhưng cổng không có…", "Lệch tiền…".
+   - Kết quả lưu `gateway_reconciliations` (khoá `(day, provider)`; hàng `provider = '*'` là tổng ngày và đánh dấu ngày đã xong), ghi cùng transaction với outbox của việc tay.
+   - Admin bấm "đối soát lại ngày X" (`POST /payments/admin/reconciliation/run?day=`): cổng gửi file quyết toán bổ sung/điều chỉnh muộn thì chạy lại được ngày đã xong.
+
+6. **Một job một lúc trên nhiều bản chạy.** Mỗi job giữ `pg_try_advisory_lock` (phiên) trên DB của service: ledger dùng khoá 3480001 (chép) và 3480002 (đối soát), payment dùng 3480011. Bản không lấy được khoá thì bỏ vòng đó.
+
+7. **Báo đội kỹ thuật.** Event mới `ops.reconciliation_alert` `{area, day, kind, count, summary}` → notification-svc gửi email tới `ops.alert_email`. Chống báo trùng theo `(ngày, loại)` trong RAM; lần kiểm sau mà sạch loại đó thì quên, để lỗi tái diễn được báo lại.
+
+8. **Trang admin "Đối soát tiền"** (`/admin/doi-soat`): bảng từng ngày của sổ nội bộ, lần đối chiếu toàn bộ gần nhất, tiền treo, bảng đối soát với cổng theo ngày và cổng. Lời thường; chi tiết kỹ thuật (mã tài khoản, mã lệnh) để trong mục thu gọn "dành cho đội kỹ thuật". Trang chủ admin chỉ đọc kết quả đã lưu (`GET /ledger/admin/reconciliation` không còn quét bảng).
+
+**Không chọn: chia bảng `transfers` theo tháng (partition).** Postgres bắt mọi ràng buộc UNIQUE của bảng chia phải chứa khoá chia. `ux_transfers_su_viec (type, reference, from_account, to_account)` là thứ chống ghi trùng tiền (3.47), nên thêm `created_at` vào sẽ làm cùng một sự việc ghi lại ở thời điểm khác thành hai hàng hợp lệ. Bản sao ClickHouse đã gánh phần đọc nặng; Postgres giữ một bảng với index theo tài khoản.
+
+**Đánh đổi.**
+- Kết quả đối soát **chậm tối đa một ngày** (+15 phút). Lệch trong ngày hôm nay chỉ thấy khi khép ngày, hoặc khi admin bấm "Đối chiếu toàn bộ", vì lần này so số dư **hiện tại** với lịch sử.
+- Thêm ClickHouse vào đường đối soát (không vào đường tiền). Bản sao có thể chậm vài giây; bước khép ngày tự chép bù.
+- Chỉ cổng sandbox có báo cáo quyết toán thật. Cổng thật (VNPay, MoMo) cần tải file quyết toán qua API/SFTP của cổng, cắm vào cùng interface `IBaoCaoQuyetToan`. Trước khi có, hai cổng đó chỉ được đối soát payment ↔ sổ cái.
+- Ngưỡng tiền treo nhỏ nhất là 15 phút (ràng buộc setting), nên e2e phải lùi giờ lệnh rút trong DB để giả lập "đã treo 2 ngày".
+
+**Số liệu trên stack demo** (sau khi triển khai, 05/12):
+- Khép sổ 24/11 → 04/12: mọi ngày khớp; riêng ngày 03/12 có 2.901 lần chuyển trên 1.063 tài khoản.
+- Đối chiếu toàn bộ 1.719 tài khoản và kiểm lại 3 ngày cũ: khớp.
+- Đối soát cổng: sandbox khớp cả ba bên (03/12: 143 giao dịch, 374.513.000 đ). momo/vnpay/chuyển khoản tay khớp payment ↔ sổ cái.
+
+**Kiểm thử.**
+- Unit `DoiSoatTests` (ledger): ngày Việt Nam, chưa qua giờ chờ thì chưa khép, khép từ ngày có giao dịch đầu tiên, chọn ngày kiểm lại không trùng và lặp lại được, mã việc tất định.
+- Unit `DoiSoatCongTests` (payment): hai bên khớp, chỉ một bên / lệch tiền, cùng mã khác chiều, ghi trùng, giao dịch sát nửa đêm.
+- E2E [e2e_doi_soat.py](../tests/e2e/e2e_doi_soat.py), 33 kiểm:
+  - Kết quả có sẵn và khớp; bản sao ClickHouse đủ số lần chuyển của ngày đã khép.
+  - Sửa thẳng số dư một tài khoản → đối chiếu toàn bộ báo lệch đúng tài khoản và gửi email đội kỹ thuật; trả lại → khớp.
+  - Cổng báo một giao dịch hệ thống không có → đối soát lại ngày đó báo lệch, tạo một việc tay (đối soát lại không tạo trùng); xoá → khớp.
+  - Tắt payment-svc, rút tiền, lùi giờ lệnh → việc "rút tiền treo" đúng người; bật lại → lệnh hoàn tất, hết treo.
+- [chay_hoi_quy.py](../tests/e2e/chay_hoi_quy.py) kết thúc bằng một lần đối chiếu toàn bộ, để phủ cả giao dịch hôm nay.
 
 ## 4. Dữ liệu chéo — ba luật cứng
 

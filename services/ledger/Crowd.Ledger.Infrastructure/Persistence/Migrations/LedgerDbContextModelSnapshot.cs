@@ -122,6 +122,10 @@ namespace Crowd.Ledger.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Code");
 
+                    b.HasIndex("Code")
+                        .HasDatabaseName("ix_accounts_ky_quy_con_tien")
+                        .HasFilter("code LIKE 'escrow:%' AND balance <> 0");
+
                     b.ToTable("accounts", (string)null);
                 });
 
@@ -487,6 +491,9 @@ namespace Crowd.Ledger.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedAt", "Id")
+                        .HasDatabaseName("ix_transfers_created_at");
+
                     b.HasIndex("FromAccount", "Id")
                         .HasDatabaseName("ix_transfers_from");
 
@@ -581,6 +588,9 @@ namespace Crowd.Ledger.Infrastructure.Persistence.Migrations
                     b.HasIndex("LabelerId", "IdempotencyKey")
                         .IsUnique()
                         .HasDatabaseName("ux_withdrawals_idempotency");
+
+                    b.HasIndex(new[] { "CreatedAt" }, "ix_withdrawals_dang_chi")
+                        .HasFilter("state = 'Requested'");
 
                     b.ToTable("withdrawals", (string)null);
                 });
