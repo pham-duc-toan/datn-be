@@ -275,7 +275,7 @@ namespace Crowd.Ledger.Api.Services
                 _db.Withdrawals.Add(w);
 
                 // Tien GIU ngay ca khi con cho duyet — labeler khong rut trung duoc.
-                await _writer.GhiAsync(Postings.YeuCauRut(w.Id, uid, w.AmountVnd, w.TaxVnd, bayGio), ct);
+                await _writer.GhiAsync(Postings.YeuCauRut(w.Id, uid, w.AmountVnd, bayGio), ct);
 
                 // Setting ledger.withdraw_auto_approve (+ tran so tien): he thong duyet
                 // luon va gui payment-svc. Khong thi cho admin duyet.
@@ -328,8 +328,6 @@ namespace Crowd.Ledger.Api.Services
             {
                 Id = w.Id,
                 AmountVnd = w.AmountVnd,
-                TaxVnd = w.TaxVnd,
-                NetVnd = w.NetVnd,
                 State = w.State,
                 CreatedAt = w.CreatedAt,
                 FailureReason = w.FailureReason,

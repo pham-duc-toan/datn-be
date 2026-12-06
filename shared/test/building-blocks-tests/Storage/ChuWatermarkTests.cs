@@ -5,7 +5,7 @@ using Crowd.BuildingBlocks.Storage;
 namespace Crowd.BuildingBlocks.Tests.Storage
 {
     /// <summary>
-    /// Watermark noi anh / video: MOT dinh dang chu "nguồn: &lt;nguoi xem&gt; - &lt;doanh nghiep&gt; - &lt;domain&gt;" va cac truong
+    /// Watermark noi anh / video: MOT dinh dang chu "nguồn: &lt;nguoi xem&gt; - &lt;domain&gt;" va cac truong
     /// tuy chon cua token (wt, ws, a, b) — media-svc chi ve chu nhan duoc.
     /// </summary>
     public sealed class ChuWatermarkTests
@@ -13,22 +13,21 @@ namespace Crowd.BuildingBlocks.Tests.Storage
         private static readonly Guid Labeler = Guid.Parse("0192f3a4-7c1e-7a2b-9d10-5e6f7a8b9c0d");
 
         [Fact]
-        public void Chu_ca_nhan_co_nguoi_xem_doanh_nghiep_domain()
+        public void Chu_ca_nhan_co_nguoi_xem_va_domain()
         {
             Assert.Equal(
-                "nguồn: 0192f3a4-7c1e-7a2b-9d10-5e6f7a8b9c0d - Công ty TNHH Văn Phong - gannhan.vn",
-                ChuWatermark.CaNhan(NguoiXem.Labeler(Labeler), "Công ty TNHH Văn Phong", "gannhan.vn"));
+                "nguồn: 0192f3a4-7c1e-7a2b-9d10-5e6f7a8b9c0d - gannhan.vn",
+                ChuWatermark.CaNhan(NguoiXem.Labeler(Labeler), "gannhan.vn"));
         }
 
         [Fact]
-        public void Khach_cong_link_dung_ma_phien_thieu_doanh_nghiep_thi_bo_phan_do()
+        public void Khach_cong_link_dung_ma_phien_phan_chung_chi_co_domain()
         {
             Guid phien = Guid.Parse("11111111-2222-3333-4444-555555555555");
             Assert.Equal(
                 "nguồn: 11111111-2222-3333-4444-555555555555 - gannhan.vn",
-                ChuWatermark.CaNhan(NguoiXem.Khach(phien), null, "gannhan.vn"));
-            Assert.Equal("nguồn: Công ty A - gannhan.vn", ChuWatermark.DungChung("Công ty A", "gannhan.vn"));
-            Assert.Equal("nguồn: gannhan.vn", ChuWatermark.DungChung("  ", "gannhan.vn"));
+                ChuWatermark.CaNhan(NguoiXem.Khach(phien), "gannhan.vn"));
+            Assert.Equal("nguồn: gannhan.vn", ChuWatermark.DungChung("gannhan.vn"));
         }
 
         [Theory]

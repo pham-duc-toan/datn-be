@@ -64,20 +64,8 @@ builder.Services.Configure<ObjectStorageOptions>(cfg.GetSection(ObjectStorageOpt
 builder.Services.AddSingleton<IObjectStorage, S3ObjectStorage>();
 builder.Services.AddMediaLinks(cfg);
 
-// Ten doanh nghiep cho watermark noi: hoi identity qua gRPC luc nap bo nho (viec nen).
+// API noi bo (/internal/*) dung khoa noi bo.
 builder.Services.AddCrowdInternalApi(cfg);
-InternalApiOptions noiBo = new InternalApiOptions();
-cfg.GetSection(InternalApiOptions.Section).Bind(noiBo);
-if (string.IsNullOrWhiteSpace(noiBo.IdentityGrpcUrl))
-{
-    throw new InvalidOperationException("Thieu InternalApi:IdentityGrpcUrl trong appsettings (ten doanh nghiep cho watermark).");
-}
-
-builder.Services.AddGrpcClient<Crowd.Contracts.Grpc.Identity.IdentityData.IdentityDataClient>(o =>
-{
-    o.Address = new Uri(noiBo.IdentityGrpcUrl);
-});
-builder.Services.AddSingleton<TenDoanhNghiep>();
 
 // ---- Bo nho + mo hinh (singleton: moi instance mot ban) ----
 builder.Services.AddSingleton<CatalogGoiY>();

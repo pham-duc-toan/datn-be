@@ -50,7 +50,7 @@ namespace Crowd.Payment.Api.Consumers
                 return;
             }
 
-            _db.Payouts.Add(Payout.Tao(p.WithdrawalId, p.LabelerId, p.NetAmountVnd, p.BankAccount, _clock.GetUtcNow()));
+            _db.Payouts.Add(Payout.Tao(p.WithdrawalId, p.LabelerId, p.AmountVnd, p.BankAccount, _clock.GetUtcNow()));
         }
     }
 }

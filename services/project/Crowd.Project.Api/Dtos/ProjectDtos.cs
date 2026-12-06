@@ -115,7 +115,7 @@ namespace Crowd.Project.Api.Dtos
     /// <summary>
     /// Chi tiet du an. Cac truong danh dau "chi chu du an" la null khi nguoi
     /// xem la labeler — ngan sach va ly do bi tu choi la thong tin noi bo cua
-    /// doanh nghiep.
+    /// nguoi thue.
     /// </summary>
     public sealed class ProjectResponse
     {
@@ -156,7 +156,7 @@ namespace Crowd.Project.Api.Dtos
 
         public required long GateBudgetVnd { get; init; }
 
-        /// <summary>Doanh nghiep da bam "Ket thuc som" (dang cho dong thu bai).</summary>
+        /// <summary>Nguoi thue da bam "Ket thuc som" (dang cho dong thu bai).</summary>
         public DateTimeOffset? FinishRequestedAt { get; init; }
 
         public DateTimeOffset? GradingStartedAt { get; init; }
@@ -199,7 +199,7 @@ namespace Crowd.Project.Api.Dtos
         /// <summary>Phai tu dong y dieu khoan (POST /projects/{id}/consent) truoc khi vao.</summary>
         public bool ConsentRequired { get; init; }
 
-        /// <summary>Doanh nghiep bat mau xem truoc tren the cho du an (P1, 3.39 — he thong tu lay MOT mau).</summary>
+        /// <summary>Nguoi thue bat mau xem truoc tren the cho du an (P1, 3.39 — he thong tu lay MOT mau).</summary>
         public bool PreviewEnabled { get; init; }
 
         /// <summary>Ma ly do du an KHONG duoc hien mau xem truoc (NDA / nhay cam / rieng tu); null = duoc.</summary>
@@ -215,7 +215,7 @@ namespace Crowd.Project.Api.Dtos
         public DateTimeOffset? FilesPurgedAt { get; init; }
 
         /// <summary>
-        /// Chi admin: luc doanh nghiep da "xoa" du an da ket thuc (an voi chu du an, du lieu giu nguyen — kien truc 3.36).
+        /// Chi admin: luc nguoi thue da "xoa" du an da ket thuc (an voi chu du an, du lieu giu nguyen — kien truc 3.36).
         /// null = chua xoa (hoac nguoi xem khong phai admin).
         /// </summary>
         public DateTimeOffset? HiddenByOwnerAt { get; init; }
@@ -326,7 +326,7 @@ namespace Crowd.Project.Api.Dtos
         /// <summary>Phi tren MOI nguoi dat.</summary>
         public required long PlatformFeePerPassVnd { get; init; }
 
-        /// <summary>Don gia moi nhan khach vang lai (cong link) do ADMIN dat — doanh nghiep chi duoc thong bao.</summary>
+        /// <summary>Don gia moi nhan khach vang lai (cong link) do ADMIN dat — nguoi thue chi duoc thong bao.</summary>
         public required long GateUnitPriceVnd { get; init; }
 
         /// <summary>Tien ky quy = so suat x (thuong + phi) + ngan sach cong link.</summary>
@@ -338,7 +338,7 @@ namespace Crowd.Project.Api.Dtos
     /// <summary>Gioi han admin dat (setting) — frontend gioi han o nhap lieu.</summary>
     public sealed class ProjectLimits
     {
-        /// <summary>x — nguong dat thap nhat doanh nghiep duoc chon.</summary>
+        /// <summary>x — nguong dat thap nhat nguoi thue duoc chon.</summary>
         public required int PassThresholdMin { get; init; }
 
         /// <summary>y — nguong dat cao nhat.</summary>
@@ -357,7 +357,7 @@ namespace Crowd.Project.Api.Dtos
 
         /// <summary>
         /// Nguong khop mac dinh theo loai cong cu (setting labeling.threshold.*) — frontend dien san vao o
-        /// "Ngưỡng khớp" de doanh nghiep thay gia tri that thay vi o trong.
+        /// "Ngưỡng khớp" de nguoi thue thay gia tri that thay vi o trong.
         /// </summary>
         public required IReadOnlyDictionary<string, double> MatchThresholds { get; init; }
     }

@@ -59,7 +59,7 @@ namespace Crowd.Project.Api.Workers
                             _logger.LogInformation("Het han {SoDon} don xin tham gia, {SoLoiMoi} loi moi", don, loiMoi);
                         }
 
-                        // Muc 3.14: xoa file goc cua du an da dong qua han giu — CHI khi doanh nghiep dong y.
+                        // Muc 3.14: xoa file goc cua du an da dong qua han giu — CHI khi nguoi thue dong y.
                         await scope.ServiceProvider.GetRequiredService<ProjectService>().XoaFileDuAnDaDongAsync(
                             scope.ServiceProvider.GetRequiredService<Crowd.BuildingBlocks.Storage.IObjectStorage>(), stoppingToken);
                     }

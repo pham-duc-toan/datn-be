@@ -148,7 +148,7 @@ namespace Crowd.Admin.Api.Controllers
         }
     }
 
-    /// <summary>Danh muc mau bai toan cho MOI nguoi dang nhap (doanh nghiep chon khi tao du an) — chi mau dang bat.</summary>
+    /// <summary>Danh muc mau bai toan cho MOI nguoi dang nhap (nguoi thue chon khi tao du an) — chi mau dang bat.</summary>
     [ApiController]
     [Route("templates")]
     [Authorize]

@@ -73,11 +73,11 @@ builder.Services.AddScoped<WalletService>();
 builder.Services.AddScoped<WithdrawalApprovalService>();
 builder.Services.AddScoped<ThongKeService>();
 
-// Hoa don GTGT (FB-05): hoi identity ho so KYB luc xuat (API noi bo), worker tu xuat dau thang.
+// Hoa don dich vu (FB-05): hoi identity ten nguoi mua luc xuat (API noi bo), worker tu xuat dau thang.
 builder.Services.AddCrowdInternalApi(cfg);
 builder.Services.AddHttpClient<IdentityClient>();
 
-// Ten du an in len hoa don VAT: hoi project-svc qua gRPC LedgerData luc xuat (3.24) — khong chep vao escrow.
+// Ten du an in len hoa don: hoi project-svc qua gRPC LedgerData luc xuat (3.24) — khong chep vao escrow.
 InternalApiOptions noiBo = new InternalApiOptions();
 cfg.GetSection(InternalApiOptions.Section).Bind(noiBo);
 if (string.IsNullOrWhiteSpace(noiBo.Key) || string.IsNullOrWhiteSpace(noiBo.ProjectGrpcUrl))

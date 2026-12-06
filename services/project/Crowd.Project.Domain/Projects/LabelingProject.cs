@@ -44,7 +44,7 @@ namespace Crowd.Project.Domain.Projects
 
         public Guid Id { get; private set; }
 
-        /// <summary>Doanh nghiep tao du an. Cung duoc ghi thanh dong 'owner' trong project_members.</summary>
+        /// <summary>Nguoi thue tao du an. Cung duoc ghi thanh dong 'owner' trong project_members.</summary>
         public Guid OwnerId { get; private set; }
 
         public string Name { get; private set; }
@@ -81,7 +81,7 @@ namespace Crowd.Project.Domain.Projects
 
         /// <summary>
         /// t — ti le % cau tra loi giong da so toi thieu de DAT (cung voi: khong sai cau vang nao).
-        /// Doanh nghiep chon trong khoang [x, y] admin dat (project.pass_threshold_min / _max).
+        /// Nguoi thue chon trong khoang [x, y] admin dat (project.pass_threshold_min / _max).
         /// </summary>
         public int PassThresholdPercent { get; private set; }
 
@@ -157,8 +157,8 @@ namespace Crowd.Project.Domain.Projects
         // ---- Luu tru sau khi dong (muc 3.14) ----
 
         /// <summary>
-        /// Doanh nghiep DONG Y xoa file du lieu goc (anh / am thanh / video trong kho) khi du an da dong qua
-        /// project.closed_data_retention. Mac dinh KHONG xoa: du lieu la tai san cua doanh nghiep.
+        /// Nguoi thue DONG Y xoa file du lieu goc (anh / am thanh / video trong kho) khi du an da dong qua
+        /// project.closed_data_retention. Mac dinh KHONG xoa: du lieu la tai san cua nguoi thue.
         /// </summary>
         public bool DeleteFilesAfterClose { get; private set; }
 
@@ -166,7 +166,7 @@ namespace Crowd.Project.Domain.Projects
         public DateTimeOffset? FilesPurgedAt { get; private set; }
 
         /// <summary>
-        /// Luc doanh nghiep bam "Xoa du an" voi du an DA KET THUC (kien truc 3.36): du an chi bi AN voi chu du an —
+        /// Luc nguoi thue bam "Xoa du an" voi du an DA KET THUC (kien truc 3.36): du an chi bi AN voi chu du an —
         /// khong con trong danh sach, mo theo id thi 404 — con dong du an va moi du lieu (ky quy, bai lam, nhan,
         /// hoa don, uy tin labeler) giu nguyen. null = chua an.
         /// </summary>
@@ -187,7 +187,7 @@ namespace Crowd.Project.Domain.Projects
         // ---- Mau xem truoc tren cho du an (P1, kien truc 3.39) ----
 
         /// <summary>
-        /// Doanh nghiep CHO PHEP hien mau xem truoc tren the cho du an (mac dinh bat). He thong tu lay MOT mau that (khong
+        /// Nguoi thue CHO PHEP hien mau xem truoc tren the cho du an (mac dinh bat). He thong tu lay MOT mau that (khong
         /// phai cau vang) — khong chon tay. Du an NDA / noi dung nhay cam / rieng tu KHONG BAO GIO hien mau du co nay bat
         /// (view v_reco_preview_samples loc lai lan nua). Cau hoi + cong cu luon hien (trang chi tiet du an da cong khai).
         /// </summary>
@@ -214,7 +214,7 @@ namespace Crowd.Project.Domain.Projects
             return null;
         }
 
-        /// <summary>Mau xem truoc THAT SU hien tren the cho: doanh nghiep bat va du an duoc phep.</summary>
+        /// <summary>Mau xem truoc THAT SU hien tren the cho: nguoi thue bat va du an duoc phep.</summary>
         public bool HienMauXemTruoc()
         {
             return PreviewEnabled && LyDoKhongChoXemTruoc() == null;
@@ -270,7 +270,7 @@ namespace Crowd.Project.Domain.Projects
 
         public DateTimeOffset? ClosedAt { get; private set; }
 
-        /// <summary>Doanh nghiep da bam "Ket thuc som" (dong thu bai ngay, sang cham). null = chua.</summary>
+        /// <summary>Nguoi thue da bam "Ket thuc som" (dong thu bai ngay, sang cham). null = chua.</summary>
         public DateTimeOffset? FinishRequestedAt { get; private set; }
 
         /// <summary>Luc dong thu bai, bat dau cham (project.collection_finished).</summary>
@@ -310,7 +310,7 @@ namespace Crowd.Project.Domain.Projects
             duAn.CreatedAt = luc;
             duAn.GanThongTin(name, description, visibility, luc, quyDinh);
 
-            // Mac dinh hop ly de doanh nghiep khong phai dien het moi thu.
+            // Mac dinh hop ly de nguoi thue khong phai dien het moi thu.
             duAn.AllowProfessional = true;
             duAn.EntranceQuestionCount = quyDinh.SoCauTestMacDinh;
             duAn.EntrancePassPercent = quyDinh.NguongDauMacDinh;
@@ -459,8 +459,8 @@ namespace Crowd.Project.Domain.Projects
         }
 
         /// <summary>
-        /// Don gia nhan khach vang lai do ADMIN dat (setting gate.unit_price_vnd), doanh nghiep khong co quyen sua. Goi luc
-        /// doanh nghiep bat kenh cong link va chot lai luc publish (nhu phi nen tang): du an dang chay giu muc da chot.
+        /// Don gia nhan khach vang lai do ADMIN dat (setting gate.unit_price_vnd), nguoi thue khong co quyen sua. Goi luc
+        /// nguoi thue bat kenh cong link va chot lai luc publish (nhu phi nen tang): du an dang chay giu muc da chot.
         /// </summary>
         public void GhimGiaCongLink(long giaVnd, DateTimeOffset luc)
         {
@@ -490,7 +490,7 @@ namespace Crowd.Project.Domain.Projects
         }
 
         /// <summary>
-        /// "Xoa du an" cua doanh nghiep voi du an DA KET THUC (Hoan thanh / Da huy sau khi publish): chi AN voi chu du an
+        /// "Xoa du an" cua nguoi thue voi du an DA KET THUC (Hoan thanh / Da huy sau khi publish): chi AN voi chu du an
         /// (kien truc 3.36). Du an da publish co ky quy, bai lam, nhan, hoa don va uy tin cua labeler — du lieu cua nhieu
         /// ben — nen dong du an giu nguyen. Du an chua ket thuc (cho ky quy / cho duyet / dang chay / tam dung / dang cham)
         /// thi chua xoa duoc: phai huy hoac ket thuc truoc. An roi bam lai: khong lam gi.
@@ -739,7 +739,7 @@ namespace Crowd.Project.Domain.Projects
             UpdatedAt = luc;
         }
 
-        /// <summary>Den han xoa file: da dong, doanh nghiep dong y, qua han giu, chua xoa.</summary>
+        /// <summary>Den han xoa file: da dong, nguoi thue dong y, qua han giu, chua xoa.</summary>
         public bool DenHanXoaFile(TimeSpan hanGiu, DateTimeOffset luc)
         {
             return DaKetThuc() && DeleteFilesAfterClose && !FilesPurgedAt.HasValue
@@ -868,7 +868,7 @@ namespace Crowd.Project.Domain.Projects
                     thieu.Add("han_chot_qua_xa");
                 }
 
-                // Admin doi gioi han sau khi doanh nghiep cau hinh → chan publish, doanh nghiep sua lai.
+                // Admin doi gioi han sau khi nguoi thue cau hinh → chan publish, nguoi thue sua lai.
                 if (RewardVnd < quyDinh.ThuongToiThieu)
                 {
                     thieu.Add("thuong_duoi_toi_thieu");
@@ -907,8 +907,8 @@ namespace Crowd.Project.Domain.Projects
         ///   - tap nhan co cau tra loi mo (freeText) → "cham_cau_tra_loi_mo_lau": khi du an ket thuc, quality-svc cho
         ///     ml-svc phan tich nghia tung cau roi moi cham (kien truc 3.19), tien cong cua labeler co muon hon;
         ///   - co file video media-svc khong chuan bi duoc (file hong) → "video_khong_xu_ly_duoc". Khong chan: chua co
-        ///     cach xoa tung mau, chan thi doanh nghiep ket — admin xem canh bao roi quyet duyet / tu choi.
-        /// Thieu cau vang kiem tra KHONG con canh bao (10/2026): cau vang la tuy chon, doanh nghiep khong can bi nhac.
+        ///     cach xoa tung mau, chan thi nguoi thue ket — admin xem canh bao roi quyet duyet / tu choi.
+        /// Thieu cau vang kiem tra KHONG con canh bao (10/2026): cau vang la tuy chon, nguoi thue khong can bi nhac.
         /// </summary>
         public static IReadOnlyList<string> CanhBao(LabelSchema? tapNhan, int soVideoLoi)
         {
@@ -951,7 +951,7 @@ namespace Crowd.Project.Domain.Projects
         }
 
         /// <summary>
-        /// Doanh nghiep bam publish: Nhap → Cho ky quy. Service phat project.publish_requested cho ledger
+        /// Nguoi thue bam publish: Nhap → Cho ky quy. Service phat project.publish_requested cho ledger
         /// (saga buoc 1). Chot phi nen tang va so cau that.
         /// </summary>
         public void YeuCauPublish(
@@ -988,7 +988,7 @@ namespace Crowd.Project.Domain.Projects
             DoiTrangThai(ProjectStatus.PendingApproval, null, luc);
         }
 
-        /// <summary>Ledger tu choi (escrow.rejected): ve Nhap kem ly do de doanh nghiep sua.</summary>
+        /// <summary>Ledger tu choi (escrow.rejected): ve Nhap kem ly do de nguoi thue sua.</summary>
         public void KyQuyBiTuChoi(string lyDo, DateTimeOffset luc)
         {
             ChiKhi(ProjectStatus.PendingEscrow, "từ chối ký quỹ");
@@ -1067,7 +1067,7 @@ namespace Crowd.Project.Domain.Projects
         }
 
         /// <summary>
-        /// Doanh nghiep bam "Ket thuc som" (Dang chay / Tam dung): dong thu bai NGAY, bai dang lam
+        /// Nguoi thue bam "Ket thuc som" (Dang chay / Tam dung): dong thu bai NGAY, bai dang lam
         /// do bi huy, roi cham voi so bai da nop. Bam lai khi da yeu cau → 409.
         /// </summary>
         public void YeuCauKetThucSom(DateTimeOffset luc)
@@ -1125,7 +1125,7 @@ namespace Crowd.Project.Domain.Projects
         }
 
         /// <summary>
-        /// Doanh nghiep huy du an. Du an da chay phai TAM DUNG truoc va CHUA CO BAI NAO NOP (service dem
+        /// Nguoi thue huy du an. Du an da chay phai TAM DUNG truoc va CHUA CO BAI NAO NOP (service dem
         /// attempts cung transaction) — co bai nop thi phai "ket thuc som" de cham, khong de ai lam khong cong.
         ///
         /// KHONG cho huy luc Cho ky quy: yeu cau giu tien dang tren duong toi

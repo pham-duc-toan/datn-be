@@ -68,7 +68,7 @@ try:
         time.sleep(1)
         kiem("IPN gia khong cong tien: lenh van pending", lenh(biz, d["intentId"])["status"] == "pending", lenh(biz, d["intentId"]))
         khac = dang_ky(["business"], "congtt-khac")
-        kiem("doanh nghiep khac sync lenh nay → 404 (BOLA)",
+        kiem("nguoi thue khac sync lenh nay → 404 (BOLA)",
              requests.post(G + f"/payments/deposits/{d['intentId']}/sync", headers=khac["h"]).status_code == 404)
 
         print("\n[3] Doi soat (VD-M-09): lenh qua cong qua han chua tra → het_han")
@@ -112,7 +112,7 @@ try:
 
     # =================================================================================
     print("\n[5] Chi tien rut bang tay: quyen, lenh khong ton tai")
-    kiem("doanh nghiep vao hang chi tien → 403", requests.get(G + "/payments/admin/payouts", headers=biz["h"]).status_code == 403)
+    kiem("nguoi thue vao hang chi tien → 403", requests.get(G + "/payments/admin/payouts", headers=biz["h"]).status_code == 403)
     r = requests.get(G + "/payments/admin/payouts", headers=admin)
     kiem("admin xem hang cho chi", r.status_code == 200 and "items" in r.json(), r.text)
     r = requests.post(G + f"/payments/admin/payouts/{uuid.uuid4()}/paid", headers=admin, json={"bankTxnRef": "X"})

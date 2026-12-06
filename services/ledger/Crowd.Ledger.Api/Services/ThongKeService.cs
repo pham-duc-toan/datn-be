@@ -51,7 +51,7 @@ namespace Crowd.Ledger.Api.Services
 
         /// <summary>
         /// Thu nhap trong [from, to] (ngay VN, mac dinh 30 ngay gan nhat). Khoan bi giu lai (link vi
-        /// pham) va bi hoan cho doanh nghiep (thua tranh chap) khong tinh.
+        /// pham) va bi hoan cho nguoi thue (thua tranh chap) khong tinh.
         /// </summary>
         public async Task<EarningsResponse> ThuNhapAsync(Caller caller, DateOnly? from, DateOnly? to, string? groupBy, CancellationToken ct)
         {

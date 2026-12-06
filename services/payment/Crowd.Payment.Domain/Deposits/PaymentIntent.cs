@@ -10,7 +10,7 @@ namespace Crowd.Payment.Domain.Deposits
         Succeeded,
         Failed,
 
-        /// <summary>Chuyen khoan thu cong: doanh nghiep bao "da chuyen", cho admin doi chieu sao ke.</summary>
+        /// <summary>Chuyen khoan thu cong: nguoi thue bao "da chuyen", cho admin doi chieu sao ke.</summary>
         AwaitingApproval,
 
         /// <summary>Chuyen khoan thu cong: admin khong thay tien ve / sai noi dung.</summary>
@@ -26,7 +26,7 @@ namespace Crowd.Payment.Domain.Deposits
     }
 
     /// <summary>
-    /// Mot lan doanh nghiep nap tien (FB-03). Chi chuyen sang Succeeded khi cong
+    /// Mot lan nguoi thue nap tien (FB-03). Chi chuyen sang Succeeded khi cong
     /// goi webhook CO CHU KY HOP LE — khong bao gio vi client noi "toi da tra roi".
     /// </summary>
     public sealed class PaymentIntent
@@ -67,12 +67,12 @@ namespace Crowd.Payment.Domain.Deposits
         public DateTimeOffset? CompletedAt { get; private set; }
 
         /// <summary>
-        /// Chuyen khoan thu cong: noi dung doanh nghiep PHAI ghi khi chuyen khoan, de
+        /// Chuyen khoan thu cong: noi dung nguoi thue PHAI ghi khi chuyen khoan, de
         /// admin tim dung lenh trong sao ke. null voi cong thanh toan.
         /// </summary>
         public string? TransferCode { get; private set; }
 
-        /// <summary>Luc doanh nghiep bao "da chuyen".</summary>
+        /// <summary>Luc nguoi thue bao "da chuyen".</summary>
         public DateTimeOffset? TransferredAt { get; private set; }
 
         /// <summary>Admin duyet / tu choi. null khi he thong tu duyet theo nguong.</summary>
@@ -134,7 +134,7 @@ namespace Crowd.Payment.Domain.Deposits
             return p;
         }
 
-        /// <summary>Doanh nghiep bao da chuyen khoan → cho admin doi chieu. Bam lai khi da bao thi khong lam gi.</summary>
+        /// <summary>Nguoi thue bao da chuyen khoan → cho admin doi chieu. Bam lai khi da bao thi khong lam gi.</summary>
         public void BaoDaChuyen(DateTimeOffset luc)
         {
             ChiChuyenKhoanThuCong();

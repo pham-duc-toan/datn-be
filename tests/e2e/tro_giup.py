@@ -3,7 +3,7 @@
 Du an lam trung tam (kien truc 3.18): moi labeler lam MOT bai gom moi cau cua du an, nop ca bai; du an dong
 thu bai (du suat / het han / ket thuc som) thi quality-svc cham mot lan, ledger tra thuong bai dat.
 """
-import hashlib, json, os, subprocess, sys, time, uuid
+import base64, hashlib, json, os, subprocess, sys, time, uuid
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -135,7 +135,8 @@ def hdr(tok):
 
 def dang_ky(vai, ten, xac_minh=True, xac_thuc=True, so_thich=None):
     """Tao tai khoan moi. Mac dinh bam link xac thuc email (chua xac thuc thi chua rut tien / publish
-    duoc); doanh nghiep: tu lam KYB + admin duyet. xac_minh / xac_thuc = False de test chinh cac luong do.
+    duoc); nguoi thue (vai business): tu gui anh CCCD + admin duyet (dieu kien publish, kien truc 3.50).
+    xac_minh / xac_thuc = False de test chinh cac luong do.
     so_thich: {domains, languages, modalities} chon MOT LAN luc dang ky (labeler, kien truc 3.38)."""
     email = f"e2e-{TAG}-{ten}@crowd.local"
     body = {"email": email, "username": "u" + hashlib.sha1((email).encode()).hexdigest()[:20], "password": PW, "displayName": ten, "roles": vai}
@@ -150,25 +151,37 @@ def dang_ky(vai, ten, xac_minh=True, xac_thuc=True, so_thich=None):
     uid = requests.get(G + "/me", headers=h).json()["userId"]
     u = {"h": h, "id": uid, "email": email, "username": "u" + hashlib.sha1(email.encode()).hexdigest()[:20], "refresh": t["refreshToken"]}
     if "business" in vai and xac_minh:
-        xac_minh_kyb(u)
+        xac_minh_danh_tinh(u)
     return u
 
 
-PDF_MAU = b"%PDF-1.4" + bytes([10]) + b"% giay phep kinh doanh mau (E2E)" + bytes([10]) + b"%%EOF" + bytes([10])
+ANH_CCCD = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
 
 
-def nop_kyb(u, ten_cong_ty="Cong ty E2E", mst="0312345678"):
-    """Khai ho so + tai giay phep (PUT thang len kho) + nop. Tra response nop."""
-    requests.put(G + "/kyb/me", headers=u["h"], json={"companyName": ten_cong_ty, "taxCode": mst, "address": "Ha Noi"}).raise_for_status()
-    up = requests.post(G + "/kyb/me/license", headers=u["h"], json={"fileName": "giay-phep.pdf", "sizeBytes": len(PDF_MAU)})
-    up.raise_for_status()
-    requests.put(up.json()["uploadUrl"], data=PDF_MAU).raise_for_status()
-    return requests.post(G + "/kyb/me/submit", headers=u["h"])
+def so_cccd(u):
+    """So CCCD 12 so rieng cho tung tai khoan (admin tu choi duyet giay to da dung cho tai khoan khac)."""
+    return "1" + str(int(hashlib.sha1(u["email"].encode()).hexdigest(), 16) % 10 ** 11).zfill(11)
+
+
+def tai_anh_cccd(u, mat):
+    r = requests.post(G + "/me/identity-verification/upload-url", headers=u["h"],
+                      json={"side": mat, "fileName": f"{mat}.png", "sizeBytes": len(ANH_CCCD)})
+    r.raise_for_status()
+    requests.put(r.json()["uploadUrl"], data=ANH_CCCD).raise_for_status()
+
+
+def nop_xac_minh(u, ho_ten="Nguyen Van E2E"):
+    """Khai ho ten / ngay sinh / so CCCD + tai hai mat anh (PUT thang len kho) + nop. Tra response nop."""
+    requests.put(G + "/me/identity-verification", headers=u["h"],
+                 json={"fullName": ho_ten, "dateOfBirth": "1995-03-20", "idNumber": so_cccd(u)}).raise_for_status()
+    tai_anh_cccd(u, "front")
+    tai_anh_cccd(u, "back")
+    return requests.post(G + "/me/identity-verification/submit", headers=u["h"])
 
 
 def lam_moi_token(u):
-    """POST /auth/refresh: lay access token moi (mang claim email_verified / kyb_verified moi nhat) va
-    cap nhat u tai cho. Frontend lam y het sau khi xac thuc email / duoc duyet KYB."""
+    """POST /auth/refresh: lay access token moi (mang claim email_verified / identity_verified moi nhat) va
+    cap nhat u tai cho. Frontend lam y het sau khi xac thuc email / duoc duyet xac minh danh tinh."""
     r = requests.post(G + "/auth/refresh", json={"refreshToken": u["refresh"]})
     assert r.status_code == 200, r.text
     u["h"].update(hdr(r.json()["accessToken"]))
@@ -176,10 +189,11 @@ def lam_moi_token(u):
     return u
 
 
-def xac_minh_kyb(u):
-    """KYB tron goi: nop → admin duyet → lam moi token (claim kyb_verified — project-svc doc claim khi publish)."""
-    nop_kyb(u).raise_for_status()
-    requests.post(G + f"/kyb/admin/{u['id']}/approve", headers=admin).raise_for_status()
+def xac_minh_danh_tinh(u):
+    """Xac minh danh tinh tron goi: nop CCCD → admin duyet → lam moi token (claim identity_verified —
+    project-svc doc claim khi nguoi thue publish)."""
+    nop_xac_minh(u).raise_for_status()
+    requests.post(G + f"/users/admin/identity-verifications/{u['id']}/approve", headers=admin).raise_for_status()
     lam_moi_token(u)
 
 
@@ -188,7 +202,7 @@ GOC.update(mo_rong_gioi_han(admin))  # cac bo goi tra GOC luc ket thuc → han m
 
 
 def nap_chuyen_khoan(biz, so, khoa=None):
-    """Nap tien bang chuyen khoan ngan hang (luong that, khong can cong thanh toan): doanh nghiep tao lenh → bao
+    """Nap tien bang chuyen khoan ngan hang (luong that, khong can cong thanh toan): nguoi thue tao lenh → bao
     "da chuyen" → admin doi chieu sao ke va duyet (duoi nguong tu duyet thi he thong duyet luon). Tra ma lenh nap.
     Khong cho vi — ben goi tu cho vi(biz) neu can."""
     k = khoa or "e2e-" + uuid.uuid4().hex
@@ -418,7 +432,7 @@ def cho_cham(u, pid, giay=60):
 
 
 def ket_thuc_som(chu, pid):
-    """Doanh nghiep ket thuc som → dong thu bai, cham. Doi du an sang grading."""
+    """Nguoi thue ket thuc som → dong thu bai, cham. Doi du an sang grading."""
     r = requests.post(G + f"/projects/{pid}/finish", headers=chu["h"])
     assert r.status_code in (200, 202), r.text
     assert cho(lambda: requests.get(G + f"/projects/{pid}", headers=chu["h"]).json()["status"] in ("grading", "completed"), 30)

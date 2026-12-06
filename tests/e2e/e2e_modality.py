@@ -59,7 +59,7 @@ def cho(dk, giay=30, buoc=0.5):
 
 
 admin = login("admin@crowd.local")
-biz1 = login("doanhnghiep1@crowd.local")
+biz1 = login("nguoithue1@crowd.local")
 lab1 = login("labeler1@crowd.local")
 lab2 = login("labeler2@crowd.local")
 

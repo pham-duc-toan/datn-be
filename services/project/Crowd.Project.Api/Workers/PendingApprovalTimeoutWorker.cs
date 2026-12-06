@@ -15,7 +15,7 @@ namespace Crowd.Project.Api.Workers
     /// COMPENSATION cua saga publish (docs 3.4): du an nam Cho duyet qua 72 gio
     /// ma khong ai duyet thi tu huy, phat project.cancelled de ledger hoan tien.
     ///
-    /// Khong co worker nay, tien doanh nghiep bi giu vo thoi han chi vi admin
+    /// Khong co worker nay, tien nguoi thue bi giu vo thoi han chi vi admin
     /// quen — dung loai loi "khong ai phat hien" ma saga can chan.
     /// </summary>
     public sealed class PendingApprovalTimeoutWorker : BackgroundService

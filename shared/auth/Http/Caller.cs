@@ -23,7 +23,7 @@ namespace Crowd.BuildingBlocks.Auth.Http
 
         private Caller(
             Guid? userId, bool isAdmin, ActorRole actorRole, Guid correlationId, Guid? causationId,
-            bool daXacThucEmail, bool daXacMinhDoanhNghiep)
+            bool daXacThucEmail, bool daXacMinhDanhTinh)
         {
             UserId = userId;
             IsAdmin = isAdmin;
@@ -31,14 +31,14 @@ namespace Crowd.BuildingBlocks.Auth.Http
             CorrelationId = correlationId;
             CausationId = causationId;
             DaXacThucEmail = daXacThucEmail;
-            DaXacMinhDoanhNghiep = daXacMinhDoanhNghiep;
+            DaXacMinhDanhTinh = daXacMinhDanhTinh;
         }
 
         /// <summary>Claim email_verified cua access token (FC-01). Chi co nghia voi request HTTP bang token.</summary>
         public bool DaXacThucEmail { get; }
 
-        /// <summary>Claim kyb_verified cua access token (FB-02).</summary>
-        public bool DaXacMinhDoanhNghiep { get; }
+        /// <summary>Claim identity_verified cua access token: da xac minh danh tinh (CCCD) — dieu kien publish du an.</summary>
+        public bool DaXacMinhDanhTinh { get; }
 
         /// <summary>null = he thong tu dong (consumer, worker).</summary>
         public Guid? UserId { get; }
@@ -69,7 +69,7 @@ namespace Crowd.BuildingBlocks.Auth.Http
 
             return new Caller(
                 userId, laAdmin, vaiTro, LayCorrelationId(http.Request), null,
-                CrowdClaims.DaXacThucEmail(http.User), CrowdClaims.DaXacMinhDoanhNghiep(http.User));
+                CrowdClaims.DaXacThucEmail(http.User), CrowdClaims.DaXacMinhDanhTinh(http.User));
         }
 
         /// <summary>

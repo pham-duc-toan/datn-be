@@ -161,7 +161,7 @@ namespace Crowd.Admin.Api.Services
                 To = den,
                 AuditSince = batDauGhi,
                 NewUsers = So(loai, "user.registered"),
-                BusinessesVerified = So(loai, "business.verified"),
+                IdentitiesVerified = So(loai, "user.identity_verified"),
                 ProjectsPublished = So(loai, "project.published"),
                 AttemptsSubmitted = So(loai, "attempt.submitted"),
                 ProjectsGraded = So(loai, "project.graded"),

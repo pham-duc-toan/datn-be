@@ -222,6 +222,10 @@ namespace Crowd.Payment.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<long>("AmountVnd")
+                        .HasColumnType("bigint")
+                        .HasColumnName("amount_vnd");
+
                     b.Property<string>("BankAccount")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -244,10 +248,6 @@ namespace Crowd.Payment.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("LabelerId")
                         .HasColumnType("uuid")
                         .HasColumnName("labeler_id");
-
-                    b.Property<long>("NetVnd")
-                        .HasColumnType("bigint")
-                        .HasColumnName("net_vnd");
 
                     b.Property<string>("ProviderTxnId")
                         .HasMaxLength(100)

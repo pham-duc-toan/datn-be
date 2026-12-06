@@ -538,7 +538,7 @@ namespace Crowd.Ledger.Api.Services
 
                 // 1. Lenh rut da duyet (tien o payout:in_flight) qua lau chua co ket qua tu cong.
                 await using (NpgsqlCommand cmd = new NpgsqlCommand(
-                    "SELECT id, labeler_id, net_vnd, COALESCE(reviewed_at, created_at) FROM withdrawals "
+                    "SELECT id, labeler_id, amount_vnd, COALESCE(reviewed_at, created_at) FROM withdrawals "
                     + "WHERE state = 'Requested' AND created_at < @moc AND COALESCE(reviewed_at, created_at) < @moc "
                     + "ORDER BY created_at LIMIT @n", c))
                 {
@@ -594,8 +594,8 @@ namespace Crowd.Ledger.Api.Services
                                 Kind = "ky_quy_con_tien",
                                 Title = "Dự án đã đóng nhưng ký quỹ còn tiền",
                                 Description = "Dự án đã đóng lúc " + GioVietNam(r.GetFieldValue<DateTimeOffset>(3)) + " nhưng ký quỹ của dự án vẫn còn "
-                                              + ViecCanXuLyTay.Tien(conLai) + " chưa trả lại doanh nghiệp. Xem lịch sử tiền của dự án, "
-                                              + "rồi báo đội kỹ thuật hoàn phần còn lại về ví doanh nghiệp.",
+                                              + ViecCanXuLyTay.Tien(conLai) + " chưa trả lại người thuê. Xem lịch sử tiền của dự án, "
+                                              + "rồi báo đội kỹ thuật hoàn phần còn lại về ví người thuê.",
                                 ProjectId = projectId,
                                 UserId = r.GetGuid(1),
                                 AmountVnd = conLai,

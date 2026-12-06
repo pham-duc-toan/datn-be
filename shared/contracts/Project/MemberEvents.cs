@@ -138,8 +138,8 @@ namespace Crowd.Contracts.Project
     }
 
     /// <summary>
-    /// Doanh nghiep CHAN / BO CHAN mot labeler o cap doanh nghiep (danh sach chan, ap cho moi du an cua ho — ke ca du an
-    /// labeler chua tham gia nen khong co member.blocked). Nguoi nghe: reco-svc (loai du an cua doanh nghiep khoi goi y
+    /// Nguoi thue CHAN / BO CHAN mot labeler o cap nguoi thue (danh sach chan, ap cho moi du an cua ho — ke ca du an
+    /// labeler chua tham gia nen khong co member.blocked). Nguoi nghe: reco-svc (loai du an cua nguoi thue khoi goi y
     /// cho labeler do — kien truc 3.39).
     /// </summary>
     public sealed record OwnerBlocklistChanged : IEventPayload

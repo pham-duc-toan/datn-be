@@ -27,22 +27,25 @@ namespace Crowd.Seeding
 
         private static readonly JsonObject DanhMuc = DocDanhMuc();
 
-        /// <summary>Anh rac thai sinh hoat (TrashNet, MIT) — P1, P4, P8.</summary>
+        /// <summary>Anh rac thai sinh hoat (TrashNet, MIT) — P1, P4, P8, P10.</summary>
         public static readonly IReadOnlyList<AnhThat> RacThai = DocAnh("trashnet");
 
         /// <summary>Anh la dau chup ngoai ruong (Beans, MIT) — P2.</summary>
         public static readonly IReadOnlyList<AnhThat> LaDau = DocAnh("beans");
 
-        /// <summary>Tieu de bao dien tu tieng Viet co nhan cam xuc (MIT) — P5.</summary>
+        /// <summary>Anh cho meo bon giong (Oxford-IIIT Pet, CC BY-SA 4.0) — P9.</summary>
+        public static readonly IReadOnlyList<AnhThat> ThuCung = DocAnh("pets");
+
+        /// <summary>Tieu de bao dien tu tieng Viet co nhan cam xuc (MIT) — P5, P11.</summary>
         public static readonly IReadOnlyList<VanBanThat> TieuDeBao = DocVanBan("newsTitles");
 
-        /// <summary>Binh luan khach mua dien thoai tren Thegioididong (Apache-2.0) — P3.</summary>
+        /// <summary>Binh luan khach mua dien thoai tren Thegioididong (Apache-2.0) — P3, P12.</summary>
         public static readonly IReadOnlyList<VanBanThat> BinhLuan = DocVanBan("productReviews");
 
-        /// <summary>Ghi am tieng Viet VLSP2020 VinAI 100h (CC BY 4.0) — P6.</summary>
+        /// <summary>Ghi am tieng Viet VLSP2020 VinAI 100h (CC BY 4.0) — P6, P13.</summary>
         public static readonly IReadOnlyList<GhiAmThat> GhiAm = DocGhiAm();
 
-        /// <summary>Cap cau tra loi cua mo hinh ngon ngu, ban goc tieng Anh cua Orca DPO — P7.</summary>
+        /// <summary>Cap cau tra loi cua mo hinh ngon ngu, ban goc tieng Anh cua Orca DPO — P7, P14.</summary>
         public static readonly IReadOnlyList<CapThat> CapTraLoi = DocCap();
 
         /// <summary>Doc noi dung mot file du lieu theo duong dan trong danh muc, vd "anh/rac-thai/glass11.jpg".</summary>
@@ -87,6 +90,14 @@ namespace Crowd.Seeding
             }
 
             foreach (AnhThat a in LaDau)
+            {
+                if (a.Id == id)
+                {
+                    return a;
+                }
+            }
+
+            foreach (AnhThat a in ThuCung)
             {
                 if (a.Id == id)
                 {

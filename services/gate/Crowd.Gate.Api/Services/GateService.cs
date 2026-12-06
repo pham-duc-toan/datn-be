@@ -227,7 +227,7 @@ namespace Crowd.Gate.Api.Services
         /// <summary>
         /// Chon du an (ngau nhien trong cac du an con ngan sach) va k cau vang + m cau that.
         /// Mau da nhan du gate.max_labels_per_sample nhan cong link thi khong phat nua.
-        /// Bo du an cua CHINH chu link (tai khoan vua doanh nghiep vua labeler): khong ai duoc
+        /// Bo du an cua CHINH chu link (tai khoan vua nguoi thue vua labeler): khong ai duoc
         /// nhan tien vuot link tu ky quy minh nap — neu khong, tien nap (khong rut duoc) se
         /// thanh tien thu nhap (rut duoc) chi qua mot vong traffic.
         /// </summary>
@@ -244,8 +244,9 @@ namespace Crowd.Gate.Api.Services
                     continue;
                 }
 
-                // Lay du ung vien (gap doi) roi loc theo bo dem Redis — mot lan MGET.
-                List<Guid> ungVien = d.CauThat.OrderBy(x => Random.Shared.Next()).Take(soThat * 4).ToList();
+                // Lay du ung vien (gap bon) roi loc theo bo dem Redis — mot lan MGET. Boc ngau nhien k phan tu,
+                // KHONG xao ca danh sach: du an co hang tram nghin mau thi xao moi request la O(n log n) tren duong nong.
+                List<Guid> ungVien = BocNgauNhien(d.CauThat, soThat * 4);
                 long[] dem = await _redis.DemNhanMauAsync(ungVien);
                 List<Guid> that = new List<Guid>();
                 for (int i = 0; i < ungVien.Count && that.Count < soThat; i++)
@@ -263,9 +264,36 @@ namespace Crowd.Gate.Api.Services
 
                 p.ProjectId = d.DuAn.ProjectId;
                 p.RealIds = that;
-                p.GoldIds = d.CauVang.OrderBy(x => Random.Shared.Next()).Take(soVang).ToList();
+                p.GoldIds = BocNgauNhien(d.CauVang, soVang);
                 return;
             }
+        }
+
+        /// <summary>k phan tu KHAC NHAU boc ngau nhien tu ds (O(k) ky vong khi k nho so voi ds; k ≥ ds thi lay het).</summary>
+        public static List<Guid> BocNgauNhien(List<Guid> ds, int k)
+        {
+            if (k >= ds.Count)
+            {
+                return ds.OrderBy(x => Random.Shared.Next()).ToList();
+            }
+
+            if (k * 2 > ds.Count)
+            {
+                return ds.OrderBy(x => Random.Shared.Next()).Take(k).ToList();
+            }
+
+            HashSet<int> daChon = new HashSet<int>();
+            List<Guid> kq = new List<Guid>(k);
+            while (kq.Count < k)
+            {
+                int i = Random.Shared.Next(ds.Count);
+                if (daChon.Add(i))
+                {
+                    kq.Add(ds[i]);
+                }
+            }
+
+            return kq;
         }
 
         private async Task<GateSessionResponse> TaoResponseAsync(PhienVuot p)
@@ -276,11 +304,9 @@ namespace Crowd.Gate.Api.Services
             if (p.ProjectId.HasValue)
             {
                 DuAnPhucVu? d = _catalog.LayDuAn(p.ProjectId.Value);
-                string? tenDoanhNghiep = null;
                 if (d != null)
                 {
                     tapNhan = d.TapNhanJson;
-                    tenDoanhNghiep = d.TenDoanhNghiep;
                 }
 
                 // Tron vang + that: client khong phan biet duoc cau nao duoc cham.
@@ -296,7 +322,7 @@ namespace Crowd.Gate.Api.Services
                     {
                         SampleId = m.SampleId,
                         Modality = m.Modality,
-                        // Khach vang lai: anh co chu noi mang ma cua PHIEN vuot link + ten doanh nghiep (FP-02/03).
+                        // Khach vang lai: anh co chu noi mang ma cua PHIEN vuot link (FP-02/03).
                         FileUrl = m.StorageKey == null
                             ? null
                             : _media.TaoLink(
@@ -306,7 +332,6 @@ namespace Crowd.Gate.Api.Services
                                     ProjectId = m.ProjectId,
                                     StorageKey = m.StorageKey,
                                     Modality = m.Modality,
-                                    TenDoanhNghiep = tenDoanhNghiep,
                                 },
                                 NguoiXem.Khach(p.SessionId),
                                 CheDoXem.Watermark),
@@ -373,7 +398,10 @@ namespace Crowd.Gate.Api.Services
                 return await XuLyTruotAsync(l, khach, bayGio);
             }
 
-            bool coCauHoi = d != null && p.RealIds.Count > 0;
+            // Chi tinh cau con trong bo nho: mau bi loai GIUA luc phat cau va luc nop (kien truc 3.50) khong luu nhan,
+            // khong tinh tien.
+            List<Guid> cauConHieuLuc = d == null ? new List<Guid>() : p.RealIds.Where(id => _catalog.LayMau(id) != null).ToList();
+            bool coCauHoi = cauConHieuLuc.Count > 0;
             bool laChu = khach.UserId.HasValue && khach.UserId.Value == l.OwnerId;
             bool cungIp = l.CreatorIpHash != null && string.Equals(l.CreatorIpHash, p.IpHash, StringComparison.Ordinal);
             bool trungIp = false;
@@ -384,7 +412,7 @@ namespace Crowd.Gate.Api.Services
             {
                 // Chi "giu cho" IP khi khong phai tu vuot: tu vuot khong duoc an mat luot cua khach that.
                 trungIp = !await _redis.GiuLuotIpAsync(l.LinkId, p.IpHashDay, _settings.ThoiGian(SettingKeys.GateIpDedupeWindow));
-                tien = LuatCongLink.TinhTien(p.RealIds.Count, d!.DuAn.UnitPriceVnd, d.DuAn.PlatformFeeVnd);
+                tien = LuatCongLink.TinhTien(cauConHieuLuc.Count, d!.DuAn.UnitPriceVnd, d.DuAn.PlatformFeeVnd);
                 conTien = _catalog.NganSachConLai(d.DuAn.ProjectId) >= tien.TongVnd;
             }
 
@@ -394,7 +422,7 @@ namespace Crowd.Gate.Api.Services
             if (coCauHoi)
             {
                 nhan = TaoNhan(p, d!, traLoi, bayGio);
-                await _redis.TangNhanMauAsync(p.RealIds);
+                await _redis.TangNhanMauAsync(cauConHieuLuc);
             }
 
             ClickValidated? click = null;
@@ -406,7 +434,7 @@ namespace Crowd.Gate.Api.Services
                     LinkId = l.LinkId,
                     SharerId = l.OwnerId,
                     ProjectId = d!.DuAn.ProjectId,
-                    LabelCount = p.RealIds.Count,
+                    LabelCount = cauConHieuLuc.Count,
                     SharerAmountVnd = tien!.SharerVnd,
                     PlatformAmountVnd = tien.NenTangVnd,
                     ValidatedAt = bayGio,
@@ -414,7 +442,7 @@ namespace Crowd.Gate.Api.Services
                 _catalog.TruNganSach(d.DuAn.ProjectId, tien.TongVnd);
             }
 
-            await GhiNopAsync(p, l, kq, coCauHoi ? p.RealIds.Count : 0, nhan, click, bayGio);
+            await GhiNopAsync(p, l, kq, cauConHieuLuc.Count, nhan, click, bayGio);
 
             string jti = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
             TimeSpan ttl = _settings.ThoiGian(SettingKeys.GateTokenTtl);

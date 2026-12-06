@@ -66,25 +66,15 @@ class HaiLop {
   +GhiBuocDaDung()
   +DungMaDuPhong()
 }
-class BusinessProfile {
-  -UserId: Guid
-  -CompanyName: string
-  -TaxCode: string
-  -Address: string
-  -LicenseKey: string?
-  -Status: KybStatus
-  -ReviewedBy: Guid?
-  --
-  +Nop() / Duyet() / TuChoi()
-}
 class XacMinhDanhTinh {
   -UserId: Guid
   -FullName: string
   -DateOfBirth: DateOnly
   -IdNumberHash: string
   -IdNumberLast4: string
-  -Status: KybStatus
+  -Status: VerificationStatus
   --
+  +Nop() / Duyet() / TuChoi()
   +DuTuoi()
 }
 class ThongKeLabeler {
@@ -104,7 +94,6 @@ User "1" -up- "0..*" PhienDangNhap
 User "1" -up- "0..*" MaTaiKhoan
 User "1" -up- "0..1" HaiLop
 User "1" -up- "0..1" MocThuHoiPhien
-User "1" -down- "0..1" BusinessProfile
 User "1" -down- "0..1" XacMinhDanhTinh
 User "1" -down- "0..1" ThongKeLabeler
 User "1" -down- "0..*" UserBadge
@@ -150,22 +139,16 @@ entity two_factor {
   enabled_at : timestamptz
   last_used_step : bigint
 }
-entity business_profiles {
-  * user_id : uuid <<PK, FK>>
-  --
-  company_name, tax_code, address : varchar
-  license_key : varchar
-  status : varchar
-  reviewed_at : timestamptz
-  reject_reason : varchar
-}
 entity identity_verifications {
   * user_id : uuid <<PK, FK>>
   --
   full_name : varchar
   date_of_birth : date
   id_number_hash, id_number_last4 : varchar
+  front_key, back_key : varchar
   status : varchar
+  reviewed_at : timestamptz
+  reject_reason : varchar
 }
 entity labeler_stats {
   * user_id : uuid <<PK, FK>>
@@ -188,7 +171,6 @@ users ||-up-o{ login_sessions
 users ||-up-o{ account_tokens
 users ||-up-o| two_factor
 users ||-up-o| session_revocations
-users ||-down-o| business_profiles
 users ||-down-o| identity_verifications
 users ||-down-o| labeler_stats
 users ||-down-o{ user_badges
@@ -556,12 +538,11 @@ class FundsHold {
 class Withdrawal {
   -Id: Guid
   -LabelerId: Guid
-  -AmountVnd, TaxVnd, NetVnd: long
+  -AmountVnd: long
   -BankAccount: string
   -State: WithdrawalState
   --
   +Tao()
-  +TinhThue()
   +Duyet() / TuChoi()
   +HoanTat() / ThatBai()
 }
@@ -569,7 +550,7 @@ class Invoice {
   -Id: Guid
   -BusinessId: Guid
   -Number, Serial: string
-  -TotalNetVnd, TotalVatVnd, TotalVnd: long
+  -TotalVnd, PassThroughVnd: long
   -Items: json
 }
 Posting "1" *-down- "1..*" Transfer
@@ -621,7 +602,7 @@ entity withdrawals {
   * id : uuid <<PK>>
   --
   labeler_id : uuid
-  amount_vnd, tax_vnd, net_vnd : bigint
+  amount_vnd : bigint
   bank_account : varchar
   state : varchar
   idempotency_key : varchar
@@ -667,13 +648,13 @@ entity payouts {
   * id : uuid <<PK>>
   --
   labeler_id : uuid
-  net_vnd : bigint
+  amount_vnd : bigint
   bank_account : varchar
   status : varchar
-  attempts : int
-  last_error : varchar
+  failure_reason : varchar
   provider_txn_id : varchar
-  sent_at, completed_at : timestamptz
+  reviewed_by : uuid
+  created_at, completed_at : timestamptz
 }
 payment_intents -[hidden]right- payouts
 """

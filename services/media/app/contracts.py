@@ -63,5 +63,5 @@ class ProjectPreviewRequested(Payload):
     storage_key: str
     segment_start_ms: int | None
     segment_end_ms: int | None
-    # Chu DUNG CHUNG "nguồn: <doanh nghiep> - <domain>"; None = admin tat watermark.
+    # Chu DUNG CHUNG "nguồn: <nguoi thue> - <domain>"; None = admin tat watermark.
     watermark_text: str | None

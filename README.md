@@ -1,6 +1,6 @@
 # Hệ thống gán nhãn dữ liệu cộng đồng — backend
 
-Microservice (.NET 10 + hai service Python) cho nền tảng gán nhãn: doanh nghiệp ký quỹ và đăng dự án, labeler nhận task và được trả tiền qua sổ cái ghi kép, 15 công cụ gán nhãn trên 6 loại dữ liệu (ảnh, văn bản, âm thanh, video, cặp, danh sách — từ phân loại, khung, mặt nạ tới theo dõi đối tượng và xếp hạng), kiểm soát chất lượng bằng đồng thuận (gộp nhãn nhiều người cho mọi công cụ) / câu vàng / redundancy thích ứng, kênh thu thập qua cổng vượt link, xác minh doanh nghiệp (KYB), tài khoản đầy đủ (xác thực email, quên mật khẩu, hồ sơ, cấp độ / huy hiệu / xếp hạng), tranh chấp nhãn, chống gian lận, nhật ký hệ thống, thông báo trong ứng dụng + email, giới hạn tần suất và thu hồi phiên ở gateway, bảo vệ dữ liệu (chặn tải bản gốc, watermark chìm truy ra người làm lộ ảnh).
+Microservice (.NET 10 + hai service Python) cho nền tảng gán nhãn: người thuê ký quỹ và đăng dự án, labeler nhận task và được trả tiền qua sổ cái ghi kép, 15 công cụ gán nhãn trên 6 loại dữ liệu (ảnh, văn bản, âm thanh, video, cặp, danh sách — từ phân loại, khung, mặt nạ tới theo dõi đối tượng và xếp hạng), kiểm soát chất lượng bằng đồng thuận (gộp nhãn nhiều người cho mọi công cụ) / câu vàng / redundancy thích ứng, kênh thu thập qua cổng vượt link, xác minh danh tính (CCCD — người thuê cần trước khi publish), tài khoản đầy đủ (xác thực email, quên mật khẩu, hồ sơ, cấp độ / huy hiệu / xếp hạng), tranh chấp nhãn, chống gian lận, nhật ký hệ thống, thông báo trong ứng dụng + email, giới hạn tần suất và thu hồi phiên ở gateway, bảo vệ dữ liệu (chặn tải bản gốc, watermark chìm truy ra người làm lộ ảnh).
 
 ## Chạy thử bằng một lệnh
 
@@ -12,7 +12,7 @@ docker compose -f docker-compose.demo.yml up -d --build
 pip install requests && python tests/e2e/cho_san_sang.py     # chờ migrate + seed xong
 ```
 
-Gateway ở `http://localhost:18080`, email thông báo xem ở Mailpit `http://localhost:18025`. Tài khoản mẫu `admin@crowd.local`, `doanhnghiep1@crowd.local`, `labeler1@crowd.local`… với mật khẩu chung `Matkhau@123`. Chạy toàn bộ kiểm thử E2E trên stack này:
+Gateway ở `http://localhost:18080`, email thông báo xem ở Mailpit `http://localhost:18025`. Tài khoản mẫu `admin@crowd.local`, `nguoithue1@crowd.local`, `labeler1@crowd.local`… với mật khẩu chung `Matkhau@123`. Chạy toàn bộ kiểm thử E2E trên stack này:
 
 ```bash
 E2E_PROFILE=demo python tests/e2e/chay_hoi_quy.py

@@ -98,7 +98,7 @@ builder.Services.AddScoped<MemberService>();
 builder.Services.AddScoped<InviteCodeService>();
 builder.Services.AddScoped<JoinRequestService>();
 
-// Bao ve (muc 2.9, FP-01, FP-05), loi moi cho, quan he doanh nghiep - labeler (FB-23), goi y du an (FL-02).
+// Bao ve (muc 2.9, FP-01, FP-05), loi moi cho, quan he nguoi thue - labeler (FB-23), goi y du an (FL-02).
 builder.Services.AddScoped<BaoVeService>();
 builder.Services.AddScoped<InvitationService>();
 builder.Services.AddScoped<QuanHeLabelerService>();
@@ -154,7 +154,7 @@ builder.Services.AddCrowdJwtAuthentication(builder.Configuration);
 builder.Services.AddCrowdInternalApi(builder.Configuration);
 
 // ---- gRPC noi bo ben GOI (3.24): identity (tra cuu nguoi dung luc moi / tham gia / mo bai), quality (gop nhan
-// cho ket qua giao doanh nghiep — thuat toan chi con o quality-svc) ----
+// cho ket qua giao nguoi thue — thuat toan chi con o quality-svc) ----
 InternalApiOptions noiBo = new InternalApiOptions();
 builder.Configuration.GetSection(InternalApiOptions.Section).Bind(noiBo);
 if (string.IsNullOrWhiteSpace(noiBo.Key) || string.IsNullOrWhiteSpace(noiBo.IdentityGrpcUrl)
@@ -168,9 +168,6 @@ builder.Services.AddGrpcClient<IdentityData.IdentityDataClient>(o =>
     o.Address = new Uri(noiBo.IdentityGrpcUrl);
 });
 builder.Services.AddScoped<IdentityClient>();
-// Ten doanh nghiep cho watermark noi anh / video: hoi identity, giu trong RAM (Helpers/TenDoanhNghiep.cs).
-builder.Services.AddMemoryCache();
-builder.Services.AddScoped<TenDoanhNghiep>();
 builder.Services.AddGrpcClient<LabelAggregation.LabelAggregationClient>(o =>
 {
     o.Address = new Uri(noiBo.QualityGrpcUrl);

@@ -50,7 +50,7 @@ namespace Crowd.Contracts.Ledger
         public required long AmountVnd { get; init; }
     }
 
-    /// <summary>Du an ket thuc binh thuong: phan ky quy con du tra ve doanh nghiep.</summary>
+    /// <summary>Du an ket thuc binh thuong: phan ky quy con du tra ve nguoi thue.</summary>
     public sealed record EscrowReleased : IEventPayload
     {
         public static string EventType
@@ -103,7 +103,7 @@ namespace Crowd.Contracts.Ledger
 
         public static int Version
         {
-            get { return 1; }
+            get { return 2; }
         }
 
         /// <summary>Khoa idempotency o payment-svc va o cong thanh toan.</summary>
@@ -111,8 +111,8 @@ namespace Crowd.Contracts.Ledger
 
         public required Guid LabelerId { get; init; }
 
-        /// <summary>So tien THUC CHUYEN sau khi khau tru thue (VD-M-11).</summary>
-        public required long NetAmountVnd { get; init; }
+        /// <summary>So tien admin phai chuyen = so tien labeler xin rut (khong khau tru thue — kien truc 3.50).</summary>
+        public required long AmountVnd { get; init; }
 
         public required string BankAccount { get; init; }
     }

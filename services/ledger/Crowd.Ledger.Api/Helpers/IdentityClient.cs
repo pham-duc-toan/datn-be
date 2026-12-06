@@ -11,27 +11,20 @@ using Microsoft.Extensions.Options;
 
 namespace Crowd.Ledger.Api.Helpers
 {
-    /// <summary>Tra loi cua identity-svc: GET /internal/businesses/{id}.</summary>
-    public sealed class HoSoDoanhNghiep
+    /// <summary>Tra loi cua identity-svc: GET /internal/users/{id}/invoice-buyer.</summary>
+    public sealed class NguoiMuaHoaDon
     {
-        public Guid BusinessId { get; init; }
+        public Guid UserId { get; init; }
 
-        /// <summary>draft | submitted | verified | rejected</summary>
-        public string Status { get; init; } = string.Empty;
-
-        public string CompanyName { get; init; } = string.Empty;
-
-        public string TaxCode { get; init; } = string.Empty;
-
-        public string Address { get; init; } = string.Empty;
+        /// <summary>Ho ten tren CCCD da xac minh; chua xac minh thi ten hien thi.</summary>
+        public string Name { get; init; } = string.Empty;
 
         public string Email { get; init; } = string.Empty;
     }
 
     /// <summary>
-    /// Hoi identity-svc ho so KYB (ten, ma so thue, dia chi) luc XUAT hoa don — thao tac hiem, khong
-    /// tren duong nong; ket qua duoc CHUP vao hoa don. Loi / het gio → DichVuKhongSanSangException (503):
-    /// khong lay duoc nguoi mua thi khong xuat (hoa don thieu ma so thue la hoa don sai).
+    /// Hoi identity-svc nguoi mua (ho ten, email) luc XUAT hoa don — thao tac hiem, khong tren duong nong; ket qua
+    /// duoc CHUP vao hoa don. Loi / het gio → DichVuKhongSanSangException (503): khong lay duoc nguoi mua thi khong xuat.
     /// </summary>
     public sealed class IdentityClient
     {
@@ -55,15 +48,15 @@ namespace Crowd.Ledger.Api.Helpers
             _http.Timeout = TimeSpan.FromSeconds(_options.TimeoutSeconds <= 0 ? 10 : _options.TimeoutSeconds);
         }
 
-        /// <summary>null = doanh nghiep chua co ho so KYB.</summary>
-        public async Task<HoSoDoanhNghiep?> LayDoanhNghiepAsync(Guid businessId, CancellationToken ct)
+        /// <summary>null = khong co tai khoan.</summary>
+        public async Task<NguoiMuaHoaDon?> LayNguoiMuaHoaDonAsync(Guid userId, CancellationToken ct)
         {
             if (string.IsNullOrWhiteSpace(_options.IdentityUrl))
             {
                 throw new DichVuKhongSanSangException("Chua cau hinh InternalApi:IdentityUrl.");
             }
 
-            using (HttpRequestMessage req = new HttpRequestMessage(HttpMethod.Get, _options.IdentityUrl.TrimEnd('/') + "/internal/businesses/" + businessId))
+            using (HttpRequestMessage req = new HttpRequestMessage(HttpMethod.Get, _options.IdentityUrl.TrimEnd('/') + "/internal/users/" + userId + "/invoice-buyer"))
             {
                 req.Headers.Add(InternalApiHeaders.Key, _options.Key);
                 try
@@ -80,7 +73,7 @@ namespace Crowd.Ledger.Api.Helpers
                             throw new DichVuKhongSanSangException("identity-svc tra " + (int)r.StatusCode + ".");
                         }
 
-                        return await r.Content.ReadFromJsonAsync<HoSoDoanhNghiep>(ct);
+                        return await r.Content.ReadFromJsonAsync<NguoiMuaHoaDon>(ct);
                     }
                 }
                 catch (Exception ex) when (ex is HttpRequestException || ex is TaskCanceledException)

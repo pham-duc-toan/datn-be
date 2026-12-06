@@ -3,7 +3,7 @@
 Feed cho du an hien mot mau / du an cho rat nhieu nguoi luot. Ve watermark rieng tung nguoi moi luot (ma hoa lai anh,
 PyAV mang video rieng, nhung am thanh rieng) ton CPU theo so nguoi xem — nen moi du an chi CO MOT ban xem truoc, tao
 MOT LAN roi ai cung lay chung:
-  - anh: thu nho canh dai CANH_ANH px + chu DUNG CHUNG "nguồn: <doanh nghiep> - <domain>";
+  - anh: thu nho canh dai CANH_ANH px + chu DUNG CHUNG "nguồn: <nguoi thue> - <domain>";
   - video: clip CLIP_GIAY giay dau doan mau, ha ve toi da 720p + chu dung chung (MP4, faststart → tua bang Range);
   - am thanh: clip CLIP_GIAY giay, watermark chim mang MA DU AN (khong co nguoi nghe).
 Chu cua NGUOI XEM do frontend ve de len (chup / quay man hinh van thay). Bai lam that van watermark rieng tung nguoi.

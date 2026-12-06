@@ -7,22 +7,22 @@ namespace Crowd.Ledger.Domain.Transfers
     /// <summary>Loai su viec nghiep vu sinh ra dong tien. Luu dang chuoi (cot transfers.type).</summary>
     public enum TransferType
     {
-        /// <summary>Nap tien: cong → doanh nghiep.</summary>
+        /// <summary>Nap tien: cong → nguoi thue.</summary>
         Deposit,
 
-        /// <summary>Publish: doanh nghiep → ky quy du an.</summary>
+        /// <summary>Publish: nguoi thue → ky quy du an.</summary>
         EscrowReserve,
 
         /// <summary>Het treo: labeler treo → labeler kha dung.</summary>
         HoldRelease,
 
-        /// <summary>Huy du an: ky quy con lai → doanh nghiep.</summary>
+        /// <summary>Huy du an: ky quy con lai → nguoi thue.</summary>
         Refund,
 
-        /// <summary>Hoan thanh du an: ky quy con lai → doanh nghiep.</summary>
+        /// <summary>Hoan thanh du an: ky quy con lai → nguoi thue.</summary>
         EscrowRelease,
 
-        /// <summary>Xin rut: labeler kha dung → dang chuyen + thue giu lai.</summary>
+        /// <summary>Xin rut: labeler kha dung → dang chuyen.</summary>
         WithdrawalRequest,
 
         /// <summary>Cong bao chuyen xong: dang chuyen → cong (tien roi he thong).</summary>

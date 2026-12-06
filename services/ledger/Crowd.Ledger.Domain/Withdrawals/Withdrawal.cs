@@ -27,12 +27,6 @@ namespace Crowd.Ledger.Domain.Withdrawals
     {
         /// <summary>ledger.withdraw_min_vnd — tranh phi chuyen khoan an het tien nho.</summary>
         public required long ToiThieuVnd { get; init; }
-
-        /// <summary>ledger.withdraw_tax_threshold_vnd — nguong khau tru thue TNCN tren MOT lan chi.</summary>
-        public required long NguongThueVnd { get; init; }
-
-        /// <summary>ledger.withdraw_tax_percent.</summary>
-        public required int ThueSuatPhanTram { get; init; }
     }
 
     /// <summary>Mot lenh rut tien cua labeler (FL-11).</summary>
@@ -54,13 +48,11 @@ namespace Crowd.Ledger.Domain.Withdrawals
 
         public Guid LabelerId { get; private set; }
 
-        /// <summary>So tien tru khoi so du.</summary>
+        /// <summary>
+        /// So tien tru khoi so du = so tien admin chuyen cho nguoi nhan (chua khau tru thue — thue de o huong phat trien,
+        /// kien truc 3.50).
+        /// </summary>
         public long AmountVnd { get; private set; }
-
-        public long TaxVnd { get; private set; }
-
-        /// <summary>So tien thuc chuyen = Amount − Tax.</summary>
-        public long NetVnd { get; private set; }
 
         public string BankAccount { get; private set; }
 
@@ -82,20 +74,6 @@ namespace Crowd.Ledger.Domain.Withdrawals
         public Guid? ReviewedBy { get; private set; }
 
         public DateTimeOffset? ReviewedAt { get; private set; }
-
-        /// <summary>
-        /// Thue TNCN: thue suat khi MOT lan chi tu nguong tro len, lam tron XUONG
-        /// den dong (VD-M-07). Duoi nguong thi 0. Nguong xet THEO TUNG LAN chi.
-        /// </summary>
-        public static long TinhThue(long amount, long nguongThueVnd, int thueSuatPhanTram)
-        {
-            if (amount < nguongThueVnd)
-            {
-                return 0;
-            }
-
-            return checked(amount * thueSuatPhanTram) / 100;
-        }
 
         /// <summary>Lenh moi o trang thai CHO DUYET. Service goi Duyet ngay neu duoc tu duyet.</summary>
         public static Withdrawal Tao(
@@ -132,8 +110,6 @@ namespace Crowd.Ledger.Domain.Withdrawals
             w.Id = Guid.CreateVersion7();
             w.LabelerId = labelerId;
             w.AmountVnd = amount;
-            w.TaxVnd = TinhThue(amount, quyDinh.NguongThueVnd, quyDinh.ThueSuatPhanTram);
-            w.NetVnd = amount - w.TaxVnd;
             w.BankAccount = tk;
             w.IdempotencyKey = idempotencyKey;
             w.State = WithdrawalState.PendingApproval;

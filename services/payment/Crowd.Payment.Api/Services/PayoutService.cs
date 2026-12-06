@@ -118,13 +118,13 @@ namespace Crowd.Payment.Api.Services
             {
                 WithdrawalId = p.Id,
                 LabelerId = p.LabelerId,
-                NetAmountVnd = p.NetVnd,
+                AmountVnd = p.AmountVnd,
                 Provider = KenhChi,
                 ProviderTxnId = p.ProviderTxnId!,
             });
 
             await LuuAsync(ct);
-            _logger.LogInformation("Lenh chi {PayoutId} da chuyen ({So}d)", p.Id, p.NetVnd);
+            _logger.LogInformation("Lenh chi {PayoutId} da chuyen ({So}d)", p.Id, p.AmountVnd);
             return TaoResponse(p);
         }
 
@@ -137,7 +137,7 @@ namespace Crowd.Payment.Api.Services
             {
                 WithdrawalId = p.Id,
                 LabelerId = p.LabelerId,
-                NetAmountVnd = p.NetVnd,
+                AmountVnd = p.AmountVnd,
                 Reason = p.FailureReason!,
             });
 
@@ -179,7 +179,7 @@ namespace Crowd.Payment.Api.Services
             {
                 Id = p.Id,
                 LabelerId = p.LabelerId,
-                NetVnd = p.NetVnd,
+                AmountVnd = p.AmountVnd,
                 BankAccount = p.BankAccount,
                 Status = p.Status,
                 BankTxnRef = p.ProviderTxnId,

@@ -53,7 +53,6 @@ namespace Crowd.Project.Api.Services
         private readonly ProjectAccessService _access;
         private readonly IMediaLinks _media;
         private readonly IdentityClient _identity;
-        private readonly TenDoanhNghiep _tenDoanhNghiep;
         private readonly ISettings _settings;
         private readonly TimeProvider _clock;
 
@@ -64,7 +63,6 @@ namespace Crowd.Project.Api.Services
             ProjectAccessService access,
             IMediaLinks media,
             IdentityClient identity,
-            TenDoanhNghiep tenDoanhNghiep,
             ISettings settings,
             TimeProvider clock)
         {
@@ -98,10 +96,6 @@ namespace Crowd.Project.Api.Services
                 throw new ArgumentNullException(nameof(identity));
             }
 
-            if (tenDoanhNghiep == null)
-            {
-                throw new ArgumentNullException(nameof(tenDoanhNghiep));
-            }
 
             if (settings == null)
             {
@@ -119,7 +113,6 @@ namespace Crowd.Project.Api.Services
             _access = access;
             _media = media;
             _identity = identity;
-            _tenDoanhNghiep = tenDoanhNghiep;
             _settings = settings;
             _clock = clock;
         }
@@ -968,13 +961,6 @@ namespace Crowd.Project.Api.Services
                 }
             }
 
-            // Watermark noi anh / video mang ten doanh nghiep chu du an (identity, giu trong RAM). Chi hoi khi co file.
-            string? tenDoanhNghiep = null;
-            if (cauHoi.Values.Any(s => s.StorageKey != null))
-            {
-                tenDoanhNghiep = await _tenDoanhNghiep.LayAsync(p.OwnerId, ct);
-            }
-
             NguoiXem labeler = nguoiXem ?? NguoiXem.Labeler(a.LabelerId);
             Dictionary<Guid, bool> ketQuaVang = await KetQuaCauVangAsync(a, p, cauHoi, traLoi, ct);
             List<AttemptQuestion> ds = new List<AttemptQuestion>();
@@ -992,7 +978,7 @@ namespace Crowd.Project.Api.Services
                 string? chuNoi = null;
                 if (s.StorageKey != null)
                 {
-                    MauCanXem mau = MauService.MauXem(s, tenDoanhNghiep);
+                    MauCanXem mau = MauService.MauXem(s);
                     fileUrl = _media.TaoLink(mau, labeler, CheDoXem.Watermark);
                     chuNoi = _media.ChuDeLenTrinhPhat(mau, labeler, CheDoXem.Watermark);
                 }

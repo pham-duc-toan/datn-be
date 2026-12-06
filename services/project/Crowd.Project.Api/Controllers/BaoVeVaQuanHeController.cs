@@ -125,7 +125,7 @@ namespace Crowd.Project.Api.Controllers
         }
     }
 
-    /// <summary>Danh sach uu tien / chan va danh gia labeler cua doanh nghiep (FB-23).</summary>
+    /// <summary>Danh sach uu tien / chan va danh gia labeler cua nguoi thue (FB-23).</summary>
     [ApiController]
     [Route("projects")]
     [Authorize]

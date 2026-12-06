@@ -95,7 +95,7 @@ namespace Crowd.Project.Api.Services
         // =====================================================================
 
         /// <summary>
-        /// Doanh nghiep bam tao file. Dang co lan cung dinh dang chua xong → tra lai lan do (bam hai lan khong gop hai
+        /// Nguoi thue bam tao file. Dang co lan cung dinh dang chua xong → tra lai lan do (bam hai lan khong gop hai
         /// lan). Lan hong / qua han cu cua dinh dang nay bi xoa: moi dinh dang chi giu lan moi nhat.
         /// </summary>
         public async Task<ExportJobResponse> YeuCauAsync(Guid projectId, TaoFileXuatRequest? body, Caller caller, CancellationToken ct)
@@ -187,7 +187,7 @@ namespace Crowd.Project.Api.Services
             ThongTinFile? tt = await _storage.ThongTinAsync(kq.StorageKey, ct);
             if (tt == null)
             {
-                // Du an dong qua han giu file (doanh nghiep dong y xoa file) — kho da don.
+                // Du an dong qua han giu file (nguoi thue dong y xoa file) — kho da don.
                 throw new RuleViolationException("file_khong_con", "File không còn trong kho. Bấm tạo lại để có file mới.");
             }
 

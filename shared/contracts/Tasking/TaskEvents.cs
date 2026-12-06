@@ -124,7 +124,7 @@ namespace Crowd.Contracts.Tasking
     }
 
     /// <summary>
-    /// Du an DONG THU BAI: du suat, het han chot, hoac doanh nghiep ket thuc som. project-svc chuyen du an
+    /// Du an DONG THU BAI: du suat, het han chot, hoac nguoi thue ket thuc som. project-svc chuyen du an
     /// sang "Dang cham" cung transaction; quality-svc cham ngay (doc bai + nhan qua gRPC — moi bai trong danh
     /// sach da commit truoc event nay, khong con phai doi attempt.submitted).
     /// </summary>

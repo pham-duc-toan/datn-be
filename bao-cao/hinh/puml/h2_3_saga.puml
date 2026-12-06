@@ -38,7 +38,7 @@ skinparam sequenceGroupBorderColor #777777
 skinparam sequenceArrowFontSize 13
 skinparam sequenceMessageAlign left
 
-actor "Doanh nghiệp" as DN
+actor "Người thuê" as DN
 participant "project-svc" as P
 queue "RabbitMQ" as MQ
 participant "ledger-svc" as L

@@ -13,7 +13,7 @@ namespace Crowd.Ledger.Domain.Transfers
     /// </summary>
     public static class Postings
     {
-        /// <summary>Nap tien (FB-03): cong → doanh nghiep kha dung.</summary>
+        /// <summary>Nap tien (FB-03): cong → nguoi thue kha dung.</summary>
         public static Posting NapTien(Guid intentId, Guid businessId, long amount, string provider, DateTimeOffset luc)
         {
             BatBuocDuong(amount);
@@ -21,7 +21,7 @@ namespace Crowd.Ledger.Domain.Transfers
                 .Chuyen(AccountCodes.Gateway(provider), AccountCodes.BusinessAvailable(businessId), amount);
         }
 
-        /// <summary>Publish (saga buoc 2): doanh nghiep kha dung → ky quy du an.</summary>
+        /// <summary>Publish (saga buoc 2): nguoi thue kha dung → ky quy du an.</summary>
         public static Posting DatKyQuy(Guid projectId, Guid businessId, long amount, DateTimeOffset luc)
         {
             BatBuocDuong(amount);
@@ -129,7 +129,7 @@ namespace Crowd.Ledger.Domain.Transfers
                 .Chuyen(AccountCodes.LabelerPending(labelerId), AccountCodes.LabelerAvailable(labelerId), amount);
         }
 
-        /// <summary>Huy hoac hoan thanh: toan bo so du ky quy con lai → doanh nghiep.</summary>
+        /// <summary>Huy hoac hoan thanh: toan bo so du ky quy con lai → nguoi thue.</summary>
         public static Posting TraKyQuy(Guid projectId, Guid businessId, long amount, bool laHuy, DateTimeOffset luc)
         {
             BatBuocDuong(amount);
@@ -141,52 +141,30 @@ namespace Crowd.Ledger.Domain.Transfers
         }
 
         /// <summary>
-        /// Xin rut (FL-11): labeler kha dung → dang chuyen (thuc nhan), labeler kha dung → thue giu
-        /// lai (VD-M-11). Tien CHUA roi he thong — cho cong xac nhan.
+        /// Xin rut (FL-11): labeler kha dung → dang chuyen, du so tien xin rut. Tien CHUA roi he thong — cho admin xac
+        /// nhan da chuyen khoan.
         /// </summary>
-        public static Posting YeuCauRut(Guid withdrawalId, Guid labelerId, long amount, long tax, DateTimeOffset luc)
+        public static Posting YeuCauRut(Guid withdrawalId, Guid labelerId, long amount, DateTimeOffset luc)
         {
             BatBuocDuong(amount);
-            long net = checked(amount - tax);
-            string viLabeler = AccountCodes.LabelerAvailable(labelerId);
-
-            Posting p = new Posting(TransferType.WithdrawalRequest, "withdrawal:" + withdrawalId, luc)
-                .Chuyen(viLabeler, AccountCodes.PayoutInFlight, net);
-
-            if (tax > 0)
-            {
-                p.Chuyen(viLabeler, AccountCodes.PlatformTaxWithheld, tax);
-            }
-
-            return p;
+            return new Posting(TransferType.WithdrawalRequest, "withdrawal:" + withdrawalId, luc)
+                .Chuyen(AccountCodes.LabelerAvailable(labelerId), AccountCodes.PayoutInFlight, amount);
         }
 
-        /// <summary>Cong xac nhan chuyen xong: dang chuyen → cong. Tien da ROI he thong.</summary>
-        public static Posting HoanTatRut(Guid withdrawalId, long net, string provider, DateTimeOffset luc)
+        /// <summary>Admin xac nhan chuyen xong: dang chuyen → cong. Tien da ROI he thong.</summary>
+        public static Posting HoanTatRut(Guid withdrawalId, long amount, string provider, DateTimeOffset luc)
         {
-            BatBuocDuong(net);
+            BatBuocDuong(amount);
             return new Posting(TransferType.WithdrawalComplete, "withdrawal:" + withdrawalId, luc)
-                .Chuyen(AccountCodes.PayoutInFlight, AccountCodes.Gateway(provider), net);
+                .Chuyen(AccountCodes.PayoutInFlight, AccountCodes.Gateway(provider), amount);
         }
 
-        /// <summary>
-        /// Cong that bai hoac admin tu choi: chuyen NGUOC cua YeuCauRut — tra labeler TOAN BO, ke ca
-        /// thue da giu (khong chuyen thi khong phat sinh thu nhap chiu thue).
-        /// </summary>
-        public static Posting DaoRut(Guid withdrawalId, Guid labelerId, long net, long tax, DateTimeOffset luc)
+        /// <summary>Khong chuyen duoc hoac admin tu choi: chuyen NGUOC cua YeuCauRut — tra labeler toan bo.</summary>
+        public static Posting DaoRut(Guid withdrawalId, Guid labelerId, long amount, DateTimeOffset luc)
         {
-            BatBuocDuong(net);
-            string viLabeler = AccountCodes.LabelerAvailable(labelerId);
-
-            Posting p = new Posting(TransferType.WithdrawalReversal, "withdrawal:" + withdrawalId, luc)
-                .Chuyen(AccountCodes.PayoutInFlight, viLabeler, net);
-
-            if (tax > 0)
-            {
-                p.Chuyen(AccountCodes.PlatformTaxWithheld, viLabeler, tax);
-            }
-
-            return p;
+            BatBuocDuong(amount);
+            return new Posting(TransferType.WithdrawalReversal, "withdrawal:" + withdrawalId, luc)
+                .Chuyen(AccountCodes.PayoutInFlight, AccountCodes.LabelerAvailable(labelerId), amount);
         }
 
         /// <summary>

@@ -44,7 +44,6 @@ rectangle "Module Quản trị hệ thống" {
   usecase "Đăng nhập" as DNH
   usecase "Quản trị hệ thống" as QT
   usecase "Duyệt dự án trước khi chạy" as A1
-  usecase "Duyệt hồ sơ doanh nghiệp (KYB)" as A2
   usecase "Duyệt xác minh danh tính" as A3
   usecase "Khoá / mở tài khoản, gỡ 2FA" as A4
   usecase "Phân xử khiếu nại bài làm" as A5
@@ -60,7 +59,6 @@ rectangle "Module Quản trị hệ thống" {
 AD --> QT
 QT ..> DNH : <<include>>
 A1 ..> QT : <<extend>>
-A2 ..> QT : <<extend>>
 A3 ..> QT : <<extend>>
 A4 ..> QT : <<extend>>
 A5 ..> QT : <<extend>>

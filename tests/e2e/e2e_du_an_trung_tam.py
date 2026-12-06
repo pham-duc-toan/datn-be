@@ -138,7 +138,7 @@ try:
     kiem("ky quy uoc tinh = 4 suat x (50.000 + phi)", rdy["estimatedCostVnd"] == 4 * (50000 + phi), rdy)
     publish_va_duyet(biz, A)
     ky_quy = 4 * (50000 + phi)
-    kiem("vi doanh nghiep tru dung ky quy", cho(lambda: vi(biz)["businessAvailableVnd"] == 3_000_000 - ky_quy, 20), vi(biz))
+    kiem("vi nguoi thue tru dung ky quy", cho(lambda: vi(biz)["businessAvailableVnd"] == 3_000_000 - ky_quy, 20), vi(biz))
     p = requests.get(G + f"/projects/{A}", headers=biz["h"]).json()
     kiem("du an luu tien theo CA DU AN (rewardVnd, slots, questionCount)",
          p.get("rewardVnd") == 50000 and p.get("slots") == 4 and p.get("questionCount") == 5, p)

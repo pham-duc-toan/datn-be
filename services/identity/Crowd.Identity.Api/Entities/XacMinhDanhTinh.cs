@@ -11,13 +11,13 @@ namespace Crowd.Identity.Api.Entities
     ///   - FP-05: du an rieng tu doi "labeler da xac minh danh tinh";
     ///   - VD-T-04: mot giay to chi gan duoc voi MOT tai khoan da xac minh (chong da tai khoan).
     ///
-    /// Giong ho so KYB:
+    /// Vong doi:
     ///   Draft ──nop──► Submitted ──duyet──► Verified (khoa)
     ///     ▲                │
     ///     └──sua, nop lai──┴──tu choi──► Rejected
     ///
     /// KHONG luu so giay to goc: chi 4 so cuoi (de admin doi chieu voi anh) va ban bam co khoa (de
-    /// phat hien trung). Anh giay to nam o bucket PRIVATE kyb-docs (S-07), admin xem qua link 5 phut.
+    /// phat hien trung). Anh giay to nam o bucket PRIVATE identity-docs (S-07), admin xem qua link 5 phut.
     /// </summary>
     public sealed class XacMinhDanhTinh
     {
@@ -43,12 +43,12 @@ namespace Crowd.Identity.Api.Entities
 
         public string IdNumberLast4 { get; private set; }
 
-        /// <summary>Khoa anh mat truoc / mat sau trong bucket kyb-docs; null = chua tai.</summary>
+        /// <summary>Khoa anh mat truoc / mat sau trong bucket identity-docs; null = chua tai.</summary>
         public string? FrontKey { get; private set; }
 
         public string? BackKey { get; private set; }
 
-        public KybStatus Status { get; private set; }
+        public VerificationStatus Status { get; private set; }
 
         public string? RejectReason { get; private set; }
 
@@ -64,7 +64,7 @@ namespace Crowd.Identity.Api.Entities
         {
             XacMinhDanhTinh x = new XacMinhDanhTinh();
             x.UserId = userId;
-            x.Status = KybStatus.Draft;
+            x.Status = VerificationStatus.Draft;
             x.UpdatedAt = luc;
             return x;
         }
@@ -77,7 +77,7 @@ namespace Crowd.Identity.Api.Entities
             x.DateOfBirth = ngaySinh;
             x.IdNumberHash = bamSo;
             x.IdNumberLast4 = bonSoCuoi;
-            x.Status = KybStatus.Verified;
+            x.Status = VerificationStatus.Verified;
             x.SubmittedAt = luc;
             x.ReviewedAt = luc;
             return x;
@@ -175,7 +175,7 @@ namespace Crowd.Identity.Api.Entities
                 throw new RuleViolationException("thieu_anh_giay_to", "Tải ảnh mặt trước và mặt sau của giấy tờ trước khi nộp.");
             }
 
-            Status = KybStatus.Submitted;
+            Status = VerificationStatus.Submitted;
             SubmittedAt = luc;
             RejectReason = null;
             UpdatedAt = luc;
@@ -184,7 +184,7 @@ namespace Crowd.Identity.Api.Entities
         public void Duyet(Guid adminId, DateTimeOffset luc)
         {
             KiemDangChoDuyet();
-            Status = KybStatus.Verified;
+            Status = VerificationStatus.Verified;
             ReviewedAt = luc;
             ReviewedBy = adminId;
             UpdatedAt = luc;
@@ -199,7 +199,7 @@ namespace Crowd.Identity.Api.Entities
                 throw new InvalidValueException("thieu_ly_do", "Từ chối phải ghi lý do (tối đa " + DoDaiLyDoToiDa + " ký tự).");
             }
 
-            Status = KybStatus.Rejected;
+            Status = VerificationStatus.Rejected;
             RejectReason = ly;
             ReviewedAt = luc;
             ReviewedBy = adminId;
@@ -209,7 +209,7 @@ namespace Crowd.Identity.Api.Entities
         /// <summary>Da xac minh VA du tuoi tinh toi homNay (sinh nhat la ngay du tuoi).</summary>
         public bool DuTuoi(int tuoiToiThieu, DateOnly homNay)
         {
-            return Status == KybStatus.Verified && DateOfBirth.HasValue && TinhTuoi(DateOfBirth.Value, homNay) >= tuoiToiThieu;
+            return Status == VerificationStatus.Verified && DateOfBirth.HasValue && TinhTuoi(DateOfBirth.Value, homNay) >= tuoiToiThieu;
         }
 
         public static int TinhTuoi(DateOnly ngaySinh, DateOnly homNay)
@@ -225,12 +225,12 @@ namespace Crowd.Identity.Api.Entities
 
         private void KiemSuaDuoc()
         {
-            if (Status == KybStatus.Submitted)
+            if (Status == VerificationStatus.Submitted)
             {
                 throw new RuleViolationException("ho_so_dang_cho_duyet", "Hồ sơ đang chờ admin duyệt — chưa sửa được.");
             }
 
-            if (Status == KybStatus.Verified)
+            if (Status == VerificationStatus.Verified)
             {
                 throw new RuleViolationException("da_xac_minh", "Danh tính đã được xác minh — hồ sơ không sửa được nữa.");
             }
@@ -238,10 +238,19 @@ namespace Crowd.Identity.Api.Entities
 
         private void KiemDangChoDuyet()
         {
-            if (Status != KybStatus.Submitted)
+            if (Status != VerificationStatus.Submitted)
             {
                 throw new RuleViolationException("khong_cho_duyet", "Hồ sơ không ở trạng thái chờ duyệt (đang " + Status + ").");
             }
         }
+    }
+
+    /// <summary>Trang thai ho so xac minh danh tinh (luu dang chu trong cot status).</summary>
+    public enum VerificationStatus
+    {
+        Draft,
+        Submitted,
+        Verified,
+        Rejected,
     }
 }

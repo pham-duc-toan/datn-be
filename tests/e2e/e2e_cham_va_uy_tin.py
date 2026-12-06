@@ -201,7 +201,7 @@ try:
     lan_hai = requests.get(url(2), headers=L[2]["h"]).json()
     kiem("mo lai: lay ket qua giu tam (khong tinh lai)", lan_hai.get("computedAt") == rv.get("computedAt"), lan_hai)
     kiem("labeler khac xem bai cua L2 → 404", requests.get(url(2), headers=L[0]["h"]).status_code == 404)
-    kiem("doanh nghiep goi API xem lai → 403", requests.get(url(2), headers=biz["h"]).status_code == 403)
+    kiem("nguoi thue goi API xem lai → 403", requests.get(url(2), headers=biz["h"]).status_code == 403)
     kiem("admin xem bai bat ky", requests.get(url(2), headers=admin).json().get("state") == "ready")
     kiem("du an chua cham → notGraded",
          requests.get(G + f"/quality/projects/{_uuid.uuid4()}/attempts/{_uuid.uuid4()}/review",

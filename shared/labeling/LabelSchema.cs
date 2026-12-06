@@ -270,7 +270,7 @@ namespace Crowd.Labeling
             }
         }
 
-        /// <summary>"Công cụ thứ 2 (Phân loại)" — doanh nghiep khong dat ten cong cu (khoa tu sinh), nen chi theo vi tri.</summary>
+        /// <summary>"Công cụ thứ 2 (Phân loại)" — nguoi thue khong dat ten cong cu (khoa tu sinh), nen chi theo vi tri.</summary>
         private static string ViTri(int chiSo, ToolDefinition t)
         {
             return "Công cụ thứ " + (chiSo + 1) + " (" + TenHienThi.CuaCongCu(t.Kind) + ")";

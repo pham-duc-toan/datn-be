@@ -57,12 +57,12 @@ try:
     kiem("nap qua cong ma khong chon cong → 400", r.status_code == 400, r.text)
     kiem("biz2 xem lenh nap cua biz → 404 (BOLA)", requests.get(G + f"/payments/deposits/{intent}", headers=biz2["h"]).status_code == 404)
     requests.post(G + f"/payments/deposits/{intent}/transferred", headers=biz["h"]).raise_for_status()
-    kiem("doanh nghiep tu duyet lenh nap → 403", requests.post(G + f"/payments/admin/deposits/{intent}/approve", headers=biz["h"], json={}).status_code == 403)
+    kiem("nguoi thue tu duyet lenh nap → 403", requests.post(G + f"/payments/admin/deposits/{intent}/approve", headers=biz["h"], json={}).status_code == 403)
     ma_ck = "E2E-TT-" + uuid.uuid4().hex[:12]
     r = requests.post(G + f"/payments/admin/deposits/{intent}/approve", headers=admin, json={"bankTxnRef": ma_ck})
     kiem("admin doi chieu sao ke va duyet", r.status_code == 200 and r.json()["status"] == "succeeded", r.text)
     ok = cho(lambda: vi(biz)["businessAvailableVnd"] == 3000000, 20)
-    kiem("ledger cong 3.000.000 vao vi doanh nghiep", ok, vi(biz))
+    kiem("ledger cong 3.000.000 vao vi nguoi thue", ok, vi(biz))
     r = requests.post(G + f"/payments/admin/deposits/{intent}/approve", headers=admin, json={"bankTxnRef": ma_ck})
     time.sleep(2)
     kiem("duyet lai cung lenh → bi chan, khong cong hai lan", r.status_code >= 400 and vi(biz)["businessAvailableVnd"] == 3000000, (r.text, vi(biz)))
@@ -97,7 +97,7 @@ try:
     requests.post(G + f"/projects/{A}/publish", headers=biz["h"]).raise_for_status()
     ok = cho(lambda: requests.get(G + f"/projects/{A}", headers=biz["h"]).json()["status"] == "pendingApproval", 30)
     kiem("ky quy xong → cho admin duyet", ok, requests.get(G + f"/projects/{A}", headers=biz["h"]).text)
-    kiem("vi doanh nghiep tru dung ky quy", cho(lambda: vi(biz)["businessAvailableVnd"] == 3000000 - ky_quy_a, 10), (ky_quy_a, vi(biz)))
+    kiem("vi nguoi thue tru dung ky quy", cho(lambda: vi(biz)["businessAvailableVnd"] == 3000000 - ky_quy_a, 10), (ky_quy_a, vi(biz)))
     kiem("admin thay du an trong hang cho duyet", any(p["id"] == A for p in ds(requests.get(G + "/projects/pending-approval?pageSize=100", headers=admin).json())))
     kiem("labeler duyet du an → 403", requests.post(G + f"/projects/{A}/approve", headers=lab["lab1"]["h"]).status_code == 403)
     kiem("chu du an tu duyet → 403", requests.post(G + f"/projects/{A}/approve", headers=biz["h"]).status_code == 403)
@@ -278,7 +278,7 @@ try:
     kiem("het han khieu nai → du an Completed",
          cho(lambda: requests.get(G + f"/projects/{A}", headers=biz["h"]).json()["status"] == "completed", 90),
          requests.get(G + f"/projects/{A}", headers=biz["h"]).json()["status"])
-    kiem("hoan 1 suat (bai truot) ve vi doanh nghiep", cho(lambda: vi(biz)["businessAvailableVnd"] == truoc + THUONG_A + phi, 30), (truoc, vi(biz)))
+    kiem("hoan 1 suat (bai truot) ve vi nguoi thue", cho(lambda: vi(biz)["businessAvailableVnd"] == truoc + THUONG_A + phi, 30), (truoc, vi(biz)))
     kiem("lab3 khong nhan gi", vi(l3)["availableVnd"] == 0, vi(l3))
 
     # =================================================================================
@@ -294,7 +294,7 @@ try:
 
     kiem("rut 5.000 < toi thieu → 400", rut(l1, 5000).status_code == 400)
     kiem("rut qua so du → 409 khong_du_so_du", rut(l1, 10000000).status_code == 409)
-    kiem("doanh nghiep rut → 403", rut(biz, 10000).status_code == 403)
+    kiem("nguoi thue rut → 403", rut(biz, 10000).status_code == 403)
     key = uuid.uuid4().hex
     r = rut(l1, 10000, key)
     kiem("rut 10.000 ≤ nguong 15.000 → tu duyet", r.status_code == 200 and r.json()["state"] in ("requested", "completed"), r.text)
@@ -344,7 +344,7 @@ try:
     r = requests.patch(G + f"/projects/{T}", headers=biz2["h"], json={"pricing": {"rewardVnd": 10000, "slots": 3, "passThresholdPercent": 50,
                                                                            "deadline": HAN_CHOT}})
     rdy = requests.get(G + f"/projects/{T}/readiness", headers=biz2["h"]).json()
-    kiem("doanh nghiep dat t = 50 < x = 60 → bi chan", r.status_code == 400 or not rdy["ready"], (r.status_code, r.text, rdy))
+    kiem("nguoi thue dat t = 50 < x = 60 → bi chan", r.status_code == 400 or not rdy["ready"], (r.status_code, r.text, rdy))
 
     # =================================================================================
     print("\n[9] Quan ly du an dang chay: tam dung, chan thanh vien, ket thuc som, huy")

@@ -79,9 +79,10 @@ namespace Crowd.Payment.Api.Seeding
 
                 if (d.ProviderTxnId != null)
                 {
-                    // Doanh nghiep bao da chuyen 10 phut sau khi tao lenh; admin doi chieu sao ke va duyet sau 2 gio.
-                    lenh.BaoDaChuyen(lucTao + TimeSpan.FromMinutes(10));
-                    lenh.DuyetChuyenKhoan(KichBanSeed.User("admin").Id, d.ProviderTxnId, lucTao + TimeSpan.FromHours(2));
+                    // Nguoi thue bao da chuyen roi admin doi chieu sao ke va duyet. Luc duyet trung luc ledger ghi lan nap
+                    // (SeedDeposit.LucThanhCong) — doi soat payment ↔ so cai thay cung mot ngay.
+                    lenh.BaoDaChuyen(lucTao + SeedDeposit.BaoDaChuyenSau);
+                    lenh.DuyetChuyenKhoan(KichBanSeed.User("admin").Id, d.ProviderTxnId, d.LucThanhCong(bayGio));
                 }
 
                 _db.Intents.Add(lenh);

@@ -45,7 +45,7 @@
     "max": null,
     "unit": "",
     "effect": "newOperations",
-    "description": "Cho phép nạp bằng chuyển khoản thủ công (doanh nghiệp báo đã chuyển, admin xác nhận)."
+    "description": "Cho phép nạp bằng chuyển khoản thủ công (người thuê báo đã chuyển, admin xác nhận)."
   },
   {
     "key": "payment.manual_transfer_bank_info",
@@ -57,7 +57,7 @@
     "max": 500,
     "unit": "ký tự",
     "effect": "newOperations",
-    "description": "Thông tin tài khoản nhận tiền hiện cho doanh nghiệp khi nạp chuyển khoản."
+    "description": "Thông tin tài khoản nhận tiền hiện cho người thuê khi nạp chuyển khoản."
   },
   {
     "key": "payment.enabled_providers",
@@ -250,68 +250,20 @@
     "description": "Số tiền rút tối thiểu một lần."
   },
   {
-    "key": "ledger.withdraw_tax_threshold_vnd",
-    "name": "Ngưỡng khấu trừ thuế khi rút",
-    "group": "Phí và tiền",
-    "type": "long",
-    "default": 2000000,
-    "min": 0,
-    "max": 10000000000000,
-    "unit": "đồng",
-    "effect": "newOperations",
-    "description": "Rút từ mức này trở lên thì khấu trừ thuế TNCN."
-  },
-  {
-    "key": "ledger.withdraw_tax_percent",
-    "name": "Thuế suất khi rút",
-    "group": "Phí và tiền",
-    "type": "int",
-    "default": 10,
-    "min": 0,
-    "max": 50,
-    "unit": "%",
-    "effect": "newOperations",
-    "description": "Thuế suất khấu trừ khi rút tiền."
-  },
-  {
-    "key": "invoice.vat_percent",
-    "name": "Thuế GTGT trên phí",
-    "group": "Phí và tiền",
-    "type": "int",
-    "default": 10,
-    "min": 0,
-    "max": 20,
-    "unit": "%",
-    "effect": "newOperations",
-    "description": "Thuế suất GTGT trên phí nền tảng. Phí đã thu là giá ĐÃ GỒM thuế; hoá đơn tách ngược ra phần chưa thuế + thuế. Áp cho hoá đơn xuất sau khi đổi."
-  },
-  {
     "key": "invoice.seller_name",
-    "name": "Tên đơn vị bán",
+    "name": "Tên đơn vị cung cấp dịch vụ",
     "group": "Phí và tiền",
     "type": "text",
-    "default": "CONG TY TNHH NEN TANG GAN NHAN DATN",
+    "default": "NEN TANG GAN NHAN DATN",
     "min": null,
     "max": 200,
     "unit": "ký tự",
     "effect": "newOperations",
-    "description": "Tên đơn vị bán hàng in trên hoá đơn."
-  },
-  {
-    "key": "invoice.seller_tax_code",
-    "name": "Mã số thuế đơn vị bán",
-    "group": "Phí và tiền",
-    "type": "text",
-    "default": "0109999999",
-    "min": null,
-    "max": 20,
-    "unit": "ký tự",
-    "effect": "newOperations",
-    "description": "Mã số thuế đơn vị bán hàng."
+    "description": "Tên đơn vị cung cấp dịch vụ in trên hoá đơn."
   },
   {
     "key": "invoice.seller_address",
-    "name": "Địa chỉ đơn vị bán",
+    "name": "Địa chỉ đơn vị cung cấp dịch vụ",
     "group": "Phí và tiền",
     "type": "text",
     "default": "So 1 Dai Co Viet, Hai Ba Trung, Ha Noi",
@@ -319,19 +271,19 @@
     "max": 300,
     "unit": "ký tự",
     "effect": "newOperations",
-    "description": "Địa chỉ đơn vị bán hàng."
+    "description": "Địa chỉ đơn vị cung cấp dịch vụ in trên hoá đơn."
   },
   {
     "key": "invoice.serial_template",
     "name": "Ký hiệu hoá đơn",
     "group": "Phí và tiền",
     "type": "text",
-    "default": "1C{yy}TDN",
+    "default": "HD{yy}",
     "min": null,
     "max": 20,
     "unit": "ký tự",
     "effect": "newOperations",
-    "description": "Ký hiệu hoá đơn; {yy} = 2 số cuối năm. 1 = hoá đơn GTGT, C = có mã của cơ quan thuế, T = điện tử, DN = mã riêng."
+    "description": "Ký hiệu hoá đơn; {yy} = 2 số cuối năm. Mỗi ký hiệu đánh số lại từ 1."
   },
   {
     "key": "invoice.auto_issue",
@@ -343,7 +295,7 @@
     "max": null,
     "unit": "",
     "effect": "newOperations",
-    "description": "Bật: đầu mỗi tháng tự xuất hoá đơn tháng trước cho mọi doanh nghiệp có phát sinh phí nền tảng (đã xác minh doanh nghiệp)."
+    "description": "Bật: đầu mỗi tháng tự xuất hoá đơn tháng trước cho mọi người thuê có phát sinh phí nền tảng."
   },
   {
     "key": "invoice.auto_issue_interval",
@@ -523,7 +475,7 @@
     "max": 1000000000000,
     "unit": "đồng",
     "effect": "newOperations",
-    "description": "Lệnh nạp chuyển khoản thủ công KHÔNG vượt số này được tự xác nhận khi doanh nghiệp báo đã chuyển. 0 = luôn chờ admin. CẢNH BÁO: tự xác nhận là cộng tiền mà chưa ai đối chiếu sao kê."
+    "description": "Lệnh nạp chuyển khoản thủ công KHÔNG vượt số này được tự xác nhận khi người thuê báo đã chuyển. 0 = luôn chờ admin. CẢNH BÁO: tự xác nhận là cộng tiền mà chưa ai đối chiếu sao kê."
   },
   {
     "key": "project.approval_timeout",
@@ -607,7 +559,7 @@
     "max": 100,
     "unit": "%",
     "effect": "newOperations",
-    "description": "x — NGƯỠNG DƯỚI doanh nghiệp được chọn cho tỉ lệ câu giống đa số (t). Labeler chỉ được thưởng khi tỉ lệ câu trả lời giống đa số ≥ t và không sai câu vàng nào."
+    "description": "x — NGƯỠNG DƯỚI người thuê được chọn cho tỉ lệ câu giống đa số (t). Labeler chỉ được thưởng khi tỉ lệ câu trả lời giống đa số ≥ t và không sai câu vàng nào."
   },
   {
     "key": "project.pass_threshold_max",
@@ -619,7 +571,7 @@
     "max": 100,
     "unit": "%",
     "effect": "newOperations",
-    "description": "y — NGƯỠNG TRÊN doanh nghiệp được chọn cho t (x ≤ t ≤ y)."
+    "description": "y — NGƯỠNG TRÊN người thuê được chọn cho t (x ≤ t ≤ y)."
   },
   {
     "key": "project.max_questions",
@@ -643,7 +595,7 @@
     "max": 100,
     "unit": "người",
     "effect": "newOperations",
-    "description": "Số suất thưởng (số người được thưởng) tối thiểu doanh nghiệp được đặt cho một dự án. Cần ≥ 3 để “đa số” có nghĩa."
+    "description": "Số suất thưởng (số người được thưởng) tối thiểu người thuê được đặt cho một dự án. Cần ≥ 3 để “đa số” có nghĩa."
   },
   {
     "key": "project.max_slots",
@@ -655,7 +607,7 @@
     "max": 1000000,
     "unit": "người",
     "effect": "newOperations",
-    "description": "Số suất thưởng tối đa doanh nghiệp được đặt cho một dự án."
+    "description": "Số suất thưởng tối đa người thuê được đặt cho một dự án."
   },
   {
     "key": "project.max_duration_days",
@@ -667,7 +619,7 @@
     "max": 365,
     "unit": "ngày",
     "effect": "newOperations",
-    "description": "Hạn chót xa nhất doanh nghiệp được đặt, tính từ lúc cấu hình giá và kiểm lại lúc gửi duyệt. Số người làm không giới hạn nên dự án chỉ đóng thu bài khi hết hạn chót hoặc doanh nghiệp kết thúc sớm; giới hạn này giữ cho dự án không treo mãi. Khi chấm, n suất thưởng trao cho n bài ĐẠT giống đa số nhất. 0 = không giới hạn."
+    "description": "Hạn chót xa nhất người thuê được đặt, tính từ lúc cấu hình giá và kiểm lại lúc gửi duyệt. Số người làm không giới hạn nên dự án chỉ đóng thu bài khi hết hạn chót hoặc người thuê kết thúc sớm; giới hạn này giữ cho dự án không treo mãi. Khi chấm, n suất thưởng trao cho n bài ĐẠT giống đa số nhất. 0 = không giới hạn."
   },
   {
     "key": "project.min_reward_vnd",
@@ -835,7 +787,7 @@
     "max": 2147483648,
     "unit": "byte",
     "effect": "newOperations",
-    "description": "Dung lượng tối đa một file ZIP ảnh doanh nghiệp tải lên."
+    "description": "Dung lượng tối đa một file ZIP ảnh người thuê tải lên."
   },
   {
     "key": "dataset.zip_max_entries",
@@ -1123,7 +1075,7 @@
     "max": 7776000,
     "unit": "giây",
     "effect": "newOperations",
-    "description": "Sau khi chấm, labeler TRƯỢT được khiếu nại kết quả cả bài trong bao lâu. Ký quỹ còn lại chỉ hoàn doanh nghiệp khi hết hạn này và không còn khiếu nại mở."
+    "description": "Sau khi chấm, labeler TRƯỢT được khiếu nại kết quả cả bài trong bao lâu. Ký quỹ còn lại chỉ hoàn người thuê khi hết hạn này và không còn khiếu nại mở."
   },
   {
     "key": "task.reaper_interval",
@@ -1630,8 +1582,8 @@
     "description": "Độ dài mật khẩu tối đa."
   },
   {
-    "key": "identity.kyb_file_max_bytes",
-    "name": "Dung lượng file giấy phép kinh doanh",
+    "key": "identity.document_file_max_bytes",
+    "name": "Dung lượng ảnh giấy tờ tuỳ thân",
     "group": "Tài khoản",
     "type": "long",
     "default": 10485760,
@@ -1639,7 +1591,7 @@
     "max": 52428800,
     "unit": "byte",
     "effect": "newOperations",
-    "description": "Dung lượng tối đa file giấy phép kinh doanh doanh nghiệp nộp để xác minh."
+    "description": "Dung lượng tối đa mỗi ảnh giấy tờ tuỳ thân (CCCD) gửi lên để xác minh danh tính."
   },
   {
     "key": "identity.refresh_token_cleanup_interval",
@@ -1820,7 +1772,7 @@
     "max": null,
     "unit": "",
     "effect": "newOperations",
-    "description": "Ảnh / video phát cho người làm, người duyệt và khách cổng link mang chữ mờ ở góc dưới bên phải: “nguồn: <mã người xem> - <tên doanh nghiệp> - <địa chỉ trang>”. Âm thanh mang dấu chìm (không nghe thấy) chứa mã người xem ở đoạn đầu và đoạn cuối — để truy ra ai làm lộ dữ liệu."
+    "description": "Ảnh / video phát cho người làm, người duyệt và khách cổng link mang chữ mờ ở góc dưới bên phải: “nguồn: <mã người xem> - <địa chỉ trang>”. Âm thanh mang dấu chìm (không nghe thấy) chứa mã người xem ở đoạn đầu và đoạn cuối — để truy ra ai làm lộ dữ liệu."
   },
   {
     "key": "gateway.rate_limit_per_minute",
@@ -2270,7 +2222,7 @@
     "max": 10000000,
     "unit": "đ/nhãn",
     "effect": "newOperations",
-    "description": "Đơn giá MỖI nhãn khách vãng lai gán ở cổng link (chốt vào dự án lúc publish). Chỉ admin đặt; doanh nghiệp chỉ được thông báo mức này và tự đặt ngân sách cổng."
+    "description": "Đơn giá MỖI nhãn khách vãng lai gán ở cổng link (chốt vào dự án lúc publish). Chỉ admin đặt; người thuê chỉ được thông báo mức này và tự đặt ngân sách cổng."
   },
   {
     "key": "gate.max_fails_before_block",
@@ -2406,7 +2358,7 @@
   },
   {
     "key": "reco.max_per_business_top",
-    "name": "Số dự án cùng doanh nghiệp trong 10 thẻ",
+    "name": "Số dự án cùng người thuê trong 10 thẻ",
     "group": "Gợi ý dự án",
     "type": "int",
     "default": 2,
@@ -2414,7 +2366,7 @@
     "max": 10,
     "unit": "dự án",
     "effect": "newOperations",
-    "description": "Trong mỗi 10 thẻ, tối đa bấy nhiêu dự án của cùng một doanh nghiệp."
+    "description": "Trong mỗi 10 thẻ, tối đa bấy nhiêu dự án của cùng một người thuê."
   },
   {
     "key": "reco.new_inserts_per_page",

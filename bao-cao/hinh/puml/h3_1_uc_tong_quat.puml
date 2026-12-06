@@ -41,7 +41,7 @@ skinparam sequenceMessageAlign left
 left to right direction
 actor "Khách" as KHACH
 actor "Thành viên" as TV
-actor "Doanh nghiệp" as DN
+actor "Người thuê" as DN
 actor "Người gán nhãn" as LB
 actor "Người chia sẻ link" as SH
 actor "Quản trị viên" as AD
@@ -57,7 +57,7 @@ rectangle "Nền tảng gán nhãn dữ liệu cộng đồng" {
   usecase "Đăng nhập / đăng xuất" as UC2
   usecase "Quản lý hồ sơ và bảo mật" as UC4
   usecase "Xem thông báo" as UC5
-  usecase "Xác minh doanh nghiệp (KYB)" as UC6
+  usecase "Xác minh danh tính (CCCD)" as UC6
   usecase "Quản lý dự án gán nhãn" as UC7
   usecase "Nạp tiền, ví và hoá đơn" as UC8
   usecase "Xem kết quả, xuất dữ liệu" as UC9
@@ -67,7 +67,7 @@ rectangle "Nền tảng gán nhãn dữ liệu cộng đồng" {
   usecase "Rút tiền" as UC13
   usecase "Quản lý link rút gọn" as UC14
   usecase "Vượt link (gán nhãn nhanh)" as UC15
-  usecase "Duyệt dự án, KYB, rút tiền,\nkhiếu nại" as UC16
+  usecase "Duyệt dự án, xác minh,\nrút tiền, khiếu nại" as UC16
   usecase "Quản lý người dùng\nvà cài đặt hệ thống" as UC17
 }
 KHACH --> UC1

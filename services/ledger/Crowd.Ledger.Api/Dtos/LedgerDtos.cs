@@ -6,12 +6,12 @@ using Crowd.Ledger.Domain.Withdrawals;
 namespace Crowd.Ledger.Api.Dtos
 {
     /// <summary>
-    /// Vi cua nguoi dung (FB-04, FL-10). Mot tai khoan co the vua la doanh nghiep
+    /// Vi cua nguoi dung (FB-04, FL-10). Mot tai khoan co the vua la nguoi thue
     /// vua la labeler nen tra ca hai nhom so.
     /// </summary>
     public sealed class BalanceResponse
     {
-        // ---- Doanh nghiep ----
+        // ---- Nguoi thue ----
 
         public required long BusinessAvailableVnd { get; init; }
 
@@ -72,12 +72,8 @@ namespace Crowd.Ledger.Api.Dtos
     {
         public required Guid Id { get; init; }
 
+        /// <summary>So tien xin rut = so tien nguoi nhan nhan duoc.</summary>
         public required long AmountVnd { get; init; }
-
-        /// <summary>Thue TNCN khau tru (10% neu tu 2.000.000d).</summary>
-        public required long TaxVnd { get; init; }
-
-        public required long NetVnd { get; init; }
 
         public required WithdrawalState State { get; init; }
 
@@ -98,10 +94,6 @@ namespace Crowd.Ledger.Api.Dtos
         public required Guid LabelerId { get; init; }
 
         public required long AmountVnd { get; init; }
-
-        public required long TaxVnd { get; init; }
-
-        public required long NetVnd { get; init; }
 
         public required string BankAccount { get; init; }
 

@@ -126,7 +126,7 @@ namespace Crowd.Project.Api.Controllers
         }
 
         /// <summary>
-        /// DELETE /projects/{id} — "xoa du an" cua doanh nghiep: du an nhap (hoac da huy chua tung publish) bi xoa han;
+        /// DELETE /projects/{id} — "xoa du an" cua nguoi thue: du an nhap (hoac da huy chua tung publish) bi xoa han;
         /// du an da ket thuc chi bi an voi chu du an, du lieu giu nguyen (kien truc 3.36). Du an chua ket thuc → 409.
         /// </summary>
         [HttpDelete("{id:guid}")]
@@ -143,7 +143,7 @@ namespace Crowd.Project.Api.Controllers
             return Ok(await _service.HuyAsync(id, lyDo, ChuDuAn(), ct));
         }
 
-        /// <summary>Moi thao tac sua du an deu voi tu cach doanh nghiep.</summary>
+        /// <summary>Moi thao tac sua du an deu voi tu cach nguoi thue.</summary>
         private Caller ChuDuAn()
         {
             return Caller.TuHttp(HttpContext, ActorRole.Business);

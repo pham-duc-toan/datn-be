@@ -254,9 +254,10 @@ namespace Crowd.Seeding.Tests
             }
 
             // Danh muc du lieu that du cho kich ban va moi nhan deu la ma lop hop le (a-z, 0-9, _).
-            Assert.Equal(29, DuLieuThat.RacThai.Count);
+            Assert.Equal(41, DuLieuThat.RacThai.Count);
             Assert.Equal(9, DuLieuThat.LaDau.Count);
-            Assert.All(DuLieuThat.RacThai.Concat(DuLieuThat.LaDau), a => Assert.Matches("^[a-z][a-z0-9_]*$", a.Label));
+            Assert.Equal(12, DuLieuThat.ThuCung.Count);
+            Assert.All(DuLieuThat.RacThai.Concat(DuLieuThat.LaDau).Concat(DuLieuThat.ThuCung), a => Assert.Matches("^[a-z][a-z0-9_]*$", a.Label));
             Assert.All(DuLieuThat.TieuDeBao.Concat(DuLieuThat.BinhLuan), v => Assert.False(string.IsNullOrWhiteSpace(v.Text)));
         }
 

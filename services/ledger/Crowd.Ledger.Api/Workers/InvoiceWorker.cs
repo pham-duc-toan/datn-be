@@ -11,9 +11,9 @@ using Microsoft.Extensions.Logging;
 namespace Crowd.Ledger.Api.Workers
 {
     /// <summary>
-    /// Tu xuat hoa don GTGT thang truoc (setting invoice.auto_issue). Chay lai bao nhieu lan cung an
-    /// toan: doanh nghiep da co hoa don cua ky thi bo qua (UNIQUE business + period). Doanh nghiep chua
-    /// KYB hoac identity dang loi thi de vong sau.
+    /// Tu xuat hoa don dich vu thang truoc (setting invoice.auto_issue). Chay lai bao nhieu lan cung an
+    /// toan: nguoi thue da co hoa don cua ky thi bo qua (UNIQUE business + period). identity dang loi thi
+    /// de vong sau.
     /// </summary>
     public sealed class InvoiceWorker : BackgroundService
     {
@@ -67,7 +67,7 @@ namespace Crowd.Ledger.Api.Workers
                 }
                 catch (DichVuKhongSanSangException ex)
                 {
-                    // identity (ho so KYB) / project-svc (ten du an, gRPC) tam tat — viec cho vong sau, khong phai loi.
+                    // identity (ten nguoi mua) / project-svc (ten du an, gRPC) tam tat — viec cho vong sau, khong phai loi.
                     _logger.LogWarning("Chua xuat hoa don duoc: {Loi} — thu lai vong sau", ex.Message);
                 }
                 catch (Exception ex)

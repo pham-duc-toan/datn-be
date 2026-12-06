@@ -49,18 +49,6 @@ badge.awarded v1  (BadgeAwarded)
     Name                     String               required
     UserId                   Guid                 required
 
-business.kyb_rejected v1  (BusinessKybRejected)
-    BusinessId               Guid                 required
-    Reason                   String               required
-
-business.kyb_submitted v1  (BusinessKybSubmitted)
-    BusinessId               Guid                 required
-    CompanyName              String               required
-
-business.verified v1  (BusinessVerified)
-    BusinessId               Guid                 required
-    VerifiedAt               DateTimeOffset       required
-
 click.validated v1  (ClickValidated)
     ClickId                  Guid                 required
     LabelCount               Int32                required
@@ -220,23 +208,23 @@ owner_blocklist.changed v1  (OwnerBlocklistChanged)
     LabelerId                Guid                 required
     OwnerId                  Guid                 required
 
-payout.completed v2  (PayoutCompleted)
+payout.completed v3  (PayoutCompleted)
+    AmountVnd                Int64                required
     LabelerId                Guid                 required
-    NetAmountVnd             Int64                required
     Provider                 String               required
     ProviderTxnId            String               required
     WithdrawalId             Guid                 required
 
-payout.failed v2  (PayoutFailed)
+payout.failed v3  (PayoutFailed)
+    AmountVnd                Int64                required
     LabelerId                Guid                 required
-    NetAmountVnd             Int64                required
     Reason                   String               required
     WithdrawalId             Guid                 required
 
-payout.requested v1  (PayoutRequested)
+payout.requested v2  (PayoutRequested)
+    AmountVnd                Int64                required
     BankAccount              String               required
     LabelerId                Guid                 required
-    NetAmountVnd             Int64                required
     WithdrawalId             Guid                 required
 
 project.cancelled v2  (ProjectCancelled)

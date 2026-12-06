@@ -45,8 +45,6 @@ namespace Crowd.Reco.Api.Services
 
         public required IReadOnlyDictionary<Guid, IReadOnlyList<MauXemTruocRam>> MauXemTruoc { get; init; }
 
-        public required IReadOnlyDictionary<Guid, string?> TenDoanhNghiep { get; init; }
-
         public required DateTimeOffset NapLuc { get; init; }
     }
 
@@ -59,16 +57,14 @@ namespace Crowd.Reco.Api.Services
     {
         private readonly NguonDuAn _nguon;
         private readonly RecoRedis _redis;
-        private readonly TenDoanhNghiep _tenDoanhNghiep;
         private readonly TimeProvider _clock;
         private readonly ILogger<CatalogGoiY> _logger;
         private readonly ConcurrentDictionary<Guid, DateTimeOffset> _moLuc = new ConcurrentDictionary<Guid, DateTimeOffset>();
-        private readonly ConcurrentDictionary<Guid, string?> _ten = new ConcurrentDictionary<Guid, string?>();
         private readonly SemaphoreSlim _coYeuCau = new SemaphoreSlim(0, 1);
         private readonly SemaphoreSlim _dangNap = new SemaphoreSlim(1, 1);
         private AnhCatalog? _anh;
 
-        public CatalogGoiY(NguonDuAn nguon, RecoRedis redis, TenDoanhNghiep tenDoanhNghiep, TimeProvider clock, ILogger<CatalogGoiY> logger)
+        public CatalogGoiY(NguonDuAn nguon, RecoRedis redis, TimeProvider clock, ILogger<CatalogGoiY> logger)
         {
             if (nguon == null)
             {
@@ -78,11 +74,6 @@ namespace Crowd.Reco.Api.Services
             if (redis == null)
             {
                 throw new ArgumentNullException(nameof(redis));
-            }
-
-            if (tenDoanhNghiep == null)
-            {
-                throw new ArgumentNullException(nameof(tenDoanhNghiep));
             }
 
             if (clock == null)
@@ -97,7 +88,6 @@ namespace Crowd.Reco.Api.Services
 
             _nguon = nguon;
             _redis = redis;
-            _tenDoanhNghiep = tenDoanhNghiep;
             _clock = clock;
             _logger = logger;
         }
@@ -129,7 +119,6 @@ namespace Crowd.Reco.Api.Services
                     DuAn = new Dictionary<Guid, DuAnGoiY>(),
                     ThongKe = ThongKeCho.Rong(),
                     MauXemTruoc = new Dictionary<Guid, IReadOnlyList<MauXemTruocRam>>(),
-                    TenDoanhNghiep = new Dictionary<Guid, string?>(),
                     NapLuc = DateTimeOffset.MinValue,
                 };
             }
@@ -198,30 +187,6 @@ namespace Crowd.Reco.Api.Services
                 List<DongDuAn> dong = await _nguon.DocDangNhanBaiAsync(ct);
                 List<DongMauXemTruoc> mau = await _nguon.DocMauXemTruocAsync(ct);
                 Dictionary<Guid, long> daThay = await _redis.DemDaThayAsync(dong.Select(x => x.Id).ToList());
-
-                // Ten doanh nghiep cho watermark mau xem truoc: chi hoi chu du an co mau xem truoc ma chua biet ten.
-                List<Guid> canTen = mau.Where(x => x.StorageKey != null)
-                    .Select(x => dong.FirstOrDefault(d => d.Id == x.ProjectId))
-                    .Where(d => d != null && !_ten.ContainsKey(d.OwnerId))
-                    .Select(d => d!.OwnerId)
-                    .Distinct()
-                    .ToList();
-                if (canTen.Count > 0)
-                {
-                    try
-                    {
-                        IReadOnlyDictionary<Guid, string?> ten = await _tenDoanhNghiep.TraCuuAsync(canTen, ct);
-                        foreach (KeyValuePair<Guid, string?> cap in ten)
-                        {
-                            _ten[cap.Key] = cap.Value;
-                        }
-                    }
-                    catch (Exception ex) when (!(ex is OperationCanceledException))
-                    {
-                        // Thieu ten thi watermark chi bo phan ten cong ty — lan nap sau hoi lai.
-                        _logger.LogWarning(ex, "Khong hoi duoc ten doanh nghiep cho watermark mau xem truoc");
-                    }
-                }
 
                 Dictionary<Guid, DuAnGoiY> duAn = new Dictionary<Guid, DuAnGoiY>();
                 HashSet<Guid> conMo = new HashSet<Guid>();
@@ -295,7 +260,6 @@ namespace Crowd.Reco.Api.Services
                     DuAn = duAn,
                     ThongKe = ThongKeCho.Tinh(duAn.Values),
                     MauXemTruoc = xemTruoc,
-                    TenDoanhNghiep = new Dictionary<Guid, string?>(_ten),
                     NapLuc = bayGio,
                 };
                 Volatile.Write(ref _anh, moi);

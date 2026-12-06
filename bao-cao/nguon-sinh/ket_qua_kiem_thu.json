@@ -37,7 +37,7 @@
   ],
   [
    "hoa_don",
-   "Lập hoá đơn VAT, đánh số liên tục, xuất HTML/XML",
+   "Lập hoá đơn phí dịch vụ, đánh số liên tục, xuất HTML",
    27
   ],
   [
@@ -47,7 +47,7 @@
   ],
   [
    "hang_doi_duyet",
-   "Duyệt hồ sơ doanh nghiệp, duyệt dự án, duyệt rút tiền",
+   "Duyệt xác minh danh tính, duyệt dự án, duyệt rút tiền",
    40
   ],
   [

@@ -43,7 +43,7 @@ namespace Crowd.Project.Api.Services
     ///
     ///   LUC NHAN YEU CAU (API, LietKeAsync): kiem thong so, liet ke cac file cua nguon (S3: ky san link GET cho tung
     ///   file; Drive: mo thu muc ra tung file; URL: dung nguyen danh sach). Moi file thanh MOT mau "cho xu ly" kem link tai.
-    ///   Khoa bi mat cua doanh nghiep chi dung trong request nay — khong luu vao database.
+    ///   Khoa bi mat cua nguoi thue chi dung trong request nay — khong luu vao database.
     ///
     ///   LUC XU LY (worker, TaiVeAsync): tai tung file qua cua chong SSRF (ChanSsrf) vao tep tam co gioi han kich thuoc /
     ///   thoi gian → day vao MinIO tai khoa cua mau → mau di tiep nhu file da upload (kiem loai THAT theo noi dung, ffprobe,

@@ -24,7 +24,7 @@ namespace Crowd.Reco.Infrastructure.Redis
     /// Redis RIENG cua reco-svc (redis-reco, allkeys-lru — moi khoa deu dung lai duoc tu nguon goc):
     ///   aff:{userId}            Hash  "loai|ma" → "a,b,unixGiay"      ban doc nhanh cua labeler_affinity
     ///   ex:{userId}             Hash  s:{pid} da nop · b:{pid} bi chan · h:{pid} khong quan tam · m:{pid} thanh vien
-    ///                                 · o:{ownerId} doanh nghiep chan · l:{pid} da thich · "_" da nap (dung lai tu view + reco_db)
+    ///                                 · o:{ownerId} nguoi thue chan · l:{pid} da thich · "_" da nap (dung lai tu view + reco_db)
     ///   skip:{userId}           Hash  {pid} → "soLan:unixGiay" du an da LUOT QUA (3.40), het han sau vai ngay
     ///   evd:{eventId}           String hanh vi frontend da nhan (bo trung khi frontend gui lai lo cu), song 2 ngay
     ///   feed:{userId}:{phien}   String nhi phan — danh sach 200 the da xep, KHONG SUA

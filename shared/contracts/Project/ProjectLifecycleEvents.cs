@@ -6,7 +6,7 @@ using Crowd.Labeling;
 namespace Crowd.Contracts.Project
 {
     /// <summary>
-    /// SAGA BUOC 1 (docs 3.4): doanh nghiep bam publish, project-svc xin ledger
+    /// SAGA BUOC 1 (docs 3.4): nguoi thue bam publish, project-svc xin ledger
     /// giu tien ky quy. Ledger tra loi bang escrow.reserved hoac escrow.rejected.
     /// </summary>
     public sealed record ProjectPublishRequested : IEventPayload
@@ -24,7 +24,7 @@ namespace Crowd.Contracts.Project
         /// <summary>Khoa idempotency cua ledger: moi du an ky quy DUNG MOT lan.</summary>
         public required Guid ProjectId { get; init; }
 
-        /// <summary>Tai khoan doanh nghiep bi tru tien.</summary>
+        /// <summary>Tai khoan nguoi thue bi tru tien.</summary>
         public required Guid OwnerId { get; init; }
 
         /// <summary>
@@ -35,7 +35,7 @@ namespace Crowd.Contracts.Project
 
         /// <summary>
         /// Ten du an luc publish — admin-svc dat lam tieu de muc cho duyet (read model dung tu event). KHONG bat
-        /// buoc. ledger KHONG chep ten nay nua (3.24): hoa don VAT hoi ten qua gRPC LedgerData luc xuat.
+        /// buoc. ledger KHONG chep ten nay nua (3.24): hoa don hoi ten qua gRPC LedgerData luc xuat.
         /// </summary>
         public string? ProjectName { get; init; }
     }

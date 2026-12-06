@@ -65,7 +65,7 @@ namespace Crowd.Identity.Tests
             SkillsDto soThich = new SkillsDto { Domains = new string[] { "y-te" } };
             Assert.True(Kiem(DangKy(DoanhNghiep, soThich)).ContainsKey("skills"));
 
-            // Doanh nghiep gui so thich rong thi khong sao (form gui object rong).
+            // Nguoi thue gui so thich rong thi khong sao (form gui object rong).
             Assert.Empty(Kiem(DangKy(DoanhNghiep, new SkillsDto())));
         }
     }

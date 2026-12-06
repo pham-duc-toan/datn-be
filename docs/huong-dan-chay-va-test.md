@@ -93,10 +93,10 @@ Chế độ chạy service trên máy (mục 0, `docker-compose.infra.yml` + `ap
 |---|---|
 | `IDENTITY_DATA_KEY` | identity mã hoá bí mật 2FA, băm có khoá số giấy tờ (FC-04, FP-05). **Giữ nguyên mãi** — đổi khoá thì 2FA đã bật và số giấy tờ đã lưu không đọc lại được |
 | container `redis-gateway` | Gateway đếm rate limit dùng chung (`ConnectionStrings__GatewayRedis`). Redis sập thì gateway tạm đếm trong bộ nhớ |
-| Cổng thanh toán | Không có cổng giả lập. VNPay / MoMo / ZaloPay chỉ mở khi `.env` có khoá (`VNPAY_*`, `MOMO_*`, `ZALOPAY_*` → `PaymentProviders:*`); bật / tắt thêm bằng setting `payment.enabled_providers`. Không có khoá thì nạp bằng **chuyển khoản thủ công** (doanh nghiệp báo đã chuyển, admin duyệt). Tiền rút do **admin chi bằng tay** (`/payments/admin/payouts`, kiến trúc 3.49) |
+| Cổng thanh toán | Không có cổng giả lập. VNPay / MoMo / ZaloPay chỉ mở khi `.env` có khoá (`VNPAY_*`, `MOMO_*`, `ZALOPAY_*` → `PaymentProviders:*`); bật / tắt thêm bằng setting `payment.enabled_providers`. Không có khoá thì nạp bằng **chuyển khoản thủ công** (người thuê báo đã chuyển, admin duyệt). Tiền rút do **admin chi bằng tay** (`/payments/admin/payouts`, kiến trúc 3.49) |
 | `DatasetImport__AllowedPrivateHosts__0: minio` | Nhập dữ liệu từ S3 chặn mọi IP nội bộ (SSRF); stack demo cho phép riêng host `minio` để E2E nhập từ MinIO như từ S3 |
 | `InternalApi__ProjectGrpcUrl` (gate, identity, ledger: `http://project:9102`) | gate-svc kéo mẫu + câu vàng của dự án bật cổng link qua gRPC lúc publish (kiến trúc 3.23); identity đọc số câu được chấp nhận / bảng xếp hạng, ledger đọc tên dự án in hoá đơn (3.24). Dev: `http://localhost:9102` (appsettings.Development.json) |
-| `InternalApi__IdentityGrpcUrl` (project: `http://identity:9101`), `InternalApi__QualityGrpcUrl` (project: `http://quality:9201`) | project-svc hỏi identity lúc mời / vào dự án / mở bài, nhờ quality gộp nhãn cho kết quả giao doanh nghiệp (3.24). identity mở thêm cổng gRPC `Kestrel__Endpoints__Grpc__Url` (9101); quality `QUALITY_GRPC_PORT` (9201). Dev: `localhost:9101` / `localhost:9201` |
+| `InternalApi__IdentityGrpcUrl` (project: `http://identity:9101`), `InternalApi__QualityGrpcUrl` (project: `http://quality:9201`) | project-svc hỏi identity lúc mời / vào dự án / mở bài, nhờ quality gộp nhãn cho kết quả giao người thuê (3.24). identity mở thêm cổng gRPC `Kestrel__Endpoints__Grpc__Url` (9101); quality `QUALITY_GRPC_PORT` (9201). Dev: `localhost:9101` / `localhost:9201` |
 | `QUALITY_PROJECT_GRPC` (`project:9102`), `QUALITY_INTERNAL_API_KEY` | quality-svc đọc đề bài / bài nộp / nhãn qua gRPC nội bộ của project-svc (kiến trúc 3.22). project-svc mở hai cổng: `Kestrel__Endpoints__Http__Url` (8102, REST) và `Kestrel__Endpoints__Grpc__Url` (9102, HTTP/2). Chạy quality ngoài Docker: mặc định `localhost:9102`. Sửa `contracts/grpc/**/*.proto` thì sinh lại stub Python: `services/quality/.venv/Scripts/python services/quality/sinh_grpc.py` |
 | `MEDIA_AV_CACHE_DIR` / `MEDIA_AV_CACHE_TTL_SECONDS` / `MEDIA_AV_CACHE_MAX_BYTES` | Bộ đệm đĩa bản âm thanh / video đã watermark và bản chuẩn của video (mặc định `/tmp/media-wm`, 6 giờ, 5 GB; stack demo đặt `/var/cache/media-wm` trên volume `media-cache`). Image media cần `ffmpeg` (đã cài trong Dockerfile); chạy trên máy cần `ffmpeg` trong PATH |
 | `Logging__Console__FormatterName=json` (.NET), `LOG_FORMAT=json` (python) | Log một dòng JSON mỗi bản ghi → Filebeat → Elasticsearch (data stream `crowd-logs`, giữ 7 ngày); xem ở Kibana `http://localhost:15601` (stack demo, kiến trúc 3.27) |
@@ -123,30 +123,33 @@ python tests/e2e/e2e_tong_the.py                   # hoặc từng bộ riêng
 | `e2e_modality.py` | Ảnh, văn bản, âm thanh, video, cặp, khung ảnh; media sinh bằng ffmpeg (`tao_media.py`) |
 | `ep_race_quality.py` | Ép race: 3 labeler nộp **cùng lúc** bài lấp suất cuối → `attempt.submitted` và `project.collection_finished` tới quality-svc song song; mỗi dự án phải được chấm **đúng một lần** (một `project.graded`, ledger trả thưởng đúng 3 bài) |
 | `ep_race_uy_tin.py` | Ép race: K dự án, labeler thứ ba nộp K bài **cùng lúc** → K lần chấm song song cho cùng ba labeler; `reputations.agree_total` phải bằng tổng `comparable_count` trên `project.attempts` (= K) — uy tín tính sau khi project-svc ghi xong kết quả, đọc tổng qua gRPC |
-| `e2e_kyb_thong_bao.py` | KYB doanh nghiệp (khai hồ sơ, giấy phép, từ chối → nộp lại → duyệt, chặn publish khi chưa xác minh), thông báo trong ứng dụng + **email thật qua Mailpit**, tuỳ chọn email, gộp thông báo, khoá / mở khoá tài khoản |
+| `e2e_xac_minh_thong_bao.py` | Người thuê xác minh danh tính bằng CCCD (chặn publish `chua_xac_minh_danh_tinh`, từ chối → nộp lại → duyệt → làm mới token → publish được — kiến trúc 3.50), thông báo trong ứng dụng + **email thật qua Mailpit**, tuỳ chọn email, gộp thông báo, khoá / mở khoá tài khoản |
 | `e2e_dong_cho_chi.py` | Kịch bản TLA+ tìm ra (NC-B-01) theo mô hình 3.18: dừng container ledger, dự án được chấm và chốt, bật lại. Bài đạt phải được trả thưởng dù `project.completed` tới trước `project.graded` (ký quỹ chờ đủ `PassedAttemptCount` mới đóng; chỉ chạy với `E2E_PROFILE=demo`) |
 | `e2e_bao_ve_du_lieu.py` | Link file qua media-svc (không lộ MinIO), chủ dự án nhận bản gốc, labeler / reviewer nhận ảnh có watermark, admin giải mã ảnh "bị lộ" ra đúng người (labeler 1 ≠ labeler 2, ảnh khác của cùng người vẫn ra người đó), token bị sửa → 403, hết hạn → 410, tắt watermark bằng setting |
 | `e2e_hoan_thien.py` | Xác thực email (bấm link thật trong Mailpit), quên / đặt lại / đổi mật khẩu, thu hồi phiên ở gateway, hồ sơ + avatar + kỹ năng, cấp độ (theo số câu của bài đạt) / xếp hạng, tự lưu câu trả lời + báo lỗi câu trong bài (tự loại khi đủ người báo), tiến độ, chi phí cả dự án, cảnh báo lệch, xuất YOLO sai loại dự án (nội dung zip YOLO / VOC kiểm ở unit test `HoanThienTests`), thu nhập `projectReward`, API tranh chấp cũ đã gỡ, hồ sơ gian lận theo bài nộp (quá nhanh / chung IP / chung thiết bị; luật một nhãn liên tục đã bỏ) + admin xem từng câu của bài bị nghi, hồ sơ tài khoản (cấp độ, uy tín), tỉ lệ trùng đáp án giữa các tài khoản chung thiết bị + khoá / trừ uy tín, audit + báo cáo + thông báo toàn hệ thống, rate limit 429 |
-| `e2e_luu_tru.py` | Lưu trữ & dọn dẹp: một dòng mỗi phiên đăng nhập (làm mới 5 lần vẫn một dòng, dùng lại token cũ → thu hồi phiên), claim `email_verified` / `kyb_verified`, không còn `task.leased`, audit không lưu chi tiết `annotation.submitted` nhưng báo cáo vẫn đếm, mẫu lưu một lần (`samples` của project-svc, nhãn chỉ trỏ `sample_id`), gate không giữ mẫu dự án không bật cổng link, **dọn outbox đã gửi ở cả 9 service** (hạ `outbox.retention` xuống 1 giờ), dọn dự án đã đóng ở project-svc + quality-svc (tiến độ, báo cáo chất lượng, mẫu, nhãn và uy tín giữ nguyên) |
+| `e2e_luu_tru.py` | Lưu trữ & dọn dẹp: một dòng mỗi phiên đăng nhập (làm mới 5 lần vẫn một dòng, dùng lại token cũ → thu hồi phiên), claim `email_verified` / `identity_verified`, không còn `task.leased`, audit không lưu chi tiết `annotation.submitted` nhưng báo cáo vẫn đếm, mẫu lưu một lần (`samples` của project-svc, nhãn chỉ trỏ `sample_id`), gate không giữ mẫu dự án không bật cổng link, **dọn outbox đã gửi ở cả 9 service** (hạ `outbox.retention` xuống 1 giờ), dọn dự án đã đóng ở project-svc + quality-svc (tiến độ, báo cáo chất lượng, mẫu, nhãn và uy tín giữ nguyên) |
 | `e2e_cong_cu.py` | Công cụ gán nhãn mở rộng + gộp nhãn (kiến trúc 3.15): ảnh có khung kèm thuộc tính (OCR), điểm mốc, đường gấp khúc, mặt nạ, số, chép chữ, văn bản tự do — nộp sai bị từ chối đúng lý do, quality-svc tính đồng thuận, kết quả gộp và file COCO / CSV / YOLO; điểm mốc lệch nhau → tranh chấp → xin thêm người → người thứ ba phá thế hoà; văn bản có **quan hệ** giữa các đoạn; dữ liệu **danh sách** với xếp hạng (Borda) + thang điểm (trung vị); **theo dõi đối tượng** trong video; bài test đầu vào và câu vàng bằng điểm mốc (chấm theo đường chéo ảnh); đổi ngưỡng ghép bằng setting lúc đang chạy. Cần ffmpeg |
 | `e2e_bao_mat_tai_khoan.py` | 2FA (bật, đăng nhập hai bước, sai mã / hết lượt, mã dự phòng, tắt, admin đặt lại), xác minh danh tính + đủ tuổi (một giấy tờ một tài khoản), rate limit dùng chung qua Redis |
 | `e2e_cong_thanh_toan.py` | Danh sách cổng (không còn cổng giả lập), chọn cổng không mở / không chọn cổng → 400; VNPay ký URL, IPN giả bị từ chối, lệnh hết hạn (chỉ khi `.env` có khoá VNPay; MoMo tương tự); nạp chuyển khoản: admin từ chối / duyệt, một mã giao dịch ngân hàng chỉ duyệt một lần; quyền vào hàng chờ chi tiền rút |
-| `e2e_hoa_don.py` | Hoá đơn VAT: tạm tính, xuất tháng, số hoá đơn liên tục, HTML / XML, không sửa / xoá được |
+| `e2e_hoa_don.py` | Hoá đơn phí nền tảng (không tách VAT, không mã số thuế — 3.50): tạm tính, xuất tháng, số hoá đơn liên tục, HTML; bản XML cho cơ quan thuế → 404; không sửa / xoá được |
+| `e2e_cong_bo_cau_loai.py` | Cổng link bỏ câu đã loại (kiến trúc 3.50, cách A): hai labeler báo cùng câu → câu bị loại, gate còn 3/4 câu mà không nạp lại cả dự án, phiên mới không còn câu đó; phiên mở trước lúc loại nộp sau → `gate.solved` chỉ đếm câu còn hiệu lực |
 | `e2e_doi_soat.py` | Đối soát bằng job (kiến trúc 3.48): bản sao ClickHouse đủ lần chuyển của ngày đã khép; sửa thẳng số dư → đối chiếu toàn bộ báo lệch + email đội kỹ thuật; payment có lệnh nạp thành công mà sổ cái không ghi → đối soát lại ngày đó báo lệch + một việc tay; lùi giờ lệnh rút chưa được chuyển → việc "rút tiền treo", admin bấm "Đã chuyển" → hết treo. **Chạy một mình** (sửa số dư) |
 | `e2e_bao_ve_du_an.py` | Nội dung nhạy cảm / NDA / yêu cầu xác minh, ép nghỉ giải lao (429), rời dự án, lời mời (email chưa có tài khoản, cần đồng ý), danh sách ưu tiên / chặn, đánh giá, gợi ý dự án, đơn hết hạn, xoá file sau khi đóng, đơn giá tối thiểu |
 | `e2e_nhap_nguon_ngoai.py` | Nhập dữ liệu từ S3 (MinIO), danh sách URL, Google Drive; chặn SSRF |
 | `e2e_xuat_mo_rong.py` | Khung xoay, track ẩn / hiện lại, xuất yolo-obb / yolo-seg / voc / coco-keypoints / conll / mot, bộ đệm kết quả gộp |
 | `e2e_cham_va_uy_tin.py` | Dự án nhiều loại công cụ chấm xong thì uy tín tính ngay (không còn Dawid–Skene / alpha, kiến trúc 3.42); quality không còn bảng bản sao, tắt project-svc lúc đóng thu bài → yêu cầu chấm nằm chờ, chạy lại thì worker chấm qua gRPC; labeler xem lại bài theo từng câu (việc nền, giữ tạm, quyền xem, câu vàng chỉ đúng / sai — kiến trúc 3.45) |
 | `e2e_watermark_av.py` | Watermark âm thanh (FLAC) / video (H.264): tua (Range 206), bộ đệm, admin giải mã ra đúng labeler, tắt bằng setting; video nhỏ (320×240, nhúng mọi khung) và video 720p (`clip-hd.mp4`, chỉ khung đầu + cuối). Cần ffmpeg |
-| `e2e_hang_doi_duyet.py` | Duyệt từng loại đơn ở API của service chủ (KYB, dự án, khiếu nại, link, giới thiệu nghi lạm dụng — hàng đợi chung đã bỏ, 3.33), audit lượt xem giấy tờ (S-07), cổng link chỉ cho công cụ làm nhanh, mẫu bài toán, audit chỉ-ghi-thêm ở mức CSDL, cảnh báo DLQ |
+| `e2e_hang_doi_duyet.py` | Duyệt từng loại đơn ở API của service chủ (xác minh danh tính, dự án, khiếu nại, link, giới thiệu nghi lạm dụng — hàng đợi chung đã bỏ, 3.33), audit lượt xem giấy tờ (S-07), cổng link chỉ cho công cụ làm nhanh, mẫu bài toán, audit chỉ-ghi-thêm ở mức CSDL, cảnh báo DLQ |
 | `e2e_cau_hoi.py` | Câu hỏi theo công cụ (3.34, 3.35): lưu nháp được khi công cụ thiếu câu hỏi nhưng chưa publish được (`chua_co_cau_hoi` + `toolsMissingQuestion`), gửi `labelSchema.question` / `tools[].hint` → 400, câu hỏi công cụ cắt khoảng trắng, nhóm `guideline` không còn, dòng nạp kèm `question` (ngữ cảnh riêng của mẫu), chống trùng theo (nội dung, câu hỏi), `PUT .../samples/{id}/question` (đặt / bỏ / trùng → 409 / sau publish → 409), có câu vàng vẫn sửa được câu hỏi công cụ nhưng không đổi được công cụ, bài làm trả câu riêng của mẫu (không gộp câu chung) + tập nhãn có câu hỏi công cụ, view `v_gate_samples` có cột `question` không còn COALESCE, mẫu bài toán seed có câu hỏi ở mọi công cụ |
 | `e2e_thong_bao_realtime.py` | Ngôn ngữ thông báo, WebSocket qua gateway (vé dùng một lần, mã đóng 4401), email 2FA bắt buộc, thư mời người chưa có tài khoản, email cảnh báo DLQ, hạn giữ thông báo |
 | `e2e_grpc_phu_thuoc.py` | Đọc chủ dữ liệu qua gRPC thay bản sao (kiến trúc 3.24): mở bài hỏi identity (tụt uy tín có hiệu lực ngay, không còn `labeler_cache`), kết quả dự án do quality gộp + bảng đệm `sample_results` (lần sau dùng lại), cấp độ / xếp hạng đọc số câu từ `project.attempts`. `E2E_PROFILE=demo`: **tắt identity** lúc mở bài → 503, bài đang làm vẫn mở; **tắt quality** → mẫu đã đệm vẫn xem được, mẫu phải tính lại → 503, chạy lại → 200 |
 | `e2e_thanh_vien.py` | Vào dự án (kiến trúc 3.16): mời theo email / userId, một và nhiều người (kết quả từng dòng, giới hạn lô); **VD-S-16**: mời theo email ra cùng một kết quả cho email có / chưa có tài khoản / đã là thành viên / bị chặn, chủ dự án không thấy userId tới khi chấp nhận, lời mời câm, hạn mức email / 24 giờ (429 + `Retry-After`); mã mời (gõ tay, hết lượt, hết hạn, thu hồi, **6 người tranh 3 lượt**, dùng được khi dự án còn Nháp); kiểm cấp độ / uy tín ở `join`, lúc mời, mã mời và **trước** bài test; chế độ `approval` (gửi đơn, trùng, từ chối + thời gian chờ, rút, duyệt, uy tín tụt lúc duyệt, đơn tự đóng khi vào bằng đường khác) và `approval` kèm bài test (đạt → đơn kèm điểm); thông báo cho cả hai phía; nhận task thật sau khi vào. Cấp độ / uy tín đặt thẳng trong `identity_db.labeler_stats` |
 
-Tài khoản doanh nghiệp do E2E tự tạo được **xác minh KYB tự động** (`tro_giup.dang_ky(..., xac_minh=True)`, mặc định) để các bộ cũ publish được như trước. Tương tự, mọi tài khoản E2E tự tạo được **xác thực email** bằng link thật trong Mailpit (`xac_thuc=True`, mặc định) — chưa xác thực thì không rút tiền / publish được.
+Tài khoản người thuê do E2E tự tạo được **xác minh danh tính tự động** (nộp CCCD → admin duyệt → làm mới token; `tro_giup.dang_ky(..., xac_minh=True)`, mặc định) để các bộ cũ publish được như trước. Tương tự, mọi tài khoản E2E tự tạo được **xác thực email** bằng link thật trong Mailpit (`xac_thuc=True`, mặc định) — chưa xác thực thì không rút tiền / publish được.
 
 **Giới hạn tần suất khi chạy E2E.** E2E đăng nhập / đăng ký hàng trăm lần từ một IP, vượt hạn mức mặc định của gateway (20 lần xác thực / phút / IP). `cho_san_sang.py`, `chay_hoi_quy.py` và `tro_giup.py` tự **nâng** các setting `gateway.rate_limit_*` lên rất lớn lúc bắt đầu; `chay_hoi_quy.py` trả về mặc định lúc kết thúc. Chạy lẻ một bộ rồi dừng giữa chừng thì hạn mức có thể còn ở mức cao — đặt lại ở màn hình setting admin nếu cần.
+
+**Đối soát ngày seed.** Mỗi service tự seed, không theo thứ tự: payment-svc có thể đối soát các ngày seed (lùi về quá khứ) trước khi ledger-svc ghi xong lần nạp, nên ngày đó bị ghi "lệch" dù hai bên khớp. Khi mọi service đã sẵn sàng, `cho_san_sang.py` bấm **đối soát lại** các ngày lệch (`POST /payments/admin/reconciliation/run?day=`) và chờ kết quả mới. Lệnh nạp seed được duyệt ở payment và ghi sổ cái cùng một thời điểm (`SeedDeposit.LucThanhCong`), nên hai bên luôn rơi vào cùng một ngày.
 
 Mật khẩu RabbitMQ (để kiểm DLQ) E2E đọc từ biến `E2E_RABBIT_PASSWORD`, hoặc từ `.env` khi `E2E_PROFILE=demo`, mặc định `dev_rabbit_pw` (máy dev).
 
@@ -308,8 +311,10 @@ tài khoản   dự án, ảnh   task,      nhãn +          ký quỹ,     lệ
 | Key | Email | ID | Vai trò | Dùng để test |
 |---|---|---|---|---|
 | admin | `admin@crowd.local` | `e142c9aa-4f06-542c-9ac7-7c9bbaa6f65a` | admin | Duyệt dự án, phân xử khiếu nại, đối soát |
-| biz1 | `doanhnghiep1@crowd.local` | `37665dec-c58e-5c8f-a244-476f27222311` | business | Chủ 7 dự án, đã nạp 2.000.000đ |
-| biz2 | `doanhnghiep2@crowd.local` | `d3b5a5c5-0232-5935-9e4a-55812983f1a6` | business | **Chưa có tiền**, có một lệnh nạp 1.000.000đ chưa trả |
+| biz1 | `nguoithue1@crowd.local` | `37665dec-c58e-5c8f-a244-476f27222311` | business (Hoàng Minh Tuấn) | Chủ P1–P7, đã nạp 2.000.000đ |
+| biz2 | `nguoithue2@crowd.local` | `d3b5a5c5-0232-5935-9e4a-55812983f1a6` | business (Đỗ Thu Hà) | **Chưa có tiền**, có một lệnh nạp 1.000.000đ chưa trả. Chủ P8 |
+| biz3 | `nguoithue3@crowd.local` | `486d104d-d5e8-56d0-b86c-cb66afaa58b0` | business (Vũ Quang Huy) | Đã nạp 1.500.000đ (chuyển khoản `VCB-SEED-0003`). Chủ P9, P10, P14 |
+| biz4 | `nguoithue4@crowd.local` | `9aaa0415-8b76-5e26-818b-03ee8d60d412` | business (Phan Thị Mai Anh) | Đã nạp 1.000.000đ (`VCB-SEED-0004`). Chủ P11, P12, P13 |
 | lab1 | `labeler1@crowd.local` | `1f5e19a7-9f58-589b-8c74-45334ff35d05` | labeler | Có **63.000đ rút được ngay**, 2 nhãn P1 chờ duyệt. Thành viên P1, P5, P6, P7 |
 | lab2 | `labeler2@crowd.local` | `0398f264-d694-5176-9614-844201175b74` | labeler | Ở P1: 1 nhãn được duyệt, 1 bị từ chối, 1 đang khiếu nại. Thành viên P1, P5, P7 |
 | lab3 | `labeler3@crowd.local` | `14299c5f-f7c3-5075-b65a-cd4fbc2aa194` | labeler | Chưa vào dự án nào, dùng để test tham gia và bài test đầu vào |
@@ -317,11 +322,11 @@ tài khoản   dự án, ảnh   task,      nhãn +          ký quỹ,     lệ
 
 `rev1` có vai trò hệ thống là `labeler`. "Reviewer" là vai trò *trong dự án*, do chủ dự án gán.
 
-biz1 và biz2 đã được **xác minh KYB** sẵn (hồ sơ `verified`), nên publish được ngay. Doanh nghiệp đăng ký mới phải nộp hồ sơ và chờ admin duyệt (mục 6.18).
+Bốn người thuê seed đã được **xác minh danh tính** sẵn (`verified`), nên publish được ngay. Người thuê đăng ký mới phải nộp CCCD và chờ admin duyệt (mục 6.18).
 
-### 4.3 Dự án (dữ liệu thật, chủ là biz1)
+### 4.3 Dự án (dữ liệu thật)
 
-Ảnh, ghi âm và văn bản của mọi dự án seed là **dữ liệu thật** lấy từ các bộ dữ liệu công khai (TrashNet, Beans, VLSP 2020, tiêu đề báo tiếng Việt, bình luận Thế Giới Di Động, cặp câu trả lời Orca DPO bản gốc tiếng Anh). Script [tai_du_lieu.py](../shared/seeding/du-lieu-that/tai_du_lieu.py) tải một lần, file được commit trong `shared/seeding/du-lieu-that/` (~2,6 MB) và **nhúng vào assembly** `Crowd.Seeding`, nên seed chạy được khi không có mạng. Nguồn, giấy phép và cách chọn mẫu: [NGUON-DU-LIEU.md](../shared/seeding/du-lieu-that/NGUON-DU-LIEU.md). Đáp án của câu vàng và bài làm của labeler seed lấy từ **nhãn gốc** của bộ dữ liệu.
+Ảnh, ghi âm và văn bản của mọi dự án seed là **dữ liệu thật** lấy từ các bộ dữ liệu công khai (TrashNet, Beans, Oxford-IIIT Pet, VLSP 2020, tiêu đề báo tiếng Việt, bình luận Thế Giới Di Động, cặp câu trả lời Orca DPO bản gốc tiếng Anh). Script [tai_du_lieu.py](../shared/seeding/du-lieu-that/tai_du_lieu.py) tải một lần, file được commit trong `shared/seeding/du-lieu-that/` (~2,6 MB) và **nhúng vào assembly** `Crowd.Seeding`, nên seed chạy được khi không có mạng. Nguồn, giấy phép và cách chọn mẫu: [NGUON-DU-LIEU.md](../shared/seeding/du-lieu-that/NGUON-DU-LIEU.md). Đáp án của câu vàng và bài làm của labeler seed lấy từ **nhãn gốc** của bộ dữ liệu.
 
 Tên dự án là tên tiếng Việt thật (không còn tiền tố `[Seed]`); E2E tìm dự án seed theo ID tất định (`seed_id("project:p1")` trong [moi_truong.py](../tests/e2e/moi_truong.py)).
 
@@ -339,11 +344,22 @@ Từ đợt **dự án làm trung tâm** (kiến trúc mục 3.18) mỗi dự á
 
 **P8** (`00ed5dcd-3888-5f15-a4d8-ab7c5692f5ad`, chủ là **biz2**, `draft`, 40.000 × 3 suất, `t` = 75%): *Khoanh vùng vật thể rác thải* — 6 ảnh TrashNet có vật thể nằm chéo; tập nhãn hình học `khung` (bbox **xoay được**, lớp `chai_lo` / `lon` / `hop`), `vung` (polygon), `diem` (keypoint). Bấm publish để thử cả luồng với khung xoay và các định dạng xuất mới. Ở chế độ dev, admin-svc seed sẵn 4 mẫu bài toán (`GET /templates`).
 
+**P9–P14** — hai người thuê khác (biz3, biz4), để danh sách việc, gợi ý dự án và trang admin có nhiều chủ dự án như thật. Ký quỹ = `S × (R + 30% phí)`; chưa labeler seed nào làm.
+
+| Key | ID | Chủ | Trạng thái | Loại | Thưởng × suất | `t` | Ký quỹ | Đặc điểm |
+|---|---|---|---|---|---|---|---|---|
+| **P9** | `1d0ddc73-54c2-5a15-b674-124f84f04e8c` | biz3 | `running` | ảnh | 30.000 × 3 | 75% | 117.000 | *Nhận diện giống chó mèo trong ảnh* — 12 ảnh Oxford-IIIT Pet (11 câu + 1 câu vàng), công cụ `giong` với 4 lớp `meo_ba_tu`, `meo_xiem`, `cho_shiba`, `cho_samoyed` |
+| **P10** | `b9006daa-9231-5c0e-aac6-f4a12d3e7587` | biz3 | `pendingApproval` | ảnh | 25.000 × 3 | 80% | 97.500 | *Phân loại rác thải sáu nhóm cho máy phân loại tự động* — 12 ảnh TrashNet đủ 6 lớp (thêm `bia_carton`, `rac_khac`), công cụ `nhom`. Chờ admin duyệt |
+| **P11** | `d88aebb7-4349-5f1f-a2a2-c3bacf85d39d` | biz4 | `running` | văn bản | 15.000 × 3 | 75% | 58.500 | *Phân loại sắc thái tiêu đề tin xe cộ và đời sống* — 12 tiêu đề báo, công cụ `sac_thai` |
+| **P12** | `a9292e79-8c09-5218-ae67-670abcca1ef0` | biz4 | `running` | văn bản | 30.000 × 3 | 70% | 117.000 | *Đánh giá cảm xúc và khía cạnh bình luận điện thoại – đợt 2* — 12 bình luận khác P3; `cam_xuc` + `khia_canh` |
+| **P13** | `40bf1f64-4ea8-5780-8228-1cab91291297` | biz4 | `draft` | âm thanh | 20.000 × 3 | 70% | — | *Chép lời ghi âm tiếng Việt chủ đề đời sống* — 6 ghi âm VLSP 2020 nguyên file (4,6–7,3 giây), chép lời cả file |
+| **P14** | `0f2b2835-2be6-594c-bb89-b7369e91327b` | biz3 | `running` | cặp | 30.000 × 3 | 80% | 117.000 | *So sánh câu trả lời của trợ lý AI – đợt 2* — 6 cặp Orca DPO tiếng Anh khác P7 |
+
 P1 và P4 dùng tập nhãn có một công cụ phân loại tên `label` với các lớp `giay`, `nhua`, `kim_loai`, `thuy_tinh`. Tên file hiển thị là tên trung tính (`rac-thai-01.jpg`) — tên gốc của TrashNet (`glass11.jpg`) để lộ đáp án.
 
 ### 4.4 Bài làm và nhãn lúc vừa seed
 
-- **P1**: bài của lab1 đã nộp → bảng `annotations` (project-svc) có nhãn `submitted` (chờ chấm) cho 11 câu; bài của lab2 `inProgress`. Dự án chưa đóng thu bài (còn suất) — muốn xem chấm điểm thì cho rev1 làm và nộp bài (đủ 3 suất là tự đóng) hoặc doanh nghiệp bấm **Kết thúc sớm**.
+- **P1**: bài của lab1 đã nộp → bảng `annotations` (project-svc) có nhãn `submitted` (chờ chấm) cho 11 câu; bài của lab2 `inProgress`. Dự án chưa đóng thu bài (còn suất) — muốn xem chấm điểm thì cho rev1 làm và nộp bài (đủ 3 suất là tự đóng) hoặc người thuê bấm **Kết thúc sớm**.
 - **P7**: đã chấm và chốt — nhãn của lab1, lab2 `accepted` (vào kết quả gộp), của rev1 `excluded`; quality-svc có kết quả chấm từng bài.
 
 ### 4.5 Tiền lúc vừa seed
@@ -373,8 +389,8 @@ docker compose -f docker-compose.infra.yml --profile p0 --profile p1 up -d
 
 ```bash
 curl -s -X POST http://localhost:8080/auth/login -H "Content-Type: application/json" -d '{"email":"admin@crowd.local","password":"Matkhau@123"}'
-curl -s -X POST http://localhost:8080/auth/login -H "Content-Type: application/json" -d '{"email":"doanhnghiep1@crowd.local","password":"Matkhau@123"}'
-curl -s -X POST http://localhost:8080/auth/login -H "Content-Type: application/json" -d '{"email":"doanhnghiep2@crowd.local","password":"Matkhau@123"}'
+curl -s -X POST http://localhost:8080/auth/login -H "Content-Type: application/json" -d '{"email":"nguoithue1@crowd.local","password":"Matkhau@123"}'
+curl -s -X POST http://localhost:8080/auth/login -H "Content-Type: application/json" -d '{"email":"nguoithue2@crowd.local","password":"Matkhau@123"}'
 curl -s -X POST http://localhost:8080/auth/login -H "Content-Type: application/json" -d '{"email":"labeler1@crowd.local","password":"Matkhau@123"}'
 curl -s -X POST http://localhost:8080/auth/login -H "Content-Type: application/json" -d '{"email":"labeler2@crowd.local","password":"Matkhau@123"}'
 curl -s -X POST http://localhost:8080/auth/login -H "Content-Type: application/json" -d '{"email":"labeler3@crowd.local","password":"Matkhau@123"}'
@@ -432,14 +448,14 @@ curl -s http://localhost:8080/ledger/me/balance -H "Authorization: Bearer <token
 curl -s http://localhost:8080/projects -H "Authorization: Bearer <token-lab3>"                     # labeler thấy dự án công khai
 ```
 
-### 6.3 Doanh nghiệp nạp tiền (payment → ledger)
+### 6.3 Người thuê nạp tiền (payment → ledger)
 
 biz2 có sẵn một lệnh nạp **chuyển khoản thủ công** 1.000.000đ chưa chuyển. Không có cổng giả lập: không cần tài khoản cổng thật để thử luồng nạp.
 
 ```bash
 curl -s http://localhost:8080/payments/deposits/8d241233-a997-5c1a-9f2f-2924b419164c -H "Authorization: Bearer <token-biz2>"   # status: pending, có transferCode CROWD...
 
-# Doanh nghiệp báo đã chuyển khoản → chờ admin đối chiếu sao kê
+# Người thuê báo đã chuyển khoản → chờ admin đối chiếu sao kê
 curl -s -X POST http://localhost:8080/payments/deposits/8d241233-a997-5c1a-9f2f-2924b419164c/transferred -H "Authorization: Bearer <token-biz2>"   # status: awaitingApproval
 
 # Admin thấy lệnh trong hàng chờ rồi duyệt kèm mã giao dịch ngân hàng
@@ -638,7 +654,7 @@ curl -s -X POST http://localhost:8080/ledger/withdrawals -H "Authorization: Bear
 curl -s http://localhost:8080/payments/admin/payouts -H "Authorization: Bearer <token-admin>"    # id lệnh chi = id lệnh rút
 curl -s -X POST http://localhost:8080/payments/admin/payouts/<id>/paid -H "Authorization: Bearer <token-admin>" \
   -H "Content-Type: application/json" -d '{"bankTxnRef":"VCB-CHI-0001"}'
-# hoặc không chuyển được (sai số tài khoản…): tiền về lại ví labeler, kể cả thuế đã giữ
+# hoặc không chuyển được (sai số tài khoản…): toàn bộ tiền về lại ví labeler (không khấu trừ thuế — kiến trúc 3.50)
 # curl -s -X POST http://localhost:8080/payments/admin/payouts/<id>/fail -H "Authorization: Bearer <token-admin>" \
 #   -H "Content-Type: application/json" -d '{"reason":"Sai số tài khoản"}'
 
@@ -914,7 +930,7 @@ task ──task.redundancy_reached──►      ├─ khớp      → consensu
 - **Câu vàng kiểm tra:** câu vàng mục đích `qualityCheck` được trộn vào luồng task theo tỉ lệ `goldCheckPercent` (mặc định 10%). Response giống hệt task thật. Trả lời không tạo nhãn, không trả tiền; task-svc chấm ngay và báo `gold.answered`.
 - **Đồng thuận:** khi task đủ người, quality gộp **từng công cụ** của tập nhãn: `classification` / `pairwise` theo đa số tuyệt đối; khung, đa giác, điểm mốc, đường, mặt nạ, đoạn thời gian, chuỗi khung theo ghép cụm; đoạn văn bản, quan hệ theo phần tử trùng hệt; bản chép, số, xếp hạng theo bản ở giữa / trung vị / Borda (mục 6.20). Công cụ `freeText` không gộp; tập nhãn chỉ có `freeText` thì trạng thái là `notApplicable`.
 - **Redundancy thích ứng:** tranh chấp mà chưa chạm trần `maxRedundancy` thì quality xin thêm **một** người. task-svc mở lại task, quality tính lại khi đủ người. Ký quỹ tối thiểu tính theo **trần**, nên lượt thêm luôn có tiền; phần không dùng được trả lại khi kết thúc dự án.
-- **Duyệt vẫn là việc của người:** đồng thuận chỉ đánh dấu nhãn khớp / lệch (`consensusAgrees`). Doanh nghiệp có nút duyệt hàng loạt các nhãn khớp.
+- **Duyệt vẫn là việc của người:** đồng thuận chỉ đánh dấu nhãn khớp / lệch (`consensusAgrees`). Người thuê có nút duyệt hàng loạt các nhãn khớp.
 - **Uy tín 0–100** cập nhật dần theo từng bài: điểm bài = 60% độ chính xác câu vàng + 40% tỉ lệ giống đa số của bài đó; điểm mới = (1 − α) × điểm cũ + α × điểm bài, α = 0,1 / 0,2 / 0,3 cho bài dưới 10 / từ 10 / từ 50 câu được tính; người mới bắt đầu từ 70. Công thức: [services/quality/app/reputation.py](../services/quality/app/reputation.py).
 
 Dự án seed **P7** (cặp câu trả lời, `12d52faa-09b4-5cd1-b21d-16984c952fec`) có sẵn trần 3. Nhãn seed sẵn không đi qua quality-svc (seed không phát event), nên hãy thử trên **cặp 3** — cặp chưa ai làm trên DB vừa seed: lab1 chọn `a`, lab2 chọn `b` → tranh chấp → task cặp 3 lên redundancy 3 → lab3 tham gia P7 (`POST /projects/12d52faa-09b4-5cd1-b21d-16984c952fec/join`) rồi nhận đúng task đó và phá thế hòa. lab1 nhận phải cặp 2 thì gọi `release` rồi nhận lại (task được chọn ngẫu nhiên). Tự tạo dự án thì làm như sau:
@@ -1027,7 +1043,7 @@ curl -s -X POST http://localhost:8080/ledger/admin/withdrawals/<id>/reject -H "A
   -H "Content-Type: application/json" -d '{"reason":"Sai so tai khoan"}'
 ```
 
-**Nạp tiền chuyển khoản thủ công** — `payment.manual_transfer_enabled` (bật), `payment.manual_transfer_auto_approve_max_vnd` (0 = luôn chờ admin), `payment.manual_transfer_bank_info` (thông tin tài khoản hiện cho doanh nghiệp):
+**Nạp tiền chuyển khoản thủ công** — `payment.manual_transfer_enabled` (bật), `payment.manual_transfer_auto_approve_max_vnd` (0 = luôn chờ admin), `payment.manual_transfer_bank_info` (thông tin tài khoản hiện cho người thuê):
 
 ```bash
 curl -s -X POST http://localhost:8080/payments/deposits/manual -H "Authorization: Bearer <token-biz1>" \
@@ -1049,13 +1065,13 @@ Một mã sao kê (`bankTxnRef`) chỉ dùng cho một lệnh nạp — dùng l�
 
 ### 6.17 Cổng link (P2): người chia sẻ rút gọn link, khách vượt link, tiền về ví
 
-Chia sẻ link là chức năng của **labeler**, không phải vai trò riêng. Dùng luôn tài khoản seed `labeler1`. Đăng ký với `"roles":["sharer"]` bị từ chối (400). Doanh nghiệp / admin tạo link → 403 `khong_duoc_chia_se_link`:
+Chia sẻ link là chức năng của **labeler**, không phải vai trò riêng. Dùng luôn tài khoản seed `labeler1`. Đăng ký với `"roles":["sharer"]` bị từ chối (400). Người thuê / admin tạo link → 403 `khong_duoc_chia_se_link`:
 
 ```bash
 # đăng nhập labeler1@crowd.local lấy token như mục 5 — dưới đây gọi là <token-sharer>
 ```
 
-**Doanh nghiệp bật cổng link cho dự án.** Chỉ dự án dữ liệu ảnh / văn bản / cặp, công cụ là phân loại chọn một hoặc so sánh cặp, có câu vàng mục đích `qualityCheck`. Ngân sách phải **lớn hơn** mức ký quỹ tối thiểu: cổng link chỉ tiêu phần vượt.
+**Người thuê bật cổng link cho dự án.** Chỉ dự án dữ liệu ảnh / văn bản / cặp, công cụ là phân loại chọn một hoặc so sánh cặp, có câu vàng mục đích `qualityCheck`. Ngân sách phải **lớn hơn** mức ký quỹ tối thiểu: cổng link chỉ tiêu phần vượt.
 
 ```bash
 # Trên một dự án nháp (mục 6.11): bật kênh cổng link, thêm câu vàng qualityCheck, rồi publish và duyệt như mục 6.4–6.5
@@ -1120,44 +1136,47 @@ Kiểm tra thêm:
 - Chặn tên miền: `POST /links/admin/blocked-domains {"domain":"casino.com","reason":"..."}` — chặn cả tên miền con, link đang chạy tới đó bị vô hiệu hoá ngay.
 - **Chi theo lô:** đặt `ledger.gate_payout_mode = batched` (và `ledger.gate_batch_interval` nhỏ, vd 10 giây, cho dễ thấy). Lượt vượt link giờ chỉ nằm ở `gate_clicks` với `state = Queued`, ví chưa đổi. Sau một chu kỳ thì `state = Paid` và `pendingVnd` tăng, số tiền như chế độ theo lượt. Xem: `docker exec datn-db-ledger psql -U ledger_user -d ledger_db -c "select state, count(*), max(settled_at) from gate_clicks group by 1"`.
 
-### 6.18 Xác minh doanh nghiệp (KYB), thông báo, khoá tài khoản
+### 6.18 Người thuê xác minh danh tính (CCCD), thông báo, khoá tài khoản
+
+Người thuê là **cá nhân** — không có hồ sơ doanh nghiệp / mã số thuế / giấy phép (KYB đã bỏ, kiến trúc 3.50). Điều kiện duy nhất để publish là được admin duyệt **xác minh danh tính bằng CCCD**, cùng luồng với labeler.
 
 ```bash
-# Doanh nghiệp mới đăng ký → hồ sơ draft; publish bị chặn 409 chua_xac_minh_doanh_nghiep
+# Người thuê mới đăng ký → chưa xác minh; publish bị chặn 409 chua_xac_minh_danh_tinh
 curl -s -X POST http://localhost:8080/auth/register -H "Content-Type: application/json" \
-  -d '{"email":"biz-moi@crowd.local","password":"Matkhau@123","displayName":"Biz moi","roles":["business"]}'
-# đăng nhập lấy <token-biz-moi> như mục 5
-curl -s http://localhost:8080/kyb/me -H "Authorization: Bearer <token-biz-moi>"
+  -d '{"email":"nguoithue-moi@crowd.local","password":"Matkhau@123","displayName":"Nguoi thue moi","roles":["business"]}'
+# đăng nhập lấy <token-moi> như mục 5
+curl -s http://localhost:8080/me/identity-verification -H "Authorization: Bearer <token-moi>"
 
-# Khai hồ sơ (mã số thuế 10 chữ số; sai → 400 ma_so_thue_khong_hop_le)
-curl -s -X PUT http://localhost:8080/kyb/me -H "Authorization: Bearer <token-biz-moi>" -H "Content-Type: application/json" \
-  -d '{"companyName":"Cong ty Moi","taxCode":"0312345678","address":"Ha Noi"}'
+# Khai họ tên / ngày sinh / số CCCD (12 chữ số; một số giấy tờ chỉ gắn một tài khoản)
+curl -s -X PUT http://localhost:8080/me/identity-verification -H "Authorization: Bearer <token-moi>" -H "Content-Type: application/json" \
+  -d '{"fullName":"Nguyen Van Moi","dateOfBirth":"1995-03-20","idNumber":"012345678901"}'
 
-# Xin link tải giấy phép (.pdf/.png/.jpg, tối đa 10 MB) → uploadUrl; PUT file thẳng lên MinIO; rồi nộp
-curl -s -X POST http://localhost:8080/kyb/me/license -H "Authorization: Bearer <token-biz-moi>" -H "Content-Type: application/json" \
-  -d '{"fileName":"giay-phep.pdf","sizeBytes":1234}'
-curl -s -X PUT --data-binary @giay-phep.pdf "<uploadUrl>"
-curl -s -X POST http://localhost:8080/kyb/me/submit -H "Authorization: Bearer <token-biz-moi>"     # → submitted
+# Xin link tải từng mặt ảnh (.png/.jpg, ≤ identity.document_file_max_bytes) → uploadUrl; PUT thẳng lên MinIO; rồi nộp
+curl -s -X POST http://localhost:8080/me/identity-verification/upload-url -H "Authorization: Bearer <token-moi>" -H "Content-Type: application/json" \
+  -d '{"side":"front","fileName":"front.png","sizeBytes":1234}'
+curl -s -X PUT --data-binary @front.png "<uploadUrl>"
+#   (lặp lại với "side":"back")
+curl -s -X POST http://localhost:8080/me/identity-verification/submit -H "Authorization: Bearer <token-moi>"     # → submitted
 
-# Admin: hàng đợi, chi tiết (licenseUrl xem được 5 phút), duyệt hoặc từ chối (bắt buộc lý do)
-curl -s "http://localhost:8080/kyb/admin?status=submitted" -H "Authorization: Bearer <token-admin>"
-curl -s http://localhost:8080/kyb/admin/<businessId> -H "Authorization: Bearer <token-admin>"
-curl -s -X POST http://localhost:8080/kyb/admin/<businessId>/reject -H "Authorization: Bearer <token-admin>" \
-  -H "Content-Type: application/json" -d '{"reason":"Giay phep bi mo"}'
-#   → doanh nghiệp sửa + nộp lại (2 lệnh trên), admin duyệt:
-curl -s -X POST http://localhost:8080/kyb/admin/<businessId>/approve -H "Authorization: Bearer <token-admin>"
-#   → doanh nghiệp LÀM MỚI TOKEN (POST /auth/refresh) để token mang claim kyb_verified = true → publish được
-#     (token cũ vẫn 409 chua_xac_minh_doanh_nghiep cho tới khi hết hạn 15 phút)
+# Admin: hàng đợi xác minh danh tính (chung cho mọi vai trò), chi tiết (link ảnh xem được 5 phút), duyệt / từ chối (bắt buộc lý do)
+curl -s "http://localhost:8080/users/admin/identity-verifications?status=submitted" -H "Authorization: Bearer <token-admin>"
+curl -s http://localhost:8080/users/admin/identity-verifications/<userId> -H "Authorization: Bearer <token-admin>"
+curl -s -X POST http://localhost:8080/users/admin/identity-verifications/<userId>/reject -H "Authorization: Bearer <token-admin>" \
+  -H "Content-Type: application/json" -d '{"reason":"Anh mat sau bi mo"}'
+#   → người thuê sửa + nộp lại, admin duyệt:
+curl -s -X POST http://localhost:8080/users/admin/identity-verifications/<userId>/approve -H "Authorization: Bearer <token-admin>"
+#   → người thuê LÀM MỚI TOKEN (POST /auth/refresh) để token mang claim identity_verified = true → publish được
+#     (token cũ vẫn 409 chua_xac_minh_danh_tinh cho tới khi hết hạn 15 phút)
 
 # Thông báo (mọi vai trò): số chưa đọc, danh sách, đọc, tuỳ chọn email
-curl -s http://localhost:8080/notifications/me/unread-count -H "Authorization: Bearer <token-biz-moi>"
-curl -s http://localhost:8080/notifications/me -H "Authorization: Bearer <token-biz-moi>"
-curl -s -X POST http://localhost:8080/notifications/me/read-all -H "Authorization: Bearer <token-biz-moi>"
-curl -s http://localhost:8080/notifications/me/preferences -H "Authorization: Bearer <token-biz-moi>"
-curl -s -X PUT http://localhost:8080/notifications/me/preferences -H "Authorization: Bearer <token-biz-moi>" \
+curl -s http://localhost:8080/notifications/me/unread-count -H "Authorization: Bearer <token-moi>"
+curl -s http://localhost:8080/notifications/me -H "Authorization: Bearer <token-moi>"
+curl -s -X POST http://localhost:8080/notifications/me/read-all -H "Authorization: Bearer <token-moi>"
+curl -s http://localhost:8080/notifications/me/preferences -H "Authorization: Bearer <token-moi>"
+curl -s -X PUT http://localhost:8080/notifications/me/preferences -H "Authorization: Bearer <token-moi>" \
   -H "Content-Type: application/json" -d '{"items":[{"type":"du_an","emailEnabled":false}]}'
-#   loại bắt buộc (kyb_ket_qua, tai_khoan, rut_tien) không tắt được → 400 loai_bat_buoc
-# Email: mở http://localhost:8025 (Mailpit) — "Hồ sơ doanh nghiệp bị từ chối", "Doanh nghiệp đã được xác minh"...
+#   loại bắt buộc (tai_khoan, rut_tien, bao_mat) không tắt được → 400 loai_bat_buoc
+# Email: mở http://localhost:8025 (Mailpit) — kết quả xác minh danh tính (loại xac_minh_danh_tinh)...
 
 # Admin khoá / mở khoá tài khoản (không khoá được admin → 409 khong_khoa_admin)
 curl -s "http://localhost:8080/users/admin?search=labeler3" -H "Authorization: Bearer <token-admin>"
@@ -1384,7 +1403,7 @@ curl -s -X POST http://localhost:8080/tasks/projects/$P1/attempt -H "Authorizati
 curl -s -X POST http://localhost:8080/tasks/attempts/<attemptId>/submit -H "Authorization: Bearer <token-rev1>" \
   -H "Content-Type: application/json" -d '{"answers":[{"sampleId":"<sampleId>","data":{"label":{"labelIds":["do"]}}}]}'
 
-# Doanh nghiệp kết thúc sớm (không đợi đủ suất / hết hạn chót) → dự án sang grading, quality-svc chấm
+# Người thuê kết thúc sớm (không đợi đủ suất / hết hạn chót) → dự án sang grading, quality-svc chấm
 curl -s -X POST http://localhost:8080/projects/$P1/finish -H "Authorization: Bearer <token-biz1>"
 curl -s http://localhost:8080/tasks/projects/$P1/progress -H "Authorization: Bearer <token-biz1>"     # phase: finished → graded
 
@@ -1407,7 +1426,7 @@ Kiểm tra thêm:
 - Hết hạn khiếu nại mà không còn khiếu nại mở → `project.settled` → dự án `completed` → ledger hoàn ký quỹ của các suất không có bài đạt. Muốn thử nhanh: admin đặt `task.appeal_window` = 15 giây và `task.reaper_interval` = 2 giây (bộ E2E làm đúng vậy rồi trả lại).
 - Ít hơn 3 bài nộp: chỉ xét câu vàng (`/quality/projects/{id}/summary` → `majorityUsed: false`).
 
-Trên giao diện (frontend `D:\learn\fe-datn`, cổng 5173): **Chợ dự án** → thẻ hiện thưởng, số câu, dạng gán nhãn, số suất → **Bắt đầu làm bài** → bảng câu hỏi bên trái (xanh = đã trả lời, chấm cam = đánh dấu xem lại, đỏ = chưa hợp lệ), *Tới câu chưa làm*, *Nộp bài* → trang **Bài làm** (`/bai-lam/{id}`) hiện kết quả và ô khiếu nại. Doanh nghiệp: tab **Tổng quan** (bài đã nộp / suất, giai đoạn, bài đạt, nút *Kết thúc sớm*), **Chất lượng** (từng bài), **Kết quả**. Admin: **Khiếu nại bài làm** so từng câu của bài với kết quả gộp.
+Trên giao diện (frontend `D:\learn\fe-datn`, cổng 5173): **Chợ dự án** → thẻ hiện thưởng, số câu, dạng gán nhãn, số suất → **Bắt đầu làm bài** → bảng câu hỏi bên trái (xanh = đã trả lời, chấm cam = đánh dấu xem lại, đỏ = chưa hợp lệ), *Tới câu chưa làm*, *Nộp bài* → trang **Bài làm** (`/bai-lam/{id}`) hiện kết quả và ô khiếu nại. Người thuê: tab **Tổng quan** (bài đã nộp / suất, giai đoạn, bài đạt, nút *Kết thúc sớm*), **Chất lượng** (từng bài), **Kết quả**. Admin: **Khiếu nại bài làm** so từng câu của bài với kết quả gộp.
 
 ### 6.24 Câu trả lời mở chấm theo nghĩa (kiến trúc mục 3.19)
 

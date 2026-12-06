@@ -12,7 +12,7 @@ namespace Crowd.Project.Api.Services
     /// Ket qua gop → file theo dinh dang (FB-25): json (mac dinh), csv, coco / yolo / voc / yolo-seg / yolo-obb /
     /// coco-keypoints (anh), conll (van ban co span), mot (video co track).
     ///
-    /// Mot cho duy nhat chon exporter, dung CA luc nhan yeu cau (KiemHopDuAn — bao 400 ngay, khong de doanh nghiep cho
+    /// Mot cho duy nhat chon exporter, dung CA luc nhan yeu cau (KiemHopDuAn — bao 400 ngay, khong de nguoi thue cho
     /// roi moi biet dinh dang sai) LAN luc consumer dung file (Dung).
     /// </summary>
     public static class XuatKetQua

@@ -22,7 +22,7 @@ namespace Crowd.Project.Api.Services
     /// Chi tra du an nguoi goi LAM DUOC NGAY (bat dau / lam tiep / tham gia / xin vao / lam bai test):
     ///   - con nhan bai: dang chay, dot thu bai chua dong, CHUA QUA HAN CHOT (khong cho worker dong du an);
     ///   - mo kenh chuyen nghiep, khong rieng tu (tru khi da la thanh vien);
-    ///   - khong bi chan (khoi du an hoac boi danh sach chan cua doanh nghiep);
+    ///   - khong bi chan (khoi du an hoac boi danh sach chan cua nguoi thue);
     ///   - chua nop bai du an nay (da nop thi xem o "Bai lam cua toi");
     ///   - DU DIEU KIEN ho so: cap do / uy tin (CUNG ham voi luc mo bai — EligibilityPolicy) va xac minh / du
     ///     tuoi (CUNG ham voi luc tham gia). Dong y dieu khoan van lam duoc sau khi mo trang du an nen khong loc.

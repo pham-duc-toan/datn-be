@@ -13,7 +13,7 @@ KHOI = [
           "lấy từ identity-svc, giới hạn tần suất bằng bộ đếm trong Redis, chặn token phát trước mốc thu hồi phiên rồi chuyển tiếp."),
     ("b", "Thông báo thời gian thực đi qua WebSocket; trình duyệt xin một vé dùng một lần rồi mở kết nối tới notification-svc qua gateway."),
     ("lbi", "- Identity Service:"),
-    ("b", "Kết nối PostgreSQL riêng; công bố JWKS; phát các sự kiện người dùng (đăng ký, xác thực email, khoá, thu hồi phiên, KYB)."),
+    ("b", "Kết nối PostgreSQL riêng; công bố JWKS; phát các sự kiện người dùng (đăng ký, xác thực email, khoá, thu hồi phiên, xác minh danh tính)."),
     ("b", "Cung cấp gRPC IdentityData để project-svc tra cứu hồ sơ người gán nhãn khi mời, khi vào dự án và khi bắt đầu bài làm."),
     ("lbi", "- Project Service:"),
     ("b", "Kết nối PostgreSQL riêng và MinIO; mở REST cho client và gRPC nội bộ (QualityData, LabelerStatsData, LedgerData)."),
@@ -36,7 +36,7 @@ KHOI = [
           "watermark lấy từ MinIO."),
     ("p", "Các sự kiện chính của luồng nghiệp vụ được tổng hợp trong {B:bang_su_kien}."),
     ("tbl", "bang_su_kien", "Các sự kiện chính trao đổi qua RabbitMQ", ["Sự kiện", "Phát", "Nhận", "Ý nghĩa"], [
-        ["project.publish_requested", "project", "ledger", "Xin giữ ký quỹ khi doanh nghiệp đăng dự án"],
+        ["project.publish_requested", "project", "ledger", "Xin giữ ký quỹ khi người thuê đăng dự án"],
         ["escrow.reserved / escrow.rejected", "ledger", "project", "Đủ tiền → chờ duyệt; thiếu tiền → về nháp"],
         ["project.published", "project", "ledger, notification", "Dự án chạy, chốt điều khoản thưởng"],
         ["attempt.submitted", "project", "quality", "Có bài nộp mới (xét gian lận, nhúng câu trả lời mở)"],
@@ -63,11 +63,11 @@ KHOI = [
     ("b", "Phiên đăng nhập ⇒ lớp PhienDangNhap: người dùng, băm của refresh token hiện tại, số lần xoay, hạn dùng, thời điểm thu hồi."),
     ("b", "Mã dùng một lần ⇒ lớp MaTaiKhoan: mục đích (xác thực email, đặt lại mật khẩu, thử thách hai lớp), băm của mã, số lần nhập sai, hạn dùng."),
     ("b", "Xác thực hai lớp ⇒ lớp HaiLop: khoá TOTP đã mã hoá, thời điểm bật, bước thời gian đã dùng gần nhất, mã dự phòng đã băm."),
-    ("b", "Hồ sơ doanh nghiệp ⇒ lớp BusinessProfile; hồ sơ xác minh danh tính ⇒ lớp XacMinhDanhTinh; cấp độ ⇒ lớp ThongKeLabeler; "
+    ("b", "Hồ sơ xác minh danh tính (căn cước công dân, dùng cho cả người thuê và người gán nhãn) ⇒ lớp XacMinhDanhTinh; cấp độ ⇒ lớp ThongKeLabeler; "
           "huy hiệu ⇒ lớp UserBadge; mốc thu hồi phiên ⇒ lớp MocThuHoiPhien."),
     ("li", "Quan hệ giữa các lớp thực thể:"),
     ("b", "Một người dùng có nhiều phiên đăng nhập và nhiều mã dùng một lần ⇒ User – PhienDangNhap 1-n, User – MaTaiKhoan 1-n."),
-    ("b", "Một người dùng có tối đa một cấu hình hai lớp, một hồ sơ doanh nghiệp, một hồ sơ xác minh, một bản ghi cấp độ, một mốc thu hồi ⇒ quan hệ 1-0..1."),
+    ("b", "Một người dùng có tối đa một cấu hình hai lớp, một hồ sơ xác minh danh tính, một bản ghi cấp độ, một mốc thu hồi ⇒ quan hệ 1-0..1."),
     ("b", "Một người dùng có nhiều huy hiệu ⇒ User – UserBadge 1-n."),
     ("img", "h3_8_lop_identity.png", 6.0, "lop_identity", "Biểu đồ lớp thực thể cho Identity service"),
     ("img", "h3_9_csdl_identity.png", 6.2, "csdl_identity", "Biểu đồ cơ sở dữ liệu cho Identity service"),
@@ -86,7 +86,7 @@ KHOI = [
     ("b", "Đợt thu bài ⇒ lớp CollectionRound; bài làm ⇒ lớp Attempt: người làm, trạng thái, hạn làm, thứ tự câu đã trộn, kết quả câu vàng, "
           "kết quả chấm (số câu so được, số câu giống, tỉ lệ, đạt, được thưởng), trạng thái khiếu nại."),
     ("b", "Nhãn ⇒ lớp LabelAnnotation: bài làm, mẫu, người làm, nguồn (chuyên nghiệp, cổng link), nội dung nhãn; kết quả gộp ⇒ "
-          "SampleResult; kết quả do doanh nghiệp sửa ⇒ SampleOverride; báo lỗi mẫu ⇒ SampleReport."),
+          "SampleResult; kết quả do người thuê sửa ⇒ SampleOverride; báo lỗi mẫu ⇒ SampleReport."),
     ("li", "Quan hệ giữa các lớp thực thể:"),
     ("b", "Một dự án có nhiều mẫu, nhiều câu vàng, nhiều thành viên, nhiều bài làm ⇒ LabelingProject – Sample 1-n, LabelingProject – GoldItem 1-n, "
           "LabelingProject – ProjectMember 1-n, LabelingProject – Attempt 1-n; một mẫu có tối đa một câu vàng."),
@@ -197,7 +197,7 @@ KHOI = [
     ("img", "h3_26_tk_lam_bai_server.png", 6.3, "tk_lam_bai_server", "Biểu đồ lớp thiết kế Project service chức năng Làm bài gán nhãn"),
 
     ("lbi", "d) Chức năng Chấm điểm và trả thưởng"),
-    ("p", "Chức năng này chạy hoàn toàn bằng sự kiện giữa ba dịch vụ {H:tk_cham_diem}. Ở project-svc, ProjectService (doanh nghiệp kết "
+    ("p", "Chức năng này chạy hoàn toàn bằng sự kiện giữa ba dịch vụ {H:tk_cham_diem}. Ở project-svc, ProjectService (người thuê kết "
           "thúc sớm) hoặc BaiLamWorker (dự án hết hạn chót) gọi ThuBaiService để đóng thu bài; QualityDataService cung cấp dữ liệu chấm qua "
           "gRPC. Ở quality-svc, mô-đun processors nhận sự kiện, project_client đọc dữ liệu, cham và consensus thực hiện thuật toán chấm. "
           "Ở ledger-svc, ProjectGradedProcessor và MoneyFlowService trả thưởng bằng các khoản FundsHold; ProjectGradedProcessor của "
@@ -224,7 +224,7 @@ KHOI = [
         "AuthController trả 200 kèm challengeToken; client hiển thị ô nhập mã TOTP và gọi tiếp POST /auth/2fa/verify.",
         "Nếu hợp lệ, AuthService gọi TokenIssuer tạo refresh token mới gắn mã phiên.",
         "AuthService thêm bản ghi PhienDangNhap chỉ lưu băm SHA-256 của refresh token.",
-        "AuthService gọi TokenIssuer tạo access token chứa các claim (mã người dùng, vai trò, đã xác thực email, đã xác minh doanh nghiệp, cấp độ).",
+        "AuthService gọi TokenIssuer tạo access token chứa các claim (mã người dùng, vai trò, đã xác thực email, đã xác minh danh tính, cấp độ).",
         "TokenIssuer trả access token ký RS256 bằng khoá riêng.",
         "AuthService lưu thay đổi xuống cơ sở dữ liệu.",
         "AuthService trả TokenResponse cho AuthController.",
@@ -237,9 +237,9 @@ KHOI = [
     ("img", "h3_21_tt_dang_nhap.png", 6.5, "tt_dang_nhap", "Biểu đồ tuần tự chức năng Đăng nhập"),
 
     ("lbi", "b) Chức năng Tạo và đăng dự án"),
-    ("li", "Kịch bản (sau khi doanh nghiệp đã tạo dự án, cấu hình tập nhãn, nạp dữ liệu mẫu và cấu hình thưởng):"),
+    ("li", "Kịch bản (sau khi người thuê đã tạo dự án, cấu hình tập nhãn, nạp dữ liệu mẫu và cấu hình thưởng):"),
     ("n", [
-        "Doanh nghiệp bấm \"Đăng dự án\" trên bảng kiểm tra sẵn sàng.",
+        "Người thuê bấm \"Đăng dự án\" trên bảng kiểm tra sẵn sàng.",
         "Client gửi GET /projects/{id}/readiness tới gateway.",
         "Gateway (đã kiểm tra JWT) chuyển tiếp tới ProjectsController.SanSang.",
         "ProjectsController gọi ProjectService.KiemTraSanSangAsync.",
@@ -247,7 +247,7 @@ KHOI = [
         "Client gửi POST /projects/{id}/publish.",
         "Gateway chuyển tiếp tới ProjectsController.Publish.",
         "ProjectsController gọi ProjectService.YeuCauPublishAsync.",
-        "ProjectService kiểm tra người gọi là chủ dự án, đã được xác minh doanh nghiệp và đã xác thực email (đọc từ claim của token).",
+        "ProjectService kiểm tra người gọi là chủ dự án, đã được xác minh danh tính và đã xác thực email (đọc từ claim của token).",
         "ProjectService gọi LabelingProject.YeuCauPublish với số câu, phần trăm phí hiện hành.",
         "LabelingProject kiểm tra luật nghiệp vụ và chuyển trạng thái Nháp → Chờ ký quỹ.",
         "ProjectService ghi sự kiện project.publish_requested (kèm số tiền ký quỹ = số suất × (thưởng + phí)) vào outbox.",
@@ -255,15 +255,15 @@ KHOI = [
         "Cơ sở dữ liệu xác nhận đã lưu.",
         "ProjectService trả thông tin dự án cho controller.",
         "Controller trả 200 với trạng thái \"Chờ ký quỹ\".",
-        "Client hiển thị trạng thái mới cho doanh nghiệp.",
+        "Client hiển thị trạng thái mới cho người thuê.",
     ]),
     ("img", "h3_24_tt_du_an.png", 6.5, "tt_du_an", "Biểu đồ tuần tự chức năng Đăng dự án"),
     ("li", "Kịch bản saga ký quỹ và duyệt dự án:"),
     ("n", [
         "OutboxPublisher của project-svc gửi sự kiện project.publish_requested lên RabbitMQ.",
         "ledger-svc nhận sự kiện, MoneyFlowService.DatKyQuyAsync được gọi.",
-        "MoneyFlowService khoá dòng tài khoản ví của doanh nghiệp (SELECT … FOR UPDATE) để không giao dịch nào chen giữa đọc và ghi số dư.",
-        "MoneyFlowService đọc số dư khả dụng của doanh nghiệp.",
+        "MoneyFlowService khoá dòng tài khoản ví của người thuê (SELECT … FOR UPDATE) để không giao dịch nào chen giữa đọc và ghi số dư.",
+        "MoneyFlowService đọc số dư khả dụng của người thuê.",
         "Nếu đủ tiền: ghi một lần chuyển số tiền ký quỹ từ business:{id}:available sang escrow:project:{id}.",
         "Tạo bản ghi ProjectEscrow và ghi sự kiện escrow.reserved vào outbox trong cùng giao dịch.",
         "Sự kiện escrow.reserved được gửi lên RabbitMQ.",
@@ -272,10 +272,10 @@ KHOI = [
         "Dự án chuyển sang Chờ duyệt.",
         "Quản trị viên xem dự án và gửi POST /projects/{id}/approve; ProjectService.DuyetAsync gọi LabelingProject.Duyet.",
         "Dự án chuyển sang Đang chạy và mở đợt thu bài trong cùng giao dịch.",
-        "project-svc phát project.published để ledger chốt điều khoản thưởng và notification báo cho doanh nghiệp.",
+        "project-svc phát project.published để ledger chốt điều khoản thưởng và notification báo cho người thuê.",
         "Nếu thiếu tiền: MoneyFlowService ghi sự kiện escrow.rejected kèm lý do vào outbox.",
         "Sự kiện escrow.rejected được gửi lên RabbitMQ.",
-        "project-svc nhận sự kiện và đưa dự án về Nháp kèm lý do (bước bù trừ của saga); doanh nghiệp được thông báo nạp thêm tiền.",
+        "project-svc nhận sự kiện và đưa dự án về Nháp kèm lý do (bước bù trừ của saga); người thuê được thông báo nạp thêm tiền.",
     ]),
     ("img", "h3_24b_tt_ky_quy.png", 6.5, "tt_ky_quy", "Biểu đồ tuần tự saga ký quỹ và duyệt dự án"),
 
@@ -310,7 +310,7 @@ KHOI = [
     ("lbi", "d) Chức năng Chấm điểm và trả thưởng"),
     ("li", "Kịch bản:"),
     ("n", [
-        "Doanh nghiệp bấm \"Kết thúc sớm\" (POST /projects/{id}/finish) hoặc BaiLamWorker phát hiện dự án đã quá hạn chót.",
+        "Người thuê bấm \"Kết thúc sớm\" (POST /projects/{id}/finish) hoặc BaiLamWorker phát hiện dự án đã quá hạn chót.",
         "ThuBaiService khoá đợt thu bài và đóng thu bài; dự án chuyển sang Đang chấm.",
         "Các bài đang làm dở chuyển sang Hết hạn.",
         "Sự kiện project.collection_finished (danh sách bài cần chấm, câu bị loại) được ghi outbox và gửi lên RabbitMQ.",
@@ -327,11 +327,11 @@ KHOI = [
         "Với mỗi bài được thưởng: ghi lần chuyển từ ký quỹ sang ví người gán nhãn và từ ký quỹ sang phí nền tảng; chặn chi vượt số suất.",
         "project-svc nhận project.graded, ThuBaiService.GhiKetQuaChamAsync ghi kết quả vào từng bài.",
         "Nhãn của bài đạt được đưa vào kết quả gộp, bài trượt bị loại; hạn khiếu nại 3 ngày được mở.",
-        "notification-svc gửi thông báo kết quả và tiền thưởng cho doanh nghiệp và người gán nhãn.",
+        "notification-svc gửi thông báo kết quả và tiền thưởng cho người thuê và người gán nhãn.",
     ]),
     ("img", "h3_29_tt_cham_diem.png", 6.4, "tt_cham_diem", "Biểu đồ tuần tự chức năng Chấm điểm và trả thưởng"),
     ("p", "Khi hết hạn khiếu nại và không còn khiếu nại đang mở, project-svc phát project.completed kèm số bài được thưởng cuối cùng; "
-          "ledger-svc đối chiếu số bài đã trả với số này rồi hoàn phần ký quỹ còn dư cho doanh nghiệp. Nếu sự kiện trả thưởng tới sau sự "
+          "ledger-svc đối chiếu số bài đã trả với số này rồi hoàn phần ký quỹ còn dư cho người thuê. Nếu sự kiện trả thưởng tới sau sự "
           "kiện kết thúc (do đi qua hai hàng đợi khác nhau), ký quỹ ở trạng thái \"đang đóng\" và chỉ hoàn tiền khi đã trả đủ – kịch bản "
           "này được phát hiện nhờ đặc tả TLA+ của đồ án."),
 ]

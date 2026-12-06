@@ -10,18 +10,22 @@ namespace Crowd.Seeding
     ///
     /// Cau chuyen (du an lam trung tam, docs 3.18 — moi labeler lam HET cac cau cua du an trong mot
     /// bai, nop ca bai; du an ket thuc thi cham theo da so + cau vang, nguoi dat nhan tien thuong):
-    ///   - Doanh nghiep 1 (biz1) nap 2.000.000d. P1 phan loai rac thai dang chay: lab1 da nop bai, lab2 dang lam do.
+    ///   - Nguoi thue 1 (biz1) nap 2.000.000d. P1 phan loai rac thai dang chay: lab1 da nop bai, lab2 dang lam do.
     ///     P2 benh la dau cho admin duyet, P3 binh luan dien thoai nhap san sang publish, P4 rac thai dang chay va
     ///     bat buoc test dau vao, P5 tieu de bao (lab1 dang lam), P6 ghi am tieng Viet, P7 so sanh cau tra loi AI
     ///     DA CHAM XONG (lab1, lab2 dat — moi nguoi 30.000d RUT DUOC NGAY; rev1 truot vi khac da so).
-    ///   - Doanh nghiep 2 (biz2) chua co tien, co mot lenh nap chuyen khoan 1.000.000d chua
+    ///   - Nguoi thue 2 (biz2) chua co tien, co mot lenh nap chuyen khoan 1.000.000d chua
     ///     chuyen — de test luong bao "da chuyen" / admin duyet va nhanh "thieu tien". P8 nhap.
+    ///   - Nguoi thue 3 (biz3) nap 1.500.000d: P9 phan loai giong cho meo (Oxford-IIIT Pet) dang chay, P10 rac thai
+    ///     sau nhom cho admin duyet, P14 so sanh cau tra loi AI dot hai dang chay.
+    ///   - Nguoi thue 4 (biz4) nap 1.000.000d: P11 sac thai tieu de tin xe co / doi song dang chay, P12 binh luan dien
+    ///     thoai dot hai dang chay, P13 chep loi ghi am doi song nhap.
     ///   - lab3 chua tham gia du an nao — de test tham gia / bai test dau vao.
     ///   - rev1 (tai khoan labeler) lam bai o P7.
     ///
     /// Du lieu cua moi du an la DU LIEU THAT tai tu bo du lieu cong khai (DuLieuThat, du-lieu-that/NGUON-DU-LIEU.md):
-    /// anh rac thai TrashNet, anh la dau Beans, tieu de bao tieng Viet, binh luan Thegioididong, ghi am VLSP2020,
-    /// cap cau tra loi Orca DPO (ban goc tieng Anh). Dap an (cau vang, bai lam cua labeler seed) lay tu NHAN GOC cua bo du lieu.
+    /// anh rac thai TrashNet, anh la dau Beans, anh cho meo Oxford-IIIT Pet, tieu de bao tieng Viet, binh luan
+    /// Thegioididong, ghi am VLSP2020, cap cau tra loi Orca DPO (ban goc tieng Anh). Dap an (cau vang, bai lam cua labeler seed) lay tu NHAN GOC cua bo du lieu.
     /// </summary>
     public static class KichBanSeed
     {
@@ -83,6 +87,38 @@ namespace Crowd.Seeding
             "cardboard41", "glass56", "plastic101", "glass96", "metal26", "plastic61",
         };
 
+        /// <summary>Bon giong cho meo, xen ke; anh cuoi la cau vang kiem tra.</summary>
+        private static readonly string[] AnhP9 = new string[]
+        {
+            "oxford-pet-test-009", "oxford-pet-test-036", "oxford-pet-test-035", "oxford-pet-test-067",
+            "oxford-pet-test-041", "oxford-pet-test-042", "oxford-pet-test-043", "oxford-pet-test-153",
+            "oxford-pet-test-077", "oxford-pet-test-053", "oxford-pet-test-080", "oxford-pet-test-163",
+        };
+
+        /// <summary>Sau nhom vat lieu, them bia carton va rac khong tai che duoc.</summary>
+        private static readonly string[] AnhP10 = new string[]
+        {
+            "cardboard1", "trash1", "glass121", "plastic121", "metal121", "paper121",
+            "cardboard101", "trash21", "glass141", "plastic141", "metal141", "trash41",
+        };
+
+        private static readonly string[] TieuDeP11 = new string[]
+        {
+            "tieu-de-34", "tieu-de-29", "tieu-de-31", "tieu-de-53", "tieu-de-55", "tieu-de-36",
+            "tieu-de-66", "tieu-de-56", "tieu-de-49", "tieu-de-191", "tieu-de-65", "tieu-de-156",
+        };
+
+        private static readonly string[] BinhLuanP12 = new string[]
+        {
+            "binh-luan-004", "binh-luan-031", "binh-luan-013", "binh-luan-005", "binh-luan-052", "binh-luan-041",
+            "binh-luan-054", "binh-luan-099", "binh-luan-020", "binh-luan-131", "binh-luan-012", "binh-luan-007",
+        };
+
+        private static readonly string[] GhiAmP13 = new string[]
+        {
+            "vlsp2020-048", "vlsp2020-229", "vlsp2020-230", "vlsp2020-276", "vlsp2020-393", "vlsp2020-019",
+        };
+
         // The ngon ngu (danh muc admin). Khai bao TRUOC Projects: static field khoi tao theo thu tu.
         private static readonly IReadOnlyList<string> TiengViet = new string[] { "vi" };
 
@@ -132,8 +168,11 @@ namespace Crowd.Seeding
         {
             List<SeedUser> ds = new List<SeedUser>();
             ds.Add(TaiKhoan("admin", "admin@crowd.local", "Quản trị viên", "admin"));
-            ds.Add(TaiKhoan("biz1", "doanhnghiep1@crowd.local", "Công ty Ánh Sáng", "business"));
-            ds.Add(TaiKhoan("biz2", "doanhnghiep2@crowd.local", "Công ty Bình Minh", "business"));
+            // Nguoi thue la CA NHAN thue gan nhan (kien truc 3.50) — vai tro he thong van ten "business".
+            ds.Add(TaiKhoan("biz1", "nguoithue1@crowd.local", "Hoàng Minh Tuấn", "business"));
+            ds.Add(TaiKhoan("biz2", "nguoithue2@crowd.local", "Đỗ Thu Hà", "business"));
+            ds.Add(TaiKhoan("biz3", "nguoithue3@crowd.local", "Vũ Quang Huy", "business"));
+            ds.Add(TaiKhoan("biz4", "nguoithue4@crowd.local", "Phan Thị Mai Anh", "business"));
             ds.Add(TaiKhoan("lab1", "labeler1@crowd.local", "Nguyễn Văn An", "labeler"));
             ds.Add(TaiKhoan("lab2", "labeler2@crowd.local", "Trần Thị Bình", "labeler"));
             ds.Add(TaiKhoan("lab3", "labeler3@crowd.local", "Lê Văn Cường", "labeler"));
@@ -170,6 +209,12 @@ namespace Crowd.Seeding
             ds.Add(TaoP6());
             ds.Add(TaoP7());
             ds.Add(TaoP8());
+            ds.Add(TaoP9());
+            ds.Add(TaoP10());
+            ds.Add(TaoP11());
+            ds.Add(TaoP12());
+            ds.Add(TaoP13());
+            ds.Add(TaoP14());
             return ds;
         }
 
@@ -325,7 +370,7 @@ namespace Crowd.Seeding
 
         /// <summary>
         /// P8 — NHAP, cong cu hinh hoc: khung XOAY (rotatable), da giac, diem moc tren anh rac thai co vat the nam
-        /// cheo. Doanh nghiep bam publish de thu ca luong (ky quy, gop nhan khung xoay theo trung vi goc, xuat
+        /// cheo. Nguoi thue bam publish de thu ca luong (ky quy, gop nhan khung xoay theo trung vi goc, xuat
         /// yolo-obb / yolo-seg / coco-keypoints). Nhap thi chi project-svc seed — cac service khac khong co ban sao.
         /// </summary>
         private static SeedProject TaoP8()
@@ -441,6 +486,27 @@ namespace Crowd.Seeding
                 IdempotencyKey = "seed-nap-biz2-1",
                 ProviderTxnId = null,
                 CreatedAgo = TimeSpan.FromHours(1),
+            });
+
+            // biz3, biz4: da chuyen khoan, admin da duyet — du ky quy cac du an dang chay / cho duyet cua ho.
+            ds.Add(new SeedDeposit
+            {
+                IntentId = SeedIds.Tu("deposit:biz3-1"),
+                BusinessId = User("biz3").Id,
+                AmountVnd = 1500000,
+                IdempotencyKey = "seed-nap-biz3-1",
+                ProviderTxnId = "VCB-SEED-0003",
+                CreatedAgo = NgayGio(6, 4),
+            });
+
+            ds.Add(new SeedDeposit
+            {
+                IntentId = SeedIds.Tu("deposit:biz4-1"),
+                BusinessId = User("biz4").Id,
+                AmountVnd = 1000000,
+                IdempotencyKey = "seed-nap-biz4-1",
+                ProviderTxnId = "VCB-SEED-0004",
+                CreatedAgo = NgayGio(4, 2),
             });
 
             return ds;
@@ -644,6 +710,280 @@ namespace Crowd.Seeding
         }
 
         // =====================================================================
+        // P9 – P14: du an cua nguoi thue 3, 4 (them du lieu that cho cho du an)
+        // =====================================================================
+
+        /// <summary>
+        /// P9 — DANG CHAY: 12 anh cho meo bon giong (Oxford-IIIT Pet), anh cuoi la cau vang. 3 suat, thuong 30.000d,
+        /// nguong 75%. Ky quy 3 x (30.000 + 9.000) = 117.000d.
+        /// </summary>
+        private static SeedProject TaoP9()
+        {
+            const string k = "p9";
+            Guid id = SeedIds.Tu("project:" + k);
+            List<SeedSample> mau = MauAnh(id, k, "thu-cung", AnhP9);
+
+            return new SeedProject
+            {
+                Key = k,
+                Id = id,
+                OwnerId = User("biz3").Id,
+                Name = "Nhận diện giống chó mèo trong ảnh",
+                Description = "Ảnh chó mèo nuôi trong nhà (bộ dữ liệu Oxford-IIIT Pet). Chọn đúng giống — mèo Ba Tư, mèo "
+                    + "Xiêm, chó Shiba, chó Samoyed — để huấn luyện mô hình gợi ý cho ứng dụng chăm sóc thú cưng.",
+                Stage = SeedStage.Running,
+                IsPrivate = false,
+                Modality = Modalities.Image,
+                LabelSchemaJson =
+                    "{\"modality\":\"image\",\"tools\":[{\"name\":\"giong\",\"kind\":\"classification\","
+                    + "\"question\":\"Con vật trong ảnh thuộc giống nào?\","
+                    + "\"classes\":[\"meo_ba_tu\",\"meo_xiem\",\"cho_shiba\",\"cho_samoyed\"]}]}",
+                RewardVnd = 30000,
+                Slots = 3,
+                PassThresholdPercent = 75,
+                DeadlineInDays = 18,
+                RequireEntranceTest = false,
+                EntranceQuestionCount = 10,
+                EntrancePassPercent = 80,
+                CreatedAgo = NgayGio(5, 6),
+                EscrowedAgo = NgayGio(5, 5),
+                PublishedAgo = NgayGio(5, 2),
+                Samples = mau,
+                Members = Array.Empty<SeedMember>(),
+                Gold = new SeedGold[] { Vang(k, mau[mau.Count - 1], false, "giong") },
+                Attempts = Array.Empty<SeedAttempt>(),
+            };
+        }
+
+        /// <summary>
+        /// P10 — CHO ADMIN DUYET: 12 anh rac thai sau nhom (them bia carton, rac khac). Ky quy 3 x (25.000 + 7.500)
+        /// = 97.500d.
+        /// </summary>
+        private static SeedProject TaoP10()
+        {
+            const string k = "p10";
+            Guid id = SeedIds.Tu("project:" + k);
+
+            return new SeedProject
+            {
+                Key = k,
+                Id = id,
+                OwnerId = User("biz3").Id,
+                Name = "Phân loại rác thải sáu nhóm cho máy phân loại tự động",
+                Description = "Ảnh rác thải sinh hoạt (TrashNet) gồm cả bìa carton và rác không tái chế được. Chọn một "
+                    + "trong sáu nhóm để huấn luyện mô hình cho máy phân loại rác ở điểm thu gom.",
+                Stage = SeedStage.PendingApproval,
+                IsPrivate = false,
+                Modality = Modalities.Image,
+                LabelSchemaJson =
+                    "{\"modality\":\"image\",\"tools\":[{\"name\":\"nhom\",\"kind\":\"classification\","
+                    + "\"question\":\"Vật trong ảnh thuộc nhóm rác nào?\","
+                    + "\"classes\":[\"giay\",\"bia_carton\",\"nhua\",\"kim_loai\",\"thuy_tinh\",\"rac_khac\"]}]}",
+                RewardVnd = 25000,
+                Slots = 3,
+                PassThresholdPercent = 80,
+                DeadlineInDays = 20,
+                RequireEntranceTest = false,
+                EntranceQuestionCount = 10,
+                EntrancePassPercent = 80,
+                CreatedAgo = NgayGio(0, 5),
+                EscrowedAgo = TimeSpan.FromHours(3),
+                PublishedAgo = null,
+                Samples = MauAnh(id, k, "rac-thai", AnhP10),
+                Members = Array.Empty<SeedMember>(),
+                Gold = Array.Empty<SeedGold>(),
+                Attempts = Array.Empty<SeedAttempt>(),
+            };
+        }
+
+        /// <summary>
+        /// P11 — VAN BAN, DANG CHAY: 12 tieu de tin xe co, cong nghe, am thuc. Mot cong cu sac thai. 3 suat, thuong
+        /// 15.000d. Ky quy 3 x (15.000 + 4.500) = 58.500d.
+        /// </summary>
+        private static SeedProject TaoP11()
+        {
+            const string k = "p11";
+            Guid id = SeedIds.Tu("project:" + k);
+
+            return new SeedProject
+            {
+                Key = k,
+                Id = id,
+                OwnerId = User("biz4").Id,
+                Name = "Phân loại sắc thái tiêu đề tin xe cộ và đời sống",
+                Description = "Tiêu đề báo điện tử tiếng Việt về ô tô, xe máy, xe điện và ẩm thực. Đọc tiêu đề và chọn "
+                    + "sắc thái tích cực, tiêu cực hay trung tính — dữ liệu cho bộ lọc tin theo cảm xúc.",
+                Stage = SeedStage.Running,
+                IsPrivate = false,
+                Modality = Modalities.Text,
+                Languages = TiengViet,
+                LabelSchemaJson =
+                    "{\"modality\":\"text\",\"tools\":[{\"name\":\"sac_thai\",\"kind\":\"classification\","
+                    + "\"classes\":[\"tich_cuc\",\"tieu_cuc\",\"trung_tinh\"],\"question\":\"Tiêu đề mang sắc thái gì?\"}]}",
+                RewardVnd = 15000,
+                Slots = 3,
+                PassThresholdPercent = 75,
+                DeadlineInDays = 15,
+                RequireEntranceTest = false,
+                EntranceQuestionCount = 10,
+                EntrancePassPercent = 80,
+                CreatedAgo = NgayGio(3, 8),
+                EscrowedAgo = NgayGio(3, 7),
+                PublishedAgo = NgayGio(3, 5),
+                Samples = MauVanBan(k, "tieu-de", TieuDeP11),
+                Members = Array.Empty<SeedMember>(),
+                Gold = Array.Empty<SeedGold>(),
+                Attempts = Array.Empty<SeedAttempt>(),
+            };
+        }
+
+        /// <summary>
+        /// P12 — VAN BAN, DANG CHAY: 12 binh luan dien thoai dot hai, cung tap nhan voi P3 (cam xuc + khia canh).
+        /// Ky quy 3 x (30.000 + 9.000) = 117.000d.
+        /// </summary>
+        private static SeedProject TaoP12()
+        {
+            const string k = "p12";
+            Guid id = SeedIds.Tu("project:" + k);
+
+            return new SeedProject
+            {
+                Key = k,
+                Id = id,
+                OwnerId = User("biz4").Id,
+                Name = "Đánh giá cảm xúc và khía cạnh bình luận điện thoại – đợt 2",
+                Description = "Bình luận thật của khách mua điện thoại trên Thế Giới Di Động. Chọn cảm xúc chung và các "
+                    + "khía cạnh sản phẩm được nhắc tới (pin, màn hình, camera, âm thanh, kết nối, dịch vụ...).",
+                Stage = SeedStage.Running,
+                IsPrivate = false,
+                Modality = Modalities.Text,
+                Languages = TiengViet,
+                LabelSchemaJson =
+                    "{\"modality\":\"text\",\"tools\":["
+                    + "{\"name\":\"cam_xuc\",\"kind\":\"classification\",\"classes\":[\"tich_cuc\",\"tieu_cuc\",\"trung_tinh\"],"
+                    + "\"question\":\"Bình luận thể hiện cảm xúc gì về sản phẩm?\"},"
+                    + "{\"name\":\"khia_canh\",\"kind\":\"classification\",\"allowMultiple\":true,"
+                    + "\"classes\":[\"pin\",\"man_hinh\",\"camera\",\"hieu_nang\",\"am_thanh\",\"ket_noi\",\"thiet_ke\",\"gia_ca\",\"dich_vu\"],"
+                    + "\"question\":\"Bình luận nhắc tới những khía cạnh nào của sản phẩm?\"}]}",
+                RewardVnd = 30000,
+                Slots = 3,
+                PassThresholdPercent = 70,
+                DeadlineInDays = 20,
+                RequireEntranceTest = false,
+                EntranceQuestionCount = 10,
+                EntrancePassPercent = 80,
+                CreatedAgo = NgayGio(2, 9),
+                EscrowedAgo = NgayGio(2, 8),
+                PublishedAgo = NgayGio(2, 6),
+                Samples = MauVanBan(k, "binh-luan", BinhLuanP12),
+                Members = Array.Empty<SeedMember>(),
+                Gold = Array.Empty<SeedGold>(),
+                Attempts = Array.Empty<SeedAttempt>(),
+            };
+        }
+
+        /// <summary>
+        /// P13 — AM THANH, NHAP: 6 doan ghi am ngan VLSP2020 (hang rong Ha Noi, du lich thuyen, cha gio, nuoc mam ca
+        /// linh...), moi doan duoi 10 giay nen giu nguyen ca file. Mot cong cu chep loi.
+        /// </summary>
+        private static SeedProject TaoP13()
+        {
+            const string k = "p13";
+            Guid id = SeedIds.Tu("project:" + k);
+
+            List<SeedSample> mau = new List<SeedSample>();
+            for (int i = 0; i < GhiAmP13.Length; i++)
+            {
+                int index = i + 1;
+                GhiAmThat g = DuLieuThat.BanGhi(GhiAmP13[i]);
+                string khoa = id.ToString() + "/" + SeedIds.Tu("file:" + k + ":" + index.ToString(CultureInfo.InvariantCulture)).ToString() + ".wav";
+                mau.Add(MauAmThanh(k, index, g, khoa, null, null));
+            }
+
+            return new SeedProject
+            {
+                Key = k,
+                Id = id,
+                OwnerId = User("biz4").Id,
+                Name = "Chép lời ghi âm tiếng Việt chủ đề đời sống",
+                Description = "Đoạn ghi âm ngắn tiếng Việt (kho ngữ liệu VLSP 2020 của VinAI) về hàng rong, du lịch, món ăn "
+                    + "quê. Nghe và chép đúng từng từ — dữ liệu cho mô hình nhận dạng tiếng nói giọng địa phương.",
+                Stage = SeedStage.Draft,
+                IsPrivate = false,
+                Modality = Modalities.Audio,
+                Languages = TiengViet,
+                LabelSchemaJson =
+                    "{\"modality\":\"audio\",\"tools\":["
+                    + "{\"name\":\"loi_noi\",\"kind\":\"transcription\",\"question\":\"Đoạn ghi âm nói gì? Chép đúng từng từ.\"}]}",
+                RewardVnd = 20000,
+                Slots = 3,
+                PassThresholdPercent = 70,
+                DeadlineInDays = 20,
+                RequireEntranceTest = false,
+                EntranceQuestionCount = 10,
+                EntrancePassPercent = 80,
+                CreatedAgo = TimeSpan.FromHours(5),
+                EscrowedAgo = null,
+                PublishedAgo = null,
+                Samples = mau,
+                Members = Array.Empty<SeedMember>(),
+                Gold = Array.Empty<SeedGold>(),
+                Attempts = Array.Empty<SeedAttempt>(),
+            };
+        }
+
+        /// <summary>
+        /// P14 — CAP CAU TRA LOI, DANG CHAY: 6 cap Orca DPO ban goc tieng Anh, cau tot hon xen ke A / B. 3 suat, thuong
+        /// 30.000d. Ky quy 3 x (30.000 + 9.000) = 117.000d.
+        /// </summary>
+        private static SeedProject TaoP14()
+        {
+            const string k = "p14";
+            Guid id = SeedIds.Tu("project:" + k);
+
+            List<SeedSample> mau = new List<SeedSample>
+            {
+                MauCap(k, 1, DuLieuThat.Cap("cap-0001"), false),
+                MauCap(k, 2, DuLieuThat.Cap("cap-0226"), true),
+                MauCap(k, 3, DuLieuThat.Cap("cap-0273"), false),
+                MauCap(k, 4, DuLieuThat.Cap("cap-0792"), true),
+                MauCap(k, 5, DuLieuThat.Cap("cap-1027"), true),
+                MauCap(k, 6, DuLieuThat.Cap("cap-1074"), false),
+            };
+
+            return new SeedProject
+            {
+                Key = k,
+                Id = id,
+                OwnerId = User("biz3").Id,
+                Name = "So sánh câu trả lời của trợ lý AI – đợt 2",
+                Description = "Mỗi mục gồm một yêu cầu và hai câu trả lời A, B bằng tiếng Anh (bộ Orca DPO). Chọn câu "
+                    + "trả lời đúng và hữu ích hơn — câu kém hơn thường bịa thêm chi tiết, chấm sai hoặc dịch thiếu.",
+                Stage = SeedStage.Running,
+                IsPrivate = false,
+                Modality = Modalities.Pair,
+                Languages = TiengAnh,
+                LabelSchemaJson =
+                    "{\"modality\":\"pair\",\"tools\":["
+                    + "{\"name\":\"tot_hon\",\"kind\":\"pairwise\",\"allowTie\":true,\"question\":\"Câu trả lời nào đúng và hữu ích hơn?\"}]}",
+                RewardVnd = 30000,
+                Slots = 3,
+                PassThresholdPercent = 80,
+                DeadlineInDays = 20,
+                RequireEntranceTest = false,
+                EntranceQuestionCount = 10,
+                EntrancePassPercent = 80,
+                CreatedAgo = NgayGio(1, 10),
+                EscrowedAgo = NgayGio(1, 9),
+                PublishedAgo = NgayGio(1, 7),
+                Samples = mau,
+                Members = Array.Empty<SeedMember>(),
+                Gold = Array.Empty<SeedGold>(),
+                Attempts = Array.Empty<SeedAttempt>(),
+            };
+        }
+
+        // =====================================================================
         // Ham phu tro dung kich ban
         // =====================================================================
 
@@ -781,11 +1121,17 @@ namespace Crowd.Seeding
 
         private static SeedGold Vang(string projectKey, SeedSample mau, bool choTest)
         {
+            return Vang(projectKey, mau, choTest, "label");
+        }
+
+        /// <summary>Cau vang phan loai theo ten cong cu cua du an (dap an = nhan goc cua bo du lieu).</summary>
+        private static SeedGold Vang(string projectKey, SeedSample mau, bool choTest, string congCu)
+        {
             return new SeedGold
             {
                 Id = SeedIds.Tu("gold:" + projectKey + ":" + mau.Index.ToString(CultureInfo.InvariantCulture)),
                 SampleId = mau.Id,
-                PayloadJson = PhanLoai("label", mau.TrueLabel!),
+                PayloadJson = PhanLoai(congCu, mau.TrueLabel!),
                 ForEntranceTest = choTest,
             };
         }

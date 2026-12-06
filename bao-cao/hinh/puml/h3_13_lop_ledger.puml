@@ -98,12 +98,11 @@ class FundsHold {
 class Withdrawal {
   -Id: Guid
   -LabelerId: Guid
-  -AmountVnd, TaxVnd, NetVnd: long
+  -AmountVnd: long
   -BankAccount: string
   -State: WithdrawalState
   --
   +Tao()
-  +TinhThue()
   +Duyet() / TuChoi()
   +HoanTat() / ThatBai()
 }
@@ -111,7 +110,7 @@ class Invoice {
   -Id: Guid
   -BusinessId: Guid
   -Number, Serial: string
-  -TotalNetVnd, TotalVatVnd, TotalVnd: long
+  -TotalVnd, PassThroughVnd: long
   -Items: json
 }
 Posting "1" *-down- "1..*" Transfer

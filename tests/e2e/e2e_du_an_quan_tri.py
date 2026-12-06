@@ -1,6 +1,6 @@
-# E2E QUAN LY DU AN CHO DOANH NGHIEP VA ADMIN (bo sung):
+# E2E QUAN LY DU AN CHO NGUOI THUE VA ADMIN (bo sung):
 #   - xoa han du an nhap (DELETE /projects/{id}); du an chua ket thuc khong xoa duoc; du an da ket thuc "xoa" = an voi chu du an;
-#   - don gia nhan khach vang lai (cong link) do ADMIN dat bang setting gate.unit_price_vnd: doanh nghiep gui len
+#   - don gia nhan khach vang lai (cong link) do ADMIN dat bang setting gate.unit_price_vnd: nguoi thue gui len
 #     bi bo qua, chi duoc thong bao (readiness.gateUnitPriceVnd), chot lai luc publish;
 #   - admin xem duoc moi thong tin cua du an dang cho duyet (thong tin, readiness, mau + tien trinh nap, cau vang, thanh vien).
 # Chay: python e2e_du_an_quan_tri.py   (stack demo: E2E_PROFILE=demo)
@@ -73,14 +73,14 @@ try:
     kiem("admin van xem duoc, kem hiddenByOwnerAt", a.status_code == 200 and a.json().get("hiddenByOwnerAt"), a.text[:200])
 
     # =================================================================================
-    print("\n[3] Don gia nhan khach vang lai do admin dat — doanh nghiep khong dat duoc")
+    print("\n[3] Don gia nhan khach vang lai do admin dat — nguoi thue khong dat duoc")
     dat_va_cho("gate.unit_price_vnd", 1500, ["project"])
     Q, _ = tao_du_an(biz, "Gia cong", {"a": "mot", "b": "hai", "c": "ba"}, 1, 1, 1000)
     rd = requests.get(G + f"/projects/{Q}/readiness", headers=biz["h"]).json()
     kiem("readiness thong bao don gia cong link hien hanh 1.500", rd["gateUnitPriceVnd"] == 1500, rd)
     r = requests.patch(G + f"/projects/{Q}", headers=biz["h"], json={"channels": {"allowProfessional": True, "allowLinkGateway": True, "allowCollaborative": False, "gateUnitPriceVnd": 99999, "gateBudgetVnd": 20000}})
-    kiem("doanh nghiep gui gateUnitPriceVnd = 99.999 → bi bo qua, du an lay 1.500 cua admin", r.status_code == 200 and r.json()["gateUnitPriceVnd"] == 1500 and r.json()["gateBudgetVnd"] == 20000, r.text)
-    kiem("doanh nghiep khong doi duoc setting (403)", requests.put(G + "/admin/settings/gate.unit_price_vnd", headers=biz["h"], json={"value": 1, "reason": "x"}).status_code == 403)
+    kiem("nguoi thue gui gateUnitPriceVnd = 99.999 → bi bo qua, du an lay 1.500 cua admin", r.status_code == 200 and r.json()["gateUnitPriceVnd"] == 1500 and r.json()["gateBudgetVnd"] == 20000, r.text)
+    kiem("nguoi thue khong doi duoc setting (403)", requests.put(G + "/admin/settings/gate.unit_price_vnd", headers=biz["h"], json={"value": 1, "reason": "x"}).status_code == 403)
     dat_va_cho("gate.unit_price_vnd", 2500, ["project"])
     nap(biz, 600000)
     dat_cau_hoi_cong_cu(biz["h"], Q)

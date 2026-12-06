@@ -351,5 +351,22 @@ namespace Crowd.Seeding
         {
             get { return ProviderTxnId != null; }
         }
+
+        /// <summary>
+        /// Luc nguoi thue bao "da chuyen" (tinh tu luc tao lenh) — chi payment-svc dung.
+        /// </summary>
+        public static readonly TimeSpan BaoDaChuyenSau = TimeSpan.FromMinutes(1);
+
+        /// <summary>
+        /// Luc admin duyet chuyen khoan (tinh tu luc tao lenh). payment-svc ghi lenh Succeeded va ledger-svc ghi lan chuyen
+        /// Deposit CUNG luc nay, de doi soat payment ↔ so cai (theo ngay Viet Nam) thay hai ben cung mot ngay.
+        /// </summary>
+        public static readonly TimeSpan DuyetSau = TimeSpan.FromMinutes(2);
+
+        /// <summary>Thoi diem lenh nap thanh cong, tinh tu "bay gio" cua seeder.</summary>
+        public DateTimeOffset LucThanhCong(DateTimeOffset bayGio)
+        {
+            return bayGio - CreatedAgo + DuyetSau;
+        }
     }
 }

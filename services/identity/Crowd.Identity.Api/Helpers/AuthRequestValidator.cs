@@ -83,7 +83,7 @@ namespace Crowd.Identity.Api.Helpers
                     {
                         loi["roles"] = new string[]
                         {
-                            "Vai trò chỉ được chọn trong: doanh nghiệp, người gán nhãn (chia sẻ link kiếm tiền là chức năng của người gán nhãn).",
+                            "Vai trò chỉ được chọn trong: người thuê, người gán nhãn (chia sẻ link kiếm tiền là chức năng của người gán nhãn).",
                         };
                         break;
                     }

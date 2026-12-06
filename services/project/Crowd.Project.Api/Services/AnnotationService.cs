@@ -42,7 +42,6 @@ namespace Crowd.Project.Api.Services
         private readonly TimeProvider _clock;
         private readonly ISettings _settings;
         private readonly GopNhanClient _gop;
-        private readonly TenDoanhNghiep _tenDoanhNghiep;
 
         public AnnotationService(
             ProjectDbContext db,
@@ -50,8 +49,7 @@ namespace Crowd.Project.Api.Services
             IMediaLinks media,
             TimeProvider clock,
             ISettings settings,
-            GopNhanClient gop,
-            TenDoanhNghiep tenDoanhNghiep)
+            GopNhanClient gop)
         {
             if (access == null)
             {
@@ -87,16 +85,11 @@ namespace Crowd.Project.Api.Services
                 throw new ArgumentNullException(nameof(gop));
             }
 
-            if (tenDoanhNghiep == null)
-            {
-                throw new ArgumentNullException(nameof(tenDoanhNghiep));
-            }
 
             _db = db;
             _media = media;
             _clock = clock;
             _gop = gop;
-            _tenDoanhNghiep = tenDoanhNghiep;
         }
 
         // =====================================================================
@@ -113,7 +106,7 @@ namespace Crowd.Project.Api.Services
         }
 
         // =====================================================================
-        // DOANH NGHIEP
+        // NGUOI THUE
         // =====================================================================
 
         /// <summary>Nhan cua du an — loc theo trang thai va / hoac bai lam (xem bai cua mot labeler).</summary>
@@ -232,7 +225,7 @@ namespace Crowd.Project.Api.Services
 
         /// <summary>
         /// Gop ket qua cua MOT du an da qua kiem quyen. Consumer tao file ket qua (3.41) goi thang — quyen da kiem luc
-        /// doanh nghiep bam tao file (POST .../exports).
+        /// nguoi thue bam tao file (POST .../exports).
         /// </summary>
         public async Task<ProjectResultsResponse> KetQuaCuaDuAnAsync(LabelingProject duAn, CancellationToken ct)
         {
@@ -263,7 +256,7 @@ namespace Crowd.Project.Api.Services
 
             KeyValuePair<IReadOnlyList<SampleResult>, int[]> coDem = await ChotCoBoNhoDemAsync(projectId, tapNhan, daDuyet, thongTinMau, true, ct);
 
-            // Phan doanh nghiep sua (sample_overrides) ap SAU bo nho dem: bo nho dem chi giu ket qua so dong. Moi thu
+            // Phan nguoi thue sua (sample_overrides) ap SAU bo nho dem: bo nho dem chi giu ket qua so dong. Moi thu
             // phia sau (phan bo, so mau tranh chap, file xuat va dau van tay file) deu dung ket qua cuoi.
             Dictionary<Guid, SampleOverride> sua = await _db.SampleOverrides.AsNoTracking()
                 .Where(s => s.ProjectId == projectId)
@@ -438,7 +431,7 @@ namespace Crowd.Project.Api.Services
                     SET fingerprint = EXCLUDED.fingerprint, tools = EXCLUDED.tools, computed_at = EXCLUDED.computed_at", ct);
             }
 
-            // Mau khong con nhan da duyet nao (tranh chap doanh nghiep thang...) → bo dong cu.
+            // Mau khong con nhan da duyet nao (tranh chap nguoi thue thang...) → bo dong cu.
             List<Guid> conNhan = daDuyet.Select(a => a.SampleId).Distinct().ToList();
             List<Guid> thua = dem.Keys.Where(k => !conNhan.Contains(k)).ToList();
             if (donMauThua && thua.Count > 0)
@@ -473,7 +466,7 @@ namespace Crowd.Project.Api.Services
         }
 
         /// <summary>
-        /// Ket qua SO DONG (truoc khi ap phan sua cua doanh nghiep) cua MOT mau — cung bo nho dem / cung luat gop voi trang
+        /// Ket qua SO DONG (truoc khi ap phan sua cua nguoi thue) cua MOT mau — cung bo nho dem / cung luat gop voi trang
         /// ket qua. null = mau chua co nhan nao da chot (khong nam trong ket qua).
         /// </summary>
         public async Task<SampleResult?> KetQuaSoDongMotMauAsync(LabelingProject duAn, Sample mau, CancellationToken ct)
@@ -639,25 +632,11 @@ namespace Crowd.Project.Api.Services
                 .ToListAsync(ct);
             Dictionary<Guid, string> duAn = thongTinDuAn.ToDictionary(p => p.Id, p => p.Modality);
 
-            // Ban watermark (labeler xem lai nhan cua minh): anh / video mang chu noi co ten doanh nghiep chu du an.
-            Dictionary<Guid, string?> tenTheoDuAn = new Dictionary<Guid, string?>();
-            if (goc.CheDo == CheDoXem.Watermark && mau.Values.Any(m => m.StorageKey != null))
-            {
-                IReadOnlyDictionary<Guid, string?> ten = await _tenDoanhNghiep.LayNhieuAsync(thongTinDuAn.Select(p => p.OwnerId), ct);
-                foreach (var p in thongTinDuAn)
-                {
-                    string? t;
-                    tenTheoDuAn[p.Id] = ten.TryGetValue(p.OwnerId, out t) ? t : null;
-                }
-            }
-
             foreach (NhanKemBai x in ds)
             {
                 Sample? m;
                 mau.TryGetValue(x.Nhan.SampleId, out m);
-                string? tenDoanhNghiep;
-                tenTheoDuAn.TryGetValue(x.Nhan.ProjectId, out tenDoanhNghiep);
-                items.Add(TaoResponse(x, duAn[x.Nhan.ProjectId], goc, m, tenDoanhNghiep));
+                items.Add(TaoResponse(x, duAn[x.Nhan.ProjectId], goc, m));
             }
 
             return new PagedResponse<AnnotationResponse> { Items = items, Page = page, PageSize = pageSize, Total = tong };
@@ -670,14 +649,14 @@ namespace Crowd.Project.Api.Services
             return caller.IsAdmin ? GocXem.CuaAdmin(uid) : new GocXem(NguoiXem.ChuDuAn(uid), CheDoXem.Goc);
         }
 
-        private AnnotationResponse TaoResponse(NhanKemBai x, string modality, GocXem goc, Sample? thongTinMau, string? tenDoanhNghiep)
+        private AnnotationResponse TaoResponse(NhanKemBai x, string modality, GocXem goc, Sample? thongTinMau)
         {
             LabelAnnotation a = x.Nhan;
             string? fileUrl = null;
             string? chuNoi = null;
             if (thongTinMau != null && thongTinMau.StorageKey != null)
             {
-                MauCanXem mau = MauService.MauXem(thongTinMau, tenDoanhNghiep);
+                MauCanXem mau = MauService.MauXem(thongTinMau);
                 fileUrl = _media.TaoLink(mau, goc.Nguoi, goc.CheDo);
                 chuNoi = _media.ChuDeLenTrinhPhat(mau, goc.Nguoi, goc.CheDo);
             }

@@ -88,7 +88,7 @@ namespace Crowd.Contracts.Identity
     }
 
     /// <summary>
-    /// S-07: admin vua lay link xem giay to dinh danh (giay phep KYB, anh CCCD). Khong ai consume de xu ly —
+    /// S-07: admin vua lay link xem giay to dinh danh (anh CCCD). Khong ai consume de xu ly —
     /// admin-svc ghi vao nhat ky audit (chi ghi them): ai xem (actor), xem giay to cua ai, luc nao.
     /// </summary>
     public sealed record SensitiveDocumentViewed : IEventPayload
@@ -103,10 +103,10 @@ namespace Crowd.Contracts.Identity
             get { return 1; }
         }
 
-        /// <summary>Chu giay to (doanh nghiep / nguoi xac minh).</summary>
+        /// <summary>Chu giay to (nguoi xac minh).</summary>
         public required Guid SubjectUserId { get; init; }
 
-        /// <summary>kyb_license | identity_document</summary>
+        /// <summary>identity_document</summary>
         public required string DocumentKind { get; init; }
 
         /// <summary>So link xem vua cap (CCCD: mat truoc + mat sau).</summary>

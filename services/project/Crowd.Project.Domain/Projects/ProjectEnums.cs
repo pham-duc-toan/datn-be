@@ -13,7 +13,7 @@ namespace Crowd.Project.Domain.Projects
     /// </summary>
     public enum ProjectStatus
     {
-        /// <summary>Nhap: doanh nghiep dang cau hinh. Chi o day moi sua duoc.</summary>
+        /// <summary>Nhap: nguoi thue dang cau hinh. Chi o day moi sua duoc.</summary>
         Draft,
 
         /// <summary>Da bam publish, cho ledger giu tien ky quy.</summary>

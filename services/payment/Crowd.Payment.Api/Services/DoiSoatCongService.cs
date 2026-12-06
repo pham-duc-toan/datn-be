@@ -377,13 +377,13 @@ namespace Crowd.Payment.Api.Services
 
                 var chi = await db.Payouts.AsNoTracking()
                     .Where(x => x.Status == PayoutStatus.Succeeded && x.CompletedAt >= a && x.CompletedAt < b)
-                    .Select(x => new { x.Id, x.NetVnd, x.ProviderTxnId, x.LabelerId })
+                    .Select(x => new { x.Id, x.AmountVnd, x.ProviderTxnId, x.LabelerId })
                     .ToListAsync(ct);
                 foreach (var x in chi)
                 {
                     kq.Add(new LenhHeThong
                     {
-                        GiaoDich = new GiaoDichDoiChieu(ChieuTien.Chi, x.Id, x.NetVnd, x.ProviderTxnId),
+                        GiaoDich = new GiaoDichDoiChieu(ChieuTien.Chi, x.Id, x.AmountVnd, x.ProviderTxnId),
                         Provider = PayoutService.KenhChi,
                         NguoiLienQuan = x.LabelerId,
                         ThanhCong = true,
@@ -424,11 +424,11 @@ namespace Crowd.Payment.Api.Services
                 if (maChi.Count > 0)
                 {
                     var chi = await db.Payouts.AsNoTracking().Where(x => maChi.Contains(x.Id))
-                        .Select(x => new { x.Id, x.NetVnd, x.ProviderTxnId, x.LabelerId, x.Status })
+                        .Select(x => new { x.Id, x.AmountVnd, x.ProviderTxnId, x.LabelerId, x.Status })
                         .ToListAsync(ct);
                     foreach (var x in chi)
                     {
-                        GiaoDichDoiChieu g = new GiaoDichDoiChieu(ChieuTien.Chi, x.Id, x.NetVnd, x.ProviderTxnId);
+                        GiaoDichDoiChieu g = new GiaoDichDoiChieu(ChieuTien.Chi, x.Id, x.AmountVnd, x.ProviderTxnId);
                         kq.TryAdd(g.Khoa, new LenhHeThong
                         {
                             GiaoDich = g,
@@ -577,13 +577,13 @@ namespace Crowd.Payment.Api.Services
                 case "chua_ghi_so":
                     tieuDe = nap ? "Nạp tiền thành công nhưng ví chưa được cộng" : "Rút tiền đã chuyển xong nhưng sổ sách chưa ghi hoàn tất";
                     moTa = nap
-                        ? ma + " (" + tien + ") đã thanh toán thành công " + qua + " nhưng ví doanh nghiệp chưa được cộng tiền. Báo đội kỹ thuật kiểm tra."
+                        ? ma + " (" + tien + ") đã thanh toán thành công " + qua + " nhưng ví người thuê chưa được cộng tiền. Báo đội kỹ thuật kiểm tra."
                         : ma + " (" + tien + ") đã chuyển xong " + qua + " nhưng sổ sách chưa ghi hoàn tất. Báo đội kỹ thuật kiểm tra.";
                     break;
                 case "so_cai_khong_co_lenh":
                     tieuDe = nap ? "Ví được cộng tiền nạp nhưng không có lệnh nạp thành công" : "Sổ sách ghi đã chuyển tiền rút nhưng không có lệnh chuyển thành công";
                     moTa = nap
-                        ? "Ví doanh nghiệp được cộng " + tien + " cho " + ma + " " + qua + " nhưng không có lệnh nạp thành công tương ứng. Báo đội kỹ thuật kiểm tra."
+                        ? "Ví người thuê được cộng " + tien + " cho " + ma + " " + qua + " nhưng không có lệnh nạp thành công tương ứng. Báo đội kỹ thuật kiểm tra."
                         : "Sổ sách ghi đã chuyển " + tien + " cho " + ma + " " + qua + " nhưng không có lệnh chuyển thành công tương ứng. Báo đội kỹ thuật kiểm tra.";
                     break;
                 default:

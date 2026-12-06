@@ -9,7 +9,7 @@ using Xunit;
 namespace Crowd.Project.Tests
 {
     /// <summary>
-    /// Viec nen cua doanh nghiep (kien truc 3.41 / 3.46): giai nen ZIP anh va tao file ket qua — moi viec mot dong trong
+    /// Viec nen cua nguoi thue (kien truc 3.41 / 3.46): giai nen ZIP anh va tao file ket qua — moi viec mot dong trong
     /// bang jobs dung chung; phan rieng tung loai nam o payload / result.
     /// </summary>
     public sealed class ViecZipTests

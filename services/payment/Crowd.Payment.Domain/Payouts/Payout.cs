@@ -40,7 +40,7 @@ namespace Crowd.Payment.Domain.Payouts
 
         public Guid LabelerId { get; private set; }
 
-        public long NetVnd { get; private set; }
+        public long AmountVnd { get; private set; }
 
         public string BankAccount { get; private set; }
 
@@ -59,9 +59,9 @@ namespace Crowd.Payment.Domain.Payouts
 
         public DateTimeOffset? CompletedAt { get; private set; }
 
-        public static Payout Tao(Guid withdrawalId, Guid labelerId, long netVnd, string bankAccount, DateTimeOffset luc)
+        public static Payout Tao(Guid withdrawalId, Guid labelerId, long amountVnd, string bankAccount, DateTimeOffset luc)
         {
-            if (netVnd <= 0)
+            if (amountVnd <= 0)
             {
                 throw new InvalidValueException("so_tien_khong_hop_le", "Số tiền chuyển phải lớn hơn 0.");
             }
@@ -69,7 +69,7 @@ namespace Crowd.Payment.Domain.Payouts
             Payout p = new Payout();
             p.Id = withdrawalId;
             p.LabelerId = labelerId;
-            p.NetVnd = netVnd;
+            p.AmountVnd = amountVnd;
             p.BankAccount = bankAccount;
             p.Status = PayoutStatus.Requested;
             p.CreatedAt = luc;

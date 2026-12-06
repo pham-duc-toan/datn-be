@@ -28,7 +28,7 @@ namespace Crowd.Reco.Domain
         /// <summary>Du an RIENG TU nguoi nay la thanh vien dang hoat dong — duoc thay.</summary>
         public required IReadOnlySet<Guid> ThanhVien { get; init; }
 
-        /// <summary>Doanh nghiep da chan nguoi nay (danh sach chan cap doanh nghiep).</summary>
+        /// <summary>Nguoi thue da chan nguoi nay (danh sach chan cap nguoi thue).</summary>
         public required IReadOnlySet<Guid> DoanhNghiepChan { get; init; }
 
         /// <summary>Du an nguoi nay da THICH (3.40) — the hien tim do, danh sach "Du an da thich".</summary>

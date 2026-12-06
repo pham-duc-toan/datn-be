@@ -52,7 +52,7 @@ namespace Crowd.Ledger.Api.Services
             {
                 WithdrawalId = w.Id,
                 LabelerId = w.LabelerId,
-                NetAmountVnd = w.NetVnd,
+                AmountVnd = w.AmountVnd,
                 BankAccount = w.BankAccount,
             });
         }

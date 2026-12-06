@@ -63,7 +63,7 @@ namespace Crowd.Project.Infrastructure.Persistence
 
         public DbSet<SampleOverride> SampleOverrides => Set<SampleOverride>();
 
-        // ---- Viec chay nen cua doanh nghiep (3.41, bang chung 3.46) ----
+        // ---- Viec chay nen cua nguoi thue (3.41, bang chung 3.46) ----
 
         /// <summary>Viec chay nen (tao file ket qua, giai nen ZIP) — kien truc 3.46.</summary>
         public DbSet<BackgroundJob> Jobs => Set<BackgroundJob>();

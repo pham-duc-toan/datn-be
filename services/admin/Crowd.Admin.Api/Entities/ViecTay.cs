@@ -30,7 +30,7 @@ namespace Crowd.Admin.Api.Entities
 
         public Guid? ProjectId { get; private set; }
 
-        /// <summary>Nguoi lien quan (nguoi lam, doanh nghiep...).</summary>
+        /// <summary>Nguoi lien quan (nguoi lam, nguoi thue...).</summary>
         public Guid? UserId { get; private set; }
 
         public long? AmountVnd { get; private set; }

@@ -34,7 +34,7 @@ namespace Crowd.Contracts.Admin
 
         public Guid? ProjectId { get; init; }
 
-        /// <summary>Nguoi lien quan (nguoi lam, doanh nghiep...).</summary>
+        /// <summary>Nguoi lien quan (nguoi lam, nguoi thue...).</summary>
         public Guid? UserId { get; init; }
 
         public long? AmountVnd { get; init; }

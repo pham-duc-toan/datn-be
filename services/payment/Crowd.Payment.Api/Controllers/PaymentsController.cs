@@ -23,7 +23,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Crowd.Payment.Api.Controllers
 {
-    /// <summary>Nap tien (FB-03) — doanh nghiep.</summary>
+    /// <summary>Nap tien (FB-03) — nguoi thue.</summary>
     [ApiController]
     [Route("payments/deposits")]
     [Authorize(Roles = CrowdRoles.Business)]
@@ -41,7 +41,7 @@ namespace Crowd.Payment.Api.Controllers
             _service = service;
         }
 
-        /// <summary>GET /payments/deposits/providers — cac cong nap dang mo de doanh nghiep chon.</summary>
+        /// <summary>GET /payments/deposits/providers — cac cong nap dang mo de nguoi thue chon.</summary>
         [HttpGet("providers")]
         public IActionResult CacCong()
         {
@@ -131,7 +131,7 @@ namespace Crowd.Payment.Api.Controllers
             return Ok(await _service.DanhSachChuyenKhoanAsync(status, page, pageSize, ct));
         }
 
-        /// <summary>POST /payments/admin/deposits/{id}/approve {"bankTxnRef": "..."} — tien vao vi doanh nghiep.</summary>
+        /// <summary>POST /payments/admin/deposits/{id}/approve {"bankTxnRef": "..."} — tien vao vi nguoi thue.</summary>
         [HttpPost("{id:guid}/approve")]
         public async Task<IActionResult> Duyet(Guid id, [FromBody] ApproveDepositRequest? body, CancellationToken ct)
         {

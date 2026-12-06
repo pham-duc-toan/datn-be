@@ -5,10 +5,11 @@ Chay lai bat cu luc nao se ra DUNG cac file nay (chon theo chi so dong co dinh c
     pip install requests
     python shared/seeding/du-lieu-that/tai_du_lieu.py
 
-Ket qua nam canh script nay va DUOC COMMIT (khoang 3 MB) de seed chay khong can mang:
-    anh/rac-thai/*.jpg      TrashNet (MIT)                       — P1, P4, P8
+Ket qua nam canh script nay va DUOC COMMIT (khoang 5 MB) de seed chay khong can mang:
+    anh/rac-thai/*.jpg      TrashNet (MIT)                       — P1, P4, P8, P10
     anh/la-dau/*.jpg        Beans, Makerere AI Lab (MIT)         — P2
-    am-thanh/*.wav          VLSP2020 VinAI 100h (CC BY 4.0)      — P6
+    anh/thu-cung/*.jpg      Oxford-IIIT Pet (CC BY-SA 4.0)       — P9
+    am-thanh/*.wav          VLSP2020 VinAI 100h (CC BY 4.0)      — P6, P13
     danh-muc.json           nhan / van ban / cap cau tra loi + nguon goc tung mau
 
 Nguon va giay phep chi tiet: NGUON-DU-LIEU.md. Chi chon mau TRUNG TINH: bo cac tin chinh tri, binh luan co ten
@@ -47,7 +48,17 @@ RAC_THAI = {
     # P8 (khung xoay, da giac, diem tam) — vat the nam cheo, de ve khung xoay
     "cardboard41": "hop", "glass56": "chai_lo", "plastic101": "chai_lo",
     "glass96": "chai_lo", "metal26": "lon", "plastic61": "hop",
+    # P10 (6 nhom: them bia carton va rac khong tai che duoc)
+    "cardboard1": "bia_carton", "trash1": "rac_khac", "glass121": "thuy_tinh", "plastic121": "nhua",
+    "metal121": "kim_loai", "paper121": "giay", "cardboard101": "bia_carton", "trash21": "rac_khac",
+    "glass141": "thuy_tinh", "plastic141": "nhua", "metal141": "kim_loai", "trash41": "rac_khac",
 }
+
+# Oxford-IIIT Pet (timm/oxford-iiit-pet, split test): row_idx -> lop — P9. Bon giong, ba anh moi giong.
+THU_CUNG = {9: "meo_ba_tu", 36: "meo_xiem", 35: "cho_shiba", 67: "cho_samoyed",
+            41: "meo_ba_tu", 42: "meo_xiem", 43: "cho_shiba", 153: "cho_samoyed",
+            77: "meo_ba_tu", 53: "meo_xiem", 80: "cho_shiba", 163: "cho_samoyed"}
+THU_CUNG_GOC = {"persian": "meo_ba_tu", "siamese": "meo_xiem", "shiba_inu": "cho_shiba", "samoyed": "cho_samoyed"}
 
 # Beans (validation): row_idx -> lop. 0 angular_leaf_spot, 1 bean_rust, 2 healthy.
 LA_DAU = {0: "dom_goc_la", 6: "dom_goc_la", 5: "dom_goc_la",
@@ -56,17 +67,25 @@ LA_DAU = {0: "dom_goc_la", 6: "dom_goc_la", 5: "dom_goc_la",
 LA_DAU_GOC = {0: "angular_leaf_spot", 1: "bean_rust", 2: "healthy"}
 
 # Tieu de bao tieng Viet gan cam xuc (cot "id" cua bo du lieu) — P5.
-TIEU_DE = [9, 67, 7, 17, 182, 192, 141, 219, 24]
+TIEU_DE = [9, 67, 7, 17, 182, 192, 141, 219, 24,
+           # P11: tin xe co, cong nghe, am thuc — khong chinh tri, khong doi tu nguoi noi tieng
+           34, 29, 31, 53, 55, 36, 66, 56, 49, 191, 65, 156]
 CAM_XUC = {"POS": "tich_cuc", "NEG": "tieu_cuc", "NEU": "trung_tinh"}
 
 # Binh luan Thegioididong (config thegioididong, split eval: row_idx) — P3.
-BINH_LUAN = [0, 2, 3, 9, 55, 69, 108, 116, 154, 126, 77, 158]
+BINH_LUAN = [0, 2, 3, 9, 55, 69, 108, 116, 154, 126, 77, 158,
+             # P12: dot hai — khong co ten nhan vien cua hang
+             4, 31, 13, 5, 52, 41, 54, 99, 20, 131, 12, 7]
 
 # VLSP2020 VinAI 100h (split train: row_idx) — P6: doan dai cat 10 giay, doan ngan giu nguyen.
-GHI_AM = [67, 140]
+GHI_AM = [67, 140,
+          # P13: doan ngan ve doi song, van hoa, am thuc (bo ban tin thoi su, chinh tri)
+          48, 229, 230, 276, 393, 19]
 
 # Cap cau tra loi Intel/orca_dpo_pairs ban goc tieng Anh (row_idx) — P7. Cau "chosen" la cau tot hon.
-CAP = [198, 332, 802, 861, 954]
+CAP = [198, 332, 802, 861, 954,
+       # P14: cau "rejected" sai ro (bia them chi tiet, cham sao nguoc, khong dich du, giong noi tre con)
+       1, 226, 273, 792, 1027, 1074]
 
 
 def nfc(s):
@@ -162,6 +181,26 @@ def la_dau():
     return ds
 
 
+def thu_cung():
+    dong = lay_cac_dong("timm/oxford-iiit-pet", "default", "test", list(THU_CUNG))
+    ten_lop = requests.get(API, params=dict(dataset="timm/oxford-iiit-pet", config="default", split="test", offset=0, length=1),
+                           timeout=90).json()["features"][1]["type"]["names"]
+    ds = []
+    for idx, lop in THU_CUNG.items():
+        r = dong[idx]
+        goc = ten_lop[r["label"]]
+        if THU_CUNG_GOC.get(goc) != lop:
+            raise RuntimeError(f"oxford pet {idx}: nhan goc {goc} khong khop {lop}")
+        b = tai(r["image"]["src"])
+        rong, cao = kich_thuoc_jpg(b)
+        ten = f"oxford-pet-test-{idx:03d}"
+        tep = f"anh/thu-cung/{ten}.jpg"
+        ghi(tep, b)
+        ds.append({"id": ten, "file": tep, "label": lop, "sourceLabel": goc, "width": rong, "height": cao,
+                   "source": f"oxford-iiit-pet test row {idx} ({r['image_id']})"})
+    return ds
+
+
 def tieu_de():
     can = [i - 1 for i in TIEU_DE]  # cot id bat dau tu 1, row_idx tu 0
     dong = lay_cac_dong("phong02468/Vietnamese_newspaper_titles_sentimental_labeled", "default", "train", can)
@@ -225,6 +264,7 @@ def main():
         "_comment": "SINH TU DONG boi tai_du_lieu.py — khong sua tay. Nguon / giay phep: NGUON-DU-LIEU.md.",
         "trashnet": rac_thai(bo_nho_dem),
         "beans": la_dau(),
+        "pets": thu_cung(),
         "newsTitles": tieu_de(),
         "productReviews": binh_luan(),
         "speech": ghi_am(),

@@ -44,7 +44,7 @@ namespace Crowd.Project.Domain.Members
         public DateTimeOffset UpdatedAt { get; private set; }
 
         /// <summary>
-        /// Bi chan VI doanh nghiep dua labeler vao danh sach chan chung (FB-23), khong phai chan rieng du an
+        /// Bi chan VI nguoi thue dua labeler vao danh sach chan chung (FB-23), khong phai chan rieng du an
         /// nay — bo khoi danh sach thi tu mo lai; chan rieng thi giu.
         /// </summary>
         public bool BlockedByOwnerList { get; private set; }
@@ -70,7 +70,7 @@ namespace Crowd.Project.Domain.Members
             return State == MemberState.Active;
         }
 
-        /// <summary>Chan vi danh sach chan cua doanh nghiep; da bi chan rieng thi giu nguyen (tra false).</summary>
+        /// <summary>Chan vi danh sach chan cua nguoi thue; da bi chan rieng thi giu nguyen (tra false).</summary>
         public bool ChanTheoDanhSach(DateTimeOffset luc)
         {
             if (Role == MemberRole.Owner || State == MemberState.Blocked)

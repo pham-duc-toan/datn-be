@@ -4,8 +4,8 @@ Luc nap (ban_chuan.py, MOT lan moi doan mau [a, b] cua file):
   ffmpeg cat [a, b] cua file goc, ma hoa lai H.264 + AAC, chia mang mpegts tai cac moc:
       [0, DAU_CUOI]  [DAU_CUOI, +GIUA] ... [dai - DAU_CUOI, dai]
   - mang DAU va mang CUOI de SACH (khong chu): luc phat moi nguoi xem nhan ban rieng co chu
-    "nguồn: <nguoi xem> - <doanh nghiep> - <domain>" (tao_mang_rieng — PyAV, chi vai chuc khung);
-  - cac mang GIUA in chu dung chung "nguồn: <doanh nghiep> - <domain>" (ffmpeg overlay mot lan) — moi nguoi xem
+    "nguồn: <nguoi xem> - <nguoi thue> - <domain>" (tao_mang_rieng — PyAV, chi vai chuc khung);
+  - cac mang GIUA in chu dung chung "nguồn: <nguoi thue> - <domain>" (ffmpeg overlay mot lan) — moi nguoi xem
     tai cung file, khong xu ly gi them;
   - doan mau ngan hon NGAN_NHAT_DE_CHIA giay: MOT mang, ca mang la mang rieng.
   Luu tren MinIO canh file goc: "<projectId>/_wm/hls-v1/<phan con lai>/<a ms>-<b ms>/c00000.ts…" + index.json

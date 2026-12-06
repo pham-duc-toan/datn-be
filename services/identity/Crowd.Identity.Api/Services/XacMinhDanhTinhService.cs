@@ -21,9 +21,8 @@ namespace Crowd.Identity.Api.Services
 {
     /// <summary>
     /// Xac minh danh tinh ca nhan: nguoi dung khai ho ten / ngay sinh / so giay to, tai anh hai mat
-    /// giay to (PUT thang len bucket PRIVATE kyb-docs), nop → admin doi chieu → duyet / tu choi.
+    /// giay to (PUT thang len bucket PRIVATE identity-docs), nop → admin doi chieu → duyet / tu choi.
     /// Ket qua di theo claim identity_verified / adult cua access token (lam moi token sau khi duyet).
-    /// Cung khuon voi KYB (KybService) de admin dung chung mot thoi quen duyet.
     /// </summary>
     public sealed class XacMinhDanhTinhService
     {
@@ -81,6 +80,13 @@ namespace Crowd.Identity.Api.Services
             _clock = clock;
         }
 
+        /// <summary>Ten trang thai tra ra API: draft | submitted | verified | rejected.</summary>
+        public static string TenTrangThai(VerificationStatus s)
+        {
+            string ten = s.ToString();
+            return char.ToLowerInvariant(ten[0]) + ten.Substring(1);
+        }
+
         public static DateOnly HomNayVietNam(DateTimeOffset luc)
         {
             return DateOnly.FromDateTime(luc.ToOffset(LechVietNam).DateTime);
@@ -120,7 +126,7 @@ namespace Crowd.Identity.Api.Services
             return TaoResponse(x);
         }
 
-        public async Task<LicenseUploadResponse> XinLinkTaiAnhAsync(Guid userId, IdentityDocumentUploadRequest body, CancellationToken ct)
+        public async Task<IdentityDocumentUploadResponse> XinLinkTaiAnhAsync(Guid userId, IdentityDocumentUploadRequest body, CancellationToken ct)
         {
             if (body == null)
             {
@@ -140,7 +146,7 @@ namespace Crowd.Identity.Api.Services
                 throw new InvalidValueException("file_khong_hop_le", "Ảnh giấy tờ phải là .png hoặc .jpg.");
             }
 
-            long toiDa = _settings.SoLon(SettingKeys.IdentityKybFileMaxBytes);
+            long toiDa = _settings.SoLon(SettingKeys.IdentityDocumentFileMaxBytes);
             if (body.SizeBytes <= 0 || body.SizeBytes > toiDa)
             {
                 throw new InvalidValueException("file_qua_lon", "Ảnh giấy tờ tối đa " + toiDa + " byte.");
@@ -151,7 +157,7 @@ namespace Crowd.Identity.Api.Services
             x.GanAnh(mat == "front", khoa, _clock.GetUtcNow());
             await _db.SaveChangesAsync(ct);
 
-            return new LicenseUploadResponse
+            return new IdentityDocumentUploadResponse
             {
                 UploadUrl = await _storage.TaoLinkTaiLenAsync(khoa),
                 Method = "PUT",
@@ -178,7 +184,7 @@ namespace Crowd.Identity.Api.Services
                     throw new RuleViolationException("thieu_anh_giay_to", "Chưa tải ảnh giấy tờ lên (link đã cấp nhưng chưa có file).");
                 }
 
-                if (file.SizeBytes > _settings.SoLon(SettingKeys.IdentityKybFileMaxBytes))
+                if (file.SizeBytes > _settings.SoLon(SettingKeys.IdentityDocumentFileMaxBytes))
                 {
                     throw new InvalidValueException("file_qua_lon", "Ảnh giấy tờ vượt kích thước cho phép.");
                 }
@@ -199,7 +205,7 @@ namespace Crowd.Identity.Api.Services
             int trang = page < 1 ? 1 : page;
             int co = pageSize < 1 || pageSize > 100 ? 20 : pageSize;
 
-            KybStatus loc = KybStatus.Submitted;
+            VerificationStatus loc = VerificationStatus.Submitted;
             if (!string.IsNullOrWhiteSpace(status) && !Enum.TryParse(status, true, out loc))
             {
                 throw new InvalidValueException("trang_thai_khong_hop_le", "status: draft | submitted | verified | rejected.");
@@ -297,7 +303,7 @@ namespace Crowd.Identity.Api.Services
             }
 
             Guid khac = await _db.XacMinhDanhTinhs.AsNoTracking()
-                .Where(v => v.IdNumberHash == x.IdNumberHash && v.Status == KybStatus.Verified && v.UserId != x.UserId)
+                .Where(v => v.IdNumberHash == x.IdNumberHash && v.Status == VerificationStatus.Verified && v.UserId != x.UserId)
                 .Select(v => v.UserId)
                 .FirstOrDefaultAsync(ct);
             return khac == Guid.Empty ? null : khac;
@@ -347,7 +353,7 @@ namespace Crowd.Identity.Api.Services
             return new IdentityVerificationResponse
             {
                 UserId = x.UserId,
-                Status = KybService.TenTrangThai(x.Status),
+                Status = XacMinhDanhTinhService.TenTrangThai(x.Status),
                 FullName = x.FullName,
                 DateOfBirth = x.DateOfBirth,
                 IdNumberLast4 = x.IdNumberLast4.Length == 0 ? null : x.IdNumberLast4,

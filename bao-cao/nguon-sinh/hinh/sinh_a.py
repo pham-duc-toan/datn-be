@@ -162,7 +162,7 @@ end
 """
 
 HINH["h2_3_saga"] = r"""
-actor "Doanh nghiệp" as DN
+actor "Người thuê" as DN
 participant "project-svc" as P
 queue "RabbitMQ" as MQ
 participant "ledger-svc" as L
@@ -227,7 +227,7 @@ HINH["h3_1_uc_tong_quat"] = r"""
 left to right direction
 actor "Khách" as KHACH
 actor "Thành viên" as TV
-actor "Doanh nghiệp" as DN
+actor "Người thuê" as DN
 actor "Người gán nhãn" as LB
 actor "Người chia sẻ link" as SH
 actor "Quản trị viên" as AD
@@ -243,7 +243,7 @@ rectangle "Nền tảng gán nhãn dữ liệu cộng đồng" {
   usecase "Đăng nhập / đăng xuất" as UC2
   usecase "Quản lý hồ sơ và bảo mật" as UC4
   usecase "Xem thông báo" as UC5
-  usecase "Xác minh doanh nghiệp (KYB)" as UC6
+  usecase "Xác minh danh tính (CCCD)" as UC6
   usecase "Quản lý dự án gán nhãn" as UC7
   usecase "Nạp tiền, ví và hoá đơn" as UC8
   usecase "Xem kết quả, xuất dữ liệu" as UC9
@@ -253,7 +253,7 @@ rectangle "Nền tảng gán nhãn dữ liệu cộng đồng" {
   usecase "Rút tiền" as UC13
   usecase "Quản lý link rút gọn" as UC14
   usecase "Vượt link (gán nhãn nhanh)" as UC15
-  usecase "Duyệt dự án, KYB, rút tiền,\nkhiếu nại" as UC16
+  usecase "Duyệt dự án, xác minh,\nrút tiền, khiếu nại" as UC16
   usecase "Quản lý người dùng\nvà cài đặt hệ thống" as UC17
 }
 KHACH --> UC1
@@ -279,7 +279,7 @@ UC8 --> CTT
 
 HINH["h3_2_uc_du_an"] = r"""
 left to right direction
-actor "Doanh nghiệp" as DN
+actor "Người thuê" as DN
 rectangle "Module Quản lý dự án gán nhãn" {
   usecase "Đăng nhập" as DNH
   usecase "Quản lý dự án" as QL
@@ -352,7 +352,7 @@ U12 ..> U11 : <<extend>>
 
 HINH["h3_4_uc_tai_chinh"] = r"""
 left to right direction
-actor "Doanh nghiệp" as DN
+actor "Người thuê" as DN
 actor "Người gán nhãn" as LB
 actor "Quản trị viên" as AD
 actor "Cổng thanh toán\n(VNPay, MoMo, ZaloPay)" as CTT
@@ -360,7 +360,7 @@ rectangle "Module Ví và thanh toán" {
   usecase "Nạp tiền vào ví" as N1
   usecase "Xem số dư khả dụng\nvà số dư ký quỹ" as N2
   usecase "Xem lịch sử giao dịch" as N3
-  usecase "Xuất hoá đơn VAT" as N4
+  usecase "Xuất hoá đơn phí dịch vụ" as N4
   usecase "Xem thống kê thu nhập" as N5
   usecase "Yêu cầu rút tiền" as N6
   usecase "Duyệt nạp chuyển khoản" as N7
@@ -389,7 +389,6 @@ rectangle "Module Quản trị hệ thống" {
   usecase "Đăng nhập" as DNH
   usecase "Quản trị hệ thống" as QT
   usecase "Duyệt dự án trước khi chạy" as A1
-  usecase "Duyệt hồ sơ doanh nghiệp (KYB)" as A2
   usecase "Duyệt xác minh danh tính" as A3
   usecase "Khoá / mở tài khoản, gỡ 2FA" as A4
   usecase "Phân xử khiếu nại bài làm" as A5
@@ -405,7 +404,6 @@ rectangle "Module Quản trị hệ thống" {
 AD --> QT
 QT ..> DNH : <<include>>
 A1 ..> QT : <<extend>>
-A2 ..> QT : <<extend>>
 A3 ..> QT : <<extend>>
 A4 ..> QT : <<extend>>
 A5 ..> QT : <<extend>>

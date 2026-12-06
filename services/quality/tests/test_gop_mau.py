@@ -1,4 +1,4 @@
-"""gop_mau — ket qua giao doanh nghiep (project-svc goi qua gRPC LabelAggregation, kien truc 3.24).
+"""gop_mau — ket qua giao nguoi thue (project-svc goi qua gRPC LabelAggregation, kien truc 3.24).
 
 Chuyen tu test C# cu (ResultAggregatorTests, LabelPayloadTests.Gop_theo_tung_cong_cu) khi bo ban gop C#.
 """

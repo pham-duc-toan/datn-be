@@ -12,18 +12,17 @@ namespace Crowd.BuildingBlocks.Auth.Jwt
         public const string Role = "role";
 
         /// <summary>
-        /// Hai su that MOT CHIEU ve tai khoan (da xac thuc / da duyet thi khong quay lai) — identity ghi vao
-        /// access token, service khac doc tu day thay vi giu ban sao + nghe event:
-        ///   email_verified — da bam link xac thuc email (FC-01): dieu kien rut tien, publish du an;
-        ///   kyb_verified   — ho so doanh nghiep da duoc admin duyet (FB-02): dieu kien publish du an.
-        /// Token cap TRUOC khi xac thuc / duyet chua co gia tri true → client lam moi token (POST /auth/refresh).
+        /// Su that MOT CHIEU ve tai khoan (da xac thuc thi khong quay lai) — identity ghi vao access token, service khac
+        /// doc tu day thay vi giu ban sao + nghe event:
+        ///   email_verified — da bam link xac thuc email (FC-01): dieu kien rut tien, publish du an.
+        /// Token cap TRUOC khi xac thuc chua co gia tri true → client lam moi token (POST /auth/refresh).
         /// </summary>
         public const string EmailVerified = "email_verified";
-        public const string KybVerified = "kyb_verified";
 
         /// <summary>
-        /// Xac minh danh tinh ca nhan (identity-svc, admin duyet anh giay to):
-        ///   identity_verified — da xac minh: dieu kien vao du an rieng tu doi xac minh (FP-05);
+        /// Xac minh danh tinh ca nhan (identity-svc, admin duyet anh CCCD):
+        ///   identity_verified — da xac minh: dieu kien publish du an (nguoi thue, kien truc 3.50) va vao du an
+        ///                       rieng tu doi xac minh (FP-05);
         ///   adult             — da xac minh VA du tuoi (identity.adult_age) tinh tai luc phat token:
         ///                       dieu kien xem du an noi dung nhay cam (muc 2.9, VD-P-04).
         /// Tinh lai moi lan phat token nen nguoi vua du tuoi chi can lam moi token.
@@ -67,11 +66,6 @@ namespace Crowd.BuildingBlocks.Auth.Jwt
         public static bool DaXacThucEmail(ClaimsPrincipal user)
         {
             return LaTrue(user, EmailVerified);
-        }
-
-        public static bool DaXacMinhDoanhNghiep(ClaimsPrincipal user)
-        {
-            return LaTrue(user, KybVerified);
         }
 
         public static bool DaXacMinhDanhTinh(ClaimsPrincipal user)

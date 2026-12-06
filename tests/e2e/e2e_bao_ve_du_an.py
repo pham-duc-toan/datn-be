@@ -1,7 +1,7 @@
-# E2E BAO VE DU AN + QUAN HE DOANH NGHIEP - LABELER:
+# E2E BAO VE DU AN + QUAN HE NGUOI THUE - LABELER:
 #   FM-04 don gia toi thieu; muc 2.9 noi dung nhay cam (xac minh du tuoi, dong y canh bao, ep nghi giua phien,
 #   roi du an); FP-01 NDA dien tu; FP-05 chi labeler da xac minh; loi moi cho (email chua co tai khoan / can
-#   tu dong y); FB-23 danh sach chan / uu tien cap doanh nghiep + danh gia; FL-02 goi y du an; don xin het han.
+#   tu dong y); FB-23 danh sach chan / uu tien cap nguoi thue + danh gia; FL-02 goi y du an; don xin het han.
 # Chay: python e2e_bao_ve_du_an.py   (stack demo: E2E_PROFILE=demo)
 import hashlib
 import base64, json, os, sys, time, uuid
@@ -151,16 +151,16 @@ try:
     tham_gia(l2, Q)
     kiem("l2 vao du an Q", l2["id"] in thanh_vien(biz, Q))
     r = requests.put(G + f"/projects/labeler-lists/{l2['id']}", headers=biz["h"], json={"kind": "blocked", "note": "spam"})
-    kiem("chan l2 o cap doanh nghiep → chan o 1 du an dang tham gia", r.status_code == 200 and r.json()["affectedProjects"] == 1, r.text)
+    kiem("chan l2 o cap nguoi thue → chan o 1 du an dang tham gia", r.status_code == 200 and r.json()["affectedProjects"] == 1, r.text)
     kiem("trang thai l2 o Q: blocked", thanh_vien(biz, Q)[l2["id"]]["state"] == "blocked")
     R, _ = tao_du_an(biz, "Khac", {f"r{i}": f"Mau khac {i}" for i in range(1, 4)}, 1, 1, 5000)
     publish_va_duyet(biz, R)
     r = requests.post(G + f"/projects/{R}/join", headers=l2["h"])
-    kiem("l2 vao du an KHAC cua doanh nghiep → 409 bi_chan_boi_doanh_nghiep", r.status_code == 409 and "bi_chan_boi_doanh_nghiep" in r.text, r.text)
+    kiem("l2 vao du an KHAC cua nguoi thue → 409 bi_chan_boi_doanh_nghiep", r.status_code == 409 and "bi_chan_boi_doanh_nghiep" in r.text, r.text)
     r = requests.post(G + f"/projects/{R}/members/batch", headers=biz["h"], json={"role": "labeler", "userIds": [l2["id"]]})
     kiem("moi l2 → bi_chan_boi_doanh_nghiep", r.json()["results"][0]["status"] == "bi_chan_boi_doanh_nghiep", r.text)
     nap_lai_goi_y()
-    kiem("goi y (feed) khong co du an cua doanh nghiep da chan",
+    kiem("goi y (feed) khong co du an cua nguoi thue da chan",
          cho(lambda: not ({Q, R} & goi_y(l2)), 20), goi_y(l2) & {Q, R})
     r = requests.put(G + f"/projects/labeler-lists/{l2['id']}", headers=biz["h"], json={"kind": "preferred"})
     kiem("doi sang uu tien → mo lai o Q", r.json()["affectedProjects"] == 1 and thanh_vien(biz, Q)[l2["id"]]["state"] == "active", r.text)

@@ -1,4 +1,4 @@
-# E2E BAO VE DU LIEU (media-svc): chan tai ban goc (FP-03) + chu noi "nguồn: <nguoi xem> - <doanh nghiep> - <domain>"
+# E2E BAO VE DU LIEU (media-svc): chan tai ban goc (FP-03) + chu noi "nguồn: <nguoi xem> - <nguoi thue> - <domain>"
 # goc duoi phai anh (FP-02, kien truc 3.37). API giai ma chi con cho am thanh (anh doc thang chu tren hinh).
 # Anh mau: data/mat.jpg (anh NASA, public domain), data/canh.png. Tu tao tai khoan + du an moi.
 # Chay: python e2e_bao_ve_du_lieu.py   (stack demo: E2E_PROFILE=demo)

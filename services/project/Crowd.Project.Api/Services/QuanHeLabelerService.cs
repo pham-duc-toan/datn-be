@@ -17,10 +17,10 @@ using Microsoft.EntityFrameworkCore;
 namespace Crowd.Project.Api.Services
 {
     /// <summary>
-    /// Quan he doanh nghiep — labeler (FB-23), rong hon "chan trong mot du an" da co:
+    /// Quan he nguoi thue — labeler (FB-23), rong hon "chan trong mot du an" da co:
     ///   - danh sach UU TIEN: moi nhanh vao du an moi (POST /projects/{id}/members/invite-preferred), don
     ///     xin tham gia du an che do approval duoc tu duyet;
-    ///   - danh sach CHAN: khong vao duoc moi du an cua doanh nghiep (MemberService kiem o moi cua); dang
+    ///   - danh sach CHAN: khong vao duoc moi du an cua nguoi thue (MemberService kiem o moi cua); dang
     ///     la thanh vien du an nao chua ket thuc thi bi chan o do (member.blocked); bo khoi danh sach thi
     ///     chi mo nhung du an bi chan VI danh sach (BlockedByOwnerList), chan rieng du an thi giu;
     ///   - DANH GIA 1–5 sao theo du an (labeler phai da la thanh vien labeler cua du an do).
@@ -145,7 +145,7 @@ namespace Crowd.Project.Api.Services
         }
 
         /// <summary>
-        /// PUT /projects/labeler-lists/by-username/{username} { kind, note } — doanh nghiep chi biet username
+        /// PUT /projects/labeler-lists/by-username/{username} { kind, note } — nguoi thue chi biet username
         /// cua labeler (userId la ma noi bo), tra identity ra userId roi them nhu DatAsync.
         /// </summary>
         public async Task<OwnerListEntryResponse> DatTheoUsernameAsync(string username, OwnerListRequest body, Caller caller, CancellationToken ct)
@@ -297,15 +297,15 @@ namespace Crowd.Project.Api.Services
         }
 
         /// <summary>
-        /// GET /projects/labelers/{labelerId}/rating-summary — trung binh + phan bo (doanh nghiep, admin,
-        /// hoac chinh labeler). Khong tra nhan xet tung doanh nghiep (rieng tu giua hai ben).
+        /// GET /projects/labelers/{labelerId}/rating-summary — trung binh + phan bo (nguoi thue, admin,
+        /// hoac chinh labeler). Khong tra nhan xet tung nguoi thue (rieng tu giua hai ben).
         /// </summary>
         public async Task<RatingSummaryResponse> TongHopAsync(Guid labelerId, bool laDoanhNghiep, Caller caller, CancellationToken ct)
         {
             bool duocXem = caller.IsAdmin || laDoanhNghiep || caller.LayUserId() == labelerId;
             if (!duocXem)
             {
-                throw new ForbiddenException("Chỉ doanh nghiệp, admin hoặc chính labeler xem được đánh giá.");
+                throw new ForbiddenException("Chỉ người thuê, admin hoặc chính labeler xem được đánh giá.");
             }
 
             List<int> sao = await _db.LabelerRatings.AsNoTracking().Where(r => r.LabelerId == labelerId).Select(r => r.Stars).ToListAsync(ct);

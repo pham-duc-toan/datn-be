@@ -336,7 +336,7 @@ namespace Crowd.Project.Api.Services
 
         /// <summary>
         /// Kenh phan phoi kem ngan sach cong link. Don gia nhan khach vang lai do ADMIN dat (setting
-        /// gate.unit_price_vnd): doanh nghiep khong gui duoc, chi dat ngan sach.
+        /// gate.unit_price_vnd): nguoi thue khong gui duoc, chi dat ngan sach.
         /// </summary>
         private void ApKenh(LabelingProject duAn, ChannelsRequest b, DateTimeOffset luc)
         {
@@ -366,7 +366,7 @@ namespace Crowd.Project.Api.Services
         // =====================================================================
 
         /// <summary>
-        /// Worker: xoa file trong kho cua cac du an da dong qua project.closed_data_retention ma doanh nghiep
+        /// Worker: xoa file trong kho cua cac du an da dong qua project.closed_data_retention ma nguoi thue
         /// DA DONG Y. Mau trong database giu nguyen (lich su, nhan, ket qua); chi file goc bi xoa — link xem
         /// mau sau do tra 404. Tra so du an da xoa.
         /// </summary>
@@ -402,7 +402,7 @@ namespace Crowd.Project.Api.Services
                 int soFile = await kho.XoaTheoTienToAsync(p.Id + "/", ct);
                 p.DanhDauDaXoaFile(bayGio);
                 await _db.SaveChangesAsync(ct);
-                _logger.LogInformation("Xoa {SoFile} file cua du an da dong {ProjectId} (doanh nghiep dong y)", soFile, p.Id);
+                _logger.LogInformation("Xoa {SoFile} file cua du an da dong {ProjectId} (nguoi thue dong y)", soFile, p.Id);
                 n++;
             }
 
@@ -596,15 +596,15 @@ namespace Crowd.Project.Api.Services
             LabelingProject duAn = await _access.LayDeQuanLyAsync(id, caller, ct);
             DateTimeOffset bayGio = _clock.GetUtcNow();
 
-            // KYB (FB-02) + xac thuc email (FC-01): doc claim cua access token (identity cap) — khong giu ban
-            // sao. Chi kiem khi CHU DU AN tu publish; admin publish ho thi bo qua (admin la nguoi duyet KYB).
+            // Xac minh danh tinh (CCCD, kien truc 3.50) + xac thuc email (FC-01): doc claim cua access token (identity
+            // cap) — khong giu ban sao. Chi kiem khi CHU DU AN tu publish; admin publish ho thi bo qua.
             // Vua duoc duyet / vua xac thuc ma token cu chua co claim: client lam moi token roi goi lai.
             bool chuTuPublish = caller.UserId != null && caller.UserId.Value == duAn.OwnerId;
-            if (chuTuPublish && !caller.DaXacMinhDoanhNghiep)
+            if (chuTuPublish && !caller.DaXacMinhDanhTinh)
             {
                 throw new RuleViolationException(
-                    "chua_xac_minh_doanh_nghiep",
-                    "Doanh nghiệp chưa được xác minh (KYB). Nộp hồ sơ ở mục Xác minh doanh nghiệp và chờ admin duyệt trước khi publish. Vừa được duyệt thì làm mới token (đăng nhập lại).");
+                    "chua_xac_minh_danh_tinh",
+                    "Bạn chưa xác minh danh tính. Gửi ảnh CCCD ở mục Xác minh danh tính và chờ admin duyệt trước khi publish. Vừa được duyệt thì làm mới token (đăng nhập lại).");
             }
 
             if (chuTuPublish && !caller.DaXacThucEmail)
@@ -629,7 +629,7 @@ namespace Crowd.Project.Api.Services
                     + string.Join(", ", congCuSai) + ".");
             }
 
-            // Chot don gia cong link theo setting hien hanh (admin co the da doi tu luc doanh nghiep bat kenh).
+            // Chot don gia cong link theo setting hien hanh (admin co the da doi tu luc nguoi thue bat kenh).
             duAn.GhimGiaCongLink(_settings.SoLon(SettingKeys.GateUnitPriceVnd), bayGio);
 
             duAn.YeuCauPublish(
@@ -856,7 +856,7 @@ namespace Crowd.Project.Api.Services
         }
 
         /// <summary>
-        /// "Xoa du an" cua doanh nghiep — hai cach tuy du an, doanh nghiep thay nhu nhau (204, du an bien mat):
+        /// "Xoa du an" cua nguoi thue — hai cach tuy du an, nguoi thue thay nhu nhau (204, du an bien mat):
         ///   - du an nhap (hoac da huy chua tung publish): xoa HAN dong du an (khoa ngoai CASCADE don mau, cau vang, thanh
         ///     vien, loi moi...) roi don file trong kho theo tien to "{projectId}/". Khong co ky quy / bai lam nao de mat;
         ///   - du an da ket thuc (Hoan thanh / Da huy sau khi publish): chi AN voi chu du an (kien truc 3.36), du lieu giu nguyen.
@@ -926,7 +926,7 @@ namespace Crowd.Project.Api.Services
         }
 
         /// <summary>
-        /// Huy mot du an DA CHAY — ngay sau do ledger tra TOAN BO ky quy ve doanh nghiep — chi khi CHUA CO BAI
+        /// Huy mot du an DA CHAY — ngay sau do ledger tra TOAN BO ky quy ve nguoi thue — chi khi CHUA CO BAI
         /// NAO NOP. Con bai nop thi phai "Ket thuc som" de cham va tra thuong — khong ai lam khong cong. Dem truc
         /// tiep trong cung database (truoc day hoi task-svc qua HTTP va phai cho task-svc nhan project.paused).
         /// </summary>

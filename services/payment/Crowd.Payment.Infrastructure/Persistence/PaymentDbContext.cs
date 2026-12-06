@@ -81,7 +81,7 @@ namespace Crowd.Payment.Infrastructure.Persistence
                 b.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
                 b.HasKey(x => x.Id);
                 b.Property(x => x.LabelerId).HasColumnName("labeler_id").IsRequired();
-                b.Property(x => x.NetVnd).HasColumnName("net_vnd").IsRequired();
+                b.Property(x => x.AmountVnd).HasColumnName("amount_vnd").IsRequired();
                 b.Property(x => x.BankAccount).HasColumnName("bank_account").HasMaxLength(100).IsRequired();
                 b.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20).IsRequired();
                 b.Property(x => x.ProviderTxnId).HasColumnName("provider_txn_id").HasMaxLength(Payout.DoDaiMaToiDa);

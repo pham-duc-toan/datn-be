@@ -29,7 +29,7 @@ try:
     biz = dang_ky(["business"], "socai")
     labs = [dang_ky(["labeler"], f"socai-lab{i}") for i in range(4)]
     intent = nap_chuyen_khoan(biz, 2000000)
-    kiem("nap xong: vi doanh nghiep 2.000.000", cho(lambda: vi(biz)["businessAvailableVnd"] == 2000000, 20), vi(biz))
+    kiem("nap xong: vi nguoi thue 2.000.000", cho(lambda: vi(biz)["businessAvailableVnd"] == 2000000, 20), vi(biz))
     kiem("nap = MOT lan chuyen gateway:manual_transfer → business",
          sql("ledger", f"select from_account || '>' || to_account || '=' || amount from transfers where reference = 'deposit:{intent}'")
          == f"gateway:manual_transfer>business:{biz['id']}:available=2000000")
@@ -81,7 +81,7 @@ try:
          [(r.status_code, r.text[:80]) for r in kq])
     kiem("chi tru mot lan (con 150.000)", vi(l2)["availableVnd"] == 150000, vi(l2))
     w = ids.pop()
-    kiem("xin rut = MOT lan chuyen labeler kha dung → payout:in_flight 50.000 (duoi nguong thue)",
+    kiem("xin rut = MOT lan chuyen labeler kha dung → payout:in_flight 50.000 (du so tien, khong khau tru)",
          sql("ledger", f"select from_account || '>' || to_account || '=' || amount from transfers "
                        f"where type = 'WithdrawalRequest' and reference = 'withdrawal:{w}'") == f"labeler:{l2['id']}:available>payout:in_flight=50000")
     time.sleep(2)

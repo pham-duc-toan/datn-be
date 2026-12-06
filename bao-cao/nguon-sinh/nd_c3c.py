@@ -20,7 +20,7 @@ KHOI = [
     ("h2", "3.4. Kết quả cài đặt"),
     ("p", "Hệ thống được triển khai bằng Docker Compose trên máy tính cá nhân (Windows 11, Docker Desktop) gồm mười ba dịch vụ ứng "
           "dụng cùng các thành phần hạ tầng; giao diện Next.js chạy ở cổng 5173 và gọi API qua gateway. Dữ liệu mẫu của hệ thống là "
-          "dữ liệu thật lấy từ các bộ dữ liệu công khai: ảnh rác thải sinh hoạt TrashNet, ảnh lá đậu Beans, tiêu đề báo điện tử tiếng "
+          "dữ liệu thật lấy từ các bộ dữ liệu công khai: ảnh rác thải sinh hoạt TrashNet, ảnh lá đậu Beans, ảnh giống chó mèo Oxford-IIIT Pet, tiêu đề báo điện tử tiếng "
           "Việt có nhãn cảm xúc, bình luận khách mua điện thoại trên Thế Giới Di Động, ghi âm tiếng Việt từ kho VLSP 2020 và cặp câu "
           "trả lời tiếng Anh của mô hình ngôn ngữ trong bộ Orca DPO [33]. Dữ liệu được giữ nguyên ngôn ngữ của bộ gốc; mỗi dự án gắn thẻ "
           "ngôn ngữ tương ứng (tiếng Việt hoặc tiếng Anh) để người gán nhãn lọc dự án phù hợp. Phần dưới trình bày giao diện của các "
@@ -29,26 +29,26 @@ KHOI = [
     ("h3", "3.4.1. Chức năng Đăng nhập"),
     ("d", "Người dùng truy cập trang đăng nhập, nhập email hoặc username và mật khẩu:"),
     ("img", "ss01_dang_nhap.png", 6.3, "ss_dang_nhap", "Giao diện Đăng nhập"),
-    ("d", "Đăng nhập thành công, hệ thống chuyển tới trang chính theo vai trò và hiển thị menu tương ứng. Với doanh nghiệp, đó là trang "
+    ("d", "Đăng nhập thành công, hệ thống chuyển tới trang chính theo vai trò và hiển thị menu tương ứng. Với người thuê, đó là trang "
           "Dự án của tôi liệt kê các dự án cùng loại dữ liệu, tiền thưởng mỗi suất, hạn chót và trạng thái:"),
     ("img", "ss03_du_an_ds.png", 6.3, "ss_du_an_ds", "Giao diện Dự án của tôi sau khi đăng nhập"),
 
     ("h3", "3.4.2. Chức năng Tạo và đăng dự án"),
-    ("d", "Từ menu Tạo dự án, doanh nghiệp nhập tên, mô tả và chọn loại dữ liệu:"),
+    ("d", "Từ menu Tạo dự án, người thuê nhập tên, mô tả và chọn loại dữ liệu:"),
     ("img", "ss04_du_an_moi.png", 6.3, "ss_du_an_moi", "Giao diện Tạo dự án mới"),
-    ("d", "Sau khi tạo, doanh nghiệp soạn tập nhãn: thêm công cụ, khai báo các lớp và câu hỏi hiển thị cho người làm. Ví dụ dự án đánh "
+    ("d", "Sau khi tạo, người thuê soạn tập nhãn: thêm công cụ, khai báo các lớp và câu hỏi hiển thị cho người làm. Ví dụ dự án đánh "
           "giá bình luận điện thoại dùng hai công cụ phân loại – cảm xúc (chọn một) và khía cạnh sản phẩm (chọn nhiều):"),
     ("img", "ss05_tap_nhan.png", 6.3, "ss_tap_nhan", "Giao diện Soạn tập nhãn"),
-    ("d", "Ở tab Dữ liệu, doanh nghiệp tải ảnh, file ZIP hoặc dòng JSON; mỗi mẫu hiển thị trạng thái nạp. Hình dưới là dữ liệu của dự án "
+    ("d", "Ở tab Dữ liệu, người thuê tải ảnh, file ZIP hoặc dòng JSON; mỗi mẫu hiển thị trạng thái nạp. Hình dưới là dữ liệu của dự án "
           "phân loại rác thải sinh hoạt gồm các ảnh TrashNet:"),
     ("img", "ss06_du_lieu.png", 6.3, "ss_du_lieu", "Giao diện Dữ liệu mẫu của dự án"),
-    ("d", "Bảng kiểm tra sẵn sàng liệt kê các điều kiện cần trước khi đăng (đã xác minh doanh nghiệp, có mẫu, mọi công cụ có câu hỏi, cấu "
-          "hình thưởng hợp lệ) và số tiền cần ký quỹ. Doanh nghiệp bấm Đăng dự án:"),
+    ("d", "Bảng kiểm tra sẵn sàng liệt kê các điều kiện cần trước khi đăng (đã xác minh danh tính, có mẫu, mọi công cụ có câu hỏi, cấu "
+          "hình thưởng hợp lệ) và số tiền cần ký quỹ. Người thuê bấm Đăng dự án:"),
     ("img", "ss07_san_sang.png", 6.3, "ss_san_sang", "Giao diện Kiểm tra sẵn sàng và đăng dự án"),
     ("d", "Sổ cái giữ ký quỹ, dự án chuyển sang chờ quản trị viên duyệt. Quản trị viên xem đầy đủ thông tin dự án và duyệt:"),
     ("img", "ss08_admin_duyet.png", 6.3, "ss_admin_duyet", "Giao diện Duyệt dự án của quản trị viên"),
-    ("d", "Ví doanh nghiệp thể hiện số dư khả dụng, số tiền đang ký quỹ cho từng dự án và lịch sử giao dịch:"),
-    ("img", "ss09_vi_dn.png", 6.3, "ss_vi_dn", "Giao diện Ví của doanh nghiệp"),
+    ("d", "Ví người thuê thể hiện số dư khả dụng, số tiền đang ký quỹ cho từng dự án và lịch sử giao dịch:"),
+    ("img", "ss09_vi_dn.png", 6.3, "ss_vi_dn", "Giao diện Ví của người thuê"),
 
     ("h3", "3.4.3. Chức năng Làm bài gán nhãn"),
     ("d", "Người gán nhãn mở Chợ dự án, các dự án được gợi ý theo khả năng kiếm tiền, mỗi thẻ hiển thị tiền thưởng, hạn chót, công cụ và "
@@ -69,7 +69,7 @@ KHOI = [
     ("img", "ss16_nop_bai.png", 6.3, "ss_nop_bai", "Giao diện Xác nhận nộp bài"),
 
     ("h3", "3.4.4. Chức năng Chấm điểm và xem kết quả"),
-    ("d", "Khi dự án đóng thu bài, hệ thống chấm tự động. Doanh nghiệp xem kết quả gộp của từng mẫu – ví dụ dự án so sánh câu trả lời "
+    ("d", "Khi dự án đóng thu bài, hệ thống chấm tự động. Người thuê xem kết quả gộp của từng mẫu – ví dụ dự án so sánh câu trả lời "
           "tiếng Anh của trợ lý AI với lựa chọn của số đông ở mỗi cặp:"),
     ("img", "ss17_ket_qua.png", 6.3, "ss_ket_qua", "Giao diện Kết quả gộp của dự án"),
     ("d", "Tab Chất lượng hiển thị số bài đạt, số câu có đa số / hoà phiếu, tỉ lệ đúng câu kiểm tra và kết quả từng bài: tỉ lệ giống "
@@ -82,7 +82,7 @@ KHOI = [
     ("img", "ss20_vi_labeler.png", 6.3, "ss_vi_labeler", "Giao diện Ví của người gán nhãn"),
 
     ("h3", "3.4.5. Chức năng Quản trị"),
-    ("d", "Quản trị viên tra cứu người dùng theo email, vai trò, trạng thái và tình trạng xác minh doanh nghiệp; việc khoá tài khoản có hiệu "
+    ("d", "Quản trị viên tra cứu người dùng theo email, vai trò, trạng thái và tình trạng xác minh danh tính; việc khoá tài khoản có hiệu "
           "lực ngay – phiên đang dùng bị thu hồi và người bị khoá nhận email kèm lý do:"),
     ("img", "ss21_admin_tong_quan.png", 6.3, "ss_admin_nguoi_dung", "Giao diện Quản lý người dùng"),
     ("d", "Quản trị viên thay đổi các tham số vận hành (phí nền tảng, ngưỡng đạt, thời hạn, chu kỳ worker) ngay lúc hệ thống đang chạy; "
@@ -121,11 +121,11 @@ KHOI = [
     ("b", "Nghiên cứu và áp dụng kiến trúc microservice hướng sự kiện cùng các mẫu thiết kế quan trọng của hệ thống phân tán: API Gateway, "
           "cơ sở dữ liệu riêng cho từng dịch vụ, Transactional Outbox, Idempotent Consumer, Saga, giao tiếp gRPC và RabbitMQ."),
     ("b", "Xây dựng thành công nền tảng gán nhãn dữ liệu cộng đồng gồm API Gateway và mười hai dịch vụ (chín dịch vụ C#, ba dịch vụ Python), "
-          "giao diện web Next.js cho doanh nghiệp, người gán nhãn, người chia sẻ link và quản trị viên, đáp ứng các mục tiêu đặt ra ban đầu."),
+          "giao diện web Next.js cho người thuê, người gán nhãn, người chia sẻ link và quản trị viên, đáp ứng các mục tiêu đặt ra ban đầu."),
     ("b", "Hỗ trợ sáu loại dữ liệu và mười lăm công cụ gán nhãn; tự động chấm bài theo đa số kết hợp câu hỏi vàng, tính uy tín từ "
           "câu vàng và tỉ lệ giống đa số, chấm câu trả lời mở theo nghĩa, phát hiện gian lận."),
     ("b", "Quản lý tiền bằng sổ cái ghi kép bất biến và đối soát; ký quỹ theo dự án, trả thưởng tự động, hoàn tiền, rút tiền "
-          "có khấu trừ thuế, xuất hoá đơn VAT; tích hợp cổng thanh toán VNPay, MoMo, ZaloPay ở môi trường thử nghiệm."),
+          "về ngân hàng, xuất hoá đơn phí dịch vụ; tích hợp cổng thanh toán VNPay, MoMo, ZaloPay ở môi trường thử nghiệm."),
     ("b", "Mở thêm kênh thu thập nhãn qua cổng vượt link với kho dữ liệu riêng (Redis, ClickHouse); bảo vệ dữ liệu bằng watermark nổi và "
           "watermark chìm; bảo mật tài khoản bằng JWT RS256, xác thực hai lớp, thu hồi phiên tức thì và giới hạn tần suất."),
     ("b", "Xây dựng quy trình kiểm thử và vận hành: kiểm thử đơn vị, kiểm thử đầu-cuối trên hệ thống thật, kiểm chứng hình thức bằng TLA+, "
@@ -145,6 +145,10 @@ KHOI = [
           "gán nhãn trước, học chủ động, phân vùng tương tác."),
     ("b", "Mở rộng thành chợ dữ liệu: chia sẻ, bán, cho thuê bộ dữ liệu đã gán nhãn kèm mã nguồn và notebook của cộng đồng."),
     ("b", "Phát triển ứng dụng di động cho người gán nhãn và tích hợp cổng thanh toán ở môi trường thật."),
+    ("b", "Bổ sung phần thuế – phần duy nhất hiện chưa làm theo quy mô vận hành thật: khấu trừ thuế thu nhập cá nhân khi chi trả cho "
+          "người gán nhãn và người chia sẻ link kèm chứng từ khấu trừ; hoá đơn giá trị gia tăng điện tử có ký số và gửi cơ quan thuế; "
+          "mã số thuế cho người thuê muốn hoá đơn đứng tên tổ chức. Sổ cái sẽ thêm tài khoản thuế tạm giữ bằng migration mới, không "
+          "sửa lịch sử đã ghi."),
 
     # ---------------------------------------------------------------- TAI LIEU THAM KHAO
     ("h1", "DANH MỤC TÀI LIỆU THAM KHẢO"),
@@ -184,7 +188,8 @@ KHOI = [
         "Journal of the Royal Statistical Society, Series C (Applied Statistics), 28(1), 20–28.",
         "K. Krippendorff (2011), Computing Krippendorff's Alpha-Reliability. https://repository.upenn.edu/asc_papers/43/",
         "Bộ dữ liệu mẫu: G. Thung, M. Yang (2016), TrashNet (https://github.com/garythung/trashnet); Makerere AI Lab, Beans "
-        "(https://huggingface.co/datasets/AI-Lab-Makerere/beans); VinAI, VLSP 2020 ASR 100h "
+        "(https://huggingface.co/datasets/AI-Lab-Makerere/beans); O. M. Parkhi và cộng sự (2012), Oxford-IIIT Pet "
+        "(https://www.robots.ox.ac.uk/~vgg/data/pets/); VinAI, VLSP 2020 ASR 100h "
         "(https://huggingface.co/datasets/doof-ferb/vlsp2020_vinai_100h); Vietnamese newspaper titles sentimental labeled; "
         "Vietnamese electronics product reviews; Intel, orca_dpo_pairs (https://huggingface.co/datasets/Intel/orca_dpo_pairs).",
     ]),

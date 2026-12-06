@@ -1,6 +1,6 @@
 """gRPC quality PHUC VU (kien truc 3.24, contracts/grpc/quality/v1/label_aggregation.proto).
 
-project-svc gui nhan DA CHOT cua cac mau can tinh (ket qua giao doanh nghiep: bai dat + khach cong link) →
+project-svc gui nhan DA CHOT cua cac mau can tinh (ket qua giao nguoi thue: bai dat + khach cong link) →
 gop bang app/gop.py — noi DUY NHAT cai thuat toan gop (truoc day project-svc chay ban C# rieng). Khong doc / ghi
 DB: dau vao la cua project-svc, tinh xong tra ve; project-svc giu bang dem sample_results.
 

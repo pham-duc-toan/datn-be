@@ -52,7 +52,6 @@ namespace Crowd.Project.Api.Services
         private readonly ILogger<SampleIngestor> _logger;
         private readonly ISettings _settings;
         private readonly NhapNguonNgoaiService _nhapNgoai;
-        private readonly TenDoanhNghiep _tenDoanhNghiep;
         private readonly IMediaLinks _media;
 
         public SampleIngestor(
@@ -64,7 +63,6 @@ namespace Crowd.Project.Api.Services
             ILogger<SampleIngestor> logger,
             ISettings settings,
             NhapNguonNgoaiService nhapNgoai,
-            TenDoanhNghiep tenDoanhNghiep,
             IMediaLinks media)
         {
             if (nhapNgoai == null)
@@ -74,12 +72,7 @@ namespace Crowd.Project.Api.Services
 
             _nhapNgoai = nhapNgoai;
 
-            if (tenDoanhNghiep == null)
-            {
-                throw new ArgumentNullException(nameof(tenDoanhNghiep));
-            }
 
-            _tenDoanhNghiep = tenDoanhNghiep;
 
             if (media == null)
             {
@@ -253,7 +246,7 @@ namespace Crowd.Project.Api.Services
                     trongLo.Add(ChoMedia(s));
                 }
 
-                string chuChung = _media.ChuDungChung(await _tenDoanhNghiep.LayAsync(duAn.OwnerId, ct));
+                string chuChung = _media.ChuDungChung();
                 _events.Phat(Caller.HeThong(Guid.NewGuid(), null), new SamplesIngested
                 {
                     ProjectId = mau.ProjectId,

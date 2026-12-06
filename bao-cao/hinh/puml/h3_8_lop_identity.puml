@@ -99,25 +99,15 @@ class HaiLop {
   +GhiBuocDaDung()
   +DungMaDuPhong()
 }
-class BusinessProfile {
-  -UserId: Guid
-  -CompanyName: string
-  -TaxCode: string
-  -Address: string
-  -LicenseKey: string?
-  -Status: KybStatus
-  -ReviewedBy: Guid?
-  --
-  +Nop() / Duyet() / TuChoi()
-}
 class XacMinhDanhTinh {
   -UserId: Guid
   -FullName: string
   -DateOfBirth: DateOnly
   -IdNumberHash: string
   -IdNumberLast4: string
-  -Status: KybStatus
+  -Status: VerificationStatus
   --
+  +Nop() / Duyet() / TuChoi()
   +DuTuoi()
 }
 class ThongKeLabeler {
@@ -137,7 +127,6 @@ User "1" -up- "0..*" PhienDangNhap
 User "1" -up- "0..*" MaTaiKhoan
 User "1" -up- "0..1" HaiLop
 User "1" -up- "0..1" MocThuHoiPhien
-User "1" -down- "0..1" BusinessProfile
 User "1" -down- "0..1" XacMinhDanhTinh
 User "1" -down- "0..1" ThongKeLabeler
 User "1" -down- "0..*" UserBadge

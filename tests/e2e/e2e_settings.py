@@ -40,7 +40,7 @@ def sql(db, q):
                           capture_output=True, text=True).stdout.strip()
 
 
-admin = login("admin@crowd.local"); biz = login("doanhnghiep1@crowd.local")
+admin = login("admin@crowd.local"); biz = login("nguoithue1@crowd.local")
 lab = {"lab1": login("labeler1@crowd.local"), "lab2": login("labeler2@crowd.local")}
 ID = {"lab1": "1f5e19a7-9f58-589b-8c74-45334ff35d05", "lab2": "0398f264-d694-5176-9614-844201175b74"}
 
@@ -69,7 +69,7 @@ try:
     kiem(f"admin liet ke setting ({SO_KHOA} khoa = catalog.json)", r.status_code == 200 and len(ds) == SO_KHOA, (r.status_code, len(ds)))
     kiem("moi setting co kieu, mac dinh, gioi han, nhom", all({"key", "type", "defaultValue", "value", "group", "effect"} <= set(x) for x in ds), ds[:1])
     r = requests.get(G + "/admin/settings", headers=biz)
-    kiem("doanh nghiep xem setting → 403", r.status_code == 403, r.status_code)
+    kiem("nguoi thue xem setting → 403", r.status_code == 403, r.status_code)
     r = requests.get(G + "/admin/settings", headers={})
     kiem("khong token → 401", r.status_code == 401, r.status_code)
     r = dat("fee.platform_percent", 95)
@@ -236,7 +236,7 @@ try:
     r = requests.post(G + f"/payments/admin/deposits/{d['intentId']}/approve", headers=admin, json={"bankTxnRef": "FT" + k[:10].upper()})
     kiem("admin duyet → succeeded", r.status_code == 200 and r.json()["status"] == "succeeded", r.text)
     vao = cho(lambda: vi_dn() == truoc_dn + 500000, 20)
-    kiem("ledger cong 500.000 vao vi doanh nghiep", vao, (truoc_dn, vi_dn()))
+    kiem("ledger cong 500.000 vao vi nguoi thue", vao, (truoc_dn, vi_dn()))
     # Dung lai ma sao ke cho lenh khac → chan.
     d2 = requests.post(G + "/payments/deposits/manual", headers=dict(biz, **{"Idempotency-Key": uuid.uuid4().hex}), json={"amountVnd": 100000}).json()
     r = requests.post(G + f"/payments/admin/deposits/{d2['intentId']}/approve", headers=admin, json={"bankTxnRef": "FT" + k[:10].upper()})

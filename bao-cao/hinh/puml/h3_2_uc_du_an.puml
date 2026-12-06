@@ -39,7 +39,7 @@ skinparam sequenceArrowFontSize 13
 skinparam sequenceMessageAlign left
 
 left to right direction
-actor "Doanh nghiệp" as DN
+actor "Người thuê" as DN
 rectangle "Module Quản lý dự án gán nhãn" {
   usecase "Đăng nhập" as DNH
   usecase "Quản lý dự án" as QL

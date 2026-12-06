@@ -18,7 +18,7 @@ namespace Crowd.Ledger.Infrastructure.Persistence
     ///
     /// KHONG co khoa toan cuc: moi lan ghi chi khoa DUNG cac hang accounts no cham vao
     /// (SELECT ... FOR UPDATE). Hai giao dich khong chung tai khoan nao chay song song — vd hai
-    /// labeler rut tien, hai doanh nghiep ky quy. Giao dich chung tai khoan (cung labeler, hoac
+    /// labeler rut tien, hai nguoi thue ky quy. Giao dich chung tai khoan (cung labeler, hoac
     /// cung platform:fee) xep hang tren hang do.
     ///
     /// Moi lan ghi, TRONG transaction dang mo cua noi goi:

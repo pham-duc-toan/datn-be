@@ -4,7 +4,7 @@ using Crowd.BuildingBlocks.Messaging;
 namespace Crowd.Contracts.Payment
 {
     /// <summary>
-    /// Cong thanh toan XAC NHAN doanh nghiep da tra tien (webhook da kiem chu ky).
+    /// Cong thanh toan XAC NHAN nguoi thue da tra tien (webhook da kiem chu ky).
     /// ledger ghi so: gateway → business:available.
     /// </summary>
     public sealed record DepositConfirmed : IEventPayload
@@ -34,7 +34,8 @@ namespace Crowd.Contracts.Payment
 
     /// <summary>
     /// Tien da ROI he thong toi tai khoan ngan hang cua labeler.
-    /// v2: them LabelerId, NetAmountVnd — notification bao cho nguoi rut ma khong can ban sao lenh rut.
+    /// v2: them LabelerId, so tien — notification bao cho nguoi rut ma khong can ban sao lenh rut.
+    /// v3: NetAmountVnd → AmountVnd (bo khau tru thue, kien truc 3.50).
     /// </summary>
     public sealed record PayoutCompleted : IEventPayload
     {
@@ -45,14 +46,14 @@ namespace Crowd.Contracts.Payment
 
         public static int Version
         {
-            get { return 2; }
+            get { return 3; }
         }
 
         public required Guid WithdrawalId { get; init; }
 
         public required Guid LabelerId { get; init; }
 
-        public required long NetAmountVnd { get; init; }
+        public required long AmountVnd { get; init; }
 
         /// <summary>"manual_transfer": admin chuyen khoan tu tai khoan cong ty (chua co cong chi ho).</summary>
         public required string Provider { get; init; }
@@ -63,7 +64,7 @@ namespace Crowd.Contracts.Payment
 
     /// <summary>
     /// Khong chuyen duoc (admin xac nhan, kem ly do): ledger hoan TOAN BO ve so du kha dung.
-    /// v2: them LabelerId, NetAmountVnd (nhu PayoutCompleted).
+    /// v2: them LabelerId, so tien (nhu PayoutCompleted). v3: NetAmountVnd → AmountVnd.
     /// </summary>
     public sealed record PayoutFailed : IEventPayload
     {
@@ -74,14 +75,14 @@ namespace Crowd.Contracts.Payment
 
         public static int Version
         {
-            get { return 2; }
+            get { return 3; }
         }
 
         public required Guid WithdrawalId { get; init; }
 
         public required Guid LabelerId { get; init; }
 
-        public required long NetAmountVnd { get; init; }
+        public required long AmountVnd { get; init; }
 
         public required string Reason { get; init; }
     }

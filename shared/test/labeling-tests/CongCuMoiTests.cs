@@ -319,7 +319,7 @@ namespace Crowd.Labeling.Tests
                 "{\"labelId\":\"lam_tai\",\"from\":{\"start\":0,\"end\":5},\"to\":{\"start\":18,\"end\":24}}]}", Van30)));
         }
 
-        // ---------------------------------------------------------------- kiem mot phan (doanh nghiep sua ket qua)
+        // ---------------------------------------------------------------- kiem mot phan (nguoi thue sua ket qua)
 
         private static string MotPhan(LabelSchema tapNhan, string duLieu, SampleMetadata mau, JsonObject? ngoaiCanh)
         {

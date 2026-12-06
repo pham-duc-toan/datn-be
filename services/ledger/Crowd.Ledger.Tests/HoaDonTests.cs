@@ -9,8 +9,8 @@ namespace Crowd.Ledger.Tests
     {
         private static readonly DateTimeOffset T = new DateTimeOffset(2026, 10, 14, 3, 0, 0, TimeSpan.Zero);
 
-        private static readonly NguoiMua Mua = new NguoiMua { Ten = "Cong ty A", MaSoThue = "0312345678", DiaChi = "Ha Noi", Email = "a@b.c" };
-        private static readonly NguoiBan Ban = new NguoiBan { Ten = "Nen tang", MaSoThue = "0109999999", DiaChi = "Ha Noi" };
+        private static readonly NguoiMua Mua = new NguoiMua { Ten = "Nguyen Van A", Email = "a@b.c" };
+        private static readonly NguoiBan Ban = new NguoiBan { Ten = "Nen tang", DiaChi = "Ha Noi" };
 
         [Theory]
         [InlineData(0L, "Không đồng")]
@@ -29,16 +29,6 @@ namespace Crowd.Ledger.Tests
             Assert.Equal(chu, DocSoTien.BangChu(so));
         }
 
-        [Theory]
-        [InlineData(110000L, 10, 100000L)]
-        [InlineData(60000L, 10, 54545L)]
-        [InlineData(60000L, 0, 60000L)]
-        [InlineData(1L, 10, 1L)]
-        public void Tach_gia_chua_thue_tu_gia_da_gom_thue(long daGom, int vat, long chuaThue)
-        {
-            Assert.Equal(chuaThue, Invoice.TachChuaThue(daGom, vat));
-        }
-
         [Fact]
         public void Xuat_cong_dung_tung_dong_va_tong_khop_so_da_thu()
         {
@@ -46,24 +36,29 @@ namespace Crowd.Ledger.Tests
             Guid p2 = Guid.NewGuid();
             List<DongPhi> phi = new List<DongPhi>
             {
-                new DongPhi { ProjectId = p1, MoTa = "Phi du an 1", SoLuong = 3, PhiDaGomThueVnd = 60000 },
-                new DongPhi { ProjectId = p2, MoTa = "Phi du an 2", SoLuong = 1, PhiDaGomThueVnd = 33333 },
-                new DongPhi { ProjectId = null, MoTa = "Dieu chinh", SoLuong = 0, PhiDaGomThueVnd = -6000 },
+                new DongPhi { ProjectId = p1, MoTa = "Phi du an 1", SoLuong = 3, PhiVnd = 60000 },
+                new DongPhi { ProjectId = p2, MoTa = "Phi du an 2", SoLuong = 1, PhiVnd = 33333 },
+                new DongPhi { ProjectId = null, MoTa = "Dieu chinh", SoLuong = 0, PhiVnd = -6000 },
+                new DongPhi { ProjectId = Guid.NewGuid(), MoTa = "Khong phat sinh", SoLuong = 0, PhiVnd = 0 },
             };
             List<PassThroughItem> chiHo = new List<PassThroughItem>
             {
                 new PassThroughItem { ProjectId = p1, Description = "Chi ho 1", AmountVnd = 200000 },
             };
 
-            Invoice h = Invoice.Xuat(Guid.NewGuid(), "2026-09", "1C26TDN", 7, Mua, Ban, 10, phi, chiHo, T);
+            Invoice h = Invoice.Xuat(Guid.NewGuid(), "2026-09", "HD26", 7, Mua, Ban, phi, chiHo, T);
 
+            // Dong 0d bi bo; tong = tong cac dong (khong tach thue).
             Assert.Equal(3, h.Items.Count);
             Assert.Equal(87333, h.TotalVnd);
-            Assert.Equal(h.TotalVnd, h.TotalNetVnd + h.TotalVatVnd);
+            long cong = 0;
             foreach (InvoiceItem i in h.Items)
             {
-                Assert.Equal(i.TotalVnd, i.NetVnd + i.VatVnd);
+                cong += i.AmountVnd;
             }
+
+            Assert.Equal(h.TotalVnd, cong);
+            Assert.Equal("Nguyen Van A", h.BuyerName);
 
             Assert.Equal(200000, h.PassThroughVnd);
             Assert.Equal("0000007", h.SoHienThi);
@@ -74,7 +69,7 @@ namespace Crowd.Ledger.Tests
         public void Khong_co_phi_thi_khong_xuat()
         {
             Assert.Equal("khong_co_phi", Assert.Throws<RuleViolationException>(() => Invoice.Xuat(
-                Guid.NewGuid(), "2026-09", "1C26TDN", 1, Mua, Ban, 10, new List<DongPhi>(), new List<PassThroughItem>(), T)).Code);
+                Guid.NewGuid(), "2026-09", "HD26", 1, Mua, Ban, new List<DongPhi>(), new List<PassThroughItem>(), T)).Code);
         }
 
         [Fact]

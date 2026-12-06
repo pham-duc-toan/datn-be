@@ -4,7 +4,7 @@
 # Kich ban TLC tim ra o luong cu: ledger xu ly "ket thuc" TRUOC "tra tien" → hoan het ky quy → tra tien gap
 # ky_quy_da_dong → DLQ, labeler dat ma khong bao gio duoc tra.
 #
-# Tai hien tren he thong that: DUNG container ledger, labeler nop bai, doanh nghiep ket thuc som → quality cham
+# Tai hien tren he thong that: DUNG container ledger, labeler nop bai, nguoi thue ket thuc som → quality cham
 # (project.graded) → het han khieu nai → project.completed (hai event nam cho trong hai queue cua ledger), BAT
 # lai ledger — thu tu xu ly giua hai queue la tuy y. Lap nhieu vong. Ky quy DANG DONG (cho tra du so bai dat)
 # phai cho ket qua dung o MOI vong.
@@ -61,7 +61,7 @@ try:
                L.sql("ledger", f"select state, expected_paid_attempts from project_escrows where project_id='{P}'"))
         dong = L.cho(lambda: L.sql("ledger", f"select state from project_escrows where project_id='{P}'") == "Closed", 60)
         L.kiem(f"vong {vong}: ky quy dong sau khi tra du", dong, L.sql("ledger", f"select state from project_escrows where project_id='{P}'"))
-        L.kiem(f"vong {vong}: hai suat thua (26.000) ve vi doanh nghiep",
+        L.kiem(f"vong {vong}: hai suat thua (26.000) ve vi nguoi thue",
                L.cho(lambda: L.vi(biz)["businessAvailableVnd"] == truoc + 39000 - 13000, 30), (truoc, L.vi(biz)))
 finally:
     for key, v in L.GOC.items():

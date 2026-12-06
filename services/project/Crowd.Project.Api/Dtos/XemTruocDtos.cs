@@ -14,7 +14,7 @@ namespace Crowd.Project.Api.Dtos
 
     public sealed class PreviewSettingResponse
     {
-        /// <summary>Doanh nghiep bat xem truoc.</summary>
+        /// <summary>Nguoi thue bat xem truoc.</summary>
         public required bool Enabled { get; init; }
 
         /// <summary>Ma ly do du an KHONG duoc hien mau (NDA / nhay cam / rieng tu); null = duoc.</summary>

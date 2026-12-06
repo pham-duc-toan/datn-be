@@ -23,6 +23,22 @@
       "gradedAgoSeconds": 345600,
       "completedAgoSeconds": 86400,
       "majorityUsed": true
+    },
+    {
+      "projectId": "1d0ddc73-54c2-5a15-b674-124f84f04e8c",
+      "submittedAttempts": 0
+    },
+    {
+      "projectId": "d88aebb7-4349-5f1f-a2a2-c3bacf85d39d",
+      "submittedAttempts": 0
+    },
+    {
+      "projectId": "a9292e79-8c09-5218-ae67-670abcca1ef0",
+      "submittedAttempts": 0
+    },
+    {
+      "projectId": "0f2b2835-2be6-594c-bb89-b7369e91327b",
+      "submittedAttempts": 0
     }
   ]
 }

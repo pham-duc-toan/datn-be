@@ -58,9 +58,9 @@ namespace Crowd.Ledger.Tests
                 Postings.ChiThuongBaiDat(Guid.NewGuid(), DuAn, Labeler, 200000, 60000, Luc),
                 Postings.GiaiPhongTreo(Guid.NewGuid(), Labeler, 200000, Luc),
                 Postings.TraKyQuy(DuAn, DoanhNghiep, 260000, true, Luc),
-                Postings.YeuCauRut(Guid.NewGuid(), Labeler, 2000000, 200000, Luc),
-                Postings.HoanTatRut(Guid.NewGuid(), 1800000, "manual_transfer", Luc),
-                Postings.DaoRut(Guid.NewGuid(), Labeler, 1800000, 200000, Luc),
+                Postings.YeuCauRut(Guid.NewGuid(), Labeler, 2000000, Luc),
+                Postings.HoanTatRut(Guid.NewGuid(), 2000000, "manual_transfer", Luc),
+                Postings.DaoRut(Guid.NewGuid(), Labeler, 2000000, Luc),
             };
 
             foreach (Posting p in tatCa)
@@ -100,27 +100,26 @@ namespace Crowd.Ledger.Tests
         public void So_tien_nguoi_dung_xin_phai_duong_VD_M_05()
         {
             Assert.Throws<InvalidValueException>(() => Postings.NapTien(Guid.NewGuid(), DoanhNghiep, -500, "vnpay", Luc));
-            Assert.Throws<InvalidValueException>(() => Postings.YeuCauRut(Guid.NewGuid(), Labeler, 0, 0, Luc));
+            Assert.Throws<InvalidValueException>(() => Postings.YeuCauRut(Guid.NewGuid(), Labeler, 0, Luc));
         }
 
         [Fact]
-        public void Rut_tien_giu_thuc_nhan_va_thue_tu_vi_kha_dung()
+        public void Rut_tien_giu_du_so_tien_tu_vi_kha_dung()
         {
-            Posting p = Postings.YeuCauRut(Guid.NewGuid(), Labeler, 2000000, 200000, Luc);
+            Posting p = Postings.YeuCauRut(Guid.NewGuid(), Labeler, 2000000, Luc);
 
             Assert.Equal(-2000000, ThayDoi(p, AccountCodes.LabelerAvailable(Labeler)));
-            Assert.Equal(1800000, ThayDoi(p, AccountCodes.PayoutInFlight));
-            Assert.Equal(200000, ThayDoi(p, AccountCodes.PlatformTaxWithheld));
+            Assert.Equal(2000000, ThayDoi(p, AccountCodes.PayoutInFlight));
+            Assert.Equal(2, p.ThayDoiSoDu().Count);
         }
 
         [Fact]
-        public void Dao_rut_tra_labeler_ca_thue_da_giu()
+        public void Dao_rut_tra_labeler_toan_bo()
         {
-            Posting p = Postings.DaoRut(Guid.NewGuid(), Labeler, 1800000, 200000, Luc);
+            Posting p = Postings.DaoRut(Guid.NewGuid(), Labeler, 2000000, Luc);
 
             Assert.Equal(2000000, ThayDoi(p, AccountCodes.LabelerAvailable(Labeler)));
-            Assert.Equal(-200000, ThayDoi(p, AccountCodes.PlatformTaxWithheld));
-            Assert.Equal(-1800000, ThayDoi(p, AccountCodes.PayoutInFlight));
+            Assert.Equal(-2000000, ThayDoi(p, AccountCodes.PayoutInFlight));
         }
 
         [Fact]
@@ -159,26 +158,16 @@ namespace Crowd.Ledger.Tests
         private static readonly QuyDinhRut QuyDinh = new QuyDinhRut
         {
             ToiThieuVnd = 50000,
-            NguongThueVnd = 2000000,
-            ThueSuatPhanTram = 10,
         };
 
         [Fact]
-        public void Thue_TNCN_10_phan_tram_tu_2_trieu_theo_tung_lan_VD_M_11()
+        public void Lenh_rut_moi_cho_duyet_giu_nguyen_so_tien()
         {
-            Assert.Equal(0, Withdrawal.TinhThue(1999999, QuyDinh.NguongThueVnd, QuyDinh.ThueSuatPhanTram));
-            Assert.Equal(200000, Withdrawal.TinhThue(2000000, QuyDinh.NguongThueVnd, QuyDinh.ThueSuatPhanTram));
-            Assert.Equal(250000, Withdrawal.TinhThue(2500009 - 9, QuyDinh.NguongThueVnd, QuyDinh.ThueSuatPhanTram));
-            Assert.Equal(200000, Withdrawal.TinhThue(2000009, QuyDinh.NguongThueVnd, QuyDinh.ThueSuatPhanTram)); // lam tron XUONG den dong
-        }
+            Withdrawal w = Withdrawal.Tao(Guid.NewGuid(), 3000000, " VCB 0123 ", "k1", QuyDinh, Luc);
 
-        [Fact]
-        public void Lenh_rut_tinh_so_thuc_nhan()
-        {
-            Withdrawal w = Withdrawal.Tao(Guid.NewGuid(), 3000000, "VCB 0123", "k1", QuyDinh, Luc);
-
-            Assert.Equal(300000, w.TaxVnd);
-            Assert.Equal(2700000, w.NetVnd);
+            Assert.Equal(3000000, w.AmountVnd);
+            Assert.Equal("VCB 0123", w.BankAccount);
+            Assert.Equal(WithdrawalState.PendingApproval, w.State);
         }
 
         [Fact]
@@ -225,14 +214,6 @@ namespace Crowd.Ledger.Tests
             Assert.Equal(WithdrawalState.Rejected, tuChoi.State);
             Assert.Equal("Sai so tai khoan", tuChoi.FailureReason);
             Assert.Throws<RuleViolationException>(() => tuChoi.Duyet(admin, Luc.AddHours(2)));
-        }
-
-        [Fact]
-        public void Thue_theo_quy_dinh_dang_hieu_luc()
-        {
-            // Admin doi nguong 1 trieu, thue suat 5%.
-            Assert.Equal(50000, Withdrawal.TinhThue(1000000, 1000000, 5));
-            Assert.Equal(0, Withdrawal.TinhThue(999999, 1000000, 5));
         }
     }
 

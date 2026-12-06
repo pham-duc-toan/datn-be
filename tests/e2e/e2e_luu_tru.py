@@ -1,6 +1,6 @@
 # E2E LUU TRU & DON DEP: nhung thay doi de database khong phinh theo so nguoi dung.
 #   [1] Phien dang nhap: MOT dong moi phien du lam moi bao nhieu lan; dung lai token cu → thu hoi ca phien.
-#   [2] Claim email_verified / kyb_verified nam trong access token (khong con ban sao o ledger / project).
+#   [2] Claim email_verified / identity_verified nam trong access token (khong con ban sao o ledger / project).
 #   [3] Event tan suat cao: audit KHONG luu chi tiet attempt.submitted (ca bai) nhung bao cao van dem.
 #   [4] Thong tin mau luu MOT lan (samples cua project-svc), nhan chi tro sample_id.
 #   [5] gate-svc chi giu mau cua du an BAT cong link.
@@ -95,14 +95,15 @@ try:
     kiem("ma phien khong ton tai → 401", r.status_code == 401, r.status_code)
 
     # =================================================================================
-    print("\n[2] Claim email_verified / kyb_verified trong access token")
+    print("\n[2] Claim email_verified / identity_verified trong access token")
     kiem("labeler da xac thuc email: claim email_verified = true", la_true(claim(a).get("email_verified")), claim(a))
     chua = dang_ky(["labeler"], "chuaxt", xac_thuc=False)
     kiem("chua xac thuc: claim email_verified = false", not la_true(claim(chua).get("email_verified")), claim(chua))
     biz = dang_ky(["business"], "biz")
-    kiem("doanh nghiep da duyet KYB + lam moi token: kyb_verified = true", la_true(claim(biz).get("kyb_verified")), claim(biz))
+    kiem("nguoi thue da duyet CCCD + lam moi token: identity_verified = true, khong con kyb_verified",
+         la_true(claim(biz).get("identity_verified")) and "kyb_verified" not in claim(biz), claim(biz))
     kiem("ledger khong con bang ban sao email", sql("ledger", "select to_regclass('email_statuses') is null and to_regclass('email_status') is null") == "t")
-    kiem("project khong con bang ban sao email / KYB",
+    kiem("project khong con bang ban sao email / xac minh",
          sql("project", "select count(*) from information_schema.tables where table_schema='public' "
                         "and (table_name like '%business%' or table_name like '%email%')") == "0")
 
@@ -133,7 +134,7 @@ try:
          sql("admin", f"select count(*) from audit_events where event_type='attempt.submitted' and occurred_at >= '{t0}'") == "0")
     kiem("audit VAN luu thao tac quan trong (project.published cua du an nay)",
          cho(lambda: sql("admin", f"select count(*) from audit_events where event_type='project.published' and payload->>'projectId'='{P}'") == "1", 20))
-    j = requests.get(G + "/admin/audit", headers=admin, params={"eventType": "kyb.", "pageSize": 5})
+    j = requests.get(G + "/admin/audit", headers=admin, params={"eventType": "user.", "pageSize": 5})
     kiem("API audit van tra cuu duoc", j.status_code == 200 and "items" in j.json(), j.text[:200])
 
     # =================================================================================

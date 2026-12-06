@@ -147,7 +147,7 @@ participant "Labeling\nProject" as LP
 actor "Quản trị\nviên" as AD
 P -> MQ : publish_requested
 MQ -> MF : DatKyQuyAsync()
-MF -> LDB : khoá ví doanh nghiệp\n(SELECT … FOR UPDATE)
+MF -> LDB : khoá ví người thuê\n(SELECT … FOR UPDATE)
 MF -> LDB : SoDuAsync()
 alt đủ tiền
   MF -> LDB : GhiAsync(DatKyQuy)

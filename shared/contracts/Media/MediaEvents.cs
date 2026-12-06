@@ -26,7 +26,7 @@ namespace Crowd.Contracts.Media
 
         public required string StorageKey { get; init; }
 
-        /// <summary>false = file hong (ffmpeg khong doc duoc) — doanh nghiep phai xoa / nap lai.</summary>
+        /// <summary>false = file hong (ffmpeg khong doc duoc) — nguoi thue phai xoa / nap lai.</summary>
         public required bool Succeeded { get; init; }
 
         /// <summary>Ly do khi Succeeded = false. null khi thanh cong.</summary>

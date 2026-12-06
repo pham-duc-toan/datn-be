@@ -84,7 +84,7 @@ namespace Crowd.Identity.Api.Controllers
         }
 
         [HttpPost("identity-verifications/{userId:guid}/reject")]
-        public async Task<IActionResult> TuChoiXacMinh(Guid userId, [FromBody] KybRejectRequest body, CancellationToken ct)
+        public async Task<IActionResult> TuChoiXacMinh(Guid userId, [FromBody] RejectVerificationRequest body, CancellationToken ct)
         {
             return Ok(await _xacMinh.TuChoiAsync(userId, body == null ? null : body.Reason, Caller.TuHttp(HttpContext, ActorRole.Admin), ct));
         }

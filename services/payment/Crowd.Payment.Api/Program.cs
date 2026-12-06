@@ -101,7 +101,7 @@ builder.Services.AddScoped<PaymentSeeder>();
 
 builder.Services.AddCrowdJwtAuthentication(cfg);
 
-// IP that cua doanh nghiep tu X-Forwarded-For cua gateway (VNPay bat buoc vnp_IpAddr).
+// IP that cua nguoi thue tu X-Forwarded-For cua gateway (VNPay bat buoc vnp_IpAddr).
 builder.Services.Configure<ForwardedHeadersOptions>(o => ProxyTinCay.CauHinh(o, cfg));
 builder.Services
     .AddControllers()

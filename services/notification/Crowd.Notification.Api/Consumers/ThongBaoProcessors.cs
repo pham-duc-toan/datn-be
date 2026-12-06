@@ -56,33 +56,7 @@ namespace Crowd.Notification.Api.Consumers
         protected abstract Task XuLyPayloadAsync(TPayload p, CancellationToken ct);
     }
 
-    // ===================================================================== tai khoan, KYB
-
-    public sealed class BusinessVerifiedProcessor : ThongBaoProcessor<BusinessVerified>
-    {
-        public BusinessVerifiedProcessor(ThongBaoWriter writer, NotificationDbContext db)
-            : base(writer, db)
-        {
-        }
-
-        protected override Task XuLyPayloadAsync(BusinessVerified p, CancellationToken ct)
-        {
-            return Writer.GhiAsync(p.BusinessId, LoaiThongBao.KetQuaKyb, NoiDungThongBao.DoanhNghiepDaXacMinh(), ct);
-        }
-    }
-
-    public sealed class BusinessKybRejectedProcessor : ThongBaoProcessor<BusinessKybRejected>
-    {
-        public BusinessKybRejectedProcessor(ThongBaoWriter writer, NotificationDbContext db)
-            : base(writer, db)
-        {
-        }
-
-        protected override Task XuLyPayloadAsync(BusinessKybRejected p, CancellationToken ct)
-        {
-            return Writer.GhiAsync(p.BusinessId, LoaiThongBao.KetQuaKyb, NoiDungThongBao.DoanhNghiepBiTuChoi(p.Reason), ct);
-        }
-    }
+    // ===================================================================== tai khoan
 
     public sealed class UserBlockedProcessor : ThongBaoProcessor<UserBlocked>
     {
@@ -110,7 +84,7 @@ namespace Crowd.Notification.Api.Consumers
         }
     }
 
-    // ===================================================================== doanh nghiep: tien, du an
+    // ===================================================================== nguoi thue: tien, du an
 
     public sealed class DepositConfirmedProcessor : ThongBaoProcessor<DepositConfirmed>
     {
@@ -160,7 +134,7 @@ namespace Crowd.Notification.Api.Consumers
 
         protected override Task XuLyPayloadAsync(ProjectCancelled p, CancellationToken ct)
         {
-            // Huy luc con Nhap: chinh doanh nghiep vua bam — khong can bao.
+            // Huy luc con Nhap: chinh nguoi thue vua bam — khong can bao.
             if (!p.WasEscrowed)
             {
                 return Task.CompletedTask;
@@ -304,7 +278,7 @@ namespace Crowd.Notification.Api.Consumers
 
         protected override Task XuLyPayloadAsync(PayoutCompleted p, CancellationToken ct)
         {
-            return Writer.GhiAsync(p.LabelerId, LoaiThongBao.RutTien, NoiDungThongBao.RutThanhCong(p.NetAmountVnd), ct);
+            return Writer.GhiAsync(p.LabelerId, LoaiThongBao.RutTien, NoiDungThongBao.RutThanhCong(p.AmountVnd), ct);
         }
     }
 

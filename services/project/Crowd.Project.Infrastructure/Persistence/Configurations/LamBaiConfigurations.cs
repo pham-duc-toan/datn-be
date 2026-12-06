@@ -212,7 +212,7 @@ namespace Crowd.Project.Infrastructure.Persistence.Configurations
                 throw new ArgumentNullException(nameof(builder));
             }
 
-            // Doanh nghiep sua ket qua cuoi cua mau — du lieu NGUOI NHAP, tach khoi bo nho dem sample_results (xem SampleOverride).
+            // Nguoi thue sua ket qua cuoi cua mau — du lieu NGUOI NHAP, tach khoi bo nho dem sample_results (xem SampleOverride).
             builder.ToTable("sample_overrides");
             builder.Property(x => x.ProjectId).HasColumnName("project_id");
             builder.Property(x => x.SampleId).HasColumnName("sample_id");

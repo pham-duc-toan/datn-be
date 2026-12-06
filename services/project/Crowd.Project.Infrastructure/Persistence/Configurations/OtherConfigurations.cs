@@ -311,7 +311,7 @@ namespace Crowd.Project.Infrastructure.Persistence.Configurations
         }
     }
 
-    /// <summary>Danh sach uu tien / chan cua doanh nghiep (FB-23).</summary>
+    /// <summary>Danh sach uu tien / chan cua nguoi thue (FB-23).</summary>
     public sealed class OwnerLabelerEntryConfiguration : IEntityTypeConfiguration<OwnerLabelerEntry>
     {
         public void Configure(EntityTypeBuilder<OwnerLabelerEntry> builder)

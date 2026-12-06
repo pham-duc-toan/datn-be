@@ -39,7 +39,7 @@ namespace Crowd.Project.Api.Controllers
             _service = service;
         }
 
-        // ---- Doanh nghiep ----
+        // ---- Nguoi thue ----
 
         /// <summary>GET /annotations/projects/{projectId}?status=accepted&amp;attemptId= — nhan cua du an.</summary>
         [HttpGet("projects/{projectId:guid}")]

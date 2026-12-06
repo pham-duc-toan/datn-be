@@ -17,11 +17,7 @@ namespace Crowd.Ledger.Api.Dtos
 
         public required long Quantity { get; init; }
 
-        public required long NetVnd { get; init; }
-
-        public required long VatVnd { get; init; }
-
-        public required long TotalVnd { get; init; }
+        public required long AmountVnd { get; init; }
     }
 
     public sealed class PassThroughItemDto
@@ -38,13 +34,7 @@ namespace Crowd.Ledger.Api.Dtos
     {
         public required string Period { get; init; }
 
-        public required int VatPercent { get; init; }
-
         public required IReadOnlyList<InvoiceItemDto> Items { get; init; }
-
-        public required long TotalNetVnd { get; init; }
-
-        public required long TotalVatVnd { get; init; }
 
         public required long TotalVnd { get; init; }
 
@@ -71,21 +61,11 @@ namespace Crowd.Ledger.Api.Dtos
 
         public required string BuyerName { get; init; }
 
-        public required string BuyerTaxCode { get; init; }
-
-        public required string BuyerAddress { get; init; }
+        public required string BuyerEmail { get; init; }
 
         public required string SellerName { get; init; }
 
-        public required string SellerTaxCode { get; init; }
-
         public required string SellerAddress { get; init; }
-
-        public required int VatPercent { get; init; }
-
-        public required long TotalNetVnd { get; init; }
-
-        public required long TotalVatVnd { get; init; }
 
         public required long TotalVnd { get; init; }
 
@@ -93,7 +73,7 @@ namespace Crowd.Ledger.Api.Dtos
 
         public required IReadOnlyList<InvoiceItemDto> Items { get; init; }
 
-        /// <summary>Bang ke tien chi ho labeler / sharer (khong chiu VAT, khong nam trong tong hoa don).</summary>
+        /// <summary>Bang ke tien chi ho labeler / sharer (khong nam trong tong hoa don).</summary>
         public required IReadOnlyList<PassThroughItemDto> PassThrough { get; init; }
 
         public required long PassThroughVnd { get; init; }

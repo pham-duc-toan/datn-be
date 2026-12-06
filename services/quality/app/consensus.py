@@ -1,7 +1,7 @@
 """Dong thuan cho MOT mau — logic thuan, khong DB, de test.
 
 Moi cong cu cua tap nhan duoc GOP theo cach cua loai cong cu do (app/gop.py — noi DUY NHAT cai thuat toan gop;
-project-svc goi qua gRPC LabelAggregation khi can ket qua giao cho doanh nghiep, kien truc 3.24):
+project-svc goi qua gRPC LabelAggregation khi can ket qua giao cho nguoi thue, kien truc 3.24):
   classification — moi lop xet doc lap, lop duoc chon khi HON MOT NUA so nguoi tra loi cong cu do chon no;
   pairwise       — lua chon a / b / tie qua ban;
   bbox, polygon, keypoint, polyline, mask, temporalSegment, track — ghep cum cac doi tuong "cung mot

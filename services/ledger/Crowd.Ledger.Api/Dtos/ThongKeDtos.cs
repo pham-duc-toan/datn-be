@@ -54,7 +54,7 @@ namespace Crowd.Ledger.Api.Dtos
         /// <summary>Da chi cho cong vuot link (nguoi chia se + nen tang).</summary>
         public required long SpentGateVnd { get; init; }
 
-        /// <summary>Ky quy con du da tra ve vi doanh nghiep khi ket thuc.</summary>
+        /// <summary>Ky quy con du da tra ve vi nguoi thue khi ket thuc.</summary>
         public required long ReturnedVnd { get; init; }
 
         /// <summary>So suat (toi da bai dat duoc thuong).</summary>

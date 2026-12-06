@@ -56,7 +56,7 @@ namespace Crowd.Labeling.Schemas
 
         /// <summary>
         /// Nhu KiemNhan nhung KHONG doi cac cong cu bat buoc: chi kiem nhung cong cu co mat (van cam cong cu la).
-        /// Dung khi doanh nghiep sua ket qua cuoi cua vai cong cu (LabelPayload.ChuanHoaMotPhan).
+        /// Dung khi nguoi thue sua ket qua cuoi cua vai cong cu (LabelPayload.ChuanHoaMotPhan).
         /// </summary>
         public static void KiemNhanMotPhan(LabelSchema tapNhan, JsonElement duLieu)
         {

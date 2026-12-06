@@ -304,7 +304,7 @@ namespace Crowd.Reco.Api.Consumers
         }
     }
 
-    /// <summary>owner_blocklist.changed → an / hien moi du an cua doanh nghiep voi labeler nay.</summary>
+    /// <summary>owner_blocklist.changed → an / hien moi du an cua nguoi thue voi labeler nay.</summary>
     public sealed class OwnerBlocklistChangedProcessor : IEventProcessor<OwnerBlocklistChanged>
     {
         private readonly RecoRedis _redis;

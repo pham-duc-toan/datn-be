@@ -9,7 +9,7 @@ using Crowd.Project.Domain.Datasets;
 namespace Crowd.Project.Api.Services
 {
     /// <summary>
-    /// Viec nen "giai nen mot file ZIP anh" (kind = zip_import, kien truc 3.41 / 3.46). Doanh nghiep xin link ky san,
+    /// Viec nen "giai nen mot file ZIP anh" (kind = zip_import, kien truc 3.41 / 3.46). Nguoi thue xin link ky san,
     /// PUT thang len MinIO ("{projectId}/zip/{guid}.zip"), roi dang ky viec nay (202). Mot dong trong bang jobs:
     ///   dedupe_key = khoa file ZIP (UNIQUE rieng cho loai nay: mot file chi giai nen mot lan),
     ///   payload = ThamSoZip, progress = so file trong ZIP da doc, result = KetQuaZip.

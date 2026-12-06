@@ -143,11 +143,11 @@ try:
     kiem("danh sach thanh vien co l1, l2, l3 (l3 sau khi tu chap nhan)", all(L[k]["id"] in tv for k in ("l1", "l2", "l3")), list(tv))
     lb = cho(lambda: [x for x in requests.get(G + "/projects/invitations/mine", headers=biz2["h"]).json() if x["projectId"] == P1], 10)
     r = requests.post(G + f"/projects/invitations/{lb[0]['invitationId']}/accept", headers=biz2["h"]) if lb else None
-    kiem("doanh nghiep (khong phai labeler) chap nhan loi moi labeler → 409 khong_phai_labeler",
+    kiem("nguoi thue (khong phai labeler) chap nhan loi moi labeler → 409 khong_phai_labeler",
          r is not None and r.status_code == 409 and code(r) == "khong_phai_labeler", r.text if r is not None else lb)
 
     r = requests.post(G + f"/projects/{P1}/members/batch", headers=biz["h"], json={"role": "reviewer", "userIds": [biz2["id"]]})
-    kiem("doanh nghiep khac lam reviewer (khong can vai tro labeler)",
+    kiem("nguoi thue khac lam reviewer (khong can vai tro labeler)",
          r.status_code == 200 and r.json()["results"][0]["status"] == "added" and tv.get(biz2["id"]) is None, r.text)
     kiem("reviewer thay du an rieng tu", requests.get(G + f"/projects/{P1}", headers=biz2["h"]).status_code == 200)
 
@@ -191,7 +191,7 @@ try:
     kiem("trang thai exhausted", requests.get(G + f"/projects/{P1}/invite-codes", headers=biz["h"]).json()[0]["status"] == "exhausted")
     kiem("ma khong ton tai → 404", vao_ma(L["l5"], "ABCDEFGHJKLMNPQR").status_code == 404)
     kiem("ma sai do dai → 404", vao_ma(L["l5"], "abc").status_code == 404)
-    kiem("doanh nghiep vao bang ma → 403", vao_ma(biz2, ma).status_code == 403)
+    kiem("nguoi thue vao bang ma → 403", vao_ma(biz2, ma).status_code == 403)
 
     r = tao_ma(biz, P1)
     m2 = r.json()
@@ -380,12 +380,12 @@ try:
     r = requests.post(G + f"/projects/{P8}/members/batch", headers=biz3["h"], json={
         "role": "labeler", "emails": [L["l4"]["email"], chan["email"], f"s16-khong-co-{TAG}@crowd.local"]})
     kq = r.json()["results"] if r.status_code == 200 else []
-    kiem("co tai khoan / bi doanh nghiep chan / chua co tai khoan → 3 dong giong het",
+    kiem("co tai khoan / bi nguoi thue chan / chua co tai khoan → 3 dong giong het",
          len(kq) == 3 and all(x["status"] == "invited" and x["userId"] is None and x["displayName"] is None
                               and x["message"] == kq[0]["message"] and x["invitationId"] for x in kq), r.text)
     kiem("l4 nhan loi moi trong ung dung", cho(lambda: cua_toi(L["l4"], P8), 10))
     time.sleep(1)
-    kiem("nguoi bi doanh nghiep chan KHONG nhan gi (loi moi cam)", not cua_toi(chan, P8))
+    kiem("nguoi bi nguoi thue chan KHONG nhan gi (loi moi cam)", not cua_toi(chan, P8))
     ds = requests.get(G + f"/projects/{P8}/invitations", headers=biz3["h"]).json()
     kiem("chu du an thay 3 loi moi pending nhu nhau, khong userId",
          len(ds) == 3 and all(x["status"] == "pending" and x["userId"] is None and x["byEmail"] for x in ds), ds)

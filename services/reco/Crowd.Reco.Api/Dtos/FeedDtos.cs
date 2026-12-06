@@ -96,7 +96,7 @@ namespace Crowd.Reco.Api.Dtos
         /// <summary>TOAN BO cong cu + cau hoi (luon co — trang chi tiet du an da cong khai).</summary>
         public required IReadOnlyList<FeedTool> Tools { get; init; }
 
-        /// <summary>Toi da MOT mau xem truoc he thong tu lay (rong khi doanh nghiep tat / NDA / nhay cam / rieng tu).</summary>
+        /// <summary>Toi da MOT mau xem truoc he thong tu lay (rong khi nguoi thue tat / NDA / nhay cam / rieng tu).</summary>
         public required IReadOnlyList<FeedPreview> Previews { get; init; }
     }
 

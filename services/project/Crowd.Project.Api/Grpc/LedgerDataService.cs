@@ -11,7 +11,7 @@ namespace Crowd.Project.Api.Grpc
 {
     /// <summary>
     /// gRPC noi bo cho ledger-svc (kien truc 3.24, contracts/grpc/project/v1/ledger_data.proto): ten du an in
-    /// len hoa don VAT — ledger khong con chep ten vao project_escrows. Khoa noi bo kiem o InternalKeyInterceptor.
+    /// len hoa don — ledger khong con chep ten vao project_escrows. Khoa noi bo kiem o InternalKeyInterceptor.
     /// </summary>
     public sealed class LedgerDataService : LedgerData.LedgerDataBase
     {

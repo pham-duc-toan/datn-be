@@ -10,14 +10,14 @@ using Crowd.Project.Domain.Common;
 namespace Crowd.Project.Domain.Annotations
 {
     /// <summary>
-    /// Doanh nghiep SUA ket qua cuoi cua mot mau (bang sample_overrides): xem lai ket qua gop, thay gia tri cua vai
+    /// Nguoi thue SUA ket qua cuoi cua mot mau (bang sample_overrides): xem lai ket qua gop, thay gia tri cua vai
     /// cong cu bang gia tri ho thay dung hon so dong, roi moi xuat file.
     ///
     /// Tach rieng khoi sample_results vi sample_results la BO NHO DEM (ghi de / xoa luc nao cung duoc, tinh lai tu
     /// nhan) — con day la du lieu nguoi nhap, khong tinh lai duoc.
     ///
     /// Chi anh huong KET QUA XUAT: khong doi cham bai, tien thuong, uy tin (docs 3.18 — "Khong duyet tung nhan"; neu
-    /// sua lam doi dat / truot thi doanh nghiep co the sua de khong phai tra thuong).
+    /// sua lam doi dat / truot thi nguoi thue co the sua de khong phai tra thuong).
     /// </summary>
     public sealed class SampleOverride
     {
@@ -33,12 +33,12 @@ namespace Crowd.Project.Domain.Annotations
 
         public Guid SampleId { get; private set; }
 
-        /// <summary>Gia tri doanh nghiep chon, JSON chuan hoa {ten cong cu: ket qua} — chi cac cong cu da sua.</summary>
+        /// <summary>Gia tri nguoi thue chon, JSON chuan hoa {ten cong cu: ket qua} — chi cac cong cu da sua.</summary>
         public string ToolsJson { get; private set; }
 
         /// <summary>
         /// Dau van tay KET QUA SO DONG cua dung cac cong cu da sua, luc sua (SuaKetQua.BamSoDong). Lech voi hien tai =
-        /// so dong da doi sau khi sua (vd khieu nai duoc chap nhan them nhan) → bao doanh nghiep xem lai.
+        /// so dong da doi sau khi sua (vd khieu nai duoc chap nhan them nhan) → bao nguoi thue xem lai.
         /// </summary>
         public string ConsensusHash { get; private set; }
 
@@ -101,7 +101,7 @@ namespace Crowd.Project.Domain.Annotations
         }
     }
 
-    /// <summary>Mot mau sau khi ap phan sua cua doanh nghiep.</summary>
+    /// <summary>Mot mau sau khi ap phan sua cua nguoi thue.</summary>
     public sealed class KetQuaDaSua
     {
         public KetQuaDaSua(SampleResult ketQua, IReadOnlyList<string> congCu, bool soDongDaDoi)
@@ -111,7 +111,7 @@ namespace Crowd.Project.Domain.Annotations
             SoDongDaDoi = soDongDaDoi;
         }
 
-        /// <summary>Ket qua cuoi: cong cu da sua lay gia tri cua doanh nghiep, con lai giu ket qua so dong.</summary>
+        /// <summary>Ket qua cuoi: cong cu da sua lay gia tri cua nguoi thue, con lai giu ket qua so dong.</summary>
         public SampleResult KetQua { get; }
 
         public IReadOnlyList<string> CongCu { get; }
@@ -125,7 +125,7 @@ namespace Crowd.Project.Domain.Annotations
     {
         /// <summary>
         /// SHA-256 cua ket qua so dong ("final", null khi tranh chap / khong gop) cua dung cac cong cu cho truoc, JSON
-        /// chuan hoa. Cong cu khac doi khong lam lech — doanh nghiep chi can xem lai khi cong cu HO SUA doi.
+        /// chuan hoa. Cong cu khac doi khong lam lech — nguoi thue chi can xem lai khi cong cu HO SUA doi.
         /// </summary>
         public static string BamSoDong(JsonObject tools, IEnumerable<string> congCu)
         {
@@ -152,7 +152,7 @@ namespace Crowd.Project.Domain.Annotations
 
         /// <summary>
         /// Ket qua cuoi cua mau. Moi cong cu da sua:
-        ///   final = gia tri doanh nghiep; method = "owner"; disputed = false; ownerEdited = true;
+        ///   final = gia tri nguoi thue; method = "owner"; disputed = false; ownerEdited = true;
         ///   consensusFinal / consensusMethod / consensusDisputed = ket qua so dong (de doi chieu);
         ///   bo "supports" (so nguoi ung ho tung doi tuong khong con dung cho danh sach moi).
         /// Phieu / agrees giu nguyen — van la thong tin ve nguoi gan. Khong sua doi tuong dau vao (ket qua co the tu bo nho dem).

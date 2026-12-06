@@ -101,12 +101,11 @@ namespace Crowd.Identity.Api
             builder.Services.AddScoped<RefreshTokenCleanupService>();
             builder.Services.AddHostedService<RefreshTokenCleanupWorker>();
 
-            // KYB (FB-01/02, FM-01): giay phep nam trong bucket PRIVATE kyb-docs (S-07).
+            // Anh CCCD (xac minh danh tinh) nam trong bucket PRIVATE identity-docs (S-07).
             builder.Services.Configure<ObjectStorageOptions>(builder.Configuration.GetSection(ObjectStorageOptions.SectionName));
             builder.Services.AddSingleton<IObjectStorage, S3ObjectStorage>();
-            builder.Services.AddScoped<KybService>();
 
-            // 2FA (FC-04) va xac minh danh tinh ca nhan (muc 2.9, FP-05) — anh giay to cung bucket kyb-docs.
+            // 2FA (FC-04) va xac minh danh tinh ca nhan (muc 2.9, FP-05; dieu kien publish cua nguoi thue — 3.50).
             builder.Services.AddScoped<HaiLopService>();
             builder.Services.AddScoped<XacMinhDanhTinhService>();
             builder.Services.AddScoped<TaiKhoanAdminService>();

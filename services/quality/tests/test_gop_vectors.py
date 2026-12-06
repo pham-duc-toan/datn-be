@@ -1,7 +1,7 @@
 """Bo vi du gop nhan: contracts/labeling/testdata/gop.vectors.json — test hoi quy cua app/gop.py.
 
 "expected" ban dau do ban C# cu (Crowd.Labeling, nay da bo — kien truc 3.24) sinh ra; app/gop.py la noi DUY
-NHAT gop nhan nen "expected" chinh la ket qua giao doanh nghiep (project-svc nhan qua gRPC). Doi thuat toan
+NHAT gop nhan nen "expected" chinh la ket qua giao nguoi thue (project-svc nhan qua gRPC). Doi thuat toan
 co chu dich thi sua ca "expected" (xem lai bang mat, cung commit).
 """
 

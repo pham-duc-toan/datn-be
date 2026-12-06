@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 namespace Crowd.Identity.Api.Services
 {
     /// <summary>
-    /// Kho anh dai dien: bucket RIENG "avatars" (private), tach khoi giay phep KYB. Cung thong tin
+    /// Kho anh dai dien: bucket RIENG "avatars" (private), tach khoi anh CCCD (identity-docs). Cung thong tin
     /// ket noi voi ObjectStorage cua identity, chi doi bucket. Xem anh bang link ky (storage.view_link_ttl).
     /// </summary>
     public sealed class KhoAnhDaiDien

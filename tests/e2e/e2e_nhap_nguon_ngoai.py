@@ -1,4 +1,4 @@
-# E2E NHAP DU LIEU TU NGUON NGOAI (FB-11): bucket S3 (dung MinIO cua stack lam "S3 cua doanh nghiep"),
+# E2E NHAP DU LIEU TU NGUON NGOAI (FB-11): bucket S3 (dung MinIO cua stack lam "S3 cua nguoi thue"),
 # danh sach URL, Google Drive (kiem thong so); chan SSRF (metadata cloud, service noi bo); khoa bi mat S3 khong
 # bao gio vao database (chi link ky san het han, xoa ngay khi mau xu ly xong). Khong con bang "lo nap": moi file la
 # mot mau mang tien trinh queued → processing → ready | failed.
@@ -42,7 +42,7 @@ def cho_xong(chu, pid, giay=90):
 
 
 try:
-    print("\n[0] Chuan bi 'S3 cua doanh nghiep': bucket rieng trong MinIO, 3 anh + 1 file khong phai anh")
+    print("\n[0] Chuan bi 'S3 cua nguoi thue': bucket rieng trong MinIO, 3 anh + 1 file khong phai anh")
     mc("alias", "set", "local", "http://localhost:9000", "datn", MAT_KHAU_MINIO)
     mc("mb", "-p", f"local/{BUCKET}")
     for i, mau in enumerate([(255, 0, 0), (0, 255, 0), (0, 0, 255)]):
@@ -110,7 +110,7 @@ try:
     kiem("endpoint S3 la service noi bo (db-project) → bi chan", r.status_code == 400 and "nội bộ" in r.text, r.text)
     kiem("nhap that bai khong de lai mau nao (van 4 ready + 4 failed)", requests.get(G + f"/projects/{P}/samples/status", headers=biz["h"]).json()["failed"] == 4)
 
-    print("\n[5] Xoa file goc cua du an da dong — chi khi doanh nghiep dong y (muc 3.14)")
+    print("\n[5] Xoa file goc cua du an da dong — chi khi nguoi thue dong y (muc 3.14)")
     def so_file(pid):
         return len([l for l in mc("ls", "-r", f"local/datasets/{pid}/").stdout.splitlines() if l.strip()])
     kiem("du an P co file trong kho", so_file(P) >= 4, so_file(P))
@@ -118,7 +118,7 @@ try:
     rq = requests.post(G + f"/projects/{Q}/samples/import", headers=biz["h"], json={"source": "urls", "urls": [f"http://minio:9000/{BUCKET}/url/4.png"]})
     cho_xong(biz, Q)
     r = requests.patch(G + f"/projects/{P}", headers=biz["h"], json={"retention": {"deleteFilesAfterClose": True}})
-    kiem("doanh nghiep dong y xoa file sau khi dong", r.status_code == 200 and r.json()["deleteFilesAfterClose"] is True, r.text)
+    kiem("nguoi thue dong y xoa file sau khi dong", r.status_code == 200 and r.json()["deleteFilesAfterClose"] is True, r.text)
     kiem("labeler khong doi duoc", requests.patch(G + f"/projects/{P}", headers=lab["h"], json={"retention": {"deleteFilesAfterClose": True}}).status_code in (403, 404))
     for pid in (P, Q):
         requests.post(G + f"/projects/{pid}/cancel", headers=biz["h"], json={"reason": "e2e"}).raise_for_status()

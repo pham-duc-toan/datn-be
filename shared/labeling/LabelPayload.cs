@@ -109,10 +109,10 @@ namespace Crowd.Labeling
 
         /// <summary>
         /// Kiem MOT PHAN nhan — chi cac cong cu co mat, KHONG doi du cong cu bat buoc — cung hinh dang (JSON Schema)
-        /// va ngu nghia nhu Tao. Dung khi doanh nghiep sua ket qua cuoi cua vai cong cu tren mot mau.
+        /// va ngu nghia nhu Tao. Dung khi nguoi thue sua ket qua cuoi cua vai cong cu tren mot mau.
         ///
         /// ngoaiCanh: ket qua hien tai cua cac cong cu KHONG sua ({ten: ket qua}) — de kiem quan he (relation) tro toi
-        /// doan cua cong cu span ma doanh nghiep khong sua. Tra JSON chuan hoa {ten cong cu: ket qua}.
+        /// doan cua cong cu span ma nguoi thue khong sua. Tra JSON chuan hoa {ten cong cu: ket qua}.
         /// </summary>
         public static string ChuanHoaMotPhan(LabelSchema tapNhan, JsonElement duLieu, SampleMetadata? mau, JsonObject? ngoaiCanh)
         {

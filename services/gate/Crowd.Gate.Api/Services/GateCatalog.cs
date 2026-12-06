@@ -18,10 +18,9 @@ namespace Crowd.Gate.Api.Services
     public sealed class DuAnPhucVu
     {
         public DuAnPhucVu(
-            DuAnCong duAn, long nganSachVnd, LabelSchema tapNhan, List<Guid> cauThat, Dictionary<Guid, LabelPayload> dapAnVang, string? tenDoanhNghiep)
+            DuAnCong duAn, long nganSachVnd, LabelSchema tapNhan, List<Guid> cauThat, Dictionary<Guid, LabelPayload> dapAnVang)
         {
             DuAn = duAn;
-            TenDoanhNghiep = tenDoanhNghiep;
             NganSachVnd = nganSachVnd;
             TapNhan = tapNhan;
             CauThat = cauThat;
@@ -48,9 +47,6 @@ namespace Crowd.Gate.Api.Services
 
         /// <summary>Dap an cau vang — chi dung de cham, KHONG BAO GIO tra ra client.</summary>
         public Dictionary<Guid, LabelPayload> DapAnVang { get; }
-
-        /// <summary>Ten cong ty chu du an (identity) — in vao watermark noi cua anh. null = chua biet / khong co.</summary>
-        public string? TenDoanhNghiep { get; }
     }
 
     /// <summary>
@@ -59,8 +55,10 @@ namespace Crowd.Gate.Api.Services
     /// (CatalogWarmup: chua nap xong thi chua nhan request) va moi gate.cache_refresh_interval. Request /g, /go chi
     /// doc o day — khong cham Postgres, khong goi service nao.
     ///
-    /// Mau + cau vang sau publish khong doi nen moi du an chi doc MOT lan (giu trong _noiDung); moi vong chi doc lai
-    /// phan nho: danh sach du an + trang thai, ngan sach, link. Du an roi khoi view (huy / hoan thanh) → bo khoi bo nho.
+    /// Mau + cau vang sau publish khong them nen moi du an chi doc MOT lan (giu trong _noiDung); moi vong chi doc lai
+    /// phan nho: danh sach du an + trang thai, ngan sach, link, va mau VUA BI LOAI (kien truc 3.50: doc tang dan theo
+    /// excluded_at tu view v_gate_excluded, bo khoi _noiDung — cau da loai khong phat nua, nguoi thue khong bi tru tien
+    /// cho cau minh da bo). Du an roi khoi view (huy / hoan thanh) → bo khoi bo nho.
     ///
     /// Anh chup BAT BIEN, doi ca khoi (Volatile): request dang doc khong bao gio thay nua cu nua moi. Rieng ngan sach
     /// co them phan "da tieu tai cho" giua hai lan nap (ledger moi la nguon su that) de het tien thi ngung phuc vu som,
@@ -68,32 +66,41 @@ namespace Crowd.Gate.Api.Services
     /// </summary>
     public sealed class GateCatalog : IDisposable
     {
-        private readonly ILogger<GateCatalog> _logger;
-        private readonly TenDoanhNghiepCong _tenCongTy;
-        private readonly ConcurrentDictionary<Guid, long> _daTieuTaiCho = new ConcurrentDictionary<Guid, long>();
+        /// <summary>So mau da loai doc toi da moi chu ky nap; con nua thi chu ky sau doc tiep tu moc moi.</summary>
+        public const int MauDaLoaiMoiLan = 5000;
 
-        // Ten cong ty theo chu du an (watermark noi). Chi luong nap doc / ghi; hoi identity cho chu du an chua biet.
-        private readonly Dictionary<Guid, string?> _tenDoanhNghiep = new Dictionary<Guid, string?>();
+        /// <summary>
+        /// Doc lui moc mot doan: excluded_at do project-svc dat TRUOC khi commit, giao dich commit cham co the mang moc
+        /// nho hon dong da doc. Bo lai mau da bo roi la thao tac idempotent nen doc trung khong sao.
+        /// </summary>
+        public static readonly TimeSpan DocLuiMauDaLoai = TimeSpan.FromMinutes(1);
+
+        private readonly ILogger<GateCatalog> _logger;
+        private readonly TimeProvider _clock;
+        private readonly ConcurrentDictionary<Guid, long> _daTieuTaiCho = new ConcurrentDictionary<Guid, long>();
 
         // Chi mot luong nap (warmup roi worker, khong chong nhau) doc / ghi.
         private readonly Dictionary<Guid, NoiDungDuAn> _noiDung = new Dictionary<Guid, NoiDungDuAn>();
         private readonly SemaphoreSlim _khoaNap = new SemaphoreSlim(1, 1);
         private AnhChup _hienTai = AnhChup.Rong;
 
-        public GateCatalog(ILogger<GateCatalog> logger, TenDoanhNghiepCong tenCongTy)
+        // Moc doc mau da loai (excluded_at lon nhat da thay). null = chua nap lan nao.
+        private DateTimeOffset? _mocMauDaLoai;
+
+        public GateCatalog(ILogger<GateCatalog> logger, TimeProvider clock)
         {
             if (logger == null)
             {
                 throw new ArgumentNullException(nameof(logger));
             }
 
-            if (tenCongTy == null)
+            if (clock == null)
             {
-                throw new ArgumentNullException(nameof(tenCongTy));
+                throw new ArgumentNullException(nameof(clock));
             }
 
             _logger = logger;
-            _tenCongTy = tenCongTy;
+            _clock = clock;
         }
 
         public void Dispose()
@@ -248,6 +255,10 @@ namespace Crowd.Gate.Api.Services
                 _noiDung.Remove(cu);
             }
 
+            // Lay moc TRUOC khi doc noi dung du an moi: mau bi loai trong luc dang doc se lot vao lan doc tang dan sau.
+            DateTimeOffset mocLanNay = _mocMauDaLoai ?? _clock.GetUtcNow();
+            await BoMauDaLoaiAsync(nguon, mocLanNay, ct);
+
             foreach (Guid id in ids)
             {
                 if (!_noiDung.ContainsKey(id))
@@ -257,8 +268,6 @@ namespace Crowd.Gate.Api.Services
                     _logger.LogInformation("Cong link: nap du an {ProjectId} — {SoMau} mau, {SoVang} cau vang", id, nd.Mau.Count, nd.Vang.Count);
                 }
             }
-
-            await NapTenDoanhNghiepAsync(duAn.Select(p => p.OwnerId).Distinct().ToList(), ct);
 
             Dictionary<Guid, DuAnPhucVu> phucVu = new Dictionary<Guid, DuAnPhucVu>();
             Dictionary<Guid, MauCong> mauTheoId = new Dictionary<Guid, MauCong>();
@@ -299,9 +308,7 @@ namespace Crowd.Gate.Api.Services
 
                 long conLaiVnd;
                 nganSach.TryGetValue(d.ProjectId, out conLaiVnd);
-                string? tenDoanhNghiep;
-                _tenDoanhNghiep.TryGetValue(d.OwnerId, out tenDoanhNghiep);
-                phucVu[d.ProjectId] = new DuAnPhucVu(d, conLaiVnd, tapNhan, cauThat, dapAn, tenDoanhNghiep);
+                phucVu[d.ProjectId] = new DuAnPhucVu(d, conLaiVnd, tapNhan, cauThat, dapAn);
             }
 
             Dictionary<string, LinkCong> linkTheoMa = new Dictionary<string, LinkCong>(StringComparer.Ordinal);
@@ -315,29 +322,47 @@ namespace Crowd.Gate.Api.Services
         }
 
         /// <summary>
-        /// Hoi identity ten cong ty cua chu du an chua biet. identity khong tra loi → ghi log, anh tam khong co ten doanh
-        /// nghiep, lan nap sau hoi lai (KHONG lam hong ca lan nap: ngan sach / link van phai cap nhat).
+        /// Doc mau bi loai tu (moc − DocLuiMauDaLoai) va bo khoi noi dung du an da nap. Chi du an dang co trong bo nho
+        /// moi can bo; du an chua nap thi lan nap dau doc view v_gate_samples (da loc excluded_at) — khong co mau da loai.
         /// </summary>
-        private async Task NapTenDoanhNghiepAsync(List<Guid> chuDuAn, CancellationToken ct)
+        private async Task BoMauDaLoaiAsync(NguonCongLink nguon, DateTimeOffset moc, CancellationToken ct)
         {
-            List<Guid> chuaBiet = chuDuAn.Where(id => !_tenDoanhNghiep.ContainsKey(id)).ToList();
-            if (chuaBiet.Count == 0)
+            List<MauDaLoai> ds = await nguon.DocMauDaLoaiAsync(moc - DocLuiMauDaLoai, MauDaLoaiMoiLan, ct);
+            DateTimeOffset mocMoi = moc;
+            Dictionary<Guid, HashSet<Guid>> theoDuAn = new Dictionary<Guid, HashSet<Guid>>();
+            foreach (MauDaLoai m in ds)
             {
-                return;
+                if (m.Luc > mocMoi)
+                {
+                    mocMoi = m.Luc;
+                }
+
+                HashSet<Guid>? tap;
+                if (!theoDuAn.TryGetValue(m.ProjectId, out tap))
+                {
+                    tap = new HashSet<Guid>();
+                    theoDuAn[m.ProjectId] = tap;
+                }
+
+                tap.Add(m.SampleId);
             }
 
-            try
+            foreach (KeyValuePair<Guid, HashSet<Guid>> cap in theoDuAn)
             {
-                IReadOnlyDictionary<Guid, string?> ten = await _tenCongTy.TraCuuAsync(chuaBiet, ct);
-                foreach (KeyValuePair<Guid, string?> cap in ten)
+                NoiDungDuAn? nd;
+                if (!_noiDung.TryGetValue(cap.Key, out nd))
                 {
-                    _tenDoanhNghiep[cap.Key] = cap.Value;
+                    continue;
+                }
+
+                int bo = nd.Mau.RemoveAll(x => cap.Value.Contains(x.SampleId));
+                if (bo > 0)
+                {
+                    _logger.LogInformation("Cong link: bo {SoMau} mau da bi loai khoi du an {ProjectId}", bo, cap.Key);
                 }
             }
-            catch (RpcException ex)
-            {
-                _logger.LogWarning(ex, "Chua hoi duoc ten doanh nghiep tu identity-svc cho {SoChu} chu du an — thu lai lan nap sau", chuaBiet.Count);
-            }
+
+            _mocMauDaLoai = mocMoi;
         }
 
         private sealed class AnhChup

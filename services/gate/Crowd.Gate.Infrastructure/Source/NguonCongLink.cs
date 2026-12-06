@@ -150,6 +150,31 @@ namespace Crowd.Gate.Infrastructure.Source
             return d;
         }
 
+        /// <summary>
+        /// Mau DA BI LOAI (bao loi / chu du an loai) cua du an dang len cong, co excluded_at tu moc tro di — doc tang dan
+        /// moi chu ky nap (index mot phan ix_samples_excluded_at, chi dong da loai). Gioi han so dong moi lan: con nua
+        /// thi lan nap sau doc tiep tu moc moi.
+        /// </summary>
+        public async Task<List<MauDaLoai>> DocMauDaLoaiAsync(DateTimeOffset tu, int toiDa, CancellationToken ct)
+        {
+            List<MauDaLoai> ds = new List<MauDaLoai>();
+            await using (NpgsqlCommand cmd = _project.CreateCommand(
+                "SELECT project_id, sample_id, excluded_at FROM v_gate_excluded WHERE excluded_at >= $1 ORDER BY excluded_at LIMIT $2"))
+            {
+                cmd.Parameters.Add(new NpgsqlParameter { Value = tu });
+                cmd.Parameters.Add(new NpgsqlParameter { Value = toiDa });
+                await using (NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct))
+                {
+                    while (await r.ReadAsync(ct))
+                    {
+                        ds.Add(new MauDaLoai(r.GetGuid(0), r.GetGuid(1), r.GetFieldValue<DateTimeOffset>(2)));
+                    }
+                }
+            }
+
+            return ds;
+        }
+
         /// <summary>Link dang chay (Active).</summary>
         public async Task<List<LinkCong>> DocLinkAsync(CancellationToken ct)
         {
@@ -174,6 +199,23 @@ namespace Crowd.Gate.Infrastructure.Source
 
             return ds;
         }
+    }
+
+    /// <summary>Mot mau da bi loai khoi du an (dong cua view v_gate_excluded).</summary>
+    public sealed class MauDaLoai
+    {
+        public MauDaLoai(Guid projectId, Guid sampleId, DateTimeOffset luc)
+        {
+            ProjectId = projectId;
+            SampleId = sampleId;
+            Luc = luc;
+        }
+
+        public Guid ProjectId { get; }
+
+        public Guid SampleId { get; }
+
+        public DateTimeOffset Luc { get; }
     }
 
     /// <summary>Mau + cau vang cua mot du an.</summary>

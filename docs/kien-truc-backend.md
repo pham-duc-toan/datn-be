@@ -90,7 +90,7 @@ quality_db   ml_db   fraud_db        ledger_db  payment_db  collab_db  admin_db
 
 | Service | Mã chức năng |
 |---|---|
-| identity | FC-01→08, FB-01, FB-02, FM-01 (dữ liệu + API duyệt KYB, khoá / mở tài khoản — mục 3.11), FL-01, FL-12 (cấp độ, huy hiệu, xếp hạng — mục 3.12) |
+| identity | FC-01→08, FB-01, FB-02, FM-01 (xác minh danh tính — cả người thuê trước khi publish, 3.50 —, khoá / mở tài khoản — mục 3.11), FL-01, FL-12 (cấp độ, huy hiệu, xếp hạng — mục 3.12) |
 | project | FB-10→18, FB-24, FL-02, FL-03 |
 | task | FL-05 (nháp), FL-06, FL-07 (báo lỗi task), FB-15, FB-20 (ETA), FQ-03 |
 | annotation | FL-04, FL-08, FL-09, FB-21, FB-24 (cảnh báo lệch), FB-25 (COCO / YOLO / VOC) |
@@ -208,7 +208,7 @@ Không mặc định Postgres cho tất cả. Mỗi service chọn store hợp v
 Tài khoản:
   business:{id}:available   escrow:project:{id}        ← ký quỹ tách THEO DỰ ÁN
   labeler:{id}:pending      labeler:{id}:available
-  platform:fee              platform:tax_withheld
+  platform:fee
   payout:in_flight                                     ← tiền rút đang trên đường tới ngân hàng
   gateway:{provider}                                   ← đối ứng thế giới ngoài, DUY NHẤT được âm
 
@@ -217,10 +217,9 @@ Publish dự án      business:X:available   → escrow:project:P   (số mẫu 
 Duyệt nhãn         escrow:project:P       → labeler:Y:pending  (đơn giá)
                    escrow:project:P       → platform:fee       (phí, VD-M-15)
 Hết treo 3–7 ngày  labeler:Y:pending      → labeler:Y:available
-Xin rút            labeler:Y:available    → payout:in_flight   (thực nhận)
-                   labeler:Y:available    → platform:tax_withheld (10% TNCN nếu ≥ 2 triệu/lần)
+Xin rút            labeler:Y:available    → payout:in_flight   (đủ số xin rút — chưa khấu trừ thuế, 3.50)
 Admin đã chuyển    payout:in_flight       → gateway:manual_transfer   (chi tiền rút bằng tay, 3.49)
-Không chuyển được  chuyển NGƯỢC: payout:in_flight → labeler, platform:tax_withheld → labeler (trả toàn bộ, kể cả thuế)
+Không chuyển được  chuyển NGƯỢC: payout:in_flight → labeler (trả toàn bộ)
 Hủy / hoàn thành   escrow:project:P       → business:X:available   (toàn bộ số dư còn lại, VD-M-10)
 ```
 
@@ -272,7 +271,7 @@ Compensation: [Chờ duyệt] quá 72h không ai duyệt → project.cancelled �
 
 > **Đã thay bằng mục 3.18 và 3.21** (dự án làm trung tâm; task-svc / annotation-svc gộp vào project-svc nên không còn `close-check` qua HTTP — đếm bài nộp ngay trong transaction huỷ): không còn duyệt từng nhãn nên không còn "đóng sổ annotation". Huỷ chỉ khi chưa có bài nộp; dừng sớm dùng `POST /finish`; ý chính của bước 4 (ký quỹ `Closing`, NC-B-01) giữ nguyên với đơn vị là **bài đạt**. Phần dưới giữ lại để đối chiếu thiết kế cũ.
 
-Hoàn thành hoặc hủy dự án **đã chạy** là lúc ledger trả ký quỹ còn lại về doanh nghiệp. Sau đó nhãn nào được duyệt cũng không còn tiền trả. Vì vậy chỉ đóng được khi **không còn việc nào có thể sinh tiền cho labeler**:
+Hoàn thành hoặc hủy dự án **đã chạy** là lúc ledger trả ký quỹ còn lại về người thuê. Sau đó nhãn nào được duyệt cũng không còn tiền trả. Vì vậy chỉ đóng được khi **không còn việc nào có thể sinh tiền cho labeler**:
 
 ```
 POST /projects/{id}/complete | /cancel   (Running → 409 can_tam_dung_truoc: phải Tạm dừng trước)
@@ -294,7 +293,7 @@ POST /projects/{id}/complete | /cancel   (Running → 409 can_tam_dung_truoc: ph
 
 - **Bước 4 do TLA+ tìm ra** ([NC-B-01](thi-nghiem/nc-b-01-tla.md)): trước đó ledger hoàn ký quỹ ngay khi nhận `project.completed`; nếu `annotation.approved` của nhãn vừa duyệt tới sau, nó gặp ký quỹ đã đóng, vào DLQ, và labeler không được trả.
 - **Đóng sổ** chặn mọi thao tác làm đổi tiền sau đó: duyệt, duyệt hàng loạt, từ chối, khiếu nại, phân xử (409 `du_an_da_ket_thuc`). Các thao tác này đọc `project_terms` bằng `FOR SHARE` trong cùng transaction, nên một khiếu nại chen vào lúc đang đóng sổ hoặc đã commit trước (đóng sổ thấy nó và từ chối đóng), hoặc phải chờ và thấy dự án đã đóng.
-- Nhãn **nộp tới** khi đã đóng sổ nhưng dự án chưa kết thúc hẳn vẫn được ghi nhận. Doanh nghiệp có thể chạy tiếp sau một lần đóng sổ mà project-svc chưa chốt, và `project.resumed` đi queue khác với `assignment.submitted` (TLA+ tìm ra). Chỉ khi đã nhận `project.completed` / `cancelled` thì nhãn tới sau mới là lỗi (vào DLQ).
+- Nhãn **nộp tới** khi đã đóng sổ nhưng dự án chưa kết thúc hẳn vẫn được ghi nhận. Người thuê có thể chạy tiếp sau một lần đóng sổ mà project-svc chưa chốt, và `project.resumed` đi queue khác với `assignment.submitted` (TLA+ tìm ra). Chỉ khi đã nhận `project.completed` / `cancelled` thì nhãn tới sau mới là lỗi (vào DLQ).
 - Nhãn từ cổng link không gắn tiền (sharer đã được trả theo lượt), nên không chặn việc đóng.
 - **Ngoại lệ có kiểm soát với luật 1 mục 4:** đây là lời gọi HTTP đồng bộ đầu tiên giữa hai service nghiệp vụ. Nó không nằm trên đường nóng (đóng dự án rất hiếm), và hỏi thẳng **chủ dữ liệu** đúng như luật "quyết định tiền bạc không đọc bản sao". Endpoint nằm dưới `/internal` (gateway không định tuyến) và cần header `X-Internal-Key` (`InternalApi:Key`, bộ lọc `[InternalApi]` trong `shared/auth`).
 
@@ -334,12 +333,12 @@ Reaper (30s/lần): Leased quá hạn → Expired, trả chỗ về pool (SKIP L
 | # | Câu hỏi | Chọn | Lý do |
 |---|---|---|---|
 | G1 | Câu hỏi lấy từ đâu | **Bản sao riêng trong gate** (dự án từ `project.published`; mẫu + câu vàng kéo **một lần** qua gRPC `GateData` sau publish — mục 3.23), nạp vào **bộ nhớ** (`GateCatalog`) | Đường nóng không gọi HTTP sang task-svc, không khoá dòng Postgres, khách bỏ ngang không để lại lease treo |
-| G2 | Nhãn của khách đi đâu | `gate.solved` → annotation-svc, nguồn `linkGateway`, **không** thuộc task, **không** tính vào redundancy / đồng thuận | Kênh nhãn rẻ, luôn qua câu vàng; doanh nghiệp vẫn duyệt / loại để chọn lọc dữ liệu |
+| G2 | Nhãn của khách đi đâu | `gate.solved` → annotation-svc, nguồn `linkGateway`, **không** thuộc task, **không** tính vào redundancy / đồng thuận | Kênh nhãn rẻ, luôn qua câu vàng; người thuê vẫn duyệt / loại để chọn lọc dữ liệu |
 | G3 | Dự án nào lên cổng | Chỉ dự án **bật kênh cổng link**, dữ liệu ảnh / văn bản / cặp, mọi công cụ là **phân loại chọn một** hoặc **so sánh cặp**, có câu vàng **QualityCheck** | Khách có ~10 giây và không được huấn luyện (VD-L-08). Câu vàng của bài test đầu vào không đưa lên trang công khai |
 | G4 | Trả người chia sẻ khi nào | **Khi qua câu vàng**, tiền **treo** như labeler. Sharer = số nhãn thật × (đơn giá − phí/nhãn); ký quỹ trừ số nhãn × (đơn giá + phí) — đúng công thức đặc tả 2.4 | Không phải chờ ai duyệt; treo để kịp giữ lại khi link vi phạm |
-| G5 | Ngân sách cổng (VD-L-03) | Cổng chỉ tiêu phần ký quỹ **vượt** mức tối thiểu cho labeler (số mẫu × trần redundancy × (đơn giá + phí)). Ledger phát `gate.budget_changed` sau mỗi lượt | Cổng link **không bao giờ** ăn vào tiền đã dành cho labeler chuyên nghiệp. Doanh nghiệp muốn chạy cổng thì đặt ngân sách cao hơn mức tối thiểu |
+| G5 | Ngân sách cổng (VD-L-03) | Cổng chỉ tiêu phần ký quỹ **vượt** mức tối thiểu cho labeler (số mẫu × trần redundancy × (đơn giá + phí)). Ledger phát `gate.budget_changed` sau mỗi lượt | Cổng link **không bao giờ** ăn vào tiền đã dành cho labeler chuyên nghiệp. Người thuê muốn chạy cổng thì đặt ngân sách cao hơn mức tối thiểu |
 | G6 | Datastore | Redis (phiên, jti, chống trùng IP, Redis Stream) + ClickHouse (`click_events`) + **Postgres nhỏ** cho bản sao và outbox | Outbox và chống xử lý trùng cần transaction — Redis / ClickHouse không có. Postgres chỉ ở đường nguội |
-| G7 | Ai được chia sẻ link | **Labeler** (chức năng, không còn vai trò `sharer` riêng; token cũ có `sharer` vẫn được). Doanh nghiệp / admin → 403 `khong_duoc_chia_se_link`. Gate **không phát câu của dự án do chính chủ link sở hữu** (tài khoản vừa doanh nghiệp vừa labeler). API token + `GET /links/api-shorten` theo hình dạng link4m | Doanh nghiệp nhận tiền vượt link từ chính ký quỹ mình nạp = biến tiền nạp (không rút được) thành thu nhập (rút được) chỉ qua một vòng traffic. Admin là bên kiểm duyệt link. Chặn ở bước chọn câu (đường nóng, đọc bộ nhớ) nên lượt vượt vẫn được phục vụ bằng dự án khác |
+| G7 | Ai được chia sẻ link | **Labeler** (chức năng, không còn vai trò `sharer` riêng; token cũ có `sharer` vẫn được). Người thuê / admin → 403 `khong_duoc_chia_se_link`. Gate **không phát câu của dự án do chính chủ link sở hữu** (tài khoản vừa người thuê vừa labeler). API token + `GET /links/api-shorten` theo hình dạng link4m | Người thuê nhận tiền vượt link từ chính ký quỹ mình nạp = biến tiền nạp (không rút được) thành thu nhập (rút được) chỉ qua một vòng traffic. Admin là bên kiểm duyệt link. Chặn ở bước chọn câu (đường nóng, đọc bộ nhớ) nên lượt vượt vẫn được phục vụ bằng dự án khác |
 
 ```
 Bước 0  Turnstile (siteverify phía server, fail-closed)  → bot rẻ tiền chết ở đây, chưa tốn câu nào
@@ -535,7 +534,7 @@ admin  PUT /admin/settings/{key} {value, reason}
 |---|---|---|
 | `project.auto_approve` | tắt | Consumer `escrow.reserved` duyệt luôn dự án (Chờ duyệt → Đang chạy), phát `project.published` |
 | `ledger.withdraw_auto_approve` + `ledger.withdraw_auto_approve_max_vnd` | bật, ≤ 2.000.000đ | Lệnh rút đi thẳng `payout.requested`. Vượt ngưỡng hoặc tắt → **`PendingApproval`**: tiền đã giữ (trừ khả dụng), admin duyệt (`payout.requested`) hoặc từ chối (bút toán đảo, tiền về ví) |
-| `payment.manual_transfer_auto_approve_max_vnd` | 0 (luôn chờ admin) | Nạp bằng **chuyển khoản thủ công**: doanh nghiệp bấm "đã chuyển" → số tiền ≤ ngưỡng thì xác nhận luôn, không thì admin đối chiếu sao kê rồi duyệt (`deposit.confirmed`). Mặc định 0 vì tự duyệt tiền chưa thấy về là rủi ro |
+| `payment.manual_transfer_auto_approve_max_vnd` | 0 (luôn chờ admin) | Nạp bằng **chuyển khoản thủ công**: người thuê bấm "đã chuyển" → số tiền ≤ ngưỡng thì xác nhận luôn, không thì admin đối chiếu sao kê rồi duyệt (`deposit.confirmed`). Mặc định 0 vì tự duyệt tiền chưa thấy về là rủi ro |
 | `annotation.auto_approve_agreed` | tắt | Consumer `consensus.reached` duyệt luôn các nhãn **chờ duyệt khớp đồng thuận** (task `agreed`), `reviewer_id` để trống, lịch sử `auto_approved`, phát `annotation.approved`. Theo **từng dự án**: cờ `requireReview` (chốt lúc publish, đi trong `project.published` → `project_terms.require_review`); `false` còn tự duyệt task `notApplicable`. Nhãn lệch / task `disputed` không bao giờ tự duyệt — không trả tiền cho nhãn sai số đông khi chưa ai xem |
 
 **Cố ý KHÔNG đưa vào setting:** chuỗi kết nối, host/tài khoản RabbitMQ – MinIO, khóa bí mật, cổng, đường dẫn ffprobe (hạ tầng); `x-delivery-limit` (đổi phải xóa queue); `Saga:BoQuaKyQuy` (cờ dev — để trong bảng thì ai có quyền admin bật được "publish không cần tiền"); `ClockSkew` của JWT (bảo mật); độ rộng cột DB; giới hạn trong JSON Schema hợp đồng nhãn; dữ liệu kịch bản seed.
@@ -544,11 +543,13 @@ admin  PUT /admin/settings/{key} {value, reason}
 
 ### 3.11. KYB, khoá tài khoản và thông báo
 
+> **Đã đổi ở 3.50:** bỏ KYB — người thuê là cá nhân, điều kiện publish là xác minh danh tính (CCCD), claim `identity_verified` thay `kyb_verified`, bucket `identity-docs` thay `kyb-docs`. K1–K4 dưới đây giữ làm lịch sử; lý do dùng claim (K3) vẫn đúng.
+
 | # | Quyết định | Chọn | Lý do / đánh đổi |
 |---|---|---|---|
 | K1 | KYB nằm ở đâu | **identity-svc** (bảng `business_profiles`, 1–1 với user) | identity là chủ của "ai là ai, vai trò gì". Màn hình admin vẫn gọi API duyệt của identity (`/kyb/admin`); hàng đợi duyệt chung của admin-svc (3.17) chỉ là read model dựng từ `business.kyb_submitted` / `business.verified` / `business.kyb_rejected` |
-| K2 | Chặn cái gì | **Chỉ publish** | Doanh nghiệp vẫn dựng dự án, nạp dữ liệu, nạp tiền trong lúc chờ duyệt — không chặn onboarding. Tiền chỉ rời ví khi publish (ký quỹ), nên chặn đúng chỗ rủi ro |
-| K3 | project-svc biết "đã xác minh" thế nào | **Claim `kyb_verified` trong access token** (identity ghi lúc cấp token) — project-svc đọc claim của chính người gọi khi publish | Không gọi đồng bộ identity lúc publish (luật dữ liệu chéo, mục 4) **và** không cần bảng bản sao: `verified` là trạng thái cuối, không thu hồi, lại là sự thật về chính người đang gọi. Trước đây là bản sao `verified_businesses` (mỗi doanh nghiệp một dòng ở project-svc) — đã bỏ, xem mục 3.14 (L8). Đánh đổi: client phải **làm mới token** sau khi được duyệt (token cũ còn mang `false` tới khi hết hạn 15 phút). Admin publish hộ không kiểm claim |
+| K2 | Chặn cái gì | **Chỉ publish** | Người thuê vẫn dựng dự án, nạp dữ liệu, nạp tiền trong lúc chờ duyệt — không chặn onboarding. Tiền chỉ rời ví khi publish (ký quỹ), nên chặn đúng chỗ rủi ro |
+| K3 | project-svc biết "đã xác minh" thế nào | **Claim `kyb_verified` trong access token** (identity ghi lúc cấp token) — project-svc đọc claim của chính người gọi khi publish | Không gọi đồng bộ identity lúc publish (luật dữ liệu chéo, mục 4) **và** không cần bảng bản sao: `verified` là trạng thái cuối, không thu hồi, lại là sự thật về chính người đang gọi. Trước đây là bản sao `verified_businesses` (mỗi người thuê một dòng ở project-svc) — đã bỏ, xem mục 3.14 (L8). Đánh đổi: client phải **làm mới token** sau khi được duyệt (token cũ còn mang `false` tới khi hết hạn 15 phút). Admin publish hộ không kiểm claim |
 | K4 | Giấy phép | Link ký `PUT` thẳng lên bucket riêng `kyb-docs` (không công khai); nộp thì kiểm file **thật sự tồn tại** + kích thước thật; admin xem bằng link ký 5 phút | Không đi qua service (file lớn). Xin link mà không tải lên → nộp 409 `thieu_giay_phep` |
 | K4b | Phiên đăng nhập | Bảng `login_sessions`: **một dòng mỗi phiên** (một thiết bị / trình duyệt), giữ SHA-256 của refresh token hiện tại; làm mới = xoay tại chỗ (`generation + 1`, gia hạn trượt). Refresh token = `base64url(mã phiên)` + `.` + 32 byte ngẫu nhiên → tìm phiên bằng khoá chính, `SELECT … FOR UPDATE`. Hash khác token hiện tại = token **cũ** của phiên bị đem ra dùng → thu hồi cả phiên. `RefreshTokenCleanupWorker` mỗi `identity.refresh_token_cleanup_interval` (2 phút) xoá phiên hết hạn / đã thu hồi quá 1 giờ, lô 1.000 `FOR UPDATE SKIP LOCKED` | Trước đây mỗi lần làm mới **thêm một dòng** (giữ token cũ để phát hiện dùng lại): đo trên dev 32.564 dòng, 86 % là token đã xoay. Mã phiên nằm trong token nên vẫn phát hiện dùng lại mà không cần giữ token cũ. Đánh đổi: không còn biết token cũ thuộc "thế hệ" nào (chỉ cần biết nó không phải token hiện tại) |
 | K5 | Khoá tài khoản | Đổi trạng thái + **thu hồi mọi refresh token** trong cùng transaction + outbox `user.blocked`; task-svc nghe event và chặn nhận task | Kèm mốc thu hồi phiên (mục 3.12, B1): gateway chặn access token đang sống ngay, không phải chờ hết 15 phút. task / ledger nghe `user.blocked` / `user.unblocked` để chặn / mở nhận task và rút tiền. Không khoá được admin (409) |
@@ -569,7 +570,7 @@ admin  PUT /admin/settings/{key} {value, reason}
 | T3 | Đổi / đặt lại mật khẩu | Thu hồi **mọi phiên** (refresh token + mốc thu hồi access token, xem B1). Đổi mật khẩu trả cặp token mới cho chính thiết bị đang dùng; đặt lại mật khẩu qua email cũng xác thực luôn email | Chiếm tài khoản rồi giữ phiên cũ là kịch bản kinh điển |
 | T4 | Ảnh đại diện | Bucket riêng `avatars`, link ký `PUT` (≤ `identity.avatar_max_bytes`), xác nhận thì kiểm object có thật + kích thước + loại ảnh | Giống KYB (K4): file không đi qua service |
 | T5 | Kỹ năng (FL-01) | Ba mảng `text[]` trên `users` (lĩnh vực / ngôn ngữ / loại dữ liệu), giá trị trong danh sách đóng | Đủ cho lọc và hiển thị; chưa cần bảng quan hệ |
-| T6 | Cấp độ, huy hiệu, xếp hạng (FL-12) | **Từ mục 3.24:** số câu được chấp nhận đọc qua gRPC từ `project.attempts` (không còn bộ đếm `approved_count` / `labeler_daily_stats`), uy tín từ `reputation.changed`; tính lại theo hàng chờ `level_dirty`. (Bản đầu: identity đếm nhãn **đã duyệt kênh chuyên nghiệp** (`annotation.approved`) + uy tín (`reputation.changed`) vào `labeler_stats` + `labeler_daily_stats` theo ngày giờ Việt Nam.) Luật cấp là setting `identity.level_rules` (`2=50/50;3=200/65;...` = cấp=số nhãn/uy tín tối thiểu). Lên / xuống cấp → `level.changed`; huy hiệu mới → `badge.awarded` | Cấp chỉ là hàm thuần của (số nhãn, uy tín) nên test không cần DB, đổi luật không cần migration. Bảng xếp hạng all / month / week đọc thẳng bảng thống kê. Tranh chấp xử cho doanh nghiệp → trừ 1 nhãn đã duyệt |
+| T6 | Cấp độ, huy hiệu, xếp hạng (FL-12) | **Từ mục 3.24:** số câu được chấp nhận đọc qua gRPC từ `project.attempts` (không còn bộ đếm `approved_count` / `labeler_daily_stats`), uy tín từ `reputation.changed`; tính lại theo hàng chờ `level_dirty`. (Bản đầu: identity đếm nhãn **đã duyệt kênh chuyên nghiệp** (`annotation.approved`) + uy tín (`reputation.changed`) vào `labeler_stats` + `labeler_daily_stats` theo ngày giờ Việt Nam.) Luật cấp là setting `identity.level_rules` (`2=50/50;3=200/65;...` = cấp=số nhãn/uy tín tối thiểu). Lên / xuống cấp → `level.changed`; huy hiệu mới → `badge.awarded` | Cấp chỉ là hàm thuần của (số nhãn, uy tín) nên test không cần DB, đổi luật không cần migration. Bảng xếp hạng all / month / week đọc thẳng bảng thống kê. Tranh chấp xử cho người thuê → trừ 1 nhãn đã duyệt |
 
 **Bảo mật phiên và tần suất (gateway).**
 
@@ -579,7 +580,7 @@ admin  PUT /admin/settings/{key} {value, reason}
 | B2 | Rate limit (S-12) | `PartitionedRateLimiter` chuỗi ba tầng, cửa sổ cố định 1 phút: **chung** (`gateway.rate_limit_per_minute`, 600, theo user hoặc IP), **xác thực** (`..._auth_per_minute`, 20, theo IP: login / register / forgot / reset / verify), **tạo lệnh tiền** (`..._money_per_minute`, 30: nạp, rút). Vượt → 429 `qua_nhieu_yeu_cau` + `Retry-After` | Hạn mức là setting, đổi lúc chạy (khoá phân vùng có kèm hạn mức nên đổi là có bộ đếm mới). Giới hạn đã biết: tầng chung / tiền đọc `sub` của token **chưa kiểm chữ ký** (rate limit chạy trước xác thực) — giả `sub` lách được hạn mức chung, nhưng request đó vẫn bị 401 ở Ocelot. Đếm trong bộ nhớ từng instance gateway: chạy N instance thì hạn mức thực ≈ N lần |
 | B3 | Secret (S-08) | Stack demo đọc mật khẩu DB / RabbitMQ / MinIO / khoá nội bộ từ `.env` (`deploy/tao_env.py` sinh ngẫu nhiên, không commit; thiếu biến thì compose báo lỗi). Khoá ký JWT identity tự sinh lần đầu, giữ trong volume | Không còn mật khẩu nào trong `docker-compose.demo.yml`. `appsettings.Development.json` vẫn giữ mật khẩu dev cho chế độ chạy service trên máy (`docker-compose.infra.yml`, cổng chỉ bind 127.0.0.1), nhưng ngoài Development service thấy mật khẩu / khoá dev thì **từ chối khởi động** (`ChanBiMatDev`, 3.17). Production cần secret manager (A-08) |
 
-**Doanh nghiệp và labeler.**
+**Người thuê và labeler.**
 
 | # | Quyết định | Chọn | Lý do / đánh đổi |
 |---|---|---|---|
@@ -587,12 +588,12 @@ admin  PUT /admin/settings/{key} {value, reason}
 | D2 | Cảnh báo lệch (FB-24) | Với mỗi công cụ phân loại có ≥ `annotation.imbalance_min_labels` (20) nhãn: lớp chiếm **>** `annotation.imbalance_threshold_percent` (80 %) → `lop_ap_dao`; lớp chưa có nhãn nào → `lop_chua_co_nhan`. Trả trong `imbalanceWarnings` của kết quả; `GET projects/{id}/distribution` cho biểu đồ | Cảnh báo, không chặn — dữ liệu có thể lệch thật |
 | D3 | YOLO / Pascal VOC (FB-25) | Xuất zip từ nhãn **khung (bbox)** của dự án ảnh; dự án không phải ảnh → 400 `khung_chi_cho_anh` | Hai định dạng phổ biến nhất cho detection; polygon / segment để sau |
 | D4 | Nháp (FL-05) | `assignments.draft_json` (≤ 256 KB), `PUT assignments/{id}/draft`, trả lại khi lease lại cùng assignment | Gắn với lượt lease nên tự hết khi lease hết; không cần bảng riêng |
-| D5 | Báo lỗi task (FL-07) | `task_reports` (broken / inappropriate / unclear / other). Người báo không bị giao lại task đó; đủ `task.report_auto_exclude` (3) người báo → task tự huỷ nếu không ai đang giữ; doanh nghiệp xem và xử lý (bỏ qua / loại task) | Không phạt labeler vì gặp dữ liệu hỏng |
+| D5 | Báo lỗi task (FL-07) | `task_reports` (broken / inappropriate / unclear / other). Người báo không bị giao lại task đó; đủ `task.report_auto_exclude` (3) người báo → task tự huỷ nếu không ai đang giữ; người thuê xem và xử lý (bỏ qua / loại task) | Không phạt labeler vì gặp dữ liệu hỏng |
 | D6 | Thu nhập (FL-11) | ledger tổng hợp khoản thu của labeler / sharer theo ngày (giờ Việt Nam) hoặc theo dự án, tách theo nguồn (nhãn / vượt link / hoa hồng); bỏ khoản bị giữ lại (vi phạm) và khoản đã hoàn do thua tranh chấp | Đọc thẳng `holds` (index `ix_holds_thu_nhap`) |
 
-**Tranh chấp (FM-06, ledger-svc).** Doanh nghiệp mở tranh chấp cho **một nhãn đã duyệt** khi khoản treo của labeler **chưa giải phóng** (đã về ví khả dụng thì không đòi lại được). Mở → khoản treo `Disputed` (worker giải phóng bỏ qua), `dispute.opened`. Admin phân xử:
+**Tranh chấp (FM-06, ledger-svc).** Người thuê mở tranh chấp cho **một nhãn đã duyệt** khi khoản treo của labeler **chưa giải phóng** (đã về ví khả dụng thì không đòi lại được). Mở → khoản treo `Disputed` (worker giải phóng bỏ qua), `dispute.opened`. Admin phân xử:
 - `PayLabeler` → mở băng, khoản treo chạy tiếp như cũ;
-- `RefundBusiness` → bút toán `DisputeRefund` đảo dòng pending của labeler **và** phí nền tảng (lấy đúng từ bút toán gốc, không tính lại theo phí hiện tại), tiền về ký quỹ nếu ký quỹ còn mở, không thì về ví doanh nghiệp. `dispute.resolved` → annotation đánh dấu nhãn bị loại (`LoaiDoTranhChap`), identity trừ 1 nhãn đã duyệt, notification báo hai bên.
+- `RefundBusiness` → bút toán `DisputeRefund` đảo dòng pending của labeler **và** phí nền tảng (lấy đúng từ bút toán gốc, không tính lại theo phí hiện tại), tiền về ký quỹ nếu ký quỹ còn mở, không thì về ví người thuê. `dispute.resolved` → annotation đánh dấu nhãn bị loại (`LoaiDoTranhChap`), identity trừ 1 nhãn đã duyệt, notification báo hai bên.
 
 Khoá `FOR UPDATE` trên khoản treo khi mở / phân xử: không chạy song song được với worker giải phóng.
 
@@ -602,7 +603,7 @@ Khoá `FOR UPDATE` trên khoản treo khi mở / phân xử: không chạy song 
 
 ### 3.13. Bảo vệ dữ liệu: chặn tải bản gốc, watermark chìm
 
-**Bài toán.** Trước đây 5 chỗ (lease của labeler, bài test đầu vào, màn duyệt nhãn, danh sách mẫu, trang vượt link) trả **link MinIO ký sẵn của bản gốc**: ai cầm link là tải được ảnh gốc của doanh nghiệp; ảnh bị lộ ra ngoài thì không biết ai làm lộ.
+**Bài toán.** Trước đây 5 chỗ (lease của labeler, bài test đầu vào, màn duyệt nhãn, danh sách mẫu, trang vượt link) trả **link MinIO ký sẵn của bản gốc**: ai cầm link là tải được ảnh gốc của người thuê; ảnh bị lộ ra ngoài thì không biết ai làm lộ.
 
 ```
  task / annotation / gate / project ──(tự ký, không gọi HTTP)──► fileUrl = {gateway}/media/v/{token}
@@ -680,7 +681,7 @@ Ba nguyên tắc:
 
 Đọc con số cho đúng: (1) với hạn mặc định 7 ngày, `outbox` chỉ nhỏ lại khi event đủ 7 ngày tuổi — số "sau" ở trên là trạng thái với hạn 1 giờ; (2) `processed_events` (14 ngày) và `tasks` / `assignments` (dự án đóng quá 90 ngày) chưa giảm trên dev vì dữ liệu dev còn mới; (3) `DELETE` không làm file database nhỏ lại — chỗ trống được dùng lại cho dòng mới, muốn trả cho hệ điều hành phải `VACUUM FULL` (khoá bảng). Ý nghĩa thực của đợt này là các bảng đó **ngừng lớn không giới hạn**, không phải con số một lần.
 
-**Chưa làm (ghi lại để biết giới hạn):** partition `outbox` / `assignments` theo thời gian (xoá bằng `DROP PARTITION` thay vì `DELETE`); gộp `label_agreements` + `gold_answers` thành bộ đếm theo labeler; hạn giữ cho `annotation_history`, `notifications`; xoá file MinIO của dự án đã đóng (cần doanh nghiệp đồng ý); sổ cái **không bao giờ** xoá (kiểm toán). Dự án đóng **trước** khi quality-svc có consumer `project.completed` không có `closed_at` — đã điền một lần bằng tay từ `task_db` trên dev / demo.
+**Chưa làm (ghi lại để biết giới hạn):** partition `outbox` / `assignments` theo thời gian (xoá bằng `DROP PARTITION` thay vì `DELETE`); gộp `label_agreements` + `gold_answers` thành bộ đếm theo labeler; hạn giữ cho `annotation_history`, `notifications`; xoá file MinIO của dự án đã đóng (cần người thuê đồng ý); sổ cái **không bao giờ** xoá (kiểm toán). Dự án đóng **trước** khi quality-svc có consumer `project.completed` không có `closed_at` — đã điền một lần bằng tay từ `task_db` trên dev / demo.
 
 ### 3.15. Thêm công cụ gán nhãn, và gộp nhãn cho mọi công cụ
 
@@ -719,7 +720,7 @@ Sau thay đổi: 6 loại dữ liệu, 15 công cụ, mọi công cụ trừ câ
 | C5 | Lưu mặt nạ | **RLE không nén kiểu COCO** ngay trong `payload jsonb` (đoạn 0 / 1 xen kẽ, duyệt theo cột), bắt buộc ở dạng chuẩn; mọi phép tính (IoU, bỏ phiếu từng pixel, hình bao) đi trên **đoạn**, không bung ra pixel | Không cần kho file riêng, không đổi bảng, xuất COCO không phải chuyển đổi. Mặt nạ ảnh 4K vẫn chỉ vài nghìn đoạn. Chặn kích thước: ≤ 100.000 đoạn mỗi mặt nạ, tổng ≤ 200.000 đoạn mỗi công cụ (nhãn đi qua 3 event). Không dùng PNG / RLE nén: phải giải mã mới tính được |
 | C6 | Theo dõi đối tượng | Mỗi đối tượng = chuỗi **keyframe** `{t, x, y, w, h}`, giữa hai keyframe **nội suy tuyến tính**; độ giống = IoU không-thời gian lấy mẫu 50 thời điểm trên khoảng hợp của hai chuỗi | Người gán chỉ vẽ ở vài thời điểm thay vì từng khung hình; phép đo phạt cả lệch vị trí lẫn lệch thời điểm bắt đầu / kết thúc. Chưa có ẩn / hiện lại trong một chuỗi |
 | C7 | Thước đo cho điểm mốc và đường | Chuẩn hoá độ lệch theo **đường chéo ảnh** → cần kích thước ảnh ở mọi nơi chấm: `KhopDapAn(..., metadata mẫu)` (task-svc, project-svc) và `annotation.submitted.sampleMetadata` → `labels.sample_metadata` (quality-svc) | Ngưỡng theo pixel sẽ sai giữa ảnh 4K và ảnh thu nhỏ. Thêm vài chục byte vào một event, đổi lại quality-svc không phải gọi đồng bộ sang service khác (luật 1 mục 4). Mẫu cũ không có kích thước: dùng hình bao của chính các điểm đang so |
-| C8 | Gộp ở đâu | **Hai nơi, một thuật toán**: `Crowd.Labeling` (C#) gộp nhãn **đã duyệt** → kết quả giao doanh nghiệp, file xuất; `quality-svc/app/gop.py` (Python) gộp nhãn **vừa nộp** → đồng thuận, xin thêm người, chấm khớp / lệch | Hai câu hỏi khác nhau trên hai tập nhãn khác nhau, ở hai service khác ngôn ngữ; gọi đồng bộ sang nhau vi phạm luật 1. Cái giá là **hai bản cài đặt** — xem "Giữ hai bản không lệch nhau" |
+| C8 | Gộp ở đâu | **Hai nơi, một thuật toán**: `Crowd.Labeling` (C#) gộp nhãn **đã duyệt** → kết quả giao người thuê, file xuất; `quality-svc/app/gop.py` (Python) gộp nhãn **vừa nộp** → đồng thuận, xin thêm người, chấm khớp / lệch | Hai câu hỏi khác nhau trên hai tập nhãn khác nhau, ở hai service khác ngôn ngữ; gọi đồng bộ sang nhau vi phạm luật 1. Cái giá là **hai bản cài đặt** — xem "Giữ hai bản không lệch nhau" |
 | C9 | Khi nào một task tranh chấp | Công cụ dạng danh sách: một người **khớp** khi F1 giữa đối tượng của họ và đối tượng đã gộp ≥ `quality.consensus_min_f1` (0,8); công cụ tranh chấp khi **không quá một nửa** số người khớp. Một nhãn khớp khi khớp mọi công cụ đã có kết quả | Đòi "ai cũng vẽ đủ mọi vật" thì một khung thừa của một người làm cả mẫu tranh chấp; F1 cho phép sót / thừa một vài trong nhiều vật. Ngưỡng là setting vì tuỳ độ khó dữ liệu |
 | C10 | File xuất | COCO / YOLO / VOC / CSV ghi **đối tượng đã gộp** (kèm `support` = số người vẽ); COCO thêm `mask` | Dữ liệu huấn luyện cần một khung cho một vật. Mẫu tranh chấp không có đối tượng và được đánh dấu — cùng nguyên tắc với phân loại (FB-22) |
 
@@ -746,7 +747,7 @@ Sau thay đổi: 6 loại dữ liệu, 15 công cụ, mọi công cụ trừ câ
 
 Công cụ cho cả mẫu: `transcription` lấy bản chép **ở giữa** (kết quả luôn là một bản do người thật gõ, không trộn chữ của nhiều bản như ROVER); `number` lấy trung vị; `ranking` cộng điểm Borda. Cả ba dùng chung luật "không quá một nửa số người khớp kết quả gộp → tranh chấp".
 
-Thuật toán **tất định và không có trọng số**: cùng dữ liệu cùng thứ tự luôn ra cùng kết quả (mọi chỗ hoà đều có luật phá hoà), và giải thích được cho doanh nghiệp bằng một câu. Chưa dùng độ tin cậy từng labeler làm trọng số (kiểu WBF / Dawid–Skene cho khung): cần đủ dữ liệu mới ước lượng được, và sẽ làm kết quả của cùng một mẫu thay đổi theo thời gian.
+Thuật toán **tất định và không có trọng số**: cùng dữ liệu cùng thứ tự luôn ra cùng kết quả (mọi chỗ hoà đều có luật phá hoà), và giải thích được cho người thuê bằng một câu. Chưa dùng độ tin cậy từng labeler làm trọng số (kiểu WBF / Dawid–Skene cho khung): cần đủ dữ liệu mới ước lượng được, và sẽ làm kết quả của cùng một mẫu thay đổi theo thời gian.
 
 **Giữ hai bản không lệch nhau** (trước mục 3.24 — nay chỉ còn bản Python, bộ ví dụ là test hồi quy của nó; phép đo độ giống vẫn hai bản cho việc chấm câu vàng). Ba lớp:
 
@@ -783,7 +784,7 @@ Trước khi đọc sẵn và nhớ theo cặp, C# mất 7,8 giây cho trường
 
 ### 3.16. Vào dự án: ba chế độ, mời nhiều người, mã mời, đơn xin tham gia
 
-Trước bản này chỉ có hai đường: dự án **công khai** thì labeler tự `join`, dự án **riêng tư** thì chủ dự án thêm **từng `userId`**. Doanh nghiệp không biết `userId` của người ta thì gần như không dùng được chế độ riêng tư. `join` cũng không kiểm cấp độ / uy tín: người chưa đủ điều kiện vẫn vào được, rồi lần nhận task nào cũng bị task-svc từ chối `chua_du_cap_do`.
+Trước bản này chỉ có hai đường: dự án **công khai** thì labeler tự `join`, dự án **riêng tư** thì chủ dự án thêm **từng `userId`**. Người thuê không biết `userId` của người ta thì gần như không dùng được chế độ riêng tư. `join` cũng không kiểm cấp độ / uy tín: người chưa đủ điều kiện vẫn vào được, rồi lần nhận task nào cũng bị task-svc từ chối `chua_du_cap_do`.
 
 **Ba chế độ hiển thị** (`visibility`, chỉ đổi được khi còn Nháp):
 
@@ -806,15 +807,15 @@ Trước bản này chỉ có hai đường: dự án **công khai** thì labele
 
 **Mời nhiều người.** `POST /members/batch` nhận `userIds` và `emails` (tổng tối đa `project.member_batch_max`, mặc định 100). Mỗi đầu vào trả một dòng kết quả theo đúng thứ tự gửi. Theo userId: `added`, `khong_tim_thay`, `trung_lap`, `da_la_thanh_vien`, `bi_chan` hoặc mã điều kiện — chủ dự án vốn đã biết người đó. Theo email: luôn `invited` (xem "Ô mời không dò được tài khoản" bên dưới). Người hợp lệ được thêm hết trong **một** transaction cùng các event `member.added`. Hai lần mời trùng người chạy cùng lúc thì khoá chính `(project_id, user_id)` chọn một, lần kia làm lại và thấy `da_la_thanh_vien`. `POST /members` (một người) dùng chung logic, nhận `userId` **hoặc** `email`, lỗi trả đúng mã như trên. Trước đây nó thêm cả `userId` không tồn tại; nay trả 404.
 
-**Ô mời không dò được tài khoản (VD-S-16).** Nếu mời theo email trả `added` / `khong_tim_thay` / `chua_du_cap_do`, doanh nghiệp dán 100 email mỗi lần là biết email nào có tài khoản, thậm chí cấp độ của người đó. Nên mọi email đúng dạng đều ra **cùng** một dòng `invited` + `invitationId`, không `userId` / tên, và luôn tạo một dòng `project_invitations`:
+**Ô mời không dò được tài khoản (VD-S-16).** Nếu mời theo email trả `added` / `khong_tim_thay` / `chua_du_cap_do`, người thuê dán 100 email mỗi lần là biết email nào có tài khoản, thậm chí cấp độ của người đó. Nên mọi email đúng dạng đều ra **cùng** một dòng `invited` + `invitationId`, không `userId` / tên, và luôn tạo một dòng `project_invitations`:
 
 | Email là của | Lời mời | Người đó thấy |
 |---|---|---|
 | Chưa có tài khoản | `user_id` null | Thư mời đăng ký |
 | Tài khoản bình thường (kể cả chưa đủ cấp) | gắn `user_id` | Lời mời trong ứng dụng, **tự chấp nhận** (điều kiện kiểm lúc đó) |
-| Thành viên / bị chặn ở dự án / bị doanh nghiệp chặn | **câm**: `user_id` null, không phát event | Không gì cả |
+| Thành viên / bị chặn ở dự án / bị người thuê chặn | **câm**: `user_id` null, không phát event | Không gì cả |
 
-Đánh đổi: mời theo email không còn thêm thẳng người có tài khoản — họ phải bấm chấp nhận. Đó cũng là chỗ người dùng tự quyết có lộ mình cho doanh nghiệp hay không: chủ dự án chỉ thấy `userId` của lời mời theo email khi nó `accepted`; ngược lại lời mời theo userId không hiện email (`by_email` quyết định phía nào bị ẩn). Lời mời theo email và theo userId của cùng người là **hai dòng** (chỉ mục duy nhất `(project_id, email, by_email)`), vì dùng chung một dòng thì trùng `invitationId` sẽ nối email với tài khoản. Hạn mức riêng: `project.email_invite_daily_max` email / người / 24 giờ, đếm từ chính bảng lời mời (chỉ mục `(invited_by, created_at) WHERE by_email`) → 429 kèm `Retry-After`; vì mọi email đều tạo dòng nên đếm được cả lần dò email không tồn tại. Còn lại: thời gian phản hồi gần như không đổi (cùng một lần hỏi identity cho cả lô, cùng một lần ghi), chỉ lời mời câm bớt một dòng outbox; đăng ký tài khoản vẫn báo email đã dùng (giới hạn bằng rate limit gateway).
+Đánh đổi: mời theo email không còn thêm thẳng người có tài khoản — họ phải bấm chấp nhận. Đó cũng là chỗ người dùng tự quyết có lộ mình cho người thuê hay không: chủ dự án chỉ thấy `userId` của lời mời theo email khi nó `accepted`; ngược lại lời mời theo userId không hiện email (`by_email` quyết định phía nào bị ẩn). Lời mời theo email và theo userId của cùng người là **hai dòng** (chỉ mục duy nhất `(project_id, email, by_email)`), vì dùng chung một dòng thì trùng `invitationId` sẽ nối email với tài khoản. Hạn mức riêng: `project.email_invite_daily_max` email / người / 24 giờ, đếm từ chính bảng lời mời (chỉ mục `(invited_by, created_at) WHERE by_email`) → 429 kèm `Retry-After`; vì mọi email đều tạo dòng nên đếm được cả lần dò email không tồn tại. Còn lại: thời gian phản hồi gần như không đổi (cùng một lần hỏi identity cho cả lô, cùng một lần ghi), chỉ lời mời câm bớt một dòng outbox; đăng ký tài khoản vẫn báo email đã dùng (giới hạn bằng rate limit gateway).
 
 **Mã mời** (bảng `invite_codes`). 16 ký tự từ bảng 32 ký tự dễ đọc (bỏ I, O, 0, 1), tức 80 bit ngẫu nhiên: không dò được trong giới hạn tần suất của gateway. Mã luôn có hạn (mặc định 7 ngày, tối đa `project.invite_code_max_ttl`), có thể giới hạn số lượt và thu hồi được. Mã được lưu nguyên văn để chủ dự án xem lại và chia sẻ lại; nó chỉ mở cửa một dự án, không phải mật khẩu. Người dùng gõ chữ thường, có gạch hay khoảng trắng đều được. Mã mời là **lời mời của chủ dự án**, nên bỏ qua chế độ hiển thị (vào được dự án riêng tư, kể cả khi dự án còn Nháp) và bỏ qua bài test, nhưng **không** bỏ qua cấp độ / uy tín. Thứ tự kiểm tra: mã tồn tại → dự án chưa kết thúc → chưa là thành viên → đủ điều kiện → mã còn dùng được → ghi lượt và thêm thành viên trong một transaction. Người bị từ chối vì vậy không làm tốn lượt. Hai người dùng **lượt cuối** cùng lúc: cột `xmin` chọn một, người kia đọc lại và nhận `ma_moi_het_luot` (E2E: 6 người tranh 3 lượt → đúng 3 người vào).
 
@@ -829,7 +830,7 @@ Trước bản này chỉ có hai đường: dự án **công khai** thì labele
 **Giới hạn.**
 
 - Mời theo email chỉ áp dụng cho người **đã có tài khoản**. Chưa có lời mời chờ đăng ký (gửi email mời người chưa có tài khoản, tự vào khi đăng ký bằng email đó).
-- Chủ dự án mời theo email thì biết được email đó có tài khoản hay không (`khong_tim_thay`). Rủi ro này chấp nhận được, vì chủ dự án là doanh nghiệp đã KYB; có thể giảm bằng giới hạn tần suất riêng nếu cần.
+- Chủ dự án mời theo email thì biết được email đó có tài khoản hay không (`khong_tim_thay`). Rủi ro này chấp nhận được, vì chủ dự án là người thuê đã KYB; có thể giảm bằng giới hạn tần suất riêng nếu cần.
 - Danh sách thành viên chưa kèm tên / email: frontend ghép bằng `GET /users/public?ids=`.
 - Chưa có hạn tự đóng cho đơn `pending` mà chủ dự án bỏ quên; labeler tự rút được.
 
@@ -843,7 +844,7 @@ Trước bản này chỉ có hai đường: dự án **công khai** thì labele
 
 **Cổng VNPay / MoMo (FB-03) — payment.** Mỗi cổng là một `ICongNap` (tạo URL / gọi API tạo đơn, kiểm chữ ký IPN, tra cứu). Tiền chỉ ghi từ **IPN đã kiểm chữ ký** hoặc từ **API tra cứu server-to-server** (`sync`, worker đối soát) — Return URL chỉ để biết người dùng đã quay về (S-01). Chốt lệnh bằng cập nhật có điều kiện trạng thái, IPN đến hai lần không cộng hai lần. Cổng chỉ mở khi `.env` có khoá; dev / CI không có khoá thì nạp bằng chuyển khoản thủ công (cổng giả lập đã bỏ ở 3.49).
 
-**Hoá đơn VAT (FB-05) — ledger.** Phí nền tảng đã thu là giá gồm thuế, hoá đơn tách ngược `tiền hàng = round(phí / (1 + VAT))`. Số hoá đơn cấp từ bảng đếm theo ký hiệu + năm trong cùng transaction (không nhảy số, không trùng). Bảng `invoices` có trigger cấm `UPDATE` / `DELETE` / `TRUNCATE` như sổ cái. Xuất hai dạng: HTML in được và XML theo cấu trúc Thông tư 78 (chưa ký số, chưa gửi cơ quan thuế).
+**Hoá đơn VAT (FB-05) — ledger.** *(Đã bỏ phần thuế ở 3.50: hoá đơn chỉ còn phí nền tảng + bảng kê chi hộ, không VAT / mã số thuế / XML.)* Phí nền tảng đã thu là giá gồm thuế, hoá đơn tách ngược `tiền hàng = round(phí / (1 + VAT))`. Số hoá đơn cấp từ bảng đếm theo ký hiệu + năm trong cùng transaction (không nhảy số, không trùng). Bảng `invoices` có trigger cấm `UPDATE` / `DELETE` / `TRUNCATE` như sổ cái. Xuất hai dạng: HTML in được và XML theo cấu trúc Thông tư 78 (chưa ký số, chưa gửi cơ quan thuế).
 
 **Dự án (mục 2.9, FB-11, FB-23, FL-02) — project / task.** Đồng ý điều khoản / NDA là bản ghi riêng (`project_consents`) gắn phiên bản văn bản; đổi văn bản khi đang chạy không được (chỉ khi nháp). Ép nghỉ giải lao tính ở task-svc từ các lượt giữ của chính labeler (`PhienLamViec`), trả `429 can_nghi_giai_lao` + `Retry-After`. Mời email chưa có tài khoản tạo `project_invitations` chờ, gắn tài khoản khi `user.email_verified` (không cần identity tra ngược). Nhập nguồn ngoài (S3 / URL / Google Drive): tải qua `HttpClient` với `ConnectCallback` kiểm **IP thật sau phân giải DNS** (chặn SSRF kể cả DNS rebinding), khoá S3 lưu mã hoá và xoá sau khi nhập.
 
@@ -853,7 +854,7 @@ Trước bản này chỉ có hai đường: dự án **công khai** thì labele
 
 **Watermark âm thanh / video (FP-02) — media.** *(Phần video dưới đây đã thay bằng HLS theo đoạn mẫu + chữ nổi — mục 3.37; phần âm thanh vẫn đúng.)* Âm thanh: QIM trên hệ số DCT khung 2048 mẫu, dải 1–5 kHz, cùng 168 bit + CRC-32 như ảnh, xuất FLAC (không mất thông tin). **Chỉ đoạn đầu và đoạn cuối** mang watermark (mỗi đoạn gấp đôi số khung tối thiểu cho 168 bit, ~1 giây ở 44,1 kHz); PCM chảy qua pipe từ bộ giải mã sang bộ mã hoá FLAC, phần giữa không xử lý và không nạp cả file vào RAM. Giải: đoạn đầu → đoạn cuối → cả file. Cắt bỏ cả hai đầu là mất watermark — cùng đánh đổi với video. Video (sửa 10/2026): **chỉ nhúng khung đầu tiên và khung cuối cùng**. Bản cũ nhúng mọi khung rồi mã hoá lại cả file cho từng người xem: đo trong container, 74 ms / khung 720p, video 10 giây mất 25 giây trước khi phát được byte đầu, video dài phải chờ hàng chục phút. Bản mới:
   1. **Bản chuẩn — một lần mỗi video, dùng chung mọi người xem**: H.264 CRF 18, không B-frame, keyframe mỗi giây, và **ép keyframe ngay sau khung đầu và ngay trước khung cuối**. Tạo **sẵn lúc nạp dữ liệu**: media-svc nghe `samples.ingested` (queue `media-svc.samples-ingested`), mỗi FILE video → một việc trong queue bền `media-svc.chuan-hoa` (`x-consumer-timeout` 4 giờ, khởi động lại không mất); worker làm lần lượt (prefetch 1): chuẩn hoá, ghi lên MinIO `<projectId>/_wm/chuan-v2/<phần còn lại>.mp4` (xoá dự án theo tiền tố `<projectId>/` là xoá luôn), rồi phát **`video.prepared`** (`succeeded`, `error` khi file hỏng). Lúc phát: bộ đệm đĩa → MinIO → chưa có (video nạp trước bản này) thì chuẩn hoá tại chỗ. Không có DB: việc giao lại thấy đã có trên MinIO thì chỉ phát lại `video.prepared`. Đo: video 8 phút 720p chuẩn hoá 32 s — trước đây người mở đầu tiên phải chờ chừng đó.
-     - **Chặn publish / duyệt**: project-svc ghi `samples.media_state` (`preparing` khi nạp video → `ready` / `failed` khi nhận `video.prepared`, theo file — các đoạn cắt dùng chung file cùng cập nhật). Còn video `preparing` → checklist thiếu `video_dang_chuan_bi` (không publish được) và `POST /projects/{id}/approve` trả 409 `video_dang_chuan_bi`. Video `failed` chỉ là cảnh báo `video_khong_xu_ly_duoc` (chưa có cách xoá từng mẫu, chặn thì doanh nghiệp kẹt — admin xem rồi quyết). Mẫu nạp trước migration `VideoChuanBi` có `media_state = null` → coi như sẵn sàng.
+     - **Chặn publish / duyệt**: project-svc ghi `samples.media_state` (`preparing` khi nạp video → `ready` / `failed` khi nhận `video.prepared`, theo file — các đoạn cắt dùng chung file cùng cập nhật). Còn video `preparing` → checklist thiếu `video_dang_chuan_bi` (không publish được) và `POST /projects/{id}/approve` trả 409 `video_dang_chuan_bi`. Video `failed` chỉ là cảnh báo `video_khong_xu_ly_duoc` (chưa có cách xoá từng mẫu, chặn thì người thuê kẹt — admin xem rồi quyết). Mẫu nạp trước migration `VideoChuanBi` có `media_state = null` → coi như sẵn sàng.
   2. **Mỗi người xem**: cắt bản chuẩn thành [khung đầu | phần giữa | khung cuối] bằng `-c copy`, chỉ giải mã + nhúng + mã hoá lại **2 khung**, phần giữa copy nguyên từng byte, ghép lại (`concat`, ghi rõ `duration` từng đoạn). Hai khung nhúng mã hoá CRF 8 (bản chuẩn CRF 18); x264 `stitchable=1` để PPS không phụ thuộc CRF nên vẫn ghép được.
   - Đo trong container: video 10 giây 720p 2,0 s / người xem (cũ 14–25 s); 2 phút 1080p 4,4–5,1 s / người xem (phần lớn là ghi lại file 135 MB), bản chuẩn 20 s một lần cho cả video.
   - Áp dụng cho **mọi video**, không phân biệt kích thước / độ dài; nhờ CRF 8 ở khung nhúng, video 320×240 vẫn giải được, và cắt một đầu rồi nén lại một lần (CRF 18) vẫn ra từ đầu còn lại.
@@ -879,12 +880,12 @@ Trước bản này chỉ có hai đường: dự án **công khai** thì labele
 
 ### 3.18. Dự án làm trung tâm: làm cả bài, chấm một lần, trả thưởng theo bài
 
-Thiết kế cũ xoay quanh **từng nhãn**: labeler giữ một task 15 phút, nộp từng câu, doanh nghiệp duyệt từng nhãn, ledger chi đơn giá cho mỗi nhãn được duyệt. Yêu cầu mới lấy **dự án làm đơn vị**:
+Thiết kế cũ xoay quanh **từng nhãn**: labeler giữ một task 15 phút, nộp từng câu, người thuê duyệt từng nhãn, ledger chi đơn giá cho mỗi nhãn được duyệt. Yêu cầu mới lấy **dự án làm đơn vị**:
 
 - Tiền đặt cho **cả dự án**: mỗi *suất* có một khoản thưởng `R`, dự án có `S` suất. Không còn đơn giá mỗi nhãn.
 - Labeler làm như **bài kiểm tra**: mỗi người một bài gồm mọi câu của dự án (kèm câu vàng trộn lẫn, không phân biệt được), lưu nháp từng câu, quay lại sửa, bỏ qua câu khó, cuối cùng **nộp cả bài một lần**.
 - **Không duyệt từng nhãn** (bắt buộc). Bài được chấm một lần khi dự án đóng thu bài và chỉ trả thưởng **sau khi** dự án kết thúc thu bài.
-- **Đạt** khi tỉ lệ câu giống đa số ≥ `t` **và** không sai câu vàng. `t` do doanh nghiệp chọn trong `[x, y]`; `x`, `y` là setting của admin (`project.pass_threshold_min` = 60, `project.pass_threshold_max` = 95).
+- **Đạt** khi tỉ lệ câu giống đa số ≥ `t` **và** không sai câu vàng. `t` do người thuê chọn trong `[x, y]`; `x`, `y` là setting của admin (`project.pass_threshold_min` = 60, `project.pass_threshold_max` = 95).
 
 #### Vòng đời và các event
 
@@ -914,7 +915,7 @@ admin duyệt ► Running ── project.published ──► mở thu bài
 |---|---|---|
 | `project.published` **v2** | project → task, annotation, quality, ledger, gate, notification | thưởng / phí mỗi suất, số suất, `t`, số câu, kênh, đơn giá + ngân sách cổng link |
 | `attempt.submitted` | task → annotation, quality | mọi câu THẬT của bài (câu bỏ trống: `labelPayload = null`), số câu vàng đúng / tổng, IP, thiết bị |
-| `project.finish_requested` | project → task | doanh nghiệp kết thúc sớm |
+| `project.finish_requested` | project → task | người thuê kết thúc sớm |
 | `project.collection_finished` | task → quality, project | lý do (`du_suat` / `het_han` / `ket_thuc_som`), danh sách bài phải chấm, câu bị loại (báo lỗi được chấp nhận) |
 | `project.graded` | quality → task, annotation, ledger, identity, notification | kết quả từng bài: số câu so được, số câu giống, %, câu vàng, đạt / trượt |
 | `attempt.appeal_opened` / `attempt.appeal_resolved` | task → admin (hàng đợi), annotation, ledger, identity, notification | khiếu nại cả bài và kết cục |
@@ -952,7 +953,7 @@ Câu vàng được **task-svc chấm ngay lúc nộp** (`KhopDapAn` của Crowd
 #### Những gì bị bỏ, và ảnh hưởng tới các nghiên cứu
 
 - **Lease 15 phút** (mục 3.5), **redundancy thích ứng** (mục 3.7), **duyệt / từ chối / khiếu nại / tranh chấp từng nhãn**, **tỉ lệ câu vàng chèn vào luồng task**, **ép nghỉ giải lao** — gỡ khỏi code, setting (`task.lease_*`, `project.redundancy_max`, `project.gold_check_percent_*`, `annotation.appeal_window`, `annotation.bulk_approve_max`, `annotation.auto_approve_agreed`, `welfare.*`, `quality.redundancy_policy`, `quality.posterior_target`, `quality.voi_value_ratio`…) và catalog.
-- [NC-D-01](thi-nghiem/nc-d-01-redundancy-thich-ung.md) (khi nào dừng mua nhãn) không còn được dùng trong hệ thống: số người làm giờ do doanh nghiệp chọn bằng số suất. Kết quả thí nghiệm vẫn đúng như một nghiên cứu độc lập; hàm `redundancy.py` giữ lại cùng test.
+- [NC-D-01](thi-nghiem/nc-d-01-redundancy-thich-ung.md) (khi nào dừng mua nhãn) không còn được dùng trong hệ thống: số người làm giờ do người thuê chọn bằng số suất. Kết quả thí nghiệm vẫn đúng như một nghiên cứu độc lập; hàm `redundancy.py` giữ lại cùng test.
 - [NC-B-06](thi-nghiem/nc-b-06-hieu-nang.md#2-phân-phối-task) đo phân phối task theo lease — đường nóng đó không còn; đường nóng lưu nháp sau đó cũng bỏ khỏi backend (mục 3.25: nháp ở localStorage, chỉ còn một lần nộp cả bài).
 - [NC-B-01](thi-nghiem/nc-b-01-tla.md) mô hình hoá luồng cũ; tính chất được chứng minh ("labeler đủ điều kiện được trả không bị mất tiền khi đóng dự án") vẫn giữ nhờ quyết định 18-9.
 - Kiểm thử: `tests/e2e/e2e_du_an_trung_tam.py` phủ luồng chính (51 kiểm tra: ngưỡng ngoài khoảng, ký quỹ theo suất, lưu nháp / quay lại / bỏ trống / câu sai định dạng, hết suất, kết thúc sớm, chấm đa số + câu vàng, trả thưởng, loại nhãn bài trượt, khiếu nại được chấp nhận, chốt và hoàn suất thừa, < 3 bài, huỷ). Luật chấm có unit test thuần ở `services/quality/tests/test_cham.py`.
@@ -974,7 +975,7 @@ Chấm cả dự án (mục 3.18) so từng câu với **đa số**. Mỗi loạ
 | 19-7 | ml-svc sập (VD-A-04) | Quá `quality.freetext_analysis_timeout` (mặc định 1 giờ) kể từ lúc đóng thu bài → chấm bằng **so chữ** (cosine n-gram 3 ký tự, ngưỡng `quality.freetext_lexical_similarity` = 0,38); không cấu hình `QUALITY_ML_URL` thì so chữ luôn | Không được giữ tiền của labeler vô thời hạn vì một service phụ. So chữ yếu hơn (câu cùng nghĩa khác chữ chỉ 0,4–0,5) nên chỉ là dự phòng; `/quality/projects/{id}/summary` → `freeTextAnalysis.method` ghi rõ `semantic` / `lexical` |
 | 19-8 | Dữ liệu ở ml-svc | `ml_db.embedding_cache`: khoá SHA-256(mô hình + câu đã chuẩn hoá) → vector (pgvector). **Không lưu chữ** | Câu trả lời chỉ nằm ở quality-svc và bị dọn theo hạn lưu trữ dự án (`freetext_vectors` nằm trong danh sách xoá của archive). Cùng một câu chỉ nhúng một lần |
 | 19-9 | Ranh giới | ml-svc chỉ có API nội bộ `POST /internal/embeddings` (X-Internal-Key, sai khoá → 404), không qua gateway, không nhận / phát event | ML không bao giờ quyết định kết quả: quality-svc chấm, ml-svc chỉ tính vector |
-| 19-10 | Báo trước cho người dùng | project-svc thêm cảnh báo readiness `cham_cau_tra_loi_mo_lau`; frontend báo ở trình sửa tập nhãn, thẻ chợ dự án, trang dự án, hộp nộp bài, trang kết quả bài; giai đoạn "đã đóng thu bài" của dự án có câu mở hiện là **"Đang phân tích câu trả lời mở"** | Labeler và doanh nghiệp biết trước kết quả / tiền công có muộn hơn các dạng khác |
+| 19-10 | Báo trước cho người dùng | project-svc thêm cảnh báo readiness `cham_cau_tra_loi_mo_lau`; frontend báo ở trình sửa tập nhãn, thẻ chợ dự án, trang dự án, hộp nộp bài, trang kết quả bài; giai đoạn "đã đóng thu bài" của dự án có câu mở hiện là **"Đang phân tích câu trả lời mở"** | Labeler và người thuê biết trước kết quả / tiền công có muộn hơn các dạng khác |
 
 Giới hạn hiện tại: **câu vàng** vẫn chấm ngay lúc nộp ở task-svc (Crowd.Labeling) nên phần freeText của câu vàng không được chấm. Dự án mô tả / dịch thuần chỉ dựa vào đa số theo nghĩa; ít hơn 3 bài thì không có đa số (luật 3.18), bài nào cũng đạt nếu không sai câu vàng.
 
@@ -1080,7 +1081,7 @@ Một lần là đủ: sau publish mẫu không thêm, câu vàng khoá từ lú
 
 | # | Dư thừa | Vì sao từng giữ | Rủi ro khi giữ |
 |---|---|---|---|
-| A1 | Thuật toán **gộp nhãn** viết hai lần: Python (`quality app/gop.py`, chấm) và C# (`Crowd.Labeling` + `ResultAggregator`, kết quả giao doanh nghiệp), giữ khớp bằng 33 ví dụ `gop.vectors.json` | annotation-svc từng là service riêng, viết C# | Sửa luật gộp phải sửa hai nơi; ca lạ ngoài bộ ví dụ thì file doanh nghiệp tải về và kết quả chấm (trả tiền) có thể lệch nhau, không gì phát hiện lúc chạy |
+| A1 | Thuật toán **gộp nhãn** viết hai lần: Python (`quality app/gop.py`, chấm) và C# (`Crowd.Labeling` + `ResultAggregator`, kết quả giao người thuê), giữ khớp bằng 33 ví dụ `gop.vectors.json` | annotation-svc từng là service riêng, viết C# | Sửa luật gộp phải sửa hai nơi; ca lạ ngoài bộ ví dụ thì file người thuê tải về và kết quả chấm (trả tiền) có thể lệch nhau, không gì phát hiện lúc chạy |
 | A2 | `identity.labeler_stats.approved_count` + `labeler_daily_stats` — bộ đếm cộng dồn từ `project.graded` / `attempt.appeal_resolved` | Bảng xếp hạng JOIN thẳng `users` một câu SQL | Đúng mẫu hình `attempt_grades` (3.22): lệch một event là lệch mãi, không đối soát được |
 | A3 | `project.labeler_cache` (cấp, uy tín, khoá) từ `level.changed` / `reputation.changed` / `user.blocked` / `user.unblocked` | "Đường nóng mở bài" | Chỉ đọc 1 dòng theo khoá chính lúc **bắt đầu** bài (mỗi labeler một lần mỗi dự án — không phải đường nóng), trong khi lúc mời / xin vào dự án project-svc **đã** hỏi identity cùng ba trường đó. Người vừa bị khoá / tụt uy tín vẫn mở được bài tới khi event tới |
 | A4 | Cột / code chết: `ledger.holds.task_id` (luôn rỗng), `holds.annotation_id` (thực ra là id nguồn), `project_escrows.name` (chép tên dự án chỉ để in hoá đơn), chính sách posterior / voi + "xin thêm người" trong `consensus.py` / `redundancy.py` (chấm luôn gọi majority) | Di sản mô hình cũ | Đọc nhầm nghĩa, code không ai gọi |
@@ -1148,7 +1149,7 @@ Migration `NhanToiGian` (project-svc): Postgres cho `DROP COLUMN` / đổi khoá
 6. **Bỏ file manifest `.jsonl`** (`manifestKey`) và `dataset.manifest_file_max_rows`: nhiều dòng thì frontend chia nhiều lần gửi (≤ 1.000 dòng mỗi lần). Bỏ thêm `dataset.event_batch_size`, `dataset.name_max_length` (không còn lô / tên lô).
 7. **Event `dataset.ingested` → `samples.ingested`** (bỏ `DatasetId`, `BatchIndex`, `BatchCount`): chỉ phát cho **video** (media-svc là consumer duy nhất), mỗi event là một file + các đoạn cắt của nó. Queue media đổi `media-svc.samples-ingested`.
 
-**Hệ quả.** Một bảng ít hơn, một khái niệm ít hơn ("lô") và khoá bí mật của doanh nghiệp không bao giờ vào database. Giao diện cho từng file: **đang upload (%) → đã upload, chờ xử lý → đang xử lý file → đã xử lý** (hoặc lỗi + lý do), tổng hợp `GET /samples/status`, mở lại trang vẫn thấy.
+**Hệ quả.** Một bảng ít hơn, một khái niệm ít hơn ("lô") và khoá bí mật của người thuê không bao giờ vào database. Giao diện cho từng file: **đang upload (%) → đã upload, chờ xử lý → đang xử lý file → đã xử lý** (hoặc lỗi + lý do), tổng hợp `GET /samples/status`, mở lại trang vẫn thấy.
 
 **Đánh đổi.**
 
@@ -1176,7 +1177,7 @@ Bảy thay đổi cùng đợt, đều theo yêu cầu của người dùng. Ph�
 
 **5. Xoá dự án.** `DELETE /projects/{id}` (204): dự án **Nháp**, hoặc đã **huỷ mà chưa từng publish / ký quỹ** (`LabelingProject.XoaHanDuoc`) bị xoá hẳn — xoá dòng `projects` (khoá ngoại CASCADE dọn mẫu, câu vàng, thành viên, lời mời…) rồi xoá file trong kho theo tiền tố `{projectId}/`. Dự án đã publish có ký quỹ, bài làm, nhãn nên không xoá hẳn: **đã kết thúc** thì chỉ ẩn với chủ dự án (mục 3.36), **chưa kết thúc** → 409 `khong_the_xoa_du_an`. Giao diện: nút ở danh sách (nháp + đã kết thúc) và ở tab Tổng quan.
 
-**6. Đơn giá nhãn khách vãng lai do admin đặt.** Setting mới `gate.unit_price_vnd` (mặc định 1.000 đ/nhãn). Doanh nghiệp không còn gửi `gateUnitPriceVnd` trong nhóm `channels` của `PATCH /projects/{id}` (bị bỏ khỏi DTO, giá trị gửi lên bị bỏ qua) — chỉ đặt **ngân sách cổng**; giá hiện hành trả ở `readiness.gateUnitPriceVnd` để giao diện **thông báo** (ô chỉ đọc). Giá được chốt vào dự án lúc bật kênh và **chốt lại lúc publish** (`GhimGiaCongLink`, như phí nền tảng); admin đổi sau đó chỉ ảnh hưởng dự án chưa publish.
+**6. Đơn giá nhãn khách vãng lai do admin đặt.** Setting mới `gate.unit_price_vnd` (mặc định 1.000 đ/nhãn). Người thuê không còn gửi `gateUnitPriceVnd` trong nhóm `channels` của `PATCH /projects/{id}` (bị bỏ khỏi DTO, giá trị gửi lên bị bỏ qua) — chỉ đặt **ngân sách cổng**; giá hiện hành trả ở `readiness.gateUnitPriceVnd` để giao diện **thông báo** (ô chỉ đọc). Giá được chốt vào dự án lúc bật kênh và **chốt lại lúc publish** (`GhimGiaCongLink`, như phí nền tảng); admin đổi sau đó chỉ ảnh hưởng dự án chưa publish.
 
 **7. Trượt cổng: khoá link cũ, chuyển link khác, chặn IP.** Trước đây trượt câu kiểm tra thì khách ở lại **cùng link** và nhận bộ câu mới. Nay (`GateService.XuLyTruotAsync`, Redis):
    - Trượt → link đó bị khoá với IP (`gate:linklock:{link}:{ip}`, `gate.block_duration`); không còn `newSession`. Phản hồi có `failCount / failLimit`, `nextLinkUrl` = **một link khác** đang phục vụ (không mật khẩu, IP chưa trượt; ưu tiên link của chủ khác). Mở lại link cũ → `403 link_da_truot`.
@@ -1190,7 +1191,7 @@ Bảy thay đổi cùng đợt, đều theo yêu cầu của người dùng. Ph�
 Admin là **người quản trị nghiệp vụ** của nền tảng (duyệt, tiền, cài đặt, gian lận), không phải dev — không biết DLQ, worker, outbox, gRPC là gì. Nguyên tắc: mọi chữ admin đọc được viết bằng lời thường; thông tin kỹ thuật vẫn giữ nhưng nằm ở chỗ gập lại, ghi rõ "dành cho đội kỹ thuật".
 
 - **Cài đặt.** Setting vẫn ở một bảng, một API. Nhóm `Kỹ thuật` (67 mục sau 3.29: chu kỳ xử lý nền, outbox, kết nối, hạn link ký sẵn, giới hạn tần suất…) hiện thành mục **"Nâng cao — dành cho đội kỹ thuật"** ở cuối trang, mặc định gập, có cảnh báo "chỉ đổi khi đội kỹ thuật yêu cầu"; chỉ mục này hiện mã khoá. Chuyển thêm vào nhóm này các mục trước nằm lẫn trong nhóm nghiệp vụ: chu kỳ Dawid-Skene, bỏ qua IP nội bộ, chu kỳ nạp bộ đệm cổng, hạn token mở link đích, hạn link upload / xem file, giới hạn tên mẫu và lý do lỗi, hạn access token, địa chỉ frontend. Tên và mô tả các mục nghiệp vụ viết lại không còn tên service, tên bảng, mã yêu cầu (FB-xx, VD-xx), đơn vị thuật toán (IoU / F1 / CER / cosine → "độ chồng / độ khớp / tỉ lệ lỗi / độ giống (0–1)"). Giao diện đổi số giây / byte sang ngày giờ / MB.
-- **Nhật ký hoạt động** (trước là "Nhật ký audit"). Mỗi loại sự kiện có tên tiếng Việt và nhóm (Tài khoản, Doanh nghiệp, Dự án, Tiền…); dòng có tóm tắt (tên dự án, số tiền, cài đặt → giá trị mới); chi tiết hiện các trường đã đặt tên (người dùng theo tên, dự án thành link, tiền, ngày giờ). Lọc theo loại hoạt động, theo người thực hiện bằng username / email; "Xem các việc liên quan" thay cho lọc `correlationId`. Mã sự kiện, service phát, JSON gốc nằm trong "Dữ liệu gốc (dành cho đội kỹ thuật)". Chỉ đổi frontend (`src/lib/audit-events.ts`), API giữ nguyên.
+- **Nhật ký hoạt động** (trước là "Nhật ký audit"). Mỗi loại sự kiện có tên tiếng Việt và nhóm (Tài khoản, Người thuê, Dự án, Tiền…); dòng có tóm tắt (tên dự án, số tiền, cài đặt → giá trị mới); chi tiết hiện các trường đã đặt tên (người dùng theo tên, dự án thành link, tiền, ngày giờ). Lọc theo loại hoạt động, theo người thực hiện bằng username / email; "Xem các việc liên quan" thay cho lọc `correlationId`. Mã sự kiện, service phát, JSON gốc nằm trong "Dữ liệu gốc (dành cho đội kỹ thuật)". Chỉ đổi frontend (`src/lib/audit-events.ts`), API giữ nguyên.
 - **Hồ sơ gian lận.** Bằng chứng hiện bằng lời ("trung bình mỗi câu 1,2 giây", "cùng địa chỉ IP"), JSON gốc gập lại. Từ 3.45 kèm từng câu trả lời của bài bị nghi và thẻ thông tin người làm.
 - **Thêm thuật ngữ mới vào giao diện admin** thì theo đúng nguyên tắc trên; setting kỹ thuật mới đặt nhóm `Kỹ thuật`.
 
@@ -1386,21 +1387,21 @@ Các event mở / đóng đơn (`business.kyb_submitted`, `withdrawal.review_req
 
 **Đánh đổi.** Dự án một công cụ thì như cũ (câu chung = câu của công cụ đó). Dự án nhiều công cụ phải viết nhiều câu hơn, đổi lại labeler biết rõ từng công cụ để làm gì. Mất chỗ viết một câu bao quát cả mẫu — nếu cần thì dùng ngữ cảnh riêng của mẫu.
 
-### 3.36. Doanh nghiệp xoá dự án đã kết thúc = ẩn với chủ dự án (11/2026)
+### 3.36. Người thuê xoá dự án đã kết thúc = ẩn với chủ dự án (11/2026)
 
-**Vấn đề.** `DELETE /projects/{id}` chỉ cho dự án nháp (hoặc huỷ khi chưa từng publish). Dự án đã hoàn thành nằm mãi trong "Dự án của tôi", doanh nghiệp không dọn được. Nhưng xoá hẳn thì không được: dự án đã publish có ký quỹ, tiền công đã trả, hoá đơn VAT, bài làm / nhãn / khiếu nại và uy tín của labeler — dữ liệu của nhiều bên, xoá dòng `projects` (CASCADE) làm mất gốc đối soát.
+**Vấn đề.** `DELETE /projects/{id}` chỉ cho dự án nháp (hoặc huỷ khi chưa từng publish). Dự án đã hoàn thành nằm mãi trong "Dự án của tôi", người thuê không dọn được. Nhưng xoá hẳn thì không được: dự án đã publish có ký quỹ, tiền công đã trả, hoá đơn VAT, bài làm / nhãn / khiếu nại và uy tín của labeler — dữ liệu của nhiều bên, xoá dòng `projects` (CASCADE) làm mất gốc đối soát.
 
-**Quyết định (người dùng chọn).** Phía doanh nghiệp vẫn là "Xoá dự án" như dự án nháp; bản chất chỉ **ẩn với chủ dự án**.
+**Quyết định (người dùng chọn).** Phía người thuê vẫn là "Xoá dự án" như dự án nháp; bản chất chỉ **ẩn với chủ dự án**.
 
 | | Làm gì |
 |---|---|
 | Cột mới | `projects.hidden_by_owner_at` (migration `AnDuAnVoiChu`); null = chưa ẩn |
-| `DELETE /projects/{id}` | Một API, doanh nghiệp nhận **204** như nhau: `LabelingProject.XoaHanDuoc()` (Nháp / huỷ chưa từng ký quỹ, publish) → xoá hẳn như cũ; dự án **đã kết thúc** (Hoàn thành / Đã huỷ sau publish) → `AnVoiChu(luc)` ghi `hidden_by_owner_at`, không đụng dữ liệu nào. Chưa kết thúc (chờ ký quỹ / chờ duyệt / đang chạy / tạm dừng / đang chấm) → `409 khong_the_xoa_du_an` "hãy huỷ hoặc kết thúc trước". Xoá lần 2 → 404 |
+| `DELETE /projects/{id}` | Một API, người thuê nhận **204** như nhau: `LabelingProject.XoaHanDuoc()` (Nháp / huỷ chưa từng ký quỹ, publish) → xoá hẳn như cũ; dự án **đã kết thúc** (Hoàn thành / Đã huỷ sau publish) → `AnVoiChu(luc)` ghi `hidden_by_owner_at`, không đụng dữ liệu nào. Chưa kết thúc (chờ ký quỹ / chờ duyệt / đang chạy / tạm dừng / đang chấm) → `409 khong_the_xoa_du_an` "hãy huỷ hoặc kết thúc trước". Xoá lần 2 → 404 |
 | Ai còn thấy | Một predicate `ProjectAccessService.XemDuoc` (dùng cho cả danh sách lẫn mở theo id) thêm điều kiện: dự án đã ẩn **không** hiện với chính chủ dự án — danh sách bỏ, mở / thao tác theo id → 404. Labeler / reviewer của dự án vẫn thấy (lịch sử bài làm của họ); admin thấy hết, `ProjectResponse.hiddenByOwnerAt` chỉ trả cho admin |
 | Giữ nguyên | Ký quỹ, sổ cái, hoá đơn (đã chụp tên dự án), bài làm, nhãn, uy tín; dọn dữ liệu vận hành và xoá file sau khi đóng vẫn theo mục 3.14 (L10) |
-| Frontend | Nút xoá ở danh sách và tab Tổng quan cho dự án Nháp, Hoàn thành, Đã huỷ. Dự án đã kết thúc: hộp thoại "Xoá dự án?" — "bị xoá khỏi tài khoản của bạn và không mở lại được; lịch sử thanh toán và hoá đơn vẫn được giữ". Trang admin hiện nhãn "Doanh nghiệp đã xoá khỏi tài khoản — dữ liệu vẫn giữ" |
+| Frontend | Nút xoá ở danh sách và tab Tổng quan cho dự án Nháp, Hoàn thành, Đã huỷ. Dự án đã kết thúc: hộp thoại "Xoá dự án?" — "bị xoá khỏi tài khoản của bạn và không mở lại được; lịch sử thanh toán và hoá đơn vẫn được giữ". Trang admin hiện nhãn "Người thuê đã xoá khỏi tài khoản — dữ liệu vẫn giữ" |
 
-**Đánh đổi.** Không có "khôi phục" phía doanh nghiệp (muốn mở lại phải nhờ admin đặt `hidden_by_owner_at = null`). Các API ngoài project-svc nhận `projectId` (vd thống kê chất lượng hỏi chủ dự án qua gRPC) vẫn trả cho chủ dự án nếu họ còn giữ id — giao diện không còn đường dẫn tới, nên chấp nhận.
+**Đánh đổi.** Không có "khôi phục" phía người thuê (muốn mở lại phải nhờ admin đặt `hidden_by_owner_at = null`). Các API ngoài project-svc nhận `projectId` (vd thống kê chất lượng hỏi chủ dự án qua gRPC) vẫn trả cho chủ dự án nếu họ còn giữ id — giao diện không còn đường dẫn tới, nên chấp nhận.
 
 ### 3.37. Ảnh / video: watermark nổi + video phát HLS theo đoạn mẫu; âm thanh giữ watermark chìm (11/2026)
 
@@ -1410,15 +1411,15 @@ Các event mở / đóng đơn (`business.kyb_submitted`, `withdrawal.review_req
 
 | Loại | Watermark | Phát |
 |---|---|---|
-| Ảnh | **Chữ nổi** mờ góc dưới phải: `nguồn: <userId người xem, hoặc mã phiên khách> - <tên doanh nghiệp> - <domain của trang>` | Vẽ mỗi lần phát (vài ms, `chu_noi.py`) |
-| Video | Chữ nổi như ảnh. Phần giữa in chữ **dùng chung** `nguồn: <doanh nghiệp> - <domain>`; mảnh đầu + mảnh cuối của **đoạn mẫu** in chữ **của người xem**; frontend vẽ thêm chữ của người xem đè lên trình phát (quay màn hình vẫn thấy) | **HLS theo đoạn mẫu** (`hls.py`) — mỗi người chỉ tải đúng đoạn của mẫu |
+| Ảnh | **Chữ nổi** mờ góc dưới phải: `nguồn: <userId người xem, hoặc mã phiên khách> - <tên người thuê> - <domain của trang>` | Vẽ mỗi lần phát (vài ms, `chu_noi.py`) |
+| Video | Chữ nổi như ảnh. Phần giữa in chữ **dùng chung** `nguồn: <người thuê> - <domain>`; mảnh đầu + mảnh cuối của **đoạn mẫu** in chữ **của người xem**; frontend vẽ thêm chữ của người xem đè lên trình phát (quay màn hình vẫn thấy) | **HLS theo đoạn mẫu** (`hls.py`) — mỗi người chỉ tải đúng đoạn của mẫu |
 | Âm thanh | **Giữ watermark chìm** mang mã người nghe ở đoạn đầu + đoạn cuối (3.17) | Như cũ (FLAC, bộ đệm đĩa) |
 
 Admin không còn giải mã ảnh / video (đọc mã trên hình); `POST /media/admin/watermark/decode` chỉ nhận âm thanh. Bỏ setting `media.watermark_strength` (chỉ ảnh / video dùng); `media.watermark_enabled` vẫn bật / tắt cả ba loại.
 
 ```
  nạp video ─► project SampleIngestor: cắt đoạn mẫu (segmentSeconds) ─► samples.ingested v2 {samples, watermarkText}
-                (watermarkText = "nguồn: <doanh nghiệp> - <domain>", tên doanh nghiệp hỏi identity qua gRPC)
+                (watermarkText = "nguồn: <người thuê> - <domain>", tên người thuê hỏi identity qua gRPC)
           ─► media ban_chuan.py: mỗi FILE một việc (queue media-svc.chuan-hoa), MỖI ĐOẠN MẪU [a, b]:
                 ffmpeg -ss a -t (b-a) … overlay chữ dùng chung CHỈ phần giữa, -f segment tại các mốc
                      [0,2] [2,8] [8,14] … [dai-2, dai]   (mảnh đầu / cuối 2 s để SẠCH, mảnh giữa 6 s có chữ)
@@ -1435,12 +1436,12 @@ Admin không còn giải mã ảnh / video (đọc mã trên hình); `POST /medi
 
 | # | Quyết định | Chọn | Lý do / đánh đổi |
 |---|---|---|---|
-| H1 | Watermark ảnh / video | Chữ **nổi** thay watermark chìm | Truy vết bằng mắt, không cần API giải mã; quay / chụp màn hình vẫn mang chữ. Đánh đổi: che / cắt chữ là mất (để lại dấu vết thấy rõ); chữ đè một góc nhỏ của mẫu — doanh nghiệp vẫn nhận bản gốc nên dữ liệu giao không bị ảnh hưởng |
+| H1 | Watermark ảnh / video | Chữ **nổi** thay watermark chìm | Truy vết bằng mắt, không cần API giải mã; quay / chụp màn hình vẫn mang chữ. Đánh đổi: che / cắt chữ là mất (để lại dấu vết thấy rõ); chữ đè một góc nhỏ của mẫu — người thuê vẫn nhận bản gốc nên dữ liệu giao không bị ảnh hưởng |
 | H2 | Phát video | **HLS VOD theo đoạn mẫu**, mảnh giữa dùng chung | 1000 người xem cùng đoạn: 1000 × 2 mảnh riêng (~vài trăm KB) thay vì 1000 bản cả file. Mẫu 2 phút chỉ tải ~22 mảnh của đúng đoạn đó. Mốc 0 của danh sách phát = đầu mẫu (frontend nhận ra `.m3u8` thì không cộng `segmentStart`) |
-| H3 | Chữ người xem trên video | Mảnh đầu + cuối (2 s) **in vào file** + lớp chữ frontend đè suốt video | Lấy thẳng file qua công cụ trình duyệt → mảnh đầu / cuối mang mã người xem; quay màn hình → lớp frontend mang mã. Phần giữa file chỉ có doanh nghiệp + domain. Đánh đổi: cắt bỏ 2 mảnh đầu / cuối của file tải lậu thì phần còn lại không có mã người xem |
+| H3 | Chữ người xem trên video | Mảnh đầu + cuối (2 s) **in vào file** + lớp chữ frontend đè suốt video | Lấy thẳng file qua công cụ trình duyệt → mảnh đầu / cuối mang mã người xem; quay màn hình → lớp frontend mang mã. Phần giữa file chỉ có người thuê + domain. Đánh đổi: cắt bỏ 2 mảnh đầu / cuối của file tải lậu thì phần còn lại không có mã người xem |
 | H4 | Mã hoá mảnh riêng | **PyAV** (libav trong tiến trình, bánh xe có sẵn FFmpeg + libx264) | Không khởi động tiến trình ffmpeg mỗi lần; mảnh 2 s 720p (50 khung) ~0,5–0,9 s, làm một lần cho mỗi (người, mẫu) rồi đệm đĩa. Mảnh riêng mã hoá khác lần với mảnh chung → `#EXT-X-DISCONTINUITY` để trình phát khởi tạo lại bộ giải mã |
 | H5 | Hạn link | Danh sách phát cần token còn hạn (`storage.view_link_ttl`); mảnh `c/`, `p/` tải thêm được `MEDIA_HLS_GRACE_SECONDS` (6 giờ) sau hạn | Labeler tạm dừng rồi xem tiếp không lỗi giữa chừng; link mới vẫn phải lấy qua API có kiểm quyền |
-| H6 | Nội dung chữ | C# dựng (`ChuWatermark`, domain = host của `identity.frontend_url`); media-svc chỉ vẽ chữ nhận trong token / event | Một chỗ định dạng. Tên doanh nghiệp: project hỏi identity qua gRPC `IdentityData` (trường mới `company_name`) và giữ RAM 10 phút; gate hỏi lúc nạp bộ nhớ (không trên đường nóng). identity không trả lời → chữ bỏ phần doanh nghiệp, không chặn việc xem |
+| H6 | Nội dung chữ | C# dựng (`ChuWatermark`, domain = host của `identity.frontend_url`); media-svc chỉ vẽ chữ nhận trong token / event | Một chỗ định dạng. Tên người thuê: project hỏi identity qua gRPC `IdentityData` (trường mới `company_name`) và giữ RAM 10 phút; gate hỏi lúc nạp bộ nhớ (không trên đường nóng). identity không trả lời → chữ bỏ phần người thuê, không chặn việc xem |
 | H7 | Font | DejaVu Sans (`fonts-dejavu-core` trong image), Arial trên Windows dev; `MEDIA_FONT_PATH` ghi đè | Cần đủ dấu tiếng Việt; `cv2.putText` không vẽ được Unicode nên dùng Pillow, tính lớp chữ một lần rồi trộn numpy cho mọi khung |
 
 **Video nạp trước bản này** (chưa có HLS): lần mở đầu tiên media cắt tại chỗ đoạn đó (`hls.dam_bao_doan`, chữ dùng chung lấy từ token `ws`). Dữ liệu demo là seed nên reseed là đủ.
@@ -1458,10 +1459,10 @@ Kế hoạch đầy đủ (gồm phần feed và gợi ý làm sau): [ke-hoach-c
 
 | # | Câu hỏi | Chọn | Lý do / đánh đổi |
 |---|---|---|---|
-| U1 | Trần người làm | **Không giới hạn.** Bỏ cột `project_collections.max_participants`, setting `project.participant_multiplier`, lý do đóng `du_suat`, điều kiện "còn chỗ" khi bắt đầu bài và ở chợ. Thu bài chỉ đóng khi **hết hạn chót** hoặc **doanh nghiệp kết thúc sớm** | Càng nhiều người làm thì đa số càng chắc. Ký quỹ vẫn = suất × (thưởng + phí), người làm thêm không tốn thêm tiền |
-| U2 | Ai nhận suất thưởng | **R2:** n bài ĐẠT có `agreement_percent` **cao nhất**; bằng nhau thì bài nộp sớm hơn (`cham.chon_duoc_thuong`). "Lấp suất trống" giữ nguyên thứ tự này | Mọi bài đều chấm cùng lúc khi đóng thu bài nên "nộp sớm" không giúp gì cho doanh nghiệp. Người đến muộn vẫn có cơ hội nếu làm tốt hơn. Luật cũ khi số người bị giấu thì người đến muộn làm không công mà không biết |
+| U1 | Trần người làm | **Không giới hạn.** Bỏ cột `project_collections.max_participants`, setting `project.participant_multiplier`, lý do đóng `du_suat`, điều kiện "còn chỗ" khi bắt đầu bài và ở chợ. Thu bài chỉ đóng khi **hết hạn chót** hoặc **người thuê kết thúc sớm** | Càng nhiều người làm thì đa số càng chắc. Ký quỹ vẫn = suất × (thưởng + phí), người làm thêm không tốn thêm tiền |
+| U2 | Ai nhận suất thưởng | **R2:** n bài ĐẠT có `agreement_percent` **cao nhất**; bằng nhau thì bài nộp sớm hơn (`cham.chon_duoc_thuong`). "Lấp suất trống" giữ nguyên thứ tự này | Mọi bài đều chấm cùng lúc khi đóng thu bài nên "nộp sớm" không giúp gì cho người thuê. Người đến muộn vẫn có cơ hội nếu làm tốt hơn. Luật cũ khi số người bị giấu thì người đến muộn làm không công mà không biết |
 | U3 | Hạn chót | **Bắt buộc** (đã bắt buộc từ trước), thêm trần **`project.max_duration_days`** (mặc định 30, 0 = không giới hạn). Kiểm lúc đặt giá (`han_chot_qua_xa` 400) và lại lúc publish (checklist `han_chot_qua_xa`) | Không giới hạn người làm thì hạn chót là điều kiện đóng duy nhất ngoài kết thúc sớm, không có trần thì dự án treo mãi |
-| U4 | Labeler thấy gì | **Số suất thưởng, tiền thưởng, hạn chót.** `GET /tasks/projects/{id}/slots` bỏ `maxParticipants`, `inProgress`, `submitted`, `available`. Trang chợ bỏ dòng "Chỗ làm bài", bỏ nút "Đã đủ người làm" | Doanh nghiệp vẫn xem đủ số liệu qua `GET /tasks/projects/{id}/progress`; `estimatedCompletionAt` giờ là hạn chót (đã đóng thì là lúc đóng). Thanh tiến độ ở tab Tổng quan đổi sang "% thời gian thu bài đã trôi" |
+| U4 | Labeler thấy gì | **Số suất thưởng, tiền thưởng, hạn chót.** `GET /tasks/projects/{id}/slots` bỏ `maxParticipants`, `inProgress`, `submitted`, `available`. Trang chợ bỏ dòng "Chỗ làm bài", bỏ nút "Đã đủ người làm" | Người thuê vẫn xem đủ số liệu qua `GET /tasks/projects/{id}/progress`; `estimatedCompletionAt` giờ là hạn chót (đã đóng thì là lúc đóng). Thanh tiến độ ở tab Tổng quan đổi sang "% thời gian thu bài đã trôi" |
 | U5 | Sở thích labeler | **Chọn MỘT LẦN lúc đăng ký** (`RegisterRequest.skills`: tối đa 5 lĩnh vực, 3 ngôn ngữ, loại dữ liệu tuỳ ý; chỉ khi có vai trò labeler). Bỏ `PUT /me/skills`, bỏ `skills` khỏi `GET /me/profile`, bỏ mục "Hồ sơ kỹ năng" ở frontend | Gợi ý sẽ học từ hành vi (kế hoạch giai đoạn 2–3). Cột `users.skill_*` chỉ ghi lúc đăng ký và vẫn dùng cho gợi ý hiện tại (`GoiYService`) tới khi có `reco-svc` |
 | U6 | Danh mục thẻ khi chưa đăng nhập | `GET /tags` **công khai** (`[AllowAnonymous]`, route gateway bỏ `AuthenticationOptions`) | Ô chọn sở thích ở trang đăng ký cần danh mục; danh mục không chứa dữ liệu người dùng |
 
@@ -1515,16 +1516,16 @@ ml-svc (mỗi đêm) ── ClickHouse reco (user ml_reader, chỉ SELECT) ─�
 | R1 | Gợi ý đặt ở đâu | **`reco-svc` riêng** (`services/reco`, DDD: Domain thuần / Infrastructure / Api). project-svc bỏ `GET /projects/recommended`; `GET /projects/market` giữ làm danh sách **dự phòng** (frontend chuyển sang khi feed lỗi) | Tải lên project_db không tăng theo số lượt xem (1 truy vấn / 30 s / instance). Cô lập CPU / pool: feed đông không làm chậm nộp bài, chấm, tiền |
 | R2 | Dữ liệu dự án | **View của chủ** (3.32), không bản sao. Số bài nộp / đang làm / đã bắt đầu, trung vị giây mỗi câu tính sẵn trong view, **chỉ dùng trong server**, không bao giờ trả cho labeler | Luật lọc (NDA, nhạy cảm, câu vàng) nằm ở phía project; reco chỉ SELECT |
 | R3 | Điều kiện của labeler trên đường nóng | Claim **`level`, `reputation`** thêm vào access token (identity tính lúc phát token). Xác minh / đủ tuổi đã có trong token | Không hỏi identity mỗi request. Claim có thể cũ tối đa một đời token — **chỉ để lọc gợi ý**; bắt đầu làm bài vẫn hỏi identity (3.24) |
-| R4 | Tập loại trừ (đã nộp, bị chặn, không quan tâm, thành viên dự án riêng tư, doanh nghiệp chặn) | Redis `ex:{u}` cập nhật bằng event (đặt / xoá chỉ khi đã nạp — idempotent); thiếu thì dựng lại MỘT lần từ view + `hidden_projects`. Thêm event **`owner_blocklist.changed`** (chặn cấp doanh nghiệp áp cả dự án labeler chưa tham gia) | Không truy vấn DB theo từng người trên đường nóng |
+| R4 | Tập loại trừ (đã nộp, bị chặn, không quan tâm, thành viên dự án riêng tư, người thuê chặn) | Redis `ex:{u}` cập nhật bằng event (đặt / xoá chỉ khi đã nạp — idempotent); thiếu thì dựng lại MỘT lần từ view + `hidden_projects`. Thêm event **`owner_blocklist.changed`** (chặn cấp người thuê áp cả dự án labeler chưa tham gia) | Không truy vấn DB theo từng người trên đường nóng |
 | R5 | Sở thích | Bộ đếm Beta (a, b) theo thẻ (lĩnh vực, ngôn ngữ, loại dữ liệu, loại công cụ) + bộ đếm đạt / trượt theo công cụ. Quên dần `a·0,5^(ngày/90) + w` **trong SQL** (một câu `INSERT … ON CONFLICT` cho cả lô). Thẻ chọn lúc đăng ký = a 2, b 0 (mức hợp 0,75, có tiên nghiệm Beta(1, 1)). Redis `aff:{u}` chỉ là cache (xoá sau mỗi lần cộng, sống 30 phút) | Nhiều instance cùng cộng không mất lần nào. Lịch sử dài ra không làm request chậm: mỗi người chỉ ~20–30 cặp số |
 | R6 | Hành vi | Event backend (bắt đầu / nộp / đạt / trượt / bỏ dở) cộng bộ đếm **trong transaction của consumer**. Frontend gửi theo lô lượt hiện (IntersectionObserver ≥ 60 %, một lần mỗi dự án mỗi phiên), mở, "không quan tâm" → Redis Stream → relay cộng bộ đếm theo lô + ghi ClickHouse | Đường request không ghi Postgres (trừ "không quan tâm" — ít, cần bền) |
 | R7 | Điểm | `điểm = P(bắt đầu) × thưởng × P(đạt) × P(lọt suất) / phút ước tính × hệ số mới`. P(lọt suất) = min(1, suất / (1 + đối thủ × 0,6)); phút = số câu × trung vị giây mỗi câu (thiếu thì trung vị theo loại công cụ, rồi 20 s); hệ số mới 1,5 khi dự án chưa đủ `reco.new_project_exposure` người **thật sự thấy** (HyperLogLog), sau đó theo tỉ lệ "thấy → bắt đầu" so với trung bình chợ, chặn [0,6; 1,4] | "Khả năng kiếm tiền" là phép ghép, không phải đầu ra mô hình |
-| R8 | Xếp lại | Tối đa `reco.max_per_business_top` dự án cùng doanh nghiệp mỗi khung 10 thẻ; không 3 thẻ liền cùng loại dữ liệu; cứ `reco.explore_every` thẻ có 1 **thẻ khám phá** (dự án mới hoặc loại việc chưa từng làm, chọn ngẫu nhiên có trọng số, hạt cố định theo phiên) | Dự án mới không bị chìm; người dùng được thử loại việc mới |
+| R8 | Xếp lại | Tối đa `reco.max_per_business_top` dự án cùng người thuê mỗi khung 10 thẻ; không 3 thẻ liền cùng loại dữ liệu; cứ `reco.explore_every` thẻ có 1 **thẻ khám phá** (dự án mới hoặc loại việc chưa từng làm, chọn ngẫu nhiên có trọng số, hạt cố định theo phiên) | Dự án mới không bị chìm; người dùng được thử loại việc mới |
 | R9 | Phiên lướt | Trang đầu: lọc → chấm → xếp → lưu **200 id + điểm** (nhị phân, `feed:{u}:{phiên}`, 15 phút). **Danh sách không bao giờ sửa**, con trỏ chỉ đi tới, `served:{u}:{phiên}` chặn trùng. Dự án **mở sau** lúc tạo danh sách được trộn lúc ghép trang: tối đa `reco.new_inserts_per_page` dự án lên đầu trang kế tiếp; thẻ bị đẩy ra hiện ở trang sau. Không có thông báo "có dự án mới" ở đầu trang (người dùng chốt: tự nhiên như TikTok). Thẻ đã hiện mà dự án vừa đóng: giữ nguyên, bấm vào mới báo đã ngừng nhận bài; thẻ chưa trả thì lọc bỏ lúc ghép trang | Không lặp, không mất thẻ kể cả khi có dự án chen vào |
 | R10 | Học máy | **Hai câu hỏi:** P(bắt đầu \| thấy thẻ), P(đạt \| đã bắt đầu). **Chọn theo lượng dữ liệu:** hồi quy logistic khi < 200.000 lượt hiện hoặc < 5.000 lượt bắt đầu; trên ngưỡng học thêm LightGBM, lấy bản tốt hơn trên 20 % dữ liệu kiểm (chia theo thời gian). Bỏ mạng nơ-ron. File mô hình là **JSON** (trọng số logistic, hoặc cây `dump_model()` của LightGBM) — C# tự duyệt cây, **không dùng ONNX** (khỏi thư viện native trong container) | Đặc trưng ghi **lúc trả feed** vào `feed_served` (cùng thứ tự `DacTrung.Ten` ở C# và `DAC_TRUNG` ở Python); vị trí thẻ là đặc trưng lúc học, lúc xếp đặt 0 |
 | R11 | Đưa mô hình vào chạy | Bản mới phải hơn bản đang chạy trên dữ liệu kiểm (AUC + 0,005) mới thành **candidate** (manifest). A/B: `băm(userId) % 100 < reco.ab_treatment_percent` dùng candidate. Mỗi đêm ml-svc so tỉ lệ "thấy → bắt đầu trong 24 giờ" hai nhóm (kiểm định hai tỉ lệ): thắng có ý nghĩa sau ≥ 14 ngày → **production**; thua có ý nghĩa → bỏ ngay; quá 28 ngày không phân thắng thua → bỏ. Không thay candidate đang chạy thử | Không bật cách gợi ý mới cho mọi người chỉ vì nó đẹp trên dữ liệu cũ |
-| R12 | Mẫu xem trước (P1) + câu hỏi trên thẻ | Hệ thống **tự lấy 1 mẫu** mỗi dự án (mẫu thật đã nạp xong, không phải câu vàng, tạo sớm nhất — `v_reco_preview_samples` dùng `DISTINCT ON`); doanh nghiệp chỉ **bật / tắt** `projects.preview_enabled` (mặc định bật, `PUT /projects/{id}/preview`, đổi được cả khi đang chạy). Không hiện khi NDA / nhạy cảm / riêng tư (domain chặn bật, view lọc lại). Thẻ luôn có **toàn bộ câu hỏi + công cụ + lớp** (`v_reco_projects.tools` = `label_schema.tools`) vì trang chi tiết dự án vốn công khai. Link file reco tự ký (`MediaLinks`, watermark mang mã người xem) | Labeler biết việc trước khi bấm vào; doanh nghiệp không phải chọn mẫu tay |
-| R13 | Xem như labeler (Q2) | `GET /projects/{id}/trial` dựng bài xem thử từ **mẫu thật** (≤ 5 câu thật + ≤ 2 câu kiểm tra, xáo), `POST /projects/{id}/trial/check` chấm ngay câu kiểm tra **cùng luật nộp bài thật**. Không ghi DB, không tính người làm. Chỉ chủ dự án / admin | Doanh nghiệp thấy đúng bài labeler nhận, kể cả lúc còn nháp |
+| R12 | Mẫu xem trước (P1) + câu hỏi trên thẻ | Hệ thống **tự lấy 1 mẫu** mỗi dự án (mẫu thật đã nạp xong, không phải câu vàng, tạo sớm nhất — `v_reco_preview_samples` dùng `DISTINCT ON`); người thuê chỉ **bật / tắt** `projects.preview_enabled` (mặc định bật, `PUT /projects/{id}/preview`, đổi được cả khi đang chạy). Không hiện khi NDA / nhạy cảm / riêng tư (domain chặn bật, view lọc lại). Thẻ luôn có **toàn bộ câu hỏi + công cụ + lớp** (`v_reco_projects.tools` = `label_schema.tools`) vì trang chi tiết dự án vốn công khai. Link file reco tự ký (`MediaLinks`, watermark mang mã người xem) | Labeler biết việc trước khi bấm vào; người thuê không phải chọn mẫu tay |
+| R13 | Xem như labeler (Q2) | `GET /projects/{id}/trial` dựng bài xem thử từ **mẫu thật** (≤ 5 câu thật + ≤ 2 câu kiểm tra, xáo), `POST /projects/{id}/trial/check` chấm ngay câu kiểm tra **cùng luật nộp bài thật**. Không ghi DB, không tính người làm. Chỉ chủ dự án / admin | Người thuê thấy đúng bài labeler nhận, kể cả lúc còn nháp |
 
 **Hợp đồng mới.**
 - `user.registered` **v2**: thêm `domains`, `languages`, `modalities` (đã chuẩn hoá). Người nghe mới: reco-svc.
@@ -1551,7 +1552,7 @@ ml-svc (mỗi đêm) ── ClickHouse reco (user ml_reader, chỉ SELECT) ─�
 
 | # | Câu hỏi | Chọn | Lý do / đánh đổi |
 |---|---|---|---|
-| X1 | Watermark bản xem trước trên feed | **Một bản DÙNG CHUNG mỗi dự án**, tạo lúc dự án bắt đầu chạy (duyệt / tự duyệt) và lúc doanh nghiệp bật lại xem trước — project-svc phát `project.preview_requested`, media-svc tạo rồi lưu MinIO `<projectId>/_preview/v1/<sampleId>/…`. Chữ in vào: `nguồn: <doanh nghiệp> - <domain>`; **không** vẽ thêm chữ của người xem (người dùng chốt 21/11 — mẫu xem trước vốn công khai cho mọi labeler) | CPU không tăng theo số người lướt; link `/media/xt/{token}` không gắn người xem, sống tròn ngày UTC → `Cache-Control: public, max-age=86400` (trình duyệt / CDN giữ). Đánh đổi: bản xem trước (file hay chụp / quay màn hình) không truy được người xem, chỉ biết doanh nghiệp + domain; mẫu này vốn công khai cho mọi labeler, bài làm thật vẫn watermark riêng từng người (kể cả lớp chữ đè trên video) |
+| X1 | Watermark bản xem trước trên feed | **Một bản DÙNG CHUNG mỗi dự án**, tạo lúc dự án bắt đầu chạy (duyệt / tự duyệt) và lúc người thuê bật lại xem trước — project-svc phát `project.preview_requested`, media-svc tạo rồi lưu MinIO `<projectId>/_preview/v1/<sampleId>/…`. Chữ in vào: `nguồn: <người thuê> - <domain>`; **không** vẽ thêm chữ của người xem (người dùng chốt 21/11 — mẫu xem trước vốn công khai cho mọi labeler) | CPU không tăng theo số người lướt; link `/media/xt/{token}` không gắn người xem, sống tròn ngày UTC → `Cache-Control: public, max-age=86400` (trình duyệt / CDN giữ). Đánh đổi: bản xem trước (file hay chụp / quay màn hình) không truy được người xem, chỉ biết người thuê + domain; mẫu này vốn công khai cho mọi labeler, bài làm thật vẫn watermark riêng từng người (kể cả lớp chữ đè trên video) |
 | X2 | Nội dung bản xem trước | Ảnh thu nhỏ cạnh dài **1080 px**; video / âm thanh **clip 15 giây** đầu đoạn mẫu (video tối đa 720p, MP4 faststart; âm thanh FLAC, watermark chìm mang MÃ DỰ ÁN) | Feed không cần bản gốc; nhẹ băng thông |
 | X3 | Chưa có bản xem trước (dự án chạy trước bản này, event chưa tới) | media-svc **tạo tại chỗ** lần phát đầu, mỗi khoá một luồng tạo | Không cần backfill / event mới |
 | X4 | Thích dự án | Lưu ở **reco-svc** (`liked_projects`, tối đa 200 / người). `PUT` / `DELETE /reco/likes/{projectId}`; danh sách = `GET /projects/feed?order=liked` (cùng dạng thẻ, chỉ dự án còn làm được, **sắp hết hạn trước**). Frontend: mục menu **"Dự án đã thích"** lướt như feed, bỏ thích thì thẻ biến mất | Thích là hành vi gợi ý; reco đã có thẻ dự án trong RAM |
@@ -1585,9 +1586,9 @@ ml-svc (mỗi đêm) ── ClickHouse reco (user ml_reader, chỉ SELECT) ─�
 |---|---|---|---|
 | N1 | Xuất kết quả chạy nền bằng gì | *(Đã thay bởi 3.46: dòng `jobs` + bộ chạy việc dùng chung, bỏ `export.requested`.)* **Outbox + RabbitMQ**: `POST .../exports {format}` ghi dòng `export_jobs` "queued" + event `export.requested` CÙNG transaction → 202. project-svc **tự nghe** queue `project-svc.export-requested`: gộp kết quả → dựng file → lưu MinIO `{projectId}/exports/{jobId}{đuôi}` → `ready` / `failed` | Dùng đúng hạ tầng sẵn có: retry giãn cách, DLQ, `processed_events` chống làm hai lần, log tập trung — không thêm thư viện job. Đánh đổi: đi vòng qua broker dù người làm là chính service phát; vẫn cần bảng trạng thái cho giao diện. (Đã cân: bảng + worker `SKIP LOCKED` riêng; Hangfire / Quartz) |
 | N2 | Consumer chạy trong transaction của `IdempotencyGuard` — việc dài có sao không | Handler chỉ **đọc** cho tới bước cuối (không giữ khoá dòng); trạng thái `processing` ghi bằng **kết nối riêng tự commit** để giao diện thấy ngay; kết quả job + `processed_events` commit một lần | Giao lại giữa chừng thì làm lại từ đầu, file ghi đè cùng khoá — vô hại |
-| N3 | Định dạng sai / không hợp dự án | Kiểm **ngay lúc yêu cầu** (400) bằng cách chạy chính exporter trên kết quả rỗng (`XuatKetQua.KiemHopDuAn`) | Không chép luật "coco cần bbox / polygon / mask" ra chỗ thứ hai; doanh nghiệp không phải chờ mới biết sai |
+| N3 | Định dạng sai / không hợp dự án | Kiểm **ngay lúc yêu cầu** (400) bằng cách chạy chính exporter trên kết quả rỗng (`XuatKetQua.KiemHopDuAn`) | Không chép luật "coco cần bbox / polygon / mask" ra chỗ thứ hai; người thuê không phải chờ mới biết sai |
 | N4 | Bấm nhiều lần / tạo lại | Mỗi (dự án, định dạng) **một lần đang tạo** (UNIQUE từng phần `state IN ('queued','processing')`) — bấm lại trả lần đang chạy. Lần `ready` mới thay lần cũ (xoá dòng + file không còn ai dùng); lần hỏng cũ bị bỏ khi tạo lại. **Dấu vân tay kết quả** (SHA-256 JSON kết quả, không phải của file — ZIP mang mốc thời gian) trùng lần trước thì **dùng lại file**, không lưu bản mới | Bảng chỉ giữ thứ có người đọc (tinh thần 3.26) |
-| N5 | Consumer bỏ cuộc (DLQ) / chết mà không ai làm lại | *(Đã thay bởi 3.46: `jobs.lease` + `jobs.max_attempts`, bỏ `export.job_timeout`.)* Không có worker dọn: API báo `failed` khi job đang chờ quá setting **`export.job_timeout`** (mặc định 30 phút) — doanh nghiệp bấm tạo lại | Đọc là đủ, không ghi; message cũ tới sau thấy job không còn → bỏ qua (loại 1, 3.29) |
+| N5 | Consumer bỏ cuộc (DLQ) / chết mà không ai làm lại | *(Đã thay bởi 3.46: `jobs.lease` + `jobs.max_attempts`, bỏ `export.job_timeout`.)* Không có worker dọn: API báo `failed` khi job đang chờ quá setting **`export.job_timeout`** (mặc định 30 phút) — người thuê bấm tạo lại | Đọc là đủ, không ghi; message cũ tới sau thấy job không còn → bỏ qua (loại 1, 3.29) |
 | N6 | Tải file | `GET .../exports/{id}/file` **stream qua project-svc** (chỉ chủ dự án / admin), không phát link MinIO | Giữ nguyên tắc không lộ khoá kho (3.13). File nằm dưới `{projectId}/` nên xoá dự án / dọn file sau khi đóng (3.36) xoá luôn; file đã dọn → 409 `file_khong_con`, bấm tạo lại |
 | N7 | ZIP ảnh | **Upload thẳng + phiếu giải nén**: `POST /uploads` nhận `.zip` (dự án ảnh, trần `dataset.zip_max_bytes`) → khoá `{projectId}/zip/{guid}.zip` → client PUT lên MinIO → `POST /samples/zip {key, name}` tạo dòng `zip_imports` "queued" → 202 *(3.46: thành dòng `jobs` kind `zip_import`, `ZipImportWorker` thay bằng `JobWorker`)*. `ZipImportWorker` (SKIP LOCKED như `SampleIngestWorker`) tải ZIP ra **tệp tạm có trần** (ZipArchive cần luồng tua được — đọc thẳng luồng MinIO thì nó chép cả file vào RAM), duyệt bằng `ZipImageReader` cũ, đẩy từng ảnh, ghi mọi mẫu + chốt phiếu trong **một** SaveChanges, xoá file ZIP | ZIP hỏng giữa chừng → không mẫu nào được ghi (như lúc còn trong request), ảnh đã đẩy bị dọn. Mã mẫu **cố định theo (phiếu, vị trí ảnh)** (UUID v8 từ SHA-256) nên làm lại sau khởi động lại ghi đè đúng khoá cũ, không để file mồ côi. Bỏ `UploadLimitMiddleware` (gateway) và `GioiHanZipFilter` — không còn endpoint nào nhận body lớn |
 | N8 | Tiến độ ZIP / chặn publish | `GET /samples/status` thêm `zipImports[]` (`queued → processing (processed) → done (ready, skipped) / failed (error)`); 50 ảnh ghi `processed_count` một lần (UPDATE nhỏ tự commit). ZIP đang chờ / đang giải nén tính là "còn dữ liệu đang xử lý" → chưa publish được. `DELETE /samples/failed` xoá luôn phiếu ZIP lỗi | Mở lại trang vẫn thấy ZIP đang giải nén |
@@ -1614,7 +1615,7 @@ ml-svc (mỗi đêm) ── ClickHouse reco (user ml_reader, chỉ SELECT) ─�
 **Vấn đề.** Sau 3.30, quality chạy thêm một bước riêng sau khi chấm (`ds_batch.py`, `chi_so.py`): Krippendorff alpha + Fleiss kappa theo công cụ, STAPLE cho mặt nạ, Dawid–Skene cho công cụ một giá trị. Bước này:
 - **không ảnh hưởng chấm điểm hay tiền thưởng** — chỉ hiện ở tab Chất lượng và thay "tỉ lệ giống đa số" bằng độ tin cậy DS trong uy tín;
 - tốn một bước worker, ba bảng (`ds_skills`, `project_metrics`, `staple_skills`), cột `project_gradings.ds_at`, setting `quality.ds_min_labels`, endpoint admin chạy tay, thư viện crowd-kit (kéo theo pandas / scipy), và làm uy tín phải chờ thêm một nhịp;
-- khó giải thích với doanh nghiệp / labeler (hai con số alpha, kappa từ âm tới 1; "độ tin cậy DS" không đối chiếu được với bài làm);
+- khó giải thích với người thuê / labeler (hai con số alpha, kappa từ âm tới 1; "độ tin cậy DS" không đối chiếu được với bài làm);
 - có lỗi: người **không bao giờ chọn** một lớp bị bỏ qua ô đó trong ma trận nhầm lẫn thay vì tính 0, nên người spam một đáp án nhận độ tin cậy 1,0 — đúng loại người DS lẽ ra phải bắt.
 
 **Quyết định (người dùng chốt 02/12 — phương án A trong ba phương án: bỏ hết / giữ STAPLE / giữ alpha).** Bỏ **toàn bộ** bước này.
@@ -1751,7 +1752,7 @@ Số `match` đúng bằng `matchedCount` của bài; `match + mismatch + skippe
 - pytest `test_fraud.py`: luật cũ đã bỏ.
 - E2E [e2e_cham_va_uy_tin.py](../tests/e2e/e2e_cham_va_uy_tin.py) mục [3]:
   - lần đầu `pending`, sau đó `ready`; câu khác / bỏ trống / giống đúng như đã làm; có đáp án đa số; số đếm khớp tổng kết bài;
-  - mở lại thì lấy kết quả giữ tạm; labeler khác → 404; doanh nghiệp → 403; admin xem được;
+  - mở lại thì lấy kết quả giữ tạm; labeler khác → 404; người thuê → 403; admin xem được;
   - câu vàng đúng / sai đúng như đã làm; câu thường không có `goldCorrect`.
 - E2E [e2e_hoan_thien.py](../tests/e2e/e2e_hoan_thien.py) mục [8]:
   - chọn cùng đáp án 4 câu liền không còn mở hồ sơ;
@@ -1845,7 +1846,7 @@ Ba chỗ cùng lặp lại các phần chung: trạng thái, nhận việc khôn
 ### 3.47. Sổ cái dạng "lần chuyển": một bảng lịch sử, bỏ chuỗi băm, bỏ khoá toàn cục (12/2026)
 
 **Vấn đề.** Sổ cái cũ có hai bảng lịch sử: `journal_entries` (đầu bút toán: `type`, `reference`, `description`, `seq`, `prev_hash`, `hash`) và `journal_lines` (số tiền có dấu theo từng tài khoản). Ba điểm thừa:
-- Chuỗi băm SHA-256 chỉ phát hiện người **có quyền chủ DB** sửa lén. Trigger cấm `UPDATE/DELETE/TRUNCATE` đã chặn mọi đường ghi bình thường. Đổi lại, mọi lần ghi phải đọc hash của bút toán trước, nên phải xếp hàng sau **một khoá toàn cục** (`pg_advisory_xact_lock`): hai labeler rút tiền, hai doanh nghiệp ký quỹ cũng phải chờ nhau.
+- Chuỗi băm SHA-256 chỉ phát hiện người **có quyền chủ DB** sửa lén. Trigger cấm `UPDATE/DELETE/TRUNCATE` đã chặn mọi đường ghi bình thường. Đổi lại, mọi lần ghi phải đọc hash của bút toán trước, nên phải xếp hàng sau **một khoá toàn cục** (`pg_advisory_xact_lock`): hai labeler rút tiền, hai người thuê ký quỹ cũng phải chờ nhau.
 - "Tổng mỗi bút toán = 0" chỉ được kiểm trong code và lúc đối soát. Database không tự chặn được một bút toán lệch.
 - `invoice_counters` chỉ để cấp số hoá đơn, trong khi chính bảng `invoices` đã có đủ thông tin.
 
@@ -1883,7 +1884,7 @@ Ví dụ thưởng một bài đạt (thưởng 100.000đ, phí 30%): trước l
 
 **Đánh đổi.**
 - Mất khả năng phát hiện người có quyền chủ DB **tắt trigger** rồi sửa lén. Còn đối soát (`balance ≠ Σ vào − Σ ra` lộ ra nếu chỉ sửa một phía) và audit của admin-svc.
-- Tài khoản dùng chung (`platform:fee`, `payout:in_flight`) vẫn là điểm xếp hàng: mọi lần trả thưởng đều cộng vào `platform:fee`. Song song thật sự chỉ có giữa các giao dịch không chung tài khoản: ký quỹ của các doanh nghiệp khác nhau, giải phóng treo của các labeler khác nhau, đọc trạng thái ký quỹ của các dự án khác nhau. Chưa đo lại NC-B-06 sau thay đổi.
+- Tài khoản dùng chung (`platform:fee`, `payout:in_flight`) vẫn là điểm xếp hàng: mọi lần trả thưởng đều cộng vào `platform:fee`. Song song thật sự chỉ có giữa các giao dịch không chung tài khoản: ký quỹ của các người thuê khác nhau, giải phóng treo của các labeler khác nhau, đọc trạng thái ký quỹ của các dự án khác nhau. Chưa đo lại NC-B-06 sau thay đổi.
 - Hai giao dịch nhiều posting có thể vẫn chờ vòng nếu một khoản hoa hồng giới thiệu (người giới thiệu chỉ biết giữa chừng) chạm tài khoản đang bị giữ. PostgreSQL tự phát hiện deadlock, huỷ một bên, consumer thử lại. Không mất hay trùng tiền vì cả transaction rollback.
 
 **Chuyển dữ liệu.** Migration `SoCaiChuyenKhoan` chép sổ cũ sang `transfers`: mỗi bút toán cũ có đúng một dòng âm (một nguồn → nhiều đích) hoặc đúng một dòng dương (nhiều nguồn → một đích, như đảo rút có thuế), nên tách được thành các lần chuyển. Bút toán không tách được thì migration dừng. Số dư `accounts` giữ nguyên. Trên stack demo: 3.388 bút toán / 7.854 dòng → 4.466 lần chuyển, số dư 1.652 tài khoản không đổi.
@@ -1997,7 +1998,7 @@ Cổng giả lập vì vậy làm dữ liệu, trang admin và kết quả đố
      - Ledger chuyển `payout:in_flight → gateway:manual_transfer`.
    - **Không chuyển được:** `POST /payments/admin/payouts/{id}/fail {reason}`.
      - Lệnh chi thành `Failed` và phát `payout.failed`.
-     - Ledger chuyển ngược, tiền về ví người nhận (gồm cả thuế đã giữ).
+     - Ledger chuyển ngược, toàn bộ tiền về ví người nhận.
    - **Chốt lệnh bằng `xmin`.** Hai admin bấm cùng lúc thì một người thắng, người kia nhận `409 lenh_chi_da_chot`.
    - **Một mã giao dịch ngân hàng chỉ dùng cho một lệnh.** Index duy nhất `ux_payouts_provider_txn` chặn trùng, trả `409 ma_giao_dich_trung`.
    - **Hàng chờ không quét bảng.** Đọc qua index lọc `ix_payouts_cho_chi (created_at) WHERE status = 'Requested'`, phân trang.
@@ -2032,6 +2033,88 @@ Cổng giả lập vì vậy làm dữ liệu, trang admin và kết quả đố
   - [e2e_doi_soat.py](../tests/e2e/e2e_doi_soat.py): lệnh nạp thành công mà sổ cái không ghi → lệch và một việc tay. Lệnh rút chưa được chuyển quá hạn → "rút tiền treo"; admin bấm "Đã chuyển" → hết treo.
   - [e2e_so_cai_chuyen_khoan.py](../tests/e2e/e2e_so_cai_chuyen_khoan.py): lần chuyển `payout:in_flight → gateway:manual_transfer` chỉ có sau khi admin xác nhận.
 
+### 3.50. Cổng link bỏ câu đã loại; người thuê là cá nhân xác minh CCCD (bỏ KYB); bỏ thuế (12/2026)
+
+**Bối cảnh.**
+- **Câu bị loại vẫn được phát qua cổng link.** project-svc loại một câu (`samples.excluded_at`, ví dụ hai labeler cùng báo "không phù hợp" — `task.report_auto_exclude`). Nhưng gate đã nạp câu đó vào bộ nhớ từ trước, nên khách vượt link vẫn nhận câu đó tới khi gate nạp lại cả dự án. Người thuê bị trừ tiền cho câu chính họ không muốn gán nữa.
+- **Người thuê không phải doanh nghiệp.** Người đăng dự án là một **cá nhân** thuê người gán nhãn. Hồ sơ KYB (tên công ty, mã số thuế, giấy phép kinh doanh, bảng `business_profiles`, các event `business.*`) bắt người dùng khai những thứ họ không có.
+- **Thuế làm sai phạm vi.** Khấu trừ 10% TNCN khi rút, hoá đơn GTGT, mã số thuế người bán / người mua, XML theo Thông tư 78 là một mảng nghiệp vụ riêng. Làm dở thì số liệu sai luật, còn làm đúng thì cần kê khai, ký số và gửi cơ quan thuế — ngoài phạm vi hiện tại.
+
+**Quyết định.**
+
+1. **Gate bỏ câu đã loại ở lần đọc lại kế tiếp (cách A).**
+   - Migration project `GateBoMauDaLoai`:
+     - `v_gate_samples` thêm điều kiện `excluded_at IS NULL`.
+     - View mới `v_gate_excluded (sample_id, project_id, excluded_at)`, cấp `SELECT` cho `gate_reader` (đọc view của chủ dữ liệu, 3.32).
+     - Index một phần `ix_samples_excluded_at WHERE excluded_at IS NOT NULL`.
+   - `NguonCongLink` đọc `v_gate_excluded` **tăng dần** theo `excluded_at >= mốc đã đọc − 1 phút`, có `LIMIT`, không quét lại cả bảng. `GateCatalog` gỡ các câu đó khỏi bộ nhớ (`BoMauDaLoaiAsync`), không nạp lại cả dự án.
+   - **Nộp phiên chỉ tính câu còn hiệu lực.** Phiên mở trước lúc loại mà nộp sau thì `GateService` chỉ đếm câu gate còn giữ. Từ đó suy ra tiền (`LuatCongLink.TinhTien`) và `LabelCount` trong `gate.solved`. Khách vẫn qua được link.
+   - **Tiền đã trả không đụng tới.** Câu đã được trả qua cổng trước lúc loại vẫn giữ nguyên trong sổ cái; không có bút toán ngược.
+   - Catalog nội bộ của gate trả thêm `realSamples` (số câu thật đang phát) để admin và E2E thấy câu đã rơi.
+
+2. **Người thuê là cá nhân, điều kiện publish là xác minh danh tính bằng CCCD.**
+   - Bỏ KYB:
+     - Code: `KybController`, entity `BusinessProfile`, các event `business.kyb_submitted` / `business.verified` / `business.kyb_rejected`, route `/kyb/*` ở gateway.
+     - Thông báo `kyb_ket_qua` và setting `identity.kyb_file_max_bytes`.
+     - Migration identity `BoHoSoDoanhNghiep` xoá bảng `business_profiles`.
+   - Người thuê dùng chung luồng xác minh danh tính của mọi người dùng (`/me/identity-verification`, ảnh CCCD hai mặt trong bucket riêng `identity-docs`, setting `identity.document_file_max_bytes`). Admin duyệt ở cùng một trang xác minh danh tính.
+   - Claim **`identity_verified`** thay `kyb_verified`. project-svc kiểm claim của chính người gọi khi publish, sai thì trả `409 chua_xac_minh_danh_tinh`. Lý do dùng claim giữ nguyên như K3 (3.11): đây là trạng thái một chiều, về chính người gọi, nên không cần gọi đồng bộ và không cần bản sao.
+   - Hiển thị và watermark:
+     - Chữ hiển thị đổi "doanh nghiệp" → "người thuê"; định danh nội bộ (vai trò `business`, cột `business_id`, tài khoản sổ cái `business:{id}`) giữ nguyên để không phải đổi dữ liệu.
+     - Watermark media in họ tên người thuê thay tên công ty.
+     - Ảnh phát cho khách vượt link chỉ in mã phiên. gate bỏ `TenDoanhNghiepCong`, không còn gọi identity lấy tên.
+
+3. **Bỏ thuế khỏi toàn hệ thống — ngoại lệ duy nhất của nguyên tắc "thiết kế cho quy mô thật".**
+   - **Rút tiền:**
+     - Không khấu trừ. Người nhận được đúng `amount_vnd`.
+     - Bỏ tài khoản sổ cái `platform:tax_withheld` và hai setting `ledger.withdraw_tax_threshold_vnd`, `ledger.withdraw_tax_percent`.
+     - Migration ledger `BoThue` xoá `withdrawals.tax_vnd`, `net_vnd`.
+     - Migration payment `LenhChiBoSoThucNhan` đổi `payouts.net_vnd` → `amount_vnd`. Event `payout.*` mang `AmountVnd`.
+   - **Hoá đơn phí nền tảng:**
+     - Không còn hoá đơn GTGT. Hoá đơn ghi phí nền tảng từng dự án trong tháng cùng bảng kê thù lao chi hộ; người mua là họ tên đã xác minh của người thuê và email.
+     - Migration `BoThue` xoá `vat_percent`, `total_net_vnd`, `total_vat_vnd`, `seller_tax_code`, `buyer_tax_code`, `buyer_address`.
+     - Bỏ setting `invoice.vat_percent`, `invoice.seller_tax_code` và API `GET /ledger/invoices/{id}/xml`.
+   - **Hướng phát triển:**
+     - Khấu trừ thuế TNCN khi chi trả cho cá nhân, kèm chứng từ khấu trừ.
+     - Hoá đơn GTGT điện tử có ký số và gửi cơ quan thuế.
+     - Mã số thuế người thuê (khi họ muốn hoá đơn đứng tên tổ chức).
+     - Khi làm, thêm lại tài khoản `platform:tax_withheld` và cột thuế trên lệnh rút / hoá đơn bằng migration mới, không sửa lịch sử đã ghi.
+
+4. **Seed.** Xoá volume (`down -v`) rồi seed lại, nên không còn dữ liệu của cổng giả lập (3.49) hay hồ sơ KYB. Kịch bản thêm hai người thuê (biz3, biz4) và sáu dự án lấy từ dữ liệu công khai thật (`shared/seeding/du-lieu-that`):
+
+   | Dự án | Người thuê | Trạng thái | Dữ liệu và công cụ |
+   |---|---|---|---|
+   | P9 | biz3 | Running | Ảnh giống chó / mèo (Oxford-IIIT Pet), có câu vàng |
+   | P10 | biz3 | PendingApproval | Phân loại rác 6 nhóm (TrashNet) |
+   | P11 | biz4 | Running | Sắc thái tiêu đề tin tức |
+   | P12 | biz4 | Running | Bình luận sản phẩm: cảm xúc + khía cạnh |
+   | P13 | biz4 | Draft | Gỡ băng ghi âm nguyên file |
+   | P14 | biz3 | Running | So sánh cặp câu tiếng Anh |
+
+   Tài khoản seed đổi sang `nguoithue{1..4}@crowd.local`, đều đã xác minh danh tính.
+
+**Đánh đổi.**
+- **Cách A chậm tối đa một chu kỳ đọc lại** (`gate.cache_refresh_interval`). Trong khoảng đó câu đã loại vẫn có thể được phát. Phiên nộp sau thì không bị tính tiền câu đó, nhưng phiên đã nộp trước lúc gate đọc lại thì vẫn tính.
+  - Cách B — gate nghe event loại câu — nhanh hơn nhưng thêm một consumer và một event.
+  - Cách C — trả lại tiền câu đã phát — phải làm bút toán ngược cho tiền đã chia cho chủ link.
+  - Cả hai đều không đáng so với độ trễ vài giây.
+- **Không xác minh pháp nhân.** Nền tảng chỉ biết người thuê là ai (CCCD), không biết họ đại diện tổ chức nào. Hoá đơn vì vậy đứng tên cá nhân.
+- **Thuế là phần duy nhất làm "cho đủ chạy".** Ở quy mô thật, nền tảng chi trả cho cá nhân bắt buộc phải khấu trừ và kê khai, nên mục này phải làm trước khi vận hành thương mại (van-de-can-giai-quyet M-11, G-02).
+
+**Kiểm thử.**
+- E2E [e2e_cong_bo_cau_loai.py](../tests/e2e/e2e_cong_bo_cau_loai.py):
+  - Gate nạp 4 câu thật. Hai labeler báo cùng một câu → câu bị loại, có trong `v_gate_excluded`, không còn trong `v_gate_samples`.
+  - Gate còn 3 câu mà không nạp lại cả dự án; 15 phiên mới không phiên nào có câu đó.
+  - Phiên mở trước, nộp sau → `gate.solved` chỉ đếm câu còn hiệu lực.
+- E2E [e2e_xac_minh_thong_bao.py](../tests/e2e/e2e_xac_minh_thong_bao.py) (đổi từ `e2e_kyb_thong_bao.py`):
+  - Người thuê chưa xác minh publish → 409 `chua_xac_minh_danh_tinh`.
+  - Nộp CCCD → bị từ chối → nộp lại → được duyệt → làm mới token → publish được; thông báo và email kết quả.
+- E2E [e2e_hoa_don.py](../tests/e2e/e2e_hoa_don.py): hoá đơn không tách VAT, người mua không có mã số thuế, API XML cho cơ quan thuế trả 404.
+- Unit:
+  - `ThongBaoTests` (14 loại thông báo).
+  - Snapshot hợp đồng event (bỏ `business.*`, đổi `payout.*`).
+  - Snapshot seed (`KichBanSeedTests`: 41 ảnh rác, 12 ảnh thú cưng).
+
 ## 4. Dữ liệu chéo — ba luật cứng
 
 Đây là chỗ dự án microservice hay vỡ nhất.
@@ -2053,7 +2136,7 @@ Cổng giả lập vì vậy làm dữ liệu, trang admin và kết quả đố
 
 Nhờ luật 2, đường nóng của gate (traffic gấp ~100 lần) chỉ đọc bộ nhớ — không gọi service nào, không chạm DB — và vẫn chạy khi project-svc hay DB của nó tắt (giữ ảnh chụp đã nạp). Chỗ đọc không nằm ở đường nóng thì hỏi thẳng chủ dữ liệu qua gRPC, đọc nhiều thì thêm cache trong bộ nhớ (mục 3.22–3.24).
 
-**Khi nào KHÔNG cần bản sao.** Bản sao tốn một bảng + consumer ở mỗi service cần nó. Nếu điều cần biết là sự thật **một chiều về chính người đang gọi** (email đã xác thực, doanh nghiệp đã được duyệt KYB) thì đưa vào **claim của access token** (`email_verified`, `kyb_verified`): service đọc thẳng từ token, không bảng, không event. Điều kiện: không bao giờ đảo chiều (token cũ mang `true` không được phép sai), và client làm mới token khi trạng thái đổi. Thứ có thể đảo chiều (bị khoá, bị chặn khỏi dự án) hoặc cấp độ / uy tín thì hỏi chủ dữ liệu lúc cần (mục 3.24). Ngoại lệ có chủ đích: claim `level` / `reputation` (3.39) chỉ để **lọc gợi ý** — cũ tối đa một đời token thì chỉ gợi ý lệch, nơi quyết định (bắt đầu làm bài) vẫn hỏi identity.
+**Khi nào KHÔNG cần bản sao.** Bản sao tốn một bảng + consumer ở mỗi service cần nó. Nếu điều cần biết là sự thật **một chiều về chính người đang gọi** (email đã xác thực, người thuê đã được duyệt KYB) thì đưa vào **claim của access token** (`email_verified`, `kyb_verified`): service đọc thẳng từ token, không bảng, không event. Điều kiện: không bao giờ đảo chiều (token cũ mang `true` không được phép sai), và client làm mới token khi trạng thái đổi. Thứ có thể đảo chiều (bị khoá, bị chặn khỏi dự án) hoặc cấp độ / uy tín thì hỏi chủ dữ liệu lúc cần (mục 3.24). Ngoại lệ có chủ đích: claim `level` / `reputation` (3.39) chỉ để **lọc gợi ý** — cũ tối đa một đời token thì chỉ gợi ý lệch, nơi quyết định (bắt đầu làm bài) vẫn hỏi identity.
 
 **Ví dụ luật 3 — dashboard labeler** cần profile + lịch sử + tỉ lệ duyệt + ví:
 
@@ -2079,7 +2162,7 @@ Ranh giới đọc/ghi: quyết định **tiền bạc** luôn hỏi lại chủ
 | AuthZ — chiều dọc | RBAC (FC-07), claim trong token, kiểm ở từng service |
 | AuthZ — chiều ngang | `project_members` + **một predicate dùng chung** cho kiểm-một-bản-ghi và lọc-danh-sách (mục 3.8). Chống BOLA |
 | Chuyển trạng thái | Máy trạng thái khai báo (định nghĩa trong code, validate lúc khởi động). **Bắt buộc optimistic concurrency**: `UPDATE ... WHERE id=:id AND state=:expected`, kiểm `rowcount`. Hook chạy trong cùng transaction hoặc qua outbox — xem `VD-D-11` |
-| Đơn phê duyệt | 8 luồng duyệt (KYB, xác minh danh tính, publish, rút, khiếu nại, tranh chấp, báo link, giới thiệu nghi lạm dụng): mỗi service giữ bảng trạng thái và API duyệt của loại đơn nó sở hữu; ~~`admin-svc` nghe event dựng read model `approval_requests` để có MỘT màn hình duyệt (3.17)~~ — bỏ ở 3.33, mỗi loại duyệt ở trang riêng. Không dựng khung `IRequestProcessor` dùng chung — xem lý do ở 3.17 |
+| Đơn phê duyệt | 7 luồng duyệt (xác minh danh tính — gồm người thuê, KYB bỏ ở 3.50 —, publish, rút, khiếu nại, tranh chấp, báo link, giới thiệu nghi lạm dụng): mỗi service giữ bảng trạng thái và API duyệt của loại đơn nó sở hữu; ~~`admin-svc` nghe event dựng read model `approval_requests` để có MỘT màn hình duyệt (3.17)~~ — bỏ ở 3.33, mỗi loại duyệt ở trang riêng. Không dựng khung `IRequestProcessor` dùng chung — xem lý do ở 3.17 |
 | Nhật ký nghiệp vụ | `state_histories(entity_type, entity_id, from, to, action, actor, at)` cho mọi vòng đời — phục vụ FL-09, FM-06. `diagnostic_logs` ghi đầu vào của mỗi lần tính CPM để trả lời "sao doanh thu thấp thế" (FS-07). Lỗi hệ thống đi Serilog/OTel, **không ghi vào DB** |
 | Config | **Hai tầng** (mục 3.10): biến môi trường / appsettings chỉ giữ thứ gắn với hạ tầng (chuỗi kết nối, host, khóa bí mật, cổng, topology queue); **mọi tham số nghiệp vụ và vận hành** (phí, tự duyệt, hạn mức, thời hạn, chu kỳ worker, kích thước lô…) là setting do `admin-svc` quản, phát `setting.changed` |
 | Migration | EF Core (C#) · Alembic (Python) · Prisma (Node) — mỗi service tự quản, chạy lúc khởi động |

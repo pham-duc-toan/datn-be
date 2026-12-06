@@ -14,7 +14,7 @@ namespace Crowd.Project.Domain.Common
 
         public required int DoDaiMoTaToiDa { get; init; }
 
-        /// <summary>x, y — khoang doanh nghiep duoc chon nguong dat t (project.pass_threshold_min / _max).</summary>
+        /// <summary>x, y — khoang nguoi thue duoc chon nguong dat t (project.pass_threshold_min / _max).</summary>
         public required int NguongDatToiThieu { get; init; }
 
         public required int NguongDatToiDa { get; init; }

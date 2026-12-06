@@ -93,7 +93,7 @@ services:
     entrypoint: >
       /bin/sh -c "
       /usr/bin/mc alias set local http://minio:9000 datn $${MINIO_PASSWORD} &&
-      /usr/bin/mc mb -p local/datasets local/media local/exports local/kyb-docs local/avatars local/ml-models &&
+      /usr/bin/mc mb -p local/datasets local/media local/exports local/identity-docs local/avatars local/ml-models &&
       /usr/bin/mc anonymous set none local/datasets &&
       /usr/bin/mc anonymous set none local/media
       "
@@ -269,7 +269,7 @@ services:
       db-quality: { condition: service_healthy }
       db-admin: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
-      # Giay phep kinh doanh (KYB) luu o bucket kyb-docs do minio-init tao.
+      # Anh CCCD (xac minh danh tinh) luu o bucket identity-docs do minio-init tao.
       minio-init: { condition: service_completed_successfully }
       db-identity: { condition: service_healthy }
     # Khoa ky token nam o volume rieng: tao lai container (up --build) KHONG doi khoa → nguoi dang
@@ -463,8 +463,6 @@ services:
       ConnectionStrings__ProjectRead: Host=db-project;Port=5432;Database=project_db;Username=gate_reader;Password=${DB_READER_GATE_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=3
       ConnectionStrings__LedgerRead: Host=db-ledger;Port=5432;Database=ledger_db;Username=gate_reader;Password=${DB_READER_GATE_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=3
       ConnectionStrings__LinkRead: Host=db-link;Port=5432;Database=link_db;Username=gate_reader;Password=${DB_READER_GATE_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=3
-      # Ten doanh nghiep cho watermark noi cua anh khach vuot link: hoi identity qua gRPC luc nap bo nho.
-      InternalApi__IdentityGrpcUrl: http://identity:9101
 
   reco:
     # Goi y du an (kien truc 3.39): feed cho du an ca nhan hoa. Gateway chuyen GET /projects/feed, /reco/* toi day.
@@ -490,7 +488,6 @@ services:
       Reco__ClickHouse: Host=ch-gate;Port=8123;Username=reco_user;Password=${CH_RECO_PASSWORD:?chay python deploy/tao_env.py};Database=reco
       # File mo hinh ml-svc hoc moi dem (bucket ml-models, tien to reco/).
       ObjectStorage__Bucket: ml-models
-      InternalApi__IdentityGrpcUrl: http://identity:9101
 
   quality:
     image: datn/quality:demo

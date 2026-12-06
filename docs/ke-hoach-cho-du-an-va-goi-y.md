@@ -9,11 +9,11 @@ Ghi ngày 20/11/2026. Tổng hợp các thay đổi đã bàn, mọi điểm đ�
 | # | Vấn đề | Kết quả mong muốn |
 |---|---|---|
 | 1 | Labeler thấy số người đang làm / đã nộp nên nản và bỏ cuộc | Labeler chỉ thấy **số suất thưởng, tiền thưởng, hạn chót** |
-| 2 | Trần người làm = suất × hệ số; đủ trần thì đóng thu bài | **Không giới hạn người làm**. Thu bài chỉ dừng khi **hết hạn** hoặc **doanh nghiệp kết thúc sớm** |
+| 2 | Trần người làm = suất × hệ số; đủ trần thì đóng thu bài | **Không giới hạn người làm**. Thu bài chỉ dừng khi **hết hạn** hoặc **người thuê kết thúc sớm** |
 | 3 | Chợ dự án là lưới thẻ ít thông tin | **Feed lướt** kiểu Facebook / TikTok, nhiều thông tin, có mẫu xem trước, tối ưu responsive |
 | 4 | Gợi ý chỉ dựa trên thẻ trùng + đơn giá | Gợi ý **theo khả năng kiếm tiền**, riêng cho từng người, học từ hành vi, nhanh khi nhiều người dùng |
 | 5 | Thẻ kỹ năng sửa được bất cứ lúc nào | Chỉ chọn **lúc đăng ký**, sau đó ẩn đi, hệ thống tự học |
-| 6 | "Xem như labeler" chỉ là mẫu minh hoạ | Doanh nghiệp xem **đúng như labeler**, bằng dữ liệu thật của dự án |
+| 6 | "Xem như labeler" chỉ là mẫu minh hoạ | Người thuê xem **đúng như labeler**, bằng dữ liệu thật của dự án |
 
 ---
 
@@ -24,7 +24,7 @@ Ghi ngày 20/11/2026. Tổng hợp các thay đổi đã bàn, mọi điểm đ�
 | Ai được suất thưởng | **R2** | n bài **đạt** có mức **giống đa số cao nhất**; bằng nhau thì bài nộp sớm hơn. Thay luật cũ "n bài đạt nộp sớm nhất". "Lấp suất trống" (`fill_slots_min_percent`) giữ nguyên |
 | Hạn chót | **Bắt buộc** | Không có hạn thì dự án không bao giờ đóng. Thêm setting `project.max_duration_days` (đề xuất 30) |
 | Bố cục chợ | **F3** | Điện thoại: mỗi dự án một màn, vuốt dọc (scroll-snap). Máy tính: feed một cột + khung chi tiết bên phải |
-| Mẫu xem trước | **P1** (sửa 21/11) | Hệ thống **tự lấy 1 mẫu** thật (không phải câu vàng), doanh nghiệp chỉ bật / tắt trong thẻ "Bảo vệ nội dung & NDA" (mặc định bật). Thẻ luôn hiện toàn bộ câu hỏi + công cụ. Không hiện mẫu với dự án có NDA / nội dung nhạy cảm / riêng tư |
+| Mẫu xem trước | **P1** (sửa 21/11) | Hệ thống **tự lấy 1 mẫu** thật (không phải câu vàng), người thuê chỉ bật / tắt trong thẻ "Bảo vệ nội dung & NDA" (mặc định bật). Thẻ luôn hiện toàn bộ câu hỏi + công cụ. Không hiện mẫu với dự án có NDA / nội dung nhạy cảm / riêng tư |
 | Thuật toán gợi ý | **G1 → học dần** | Điểm = tiền kỳ vọng mỗi phút × mức hợp × hệ số mới. Ghi hành vi ngay từ đầu, giai đoạn sau ml-svc học trọng số |
 | Đặt bộ gợi ý ở đâu | **`reco-svc` riêng ngay từ đầu** (người dùng chốt 20/11) | Service C# chuyên cho feed: Postgres `reco_db`, Redis riêng, ClickHouse database riêng. Đọc dự án qua view chủ mở, cập nhật bằng event. Chi tiết mục 5.0 |
 | Học máy | **Hai loại, chọn theo lượng dữ liệu** (người dùng chốt 20/11) | Hồi quy logistic khi ít dữ liệu, LightGBM khi đủ nhiều. **Bỏ mạng nơ-ron** (cần nhiều dữ liệu và phần cứng). Chi tiết mục 8 |
@@ -53,7 +53,7 @@ Làm trước vì đổi luật chấm và luồng tiền; các phần sau dựa
 - `LamBaiService.BatDauAsync`: bỏ kiểm "còn chỗ làm bài".
 - `GoiYService.UngVien` ([GoiYService.cs](../services/project/Crowd.Project.Api/Services/GoiYService.cs)): bỏ điều kiện đếm bài so với trần.
 - Publish / sửa dự án: **hạn chót bắt buộc**, phải nằm trong `project.max_duration_days` tính từ lúc publish.
-- `GET /tasks/projects/{id}/slots` (`SlotsResponse`): với labeler chỉ trả bài của chính họ và giai đoạn dự án. **Bỏ** `submitted`, `available`, `maxParticipants`. Doanh nghiệp xem số liệu qua API tiến độ của chủ (giữ nguyên).
+- `GET /tasks/projects/{id}/slots` (`SlotsResponse`): với labeler chỉ trả bài của chính họ và giai đoạn dự án. **Bỏ** `submitted`, `available`, `maxParticipants`. Người thuê xem số liệu qua API tiến độ của chủ (giữ nguyên).
 - Khiếu nại được chấp nhận: giữ luật "chỉ được thưởng nếu còn suất".
 
 **quality-svc**
@@ -71,7 +71,7 @@ Làm trước vì đổi luật chấm và luồng tiền; các phần sau dựa
 - `config-tab.tsx`, `param-help.tsx`: bỏ "tối đa n × hệ số người làm" và "nộp sớm nhất". Thêm ô hạn chót bắt buộc.
 - `bai-lam/[id]/page.tsx`: bỏ "đủ người làm" khỏi danh sách lý do đóng thu bài.
 - Tour trang làm bài: điểm dừng "Thời gian còn lại" bỏ ý "suất trả cho người khác".
-- Tab Tổng quan của doanh nghiệp: bỏ "x / trần người làm", giữ số bài đã nộp và đang làm.
+- Tab Tổng quan của người thuê: bỏ "x / trần người làm", giữ số bài đã nộp và đang làm.
 
 ### Kiểm thử
 - Unit: `services/quality/tests/test_cham.py` (thứ tự thưởng R2), test project (bắt đầu bài không còn bị chặn trần, hạn chót bắt buộc).
@@ -157,7 +157,7 @@ gateway ──► GET /projects/feed, POST /reco/events ──► reco-svc (C#, 
 - **identity:** cấp độ, xác minh, đủ 18 tuổi lấy từ claim của token. Thẻ đăng ký lấy từ `user.registered` v2.
 
 **Quy tắc đường nóng: không truy vấn DB theo từng người.**
-- Tập loại trừ (đã nộp, bị chặn, thành viên dự án riêng tư, danh sách chặn của doanh nghiệp) nằm trong Redis, cập nhật bằng event. Event nào còn thiếu (ví dụ thay đổi danh sách chặn của doanh nghiệp) thì thêm. Redis mất thì dựng lại bằng một truy vấn qua view, chỉ lúc thiếu.
+- Tập loại trừ (đã nộp, bị chặn, thành viên dự án riêng tư, danh sách chặn của người thuê) nằm trong Redis, cập nhật bằng event. Event nào còn thiếu (ví dụ thay đổi danh sách chặn của người thuê) thì thêm. Redis mất thì dựng lại bằng một truy vấn qua view, chỉ lúc thiếu.
 - Link mẫu xem trước: tự ký token bằng thư viện `MediaLinks` dùng chung, không gọi media-svc.
 
 **Vì sao tách service mà DB không quá tải:**
@@ -188,7 +188,7 @@ tiền kỳ vọng = thưởng × P(đạt | labeler) × P(lọt suất | đạt
 | Hệ số mới | **Bể lưu lượng**: dự án mới được hiện cho ~200 labeler phù hợp; tỉ lệ "thấy → bắt đầu" tốt thì tăng, kém thì giữ mức tối thiểu (không về 0) | RAM |
 
 Xếp lại sau khi chấm điểm:
-- tối đa 2 dự án cùng doanh nghiệp trong 10 thẻ đầu;
+- tối đa 2 dự án cùng người thuê trong 10 thẻ đầu;
 - xen các loại dữ liệu;
 - bỏ dự án đã bấm "Không quan tâm".
 
@@ -303,7 +303,7 @@ Không lặp vì danh sách không đổi + con trỏ chỉ đi tới + `served`
 
 ## 6. Giai đoạn 4 — Feed F3 và mẫu xem trước P1
 
-> **Đã làm (21/11/2026)** — cả hai tab "Dành cho bạn" và "Mới nhất" lướt kiểu TikTok, mỗi dự án một màn (khác nhau chỉ ở dữ liệu; "Mới nhất" = `GET /projects/feed?order=newest`, reco lỗi thì rơi về `/projects/market`). Thẻ: khung sáng 1 mẫu + toàn bộ câu hỏi, công cụ. **Đổi so với bản đầu (người dùng chốt 21/11):** bỏ chọn 1–3 mẫu tay → hệ thống tự lấy 1 mẫu, doanh nghiệp chỉ bật / tắt (`projects.preview_enabled`, `PUT /projects/{id}/preview`) trong thẻ "Bảo vệ nội dung & NDA". Không có thông báo "có dự án mới" và không làm mờ thẻ đã đóng.
+> **Đã làm (21/11/2026)** — cả hai tab "Dành cho bạn" và "Mới nhất" lướt kiểu TikTok, mỗi dự án một màn (khác nhau chỉ ở dữ liệu; "Mới nhất" = `GET /projects/feed?order=newest`, reco lỗi thì rơi về `/projects/market`). Thẻ: khung sáng 1 mẫu + toàn bộ câu hỏi, công cụ. **Đổi so với bản đầu (người dùng chốt 21/11):** bỏ chọn 1–3 mẫu tay → hệ thống tự lấy 1 mẫu, người thuê chỉ bật / tắt (`projects.preview_enabled`, `PUT /projects/{id}/preview`) trong thẻ "Bảo vệ nội dung & NDA". Không có thông báo "có dự án mới" và không làm mờ thẻ đã đóng.
 
 ### Backend
 - Thêm `projects.preview_sample_ids uuid[]` (tối đa 3) + API cho chủ chọn / đổi / tắt. Lúc publish, hệ thống gợi ý sẵn 3 mẫu ngẫu nhiên không phải câu vàng.
@@ -312,7 +312,7 @@ Không lặp vì danh sách không đổi + con trỏ chỉ đi tới + `served`
 
 ### Frontend
 Thẻ dự án dùng chung, gồm:
-- doanh nghiệp (đã xác minh), tên dự án, thưởng / bài đạt, số suất, đếm ngược hạn chót;
+- người thuê (đã xác minh), tên dự án, thưởng / bài đạt, số suất, đếm ngược hạn chót;
 - phút ước tính, số câu, dạng công cụ;
 - ảnh xem trước vuốt ngang, câu hỏi của công cụ;
 - "Hợp vì…";
@@ -324,7 +324,7 @@ Bố cục:
 
 Tải thêm khi cuộn tới cuối (theo con trỏ). Bộ lọc loại dữ liệu / mức thưởng.
 
-Tab Cấu hình của doanh nghiệp: chọn mẫu xem trước.
+Tab Cấu hình của người thuê: chọn mẫu xem trước.
 
 ### Kiểm thử
 E2E: dự án NDA không bật được xem trước; câu vàng không bao giờ lọt vào xem trước. Kiểm giao diện ở 3 cỡ màn (~400 px, ~768 px, ≥ 1280 px).
@@ -339,7 +339,7 @@ E2E: dự án NDA không bật được xem trước; câu vàng không bao gi�
 - `GET /projects/{id}/preview-attempt` (chỉ chủ dự án): trả đúng dạng `Attempt`, gồm mẫu thật đã xáo, câu vàng chèn như thật, câu hỏi riêng từng mẫu, chữ watermark kèm "XEM THỬ". **Không ghi DB.**
 - `POST /projects/{id}/preview-attempt/check`:
   - kiểm hợp lệ như lúc nộp thật;
-  - **chấm câu vàng ngay**, để doanh nghiệp biết đáp án câu vàng có sai hoặc quá khó không.
+  - **chấm câu vàng ngay**, để người thuê biết đáp án câu vàng có sai hoặc quá khó không.
 
 ### Frontend
 - Trang làm bài thêm chế độ xem thử (biểu ngữ "Bạn đang xem thử", nộp không lưu).

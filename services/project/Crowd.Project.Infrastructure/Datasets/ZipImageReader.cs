@@ -47,7 +47,7 @@ namespace Crowd.Project.Infrastructure.Datasets
     }
 
     /// <summary>
-    /// Doc file ZIP anh do doanh nghiep upload. File tu nguoi dung la DU LIEU
+    /// Doc file ZIP anh do nguoi thue upload. File tu nguoi dung la DU LIEU
     /// KHONG TIN CAY, nen moi thu deu kiem:
     ///
     ///   - Dem so entry TRUOC khi doc — ZIP 1 trieu file rong la tan cong.

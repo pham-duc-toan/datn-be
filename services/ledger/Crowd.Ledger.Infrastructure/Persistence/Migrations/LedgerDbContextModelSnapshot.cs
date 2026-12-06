@@ -340,12 +340,6 @@ namespace Crowd.Ledger.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("business_id");
 
-                    b.Property<string>("BuyerAddress")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)")
-                        .HasColumnName("buyer_address");
-
                     b.Property<string>("BuyerEmail")
                         .IsRequired()
                         .HasMaxLength(320)
@@ -357,12 +351,6 @@ namespace Crowd.Ledger.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("buyer_name");
-
-                    b.Property<string>("BuyerTaxCode")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("buyer_tax_code");
 
                     b.Property<DateTimeOffset>("IssuedAt")
                         .HasColumnType("timestamp with time zone")
@@ -394,33 +382,15 @@ namespace Crowd.Ledger.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("seller_name");
 
-                    b.Property<string>("SellerTaxCode")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("seller_tax_code");
-
                     b.Property<string>("Serial")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("serial");
 
-                    b.Property<long>("TotalNetVnd")
-                        .HasColumnType("bigint")
-                        .HasColumnName("total_net_vnd");
-
-                    b.Property<long>("TotalVatVnd")
-                        .HasColumnType("bigint")
-                        .HasColumnName("total_vat_vnd");
-
                     b.Property<long>("TotalVnd")
                         .HasColumnType("bigint")
                         .HasColumnName("total_vnd");
-
-                    b.Property<int>("VatPercent")
-                        .HasColumnType("integer")
-                        .HasColumnName("vat_percent");
 
                     b.Property<string>("_items")
                         .IsRequired()
@@ -551,10 +521,6 @@ namespace Crowd.Ledger.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("labeler_id");
 
-                    b.Property<long>("NetVnd")
-                        .HasColumnType("bigint")
-                        .HasColumnName("net_vnd");
-
                     b.Property<DateTimeOffset?>("ReviewedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("reviewed_at");
@@ -574,10 +540,6 @@ namespace Crowd.Ledger.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("state");
-
-                    b.Property<long>("TaxVnd")
-                        .HasColumnType("bigint")
-                        .HasColumnName("tax_vnd");
 
                     b.HasKey("Id");
 

@@ -251,7 +251,7 @@ namespace Crowd.Project.Api.Services
 
             if (await _members.BiDoanhNghiepChanAsync(duAn.OwnerId, userId, ct))
             {
-                throw new RuleViolationException("bi_chan_boi_doanh_nghiep", "Doanh nghiệp sở hữu dự án đã chặn tài khoản này.");
+                throw new RuleViolationException("bi_chan_boi_doanh_nghiep", "Người thuê sở hữu dự án đã chặn tài khoản này.");
             }
 
             string? lyDo = duAn.LyDoKhongDuDieuKienBaoVe(nguoi.IdentityVerified, nguoi.Adult, await _baoVe.DaDongYAsync(duAn, userId, ct));

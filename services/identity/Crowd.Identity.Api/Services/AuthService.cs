@@ -506,13 +506,10 @@ namespace Crowd.Identity.Api.Services
 
         private async Task<TokenResponse> TaoResponseAsync(User user, string refreshToken, CancellationToken ct)
         {
-            // Claim kyb_verified: project-svc kiem khi publish (khong giu ban sao). Chi tai khoan doanh nghiep moi co ho so.
-            bool kybDaDuyet = user.Roles.Contains(CrowdRoles.Business)
-                && await _db.BusinessProfiles.AnyAsync(p => p.UserId == user.Id && p.Status == KybStatus.Verified, ct);
-
-            // Claim identity_verified / adult (muc 2.9, FP-05): tinh tuoi tai LUC PHAT token theo ngay Viet Nam.
+            // Claim identity_verified / adult (muc 2.9, FP-05; project-svc kiem identity_verified khi nguoi thue publish du
+            // an — kien truc 3.50): tinh tuoi tai LUC PHAT token theo ngay Viet Nam.
             XacMinhDanhTinh? xacMinh = await _db.XacMinhDanhTinhs.AsNoTracking()
-                .FirstOrDefaultAsync(x => x.UserId == user.Id && x.Status == KybStatus.Verified, ct);
+                .FirstOrDefaultAsync(x => x.UserId == user.Id && x.Status == VerificationStatus.Verified, ct);
             bool daXacMinh = xacMinh != null;
             bool duTuoi = xacMinh != null
                 && xacMinh.DuTuoi(_settings.SoNguyen(SettingKeys.IdentityAdultAge), XacMinhDanhTinhService.HomNayVietNam(_clock.GetUtcNow()));
@@ -536,7 +533,7 @@ namespace Crowd.Identity.Api.Services
 
             return new TokenResponse
             {
-                AccessToken = _tokenIssuer.TaoAccessToken(user, kybDaDuyet, daXacMinh, duTuoi, capDo, uyTin),
+                AccessToken = _tokenIssuer.TaoAccessToken(user, daXacMinh, duTuoi, capDo, uyTin),
                 RefreshToken = refreshToken,
                 TokenType = "Bearer",
                 ExpiresIn = (int)_tokenIssuer.AccessTokenLifetime.TotalSeconds,

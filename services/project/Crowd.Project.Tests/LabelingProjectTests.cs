@@ -271,7 +271,7 @@ namespace Crowd.Project.Tests
             p.DatKenhPhanPhoi(true, true, false, 1000, 50000, Luc);
             Assert.Equal(1000, p.GateUnitPriceVnd);
 
-            // Admin doi setting sau khi doanh nghiep bat kenh: luc publish gia duoc chot lai theo muc moi.
+            // Admin doi setting sau khi nguoi thue bat kenh: luc publish gia duoc chot lai theo muc moi.
             p.GhimGiaCongLink(1500, Luc.AddHours(1));
             Assert.Equal(1500, p.GateUnitPriceVnd);
 

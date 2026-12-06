@@ -12,7 +12,6 @@ namespace Crowd.Notification.Api.Services
     /// </summary>
     public sealed class LoaiThongBao
     {
-        public const string KetQuaKyb = "kyb_ket_qua";
         public const string TaiKhoan = "tai_khoan";
         public const string RutTien = "rut_tien";
         public const string NapTien = "nap_tien";
@@ -30,7 +29,6 @@ namespace Crowd.Notification.Api.Services
 
         public static readonly IReadOnlyList<LoaiThongBao> TatCa = new List<LoaiThongBao>
         {
-            new LoaiThongBao(KetQuaKyb, "Kết quả xác minh doanh nghiệp", true, true, false),
             new LoaiThongBao(TaiKhoan, "Khoá / mở khoá tài khoản, trừ uy tín do vi phạm", true, true, false),
             new LoaiThongBao(RutTien, "Kết quả rút tiền", true, true, false),
             new LoaiThongBao(NapTien, "Nạp tiền thành công", false, true, false),
@@ -112,20 +110,6 @@ namespace Crowd.Notification.Api.Services
             return vnd.ToString("#,##0", CultureInfo.InvariantCulture) + " VND";
         }
 
-        public static NoiDung DoanhNghiepDaXacMinh()
-        {
-            return new NoiDung("Doanh nghiệp đã được xác minh",
-                "Hồ sơ doanh nghiệp của bạn đã được duyệt. Từ giờ bạn có thể publish dự án.", "/kyb/me")
-                .En("Business verified", "Your business profile has been approved. You can now publish projects.");
-        }
-
-        public static NoiDung DoanhNghiepBiTuChoi(string lyDo)
-        {
-            return new NoiDung("Hồ sơ doanh nghiệp bị từ chối",
-                "Lý do: " + lyDo + ". Hãy sửa hồ sơ và nộp lại.", "/kyb/me")
-                .En("Business verification rejected", "Reason: " + lyDo + ". Please update your profile and resubmit.");
-        }
-
         public static NoiDung TaiKhoanBiKhoa(string? lyDo)
         {
             bool coLyDo = !string.IsNullOrWhiteSpace(lyDo);
@@ -143,7 +127,7 @@ namespace Crowd.Notification.Api.Services
 
         public static NoiDung NapTienThanhCong(long vnd)
         {
-            return new NoiDung("Nạp tiền thành công", "Đã cộng " + Tien(vnd) + " vào ví doanh nghiệp.", "/ledger/me")
+            return new NoiDung("Nạp tiền thành công", "Đã cộng " + Tien(vnd) + " vào ví người thuê.", "/ledger/me")
                 .En("Deposit successful", TienEn(vnd) + " has been added to your business wallet.");
         }
 
@@ -170,7 +154,7 @@ namespace Crowd.Notification.Api.Services
 
         public static NoiDung HoanKyQuy(Guid projectId, long vnd)
         {
-            return new NoiDung("Hoàn ký quỹ", "Đã hoàn " + Tien(vnd) + " ký quỹ chưa dùng về ví doanh nghiệp.", "/projects/" + projectId)
+            return new NoiDung("Hoàn ký quỹ", "Đã hoàn " + Tien(vnd) + " ký quỹ chưa dùng về ví người thuê.", "/projects/" + projectId)
                 .En("Escrow refunded", TienEn(vnd) + " of unused escrow has been returned to your business wallet.");
         }
 
@@ -429,8 +413,8 @@ namespace Crowd.Notification.Api.Services
         public static NoiDung XacMinhDanhTinhDuyet()
         {
             return new NoiDung("Danh tính đã được xác minh",
-                "Hồ sơ xác minh danh tính của bạn đã được duyệt. Bạn có thể tham gia dự án yêu cầu xác minh.", "/me/identity-verification")
-                .En("Identity verified", "Your identity has been verified. You can now join projects that require verification.");
+                "Hồ sơ xác minh danh tính của bạn đã được duyệt. Bạn có thể publish dự án và tham gia dự án yêu cầu xác minh.", "/me/identity-verification")
+                .En("Identity verified", "Your identity has been verified. You can now publish projects and join projects that require verification.");
         }
 
         public static NoiDung XacMinhDanhTinhTuChoi(string lyDo)

@@ -106,75 +106,6 @@ namespace Crowd.Identity.Api.Persistence.Migrations
                     b.ToTable("outbox", (string)null);
                 });
 
-            modelBuilder.Entity("Crowd.Identity.Api.Entities.BusinessProfile", b =>
-                {
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
-                    b.Property<string>("Address")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)")
-                        .HasColumnName("address");
-
-                    b.Property<string>("CompanyName")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("company_name");
-
-                    b.Property<string>("LicenseFileName")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("license_file_name");
-
-                    b.Property<string>("LicenseKey")
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)")
-                        .HasColumnName("license_key");
-
-                    b.Property<string>("RejectReason")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)")
-                        .HasColumnName("reject_reason");
-
-                    b.Property<DateTimeOffset?>("ReviewedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("reviewed_at");
-
-                    b.Property<Guid?>("ReviewedBy")
-                        .HasColumnType("uuid")
-                        .HasColumnName("reviewed_by");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("status");
-
-                    b.Property<DateTimeOffset?>("SubmittedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("submitted_at");
-
-                    b.Property<string>("TaxCode")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("tax_code");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.HasKey("UserId");
-
-                    b.HasIndex("Status", "SubmittedAt")
-                        .HasDatabaseName("ix_business_profiles_hang_doi");
-
-                    b.ToTable("business_profiles", (string)null);
-                });
-
             modelBuilder.Entity("Crowd.Identity.Api.Entities.HaiLop", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -559,15 +490,6 @@ namespace Crowd.Identity.Api.Persistence.Migrations
                         .HasDatabaseName("ix_identity_verifications_hang_doi");
 
                     b.ToTable("identity_verifications", (string)null);
-                });
-
-            modelBuilder.Entity("Crowd.Identity.Api.Entities.BusinessProfile", b =>
-                {
-                    b.HasOne("Crowd.Identity.Api.Entities.User", null)
-                        .WithOne()
-                        .HasForeignKey("Crowd.Identity.Api.Entities.BusinessProfile", "UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("Crowd.Identity.Api.Entities.HaiLop", b =>

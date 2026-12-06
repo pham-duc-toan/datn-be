@@ -2,7 +2,7 @@
 
 Hai noi goi:
   - quality-svc cham ca du an: gop moi nhan VUA NOP → da so, cham khop / lech (consensus.py, cham.py);
-  - project-svc can ket qua giao cho doanh nghiep (nhan DA CHOT: bai dat + khach cong link): goi gRPC
+  - project-svc can ket qua giao cho nguoi thue (nhan DA CHOT: bai dat + khach cong link): goi gRPC
     LabelAggregation (grpc_server.py → gop_mau). Truoc day project-svc co ban C# rieng, giu khop bang bo vi
     du — nay bo vi du contracts/labeling/testdata/gop.vectors.json la test hoi quy cua chinh file nay
     (tests/test_gop_vectors.py): "expected" la ket qua da chot, doi thuat toan thi sua ca "expected".
@@ -823,7 +823,7 @@ def gop_cong_cu(tool: dict[str, Any], ket_qua: list[Any], mau: dict[str, Any] | 
 
 
 # =====================================================================
-# CA MAU, DUNG HINH DANG KET QUA GIAO DOANH NGHIEP (gRPC LabelAggregation)
+# CA MAU, DUNG HINH DANG KET QUA GIAO NGUOI THUE (gRPC LabelAggregation)
 # =====================================================================
 
 # Ten cach gop ghi vao ket qua — cung chuoi ma bo xuat file (project-svc) doc.
@@ -862,7 +862,7 @@ def gop_ket_qua_cong_cu(tool: dict[str, Any], ket_qua: list[Any], mau: dict[str,
                         nguong_mac_dinh: float | None = None,
                         f1_toi_thieu: float = F1_TOI_THIEU_MAC_DINH) -> dict[str, Any]:
     """
-    Ket qua gop cua MOT cong cu dung hinh dang giao doanh nghiep:
+    Ket qua gop cua MOT cong cu dung hinh dang giao nguoi thue:
       {"method", "final", "votes" | "supports" | "scores", "agrees", "disputed", "kind"}
     "method": "none" (chi kem "kind") voi freeText hoac khi khong ai lam cong cu.
     """

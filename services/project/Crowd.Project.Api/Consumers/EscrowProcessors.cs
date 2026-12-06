@@ -76,7 +76,7 @@ namespace Crowd.Project.Api.Consumers
                     Loai = "ky_quy_du_an_da_huy",
                     TieuDe = "Kiểm tra tiền ký quỹ của dự án đã huỷ",
                     MoTa = "Hệ thống đã giữ " + ViecCanXuLyTay.Tien(envelope.Payload.AmountVnd) + " tiền ký quỹ cho dự án " + ten
-                        + " nhưng dự án đã bị huỷ hoặc xoá trước khi ký quỹ xong. Mở ví của doanh nghiệp: nếu số tiền này chưa được hoàn thì hoàn lại cho doanh nghiệp.",
+                        + " nhưng dự án đã bị huỷ hoặc xoá trước khi ký quỹ xong. Mở ví của người thuê: nếu số tiền này chưa được hoàn thì hoàn lại cho người thuê.",
                     ProjectId = duAn == null ? null : duAn.Id,
                     UserId = duAn == null ? null : duAn.OwnerId,
                     AmountVnd = envelope.Payload.AmountVnd,

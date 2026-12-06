@@ -122,7 +122,7 @@ namespace Crowd.Ledger.Api.Seeding
                 // ---- 1. Nap tien ----
                 foreach (SeedDeposit d in KichBanSeed.Deposits.Where(x => x.DaThanhToan).OrderByDescending(x => x.CreatedAgo))
                 {
-                    DateTimeOffset lucNap = bayGio - d.CreatedAgo + TimeSpan.FromMinutes(2);
+                    DateTimeOffset lucNap = d.LucThanhCong(bayGio);
                     await DongTienLuc(lucNap).NapTienAsync(SeedEvents.NapThanhCong(d), ct);
                     await LuuAsync(ct);
                 }

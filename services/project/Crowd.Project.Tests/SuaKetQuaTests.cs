@@ -12,7 +12,7 @@ using Crowd.Project.Domain.Common;
 
 namespace Crowd.Project.Tests
 {
-    /// <summary>Doanh nghiep sua ket qua cuoi cua mau (sample_overrides) — ap vao ket qua gop va file xuat.</summary>
+    /// <summary>Nguoi thue sua ket qua cuoi cua mau (sample_overrides) — ap vao ket qua gop va file xuat.</summary>
     public sealed class SuaKetQuaTests
     {
         private static readonly LabelSchema TapNhan = LabelSchema.Doc(
@@ -70,7 +70,7 @@ namespace Crowd.Project.Tests
             Assert.True(loai["ownerEdited"]!.GetValue<bool>());
             Assert.Equal("{\"cho\":1,\"meo\":1}", loai["votes"]!.ToJsonString());
 
-            // Cong cu tranh chap duy nhat da duoc doanh nghiep chot → mau het tranh chap.
+            // Cong cu tranh chap duy nhat da duoc nguoi thue chot → mau het tranh chap.
             Assert.True(goc.Disputed);
             Assert.False(ap.KetQua.Disputed);
             Assert.Equal("loai", Assert.Single(ap.CongCu));

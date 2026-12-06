@@ -11,7 +11,7 @@ namespace Crowd.Ledger.Domain.Accounts
     ///   - so du cua tai khoan ky quy CHINH LA phan chua dung cua du an do →
     ///     hoan tien khi huy lay dung con so nay (VD-M-10), khong phai tinh lai.
     ///   - chi tra vuot ky quy cua MOT du an bi chan ngay, khong an sang tien
-    ///     ky quy cua du an khac cung doanh nghiep (VD-M-03).
+    ///     ky quy cua du an khac cung nguoi thue (VD-M-03).
     /// </summary>
     public static class AccountCodes
     {
@@ -19,9 +19,6 @@ namespace Crowd.Ledger.Domain.Accounts
 
         /// <summary>Doanh thu cong link bi giu lai vi link vi pham (VD-L-01), cho xu ly.</summary>
         public const string PlatformWithheld = "platform:withheld";
-
-        /// <summary>Thue TNCN da khau tru, cho nop ngan sach (VD-M-11).</summary>
-        public const string PlatformTaxWithheld = "platform:tax_withheld";
 
         /// <summary>Tien rut DANG TREN DUONG toi ngan hang: da tru labeler, chua chac chuyen xong.</summary>
         public const string PayoutInFlight = "payout:in_flight";

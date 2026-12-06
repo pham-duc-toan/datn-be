@@ -22,13 +22,13 @@ namespace Crowd.Payment.Api.Services
     /// <summary>
     /// Nap tien (FB-03), hai duong:
     ///
-    ///   Cong thanh toan (VNPay / MoMo / ZaloPay — doanh nghiep chon): tao lenh nap → doanh nghiep tra
+    ///   Cong thanh toan (VNPay / MoMo / ZaloPay — nguoi thue chon): tao lenh nap → nguoi thue tra
     ///   tien tren trang cong → cong goi IPN / webhook CO CHU KY → payment HOI NGUOC cong xac nhan so
     ///   tien (VD-S-02) → phat deposit.confirmed → ledger ghi so. IPN bi lac thi worker doi soat hoi
-    ///   nguoc cong cac lenh treo (VD-M-09); doanh nghiep cung bam "kiem tra" duoc (POST .../sync).
+    ///   nguoc cong cac lenh treo (VD-M-09); nguoi thue cung bam "kiem tra" duoc (POST .../sync).
     ///
     ///   Chuyen khoan thu cong (setting payment.manual_transfer_enabled): tao lenh
-    ///   → doanh nghiep chuyen khoan voi noi dung = ma lenh → bao "da chuyen" →
+    ///   → nguoi thue chuyen khoan voi noi dung = ma lenh → bao "da chuyen" →
     ///   ADMIN doi chieu sao ke roi duyet → deposit.confirmed. So tien khong vuot
     ///   payment.manual_transfer_auto_approve_max_vnd thi he thong duyet luon
     ///   (mac dinh 0 = luon cho admin).
@@ -91,12 +91,12 @@ namespace Crowd.Payment.Api.Services
         }
 
         // =====================================================================
-        // DOANH NGHIEP
+        // NGUOI THUE
         // =====================================================================
 
         /// <summary>
         /// Cac cong nap dang dung duoc: CO cau hinh khoa VA nam trong setting payment.enabled_providers
-        /// (+ chuyen khoan thu cong neu bat). Frontend hien danh sach nay cho doanh nghiep chon.
+        /// (+ chuyen khoan thu cong neu bat). Frontend hien danh sach nay cho nguoi thue chon.
         /// </summary>
         public List<string> CacCongDangMo()
         {
@@ -200,7 +200,7 @@ namespace Crowd.Payment.Api.Services
         }
 
         /// <summary>
-        /// Doanh nghiep bao "da chuyen khoan". Duoi nguong tu duyet thi tien vao vi
+        /// Nguoi thue bao "da chuyen khoan". Duoi nguong tu duyet thi tien vao vi
         /// ngay; khong thi cho admin doi chieu.
         /// </summary>
         public async Task<DepositResponse> BaoDaChuyenAsync(Guid intentId, Caller caller, CancellationToken ct)
@@ -242,7 +242,7 @@ namespace Crowd.Payment.Api.Services
         }
 
         /// <summary>
-        /// POST /payments/deposits/{id}/sync — doanh nghiep vua tra xong (trinh duyet quay ve tu cong) bam
+        /// POST /payments/deposits/{id}/sync — nguoi thue vua tra xong (trinh duyet quay ve tu cong) bam
         /// "kiem tra": payment hoi nguoc cong ngay thay vi doi IPN / worker doi soat. Dung khi IPN khong
         /// toi duoc (dev chay localhost, cong khong goi vao duoc).
         /// </summary>
@@ -267,7 +267,7 @@ namespace Crowd.Payment.Api.Services
         // ADMIN — doi chieu chuyen khoan thu cong
         // =====================================================================
 
-        /// <summary>Mac dinh lenh CHO DUYET (doanh nghiep da bao chuyen), cu nhat truoc.</summary>
+        /// <summary>Mac dinh lenh CHO DUYET (nguoi thue da bao chuyen), cu nhat truoc.</summary>
         public async Task<PagedResponse<DepositResponse>> DanhSachChuyenKhoanAsync(
             PaymentIntentStatus? status, int page, int pageSize, CancellationToken ct)
         {

@@ -2,9 +2,9 @@
 
   original    — chu du an / admin: ban goc, phat nguyen qua proxy (co Range).
   watermarked — labeler / reviewer / khach cong link:
-    anh        → chu NOI mo goc duoi phai "nguồn: <nguoi xem> - <doanh nghiep> - <domain>" (chu dung san trong token),
+    anh        → chu NOI mo goc duoi phai "nguồn: <nguoi xem> - <nguoi thue> - <domain>" (chu dung san trong token),
                  ve moi lan phat (vai ms);
-    video      → danh sach phat HLS cua DOAN MAU (hls.py): mang giua dung chung (chu doanh nghiep + domain in san luc
+    video      → danh sach phat HLS cua DOAN MAU (hls.py): mang giua dung chung (chu nguoi thue + domain in san luc
                  nap), mang dau + cuoi rieng nguoi xem (PyAV ve chu cua nguoi xem, luu bo dem dia). Frontend ve them chu
                  cua nguoi xem de len trinh phat (quay man hinh van thay);
     am thanh   → watermark CHIM ma nguoi xem o doan dau + doan cuoi (watermark_av.nhung_file_am), FLAC, bo dem dia.

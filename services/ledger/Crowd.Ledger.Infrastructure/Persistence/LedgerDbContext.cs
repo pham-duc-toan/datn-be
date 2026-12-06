@@ -127,8 +127,6 @@ namespace Crowd.Ledger.Infrastructure.Persistence
                 b.HasKey(x => x.Id);
                 b.Property(x => x.LabelerId).HasColumnName("labeler_id").IsRequired();
                 b.Property(x => x.AmountVnd).HasColumnName("amount_vnd").IsRequired();
-                b.Property(x => x.TaxVnd).HasColumnName("tax_vnd").IsRequired();
-                b.Property(x => x.NetVnd).HasColumnName("net_vnd").IsRequired();
                 b.Property(x => x.BankAccount).HasColumnName("bank_account").HasMaxLength(100).IsRequired();
                 b.Property(x => x.IdempotencyKey).HasColumnName("idempotency_key").HasMaxLength(Withdrawal.DoDaiKhoaToiDa).IsRequired();
                 b.Property(x => x.State).HasColumnName("state").HasConversion<string>().HasMaxLength(20).IsRequired();
@@ -186,7 +184,7 @@ namespace Crowd.Ledger.Infrastructure.Persistence
                 b.HasIndex(x => x.ReceivedAt).HasFilter("state = 'Queued'").HasDatabaseName("ix_gate_clicks_cho_gop");
             });
 
-            // Hoa don GTGT (FB-05): dong hang + bang ke chi ho luu jsonb (chup luc xuat, khong sua).
+            // Hoa don dich vu (FB-05): dong hang + bang ke chi ho luu jsonb (chup luc xuat, khong sua).
             modelBuilder.Entity<Invoice>(b =>
             {
                 b.ToTable("invoices");
@@ -198,15 +196,9 @@ namespace Crowd.Ledger.Infrastructure.Persistence
                 b.Property(x => x.Number).HasColumnName("number").IsRequired();
                 b.Property(x => x.IssuedAt).HasColumnName("issued_at").IsRequired();
                 b.Property(x => x.BuyerName).HasColumnName("buyer_name").HasMaxLength(200).IsRequired();
-                b.Property(x => x.BuyerTaxCode).HasColumnName("buyer_tax_code").HasMaxLength(20).IsRequired();
-                b.Property(x => x.BuyerAddress).HasColumnName("buyer_address").HasMaxLength(300).IsRequired();
                 b.Property(x => x.BuyerEmail).HasColumnName("buyer_email").HasMaxLength(320).IsRequired();
                 b.Property(x => x.SellerName).HasColumnName("seller_name").HasMaxLength(200).IsRequired();
-                b.Property(x => x.SellerTaxCode).HasColumnName("seller_tax_code").HasMaxLength(20).IsRequired();
                 b.Property(x => x.SellerAddress).HasColumnName("seller_address").HasMaxLength(300).IsRequired();
-                b.Property(x => x.VatPercent).HasColumnName("vat_percent").IsRequired();
-                b.Property(x => x.TotalNetVnd).HasColumnName("total_net_vnd").IsRequired();
-                b.Property(x => x.TotalVatVnd).HasColumnName("total_vat_vnd").IsRequired();
                 b.Property(x => x.TotalVnd).HasColumnName("total_vnd").IsRequired();
                 b.Property(x => x.AmountInWords).HasColumnName("amount_in_words").HasMaxLength(500).IsRequired();
                 b.Property(x => x.PassThroughVnd).HasColumnName("pass_through_vnd").IsRequired();

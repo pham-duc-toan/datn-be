@@ -3,7 +3,7 @@
 # Phu:
 #   [1] mo bai hoi identity qua gRPC (khong con labeler_cache): doi uy tin trong identity_db la co hieu luc NGAY
 #       o lan mo bai sau (truoc day phai cho reputation.changed toi project-svc); identity tat → 503 (chi DEMO)
-#   [2] ket qua giao doanh nghiep: quality-svc gop qua gRPC, project-svc giu bang dem sample_results — lan dau
+#   [2] ket qua giao nguoi thue: quality-svc gop qua gRPC, project-svc giu bang dem sample_results — lan dau
 #       tinh moi, lan sau dung lai; quality tat: mau da co trong bang dem van xem duoc, mau phai tinh lai → 503,
 #       quality chay lai → 200 (chi DEMO)
 #   [3] cap do / bang xep hang: so cau duoc chap nhan doc qua gRPC tu project.attempts (identity khong con bo dem),
@@ -110,7 +110,7 @@ try:
              cho(lambda: isinstance(bat_dau(lab2, P, 2), dict), 90))
 
     # =================================================================================
-    print("\n[2] Ket qua giao doanh nghiep: quality gop qua gRPC, project giu bang dem")
+    print("\n[2] Ket qua giao nguoi thue: quality gop qua gRPC, project giu bang dem")
     Q, mau_q = tao_du_an(biz, "GRPC-GOP", {"q1": "Mot", "q2": "Hai"}, thuong=10000, suat=3)
     publish_va_duyet(biz, Q)
     ba = [dang_ky(["labeler"], f"grpc-gop{i}") for i in range(3)]

@@ -163,7 +163,7 @@
       "AuthenticationOptions": { "AuthenticationProviderKeys": ["Bearer"] }
     },
     {
-      // admin-svc: danh mục mẫu bài toán (FM-03) cho mọi người đăng nhập — doanh nghiệp chọn khi tạo dự án.
+      // admin-svc: danh mục mẫu bài toán (FM-03) cho mọi người đăng nhập — người thuê chọn khi tạo dự án.
       "UpstreamPathTemplate": "/templates",
       "UpstreamHttpMethod": ["Get"],
       "DownstreamPathTemplate": "/templates",
@@ -186,16 +186,6 @@
       "DownstreamPathTemplate": "/templates/{everything}",
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [{ "Host": "localhost", "Port": 8111 }],
-      "AuthenticationOptions": { "AuthenticationProviderKeys": ["Bearer"] }
-    },
-    {
-      // identity-svc: xác minh doanh nghiệp (KYB) — doanh nghiệp nộp hồ sơ, admin duyệt (/kyb/admin...).
-      // Không đặt dưới /admin vì /admin/* thuộc admin-svc.
-      "UpstreamPathTemplate": "/kyb/{everything}",
-      "UpstreamHttpMethod": ["Get", "Post", "Put"],
-      "DownstreamPathTemplate": "/kyb/{everything}",
-      "DownstreamScheme": "http",
-      "DownstreamHostAndPorts": [{ "Host": "localhost", "Port": 8101 }],
       "AuthenticationOptions": { "AuthenticationProviderKeys": ["Bearer"] }
     },
     {
@@ -237,7 +227,7 @@
       "AuthenticationOptions": { "AuthenticationProviderKeys": ["Bearer"] }
     },
     {
-      // project-svc (phần nhãn): nhãn, kết quả, doanh nghiệp sửa kết quả (PUT/DELETE .../override), xuất file.
+      // project-svc (phần nhãn): nhãn, kết quả, người thuê sửa kết quả (PUT/DELETE .../override), xuất file.
       "UpstreamPathTemplate": "/annotations/{everything}",
       "UpstreamHttpMethod": ["Get", "Post", "Put", "Delete"],
       "DownstreamPathTemplate": "/annotations/{everything}",
@@ -272,7 +262,7 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [{ "Host": "localhost", "Port": 8106 }],
       "AuthenticationOptions": { "AuthenticationProviderKeys": ["Bearer"] },
-      // IP that cua doanh nghiep: VNPay bat buoc vnp_IpAddr.
+      // IP that cua nguoi thue: VNPay bat buoc vnp_IpAddr.
       "UpstreamHeaderTransform": { "X-Forwarded-For": "{RemoteIpAddress}" },
       "Priority": 1
     }

@@ -30,8 +30,6 @@ namespace Crowd.BuildingBlocks.Settings
         public const string LedgerGateBatchInterval = "ledger.gate_batch_interval";
         public const string LedgerGateBatchSize = "ledger.gate_batch_size";
         public const string LedgerWithdrawMinVnd = "ledger.withdraw_min_vnd";
-        public const string LedgerWithdrawTaxThresholdVnd = "ledger.withdraw_tax_threshold_vnd";
-        public const string LedgerWithdrawTaxPercent = "ledger.withdraw_tax_percent";
         public const string LedgerWithdrawAutoApprove = "ledger.withdraw_auto_approve";
         public const string LedgerWithdrawAutoApproveMaxVnd = "ledger.withdraw_auto_approve_max_vnd";
 
@@ -45,9 +43,7 @@ namespace Crowd.BuildingBlocks.Settings
         public const string LedgerStuckPayoutAfter = "ledger.stuck_payout_after";
         public const string LedgerStuckEscrowAfter = "ledger.stuck_escrow_after";
         public const string LedgerStuckHoldAfter = "ledger.stuck_hold_after";
-        public const string InvoiceVatPercent = "invoice.vat_percent";
         public const string InvoiceSellerName = "invoice.seller_name";
-        public const string InvoiceSellerTaxCode = "invoice.seller_tax_code";
         public const string InvoiceSellerAddress = "invoice.seller_address";
         public const string InvoiceSerialTemplate = "invoice.serial_template";
         public const string InvoiceAutoIssue = "invoice.auto_issue";
@@ -163,7 +159,7 @@ namespace Crowd.BuildingBlocks.Settings
         public const string IdentityRefreshTokenLifetime = "identity.refresh_token_lifetime";
         public const string IdentityPasswordMinLength = "identity.password_min_length";
         public const string IdentityPasswordMaxLength = "identity.password_max_length";
-        public const string IdentityKybFileMaxBytes = "identity.kyb_file_max_bytes";
+        public const string IdentityDocumentFileMaxBytes = "identity.document_file_max_bytes";
         public const string IdentityRefreshTokenCleanupInterval = "identity.refresh_token_cleanup_interval";
         public const string IdentityFrontendUrl = "identity.frontend_url";
         public const string IdentityEmailVerifyTtl = "identity.email_verify_ttl";
@@ -298,7 +294,7 @@ namespace Crowd.BuildingBlocks.Settings
 
         /// <summary>
         /// Event tan suat cao (moi nhan / moi luot vuot link / moi lan dong bo mot event): khong luu chi tiet
-        /// vao nhat ky audit. Nhat ky giu THAO TAC CUA NGUOI VA QUAN TRI (dang ky, KYB, khoa, du an, tien nap /
+        /// vao nhat ky audit. Nhat ky giu THAO TAC CUA NGUOI VA QUAN TRI (dang ky, xac minh danh tinh, khoa, du an, tien nap /
         /// rut, tranh chap, setting...). Lich su tung nhan da co o annotation_history, tien o so cai.
         /// </summary>
         public const string AuditLoaiTruMacDinh =
@@ -367,10 +363,10 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Long(SettingKeys.PaymentDepositMaxVnd, NhomTien, 500000000, 1000, 1e13, "đồng",
                 "Số tiền nạp tối đa một lần."));
             ds.Add(Bool(SettingKeys.PaymentManualTransferEnabled, NhomTien, true,
-                "Cho phép nạp bằng chuyển khoản thủ công (doanh nghiệp báo đã chuyển, admin xác nhận)."));
+                "Cho phép nạp bằng chuyển khoản thủ công (người thuê báo đã chuyển, admin xác nhận)."));
             ds.Add(Text(SettingKeys.PaymentManualTransferBankInfo, NhomTien,
                 "Ngan hang DATN Bank - STK 0123456789 - CONG TY DATN", 500,
-                "Thông tin tài khoản nhận tiền hiện cho doanh nghiệp khi nạp chuyển khoản."));
+                "Thông tin tài khoản nhận tiền hiện cho người thuê khi nạp chuyển khoản."));
             ds.Add(Many(SettingKeys.PaymentEnabledProviders, NhomTien, "vnpay,momo,zalopay", 100, CongNap,
                 "Cổng nạp tiền đang mở. Cổng phải được đội kỹ thuật kết nối trước mới dùng được; tắt một cổng khi cổng đó gặp sự cố."));
             ds.Add(Seconds(SettingKeys.PaymentDepositLookupAfter, NhomKyThuat, 15 * 60, 60, Ngay,
@@ -401,22 +397,14 @@ namespace Crowd.BuildingBlocks.Settings
                 "Chế độ batched: tối đa bấy nhiêu lượt mỗi lô."));
             ds.Add(Long(SettingKeys.LedgerWithdrawMinVnd, NhomTien, 50000, 0, 1e12, "đồng",
                 "Số tiền rút tối thiểu một lần."));
-            ds.Add(Long(SettingKeys.LedgerWithdrawTaxThresholdVnd, NhomTien, 2000000, 0, 1e13, "đồng",
-                "Rút từ mức này trở lên thì khấu trừ thuế TNCN."));
-            ds.Add(Int(SettingKeys.LedgerWithdrawTaxPercent, NhomTien, 10, 0, 50, "%",
-                "Thuế suất khấu trừ khi rút tiền."));
-            ds.Add(Int(SettingKeys.InvoiceVatPercent, NhomTien, 10, 0, 20, "%",
-                "Thuế suất GTGT trên phí nền tảng. Phí đã thu là giá ĐÃ GỒM thuế; hoá đơn tách ngược ra phần chưa thuế + thuế. Áp cho hoá đơn xuất sau khi đổi."));
-            ds.Add(Text(SettingKeys.InvoiceSellerName, NhomTien, "CONG TY TNHH NEN TANG GAN NHAN DATN", 200,
-                "Tên đơn vị bán hàng in trên hoá đơn."));
-            ds.Add(Text(SettingKeys.InvoiceSellerTaxCode, NhomTien, "0109999999", 20,
-                "Mã số thuế đơn vị bán hàng."));
+            ds.Add(Text(SettingKeys.InvoiceSellerName, NhomTien, "NEN TANG GAN NHAN DATN", 200,
+                "Tên đơn vị cung cấp dịch vụ in trên hoá đơn."));
             ds.Add(Text(SettingKeys.InvoiceSellerAddress, NhomTien, "So 1 Dai Co Viet, Hai Ba Trung, Ha Noi", 300,
-                "Địa chỉ đơn vị bán hàng."));
-            ds.Add(Text(SettingKeys.InvoiceSerialTemplate, NhomTien, "1C{yy}TDN", 20,
-                "Ký hiệu hoá đơn; {yy} = 2 số cuối năm. 1 = hoá đơn GTGT, C = có mã của cơ quan thuế, T = điện tử, DN = mã riêng."));
+                "Địa chỉ đơn vị cung cấp dịch vụ in trên hoá đơn."));
+            ds.Add(Text(SettingKeys.InvoiceSerialTemplate, NhomTien, "HD{yy}", 20,
+                "Ký hiệu hoá đơn; {yy} = 2 số cuối năm. Mỗi ký hiệu đánh số lại từ 1."));
             ds.Add(Bool(SettingKeys.InvoiceAutoIssue, NhomTien, true,
-                "Bật: đầu mỗi tháng tự xuất hoá đơn tháng trước cho mọi doanh nghiệp có phát sinh phí nền tảng (đã xác minh doanh nghiệp)."));
+                "Bật: đầu mỗi tháng tự xuất hoá đơn tháng trước cho mọi người thuê có phát sinh phí nền tảng."));
             ds.Add(Seconds(SettingKeys.InvoiceAutoIssueInterval, NhomKyThuat, 3600, 60, Ngay,
                 "Chu kỳ worker kiểm tra và tự xuất hoá đơn tháng trước."));
             ds.Add(Bool(SettingKeys.InvoiceAllowOpenPeriod, NhomKyThuat, false,
@@ -448,7 +436,7 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Long(SettingKeys.LedgerWithdrawAutoApproveMaxVnd, NhomDuyet, 2000000, 0, 1e13, "đồng",
                 "Ngưỡng tự duyệt rút tiền: lệnh lớn hơn số này luôn chờ admin duyệt."));
             ds.Add(Long(SettingKeys.PaymentManualTransferAutoApproveMaxVnd, NhomDuyet, 0, 0, 1e12, "đồng",
-                "Lệnh nạp chuyển khoản thủ công KHÔNG vượt số này được tự xác nhận khi doanh nghiệp báo đã chuyển. 0 = luôn chờ admin. CẢNH BÁO: tự xác nhận là cộng tiền mà chưa ai đối chiếu sao kê."));
+                "Lệnh nạp chuyển khoản thủ công KHÔNG vượt số này được tự xác nhận khi người thuê báo đã chuyển. 0 = luôn chờ admin. CẢNH BÁO: tự xác nhận là cộng tiền mà chưa ai đối chiếu sao kê."));
 
             // ================= DU AN =================
             ds.Add(Seconds(SettingKeys.ProjectApprovalTimeout, NhomDuAn, 72 * 3600, 3600, 30 * Ngay,
@@ -464,17 +452,17 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Seconds(SettingKeys.ProjectHousekeepingInterval, NhomKyThuat, 10 * 60, 10, Ngay,
                 "Chu kỳ worker dọn đơn xin tham gia / lời mời quá hạn."));
             ds.Add(Int(SettingKeys.ProjectPassThresholdMin, NhomDuAn, 60, 1, 100, "%",
-                "x — NGƯỠNG DƯỚI doanh nghiệp được chọn cho tỉ lệ câu giống đa số (t). Labeler chỉ được thưởng khi tỉ lệ câu trả lời giống đa số ≥ t và không sai câu vàng nào."));
+                "x — NGƯỠNG DƯỚI người thuê được chọn cho tỉ lệ câu giống đa số (t). Labeler chỉ được thưởng khi tỉ lệ câu trả lời giống đa số ≥ t và không sai câu vàng nào."));
             ds.Add(Int(SettingKeys.ProjectPassThresholdMax, NhomDuAn, 95, 1, 100, "%",
-                "y — NGƯỠNG TRÊN doanh nghiệp được chọn cho t (x ≤ t ≤ y)."));
+                "y — NGƯỠNG TRÊN người thuê được chọn cho t (x ≤ t ≤ y)."));
             ds.Add(Int(SettingKeys.ProjectMaxQuestions, NhomDuAn, 500, 1, 10000, "câu",
                 "Số câu (mẫu dữ liệu, không tính câu vàng) tối đa của một dự án — mỗi labeler làm HẾT các câu trong một bài. Dữ liệu lớn hơn thì tách thành nhiều dự án."));
             ds.Add(Int(SettingKeys.ProjectMinSlots, NhomDuAn, 3, 1, 100, "người",
-                "Số suất thưởng (số người được thưởng) tối thiểu doanh nghiệp được đặt cho một dự án. Cần ≥ 3 để “đa số” có nghĩa."));
+                "Số suất thưởng (số người được thưởng) tối thiểu người thuê được đặt cho một dự án. Cần ≥ 3 để “đa số” có nghĩa."));
             ds.Add(Int(SettingKeys.ProjectMaxSlots, NhomDuAn, 50, 1, 1000000, "người",
-                "Số suất thưởng tối đa doanh nghiệp được đặt cho một dự án."));
+                "Số suất thưởng tối đa người thuê được đặt cho một dự án."));
             ds.Add(Int(SettingKeys.ProjectMaxDurationDays, NhomDuAn, 30, 0, 365, "ngày",
-                "Hạn chót xa nhất doanh nghiệp được đặt, tính từ lúc cấu hình giá và kiểm lại lúc gửi duyệt. Số người làm không giới hạn nên dự án chỉ đóng thu bài khi hết hạn chót hoặc doanh nghiệp kết thúc sớm; giới hạn này giữ cho dự án không treo mãi. Khi chấm, n suất thưởng trao cho n bài ĐẠT giống đa số nhất. 0 = không giới hạn."));
+                "Hạn chót xa nhất người thuê được đặt, tính từ lúc cấu hình giá và kiểm lại lúc gửi duyệt. Số người làm không giới hạn nên dự án chỉ đóng thu bài khi hết hạn chót hoặc người thuê kết thúc sớm; giới hạn này giữ cho dự án không treo mãi. Khi chấm, n suất thưởng trao cho n bài ĐẠT giống đa số nhất. 0 = không giới hạn."));
             ds.Add(Long(SettingKeys.ProjectMinRewardVnd, NhomDuAn, 10000, 0, 1e10, "đồng",
                 "Tiền thưởng tối thiểu cho MỘT người làm đạt cả dự án. 0 = không giới hạn."));
             ds.Add(Seconds(SettingKeys.ProjectClosedDataRetention, NhomDuAn, 90 * Ngay, 0, 3650 * Ngay,
@@ -504,7 +492,7 @@ namespace Crowd.BuildingBlocks.Settings
 
             // ================= DU LIEU VA FILE =================
             ds.Add(Long(SettingKeys.DatasetZipMaxBytes, NhomDuLieu, 200 * MB, MB, 2048 * MB, "byte",
-                "Dung lượng tối đa một file ZIP ảnh doanh nghiệp tải lên."));
+                "Dung lượng tối đa một file ZIP ảnh người thuê tải lên."));
             ds.Add(Int(SettingKeys.DatasetZipMaxEntries, NhomDuLieu, 10000, 1, 1000000, "file",
                 "Số file tối đa trong một ZIP."));
             ds.Add(Long(SettingKeys.DatasetZipImageMaxBytes, NhomDuLieu, 20 * MB, 1024, 1024 * MB, "byte",
@@ -556,7 +544,7 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Long(SettingKeys.TaskAttemptMaxBytes, NhomKyThuat, 8 * 1024 * 1024, 64 * 1024, 64 * 1024 * 1024, "byte",
                 "Kích thước tối đa toàn bộ câu trả lời của một bài làm (mỗi câu vẫn giới hạn 256 KB)."));
             ds.Add(Seconds(SettingKeys.TaskAppealWindow, NhomGanNhan, 3 * Ngay, 0, 90 * Ngay,
-                "Sau khi chấm, labeler TRƯỢT được khiếu nại kết quả cả bài trong bao lâu. Ký quỹ còn lại chỉ hoàn doanh nghiệp khi hết hạn này và không còn khiếu nại mở."));
+                "Sau khi chấm, labeler TRƯỢT được khiếu nại kết quả cả bài trong bao lâu. Ký quỹ còn lại chỉ hoàn người thuê khi hết hạn này và không còn khiếu nại mở."));
             ds.Add(Seconds(SettingKeys.TaskReaperInterval, NhomKyThuat, 30, 1, 3600,
                 "Chu kỳ quét lượt giữ quá hạn."));
             ds.Add(Int(SettingKeys.TaskReportAutoExclude, NhomDuAn, 3, 1, 100, "người",
@@ -650,8 +638,8 @@ namespace Crowd.BuildingBlocks.Settings
                 "Độ dài mật khẩu tối thiểu."));
             ds.Add(Int(SettingKeys.IdentityPasswordMaxLength, NhomTaiKhoan, 128, 16, 1024, "ký tự",
                 "Độ dài mật khẩu tối đa."));
-            ds.Add(Long(SettingKeys.IdentityKybFileMaxBytes, NhomTaiKhoan, 10 * MB, 100 * 1024, 50 * MB, "byte",
-                "Dung lượng tối đa file giấy phép kinh doanh doanh nghiệp nộp để xác minh."));
+            ds.Add(Long(SettingKeys.IdentityDocumentFileMaxBytes, NhomTaiKhoan, 10 * MB, 100 * 1024, 50 * MB, "byte",
+                "Dung lượng tối đa mỗi ảnh giấy tờ tuỳ thân (CCCD) gửi lên để xác minh danh tính."));
             ds.Add(Seconds(SettingKeys.IdentityRefreshTokenCleanupInterval, NhomKyThuat, 120, 60, 7 * Ngay,
                 "Chu kỳ xoá refresh token đã hết hạn."));
             ds.Add(Text(SettingKeys.IdentityFrontendUrl, NhomKyThuat, "http://localhost:5173", 300,
@@ -684,7 +672,7 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Int(SettingKeys.AdminAuditRetentionDays, NhomKyThuat, 365, 7, 3650, "ngày",
                 "Giữ nhật ký audit bao nhiêu ngày."));
             ds.Add(Bool(SettingKeys.MediaWatermarkEnabled, NhomBaoVeDuLieu, true,
-                "Ảnh / video phát cho người làm, người duyệt và khách cổng link mang chữ mờ ở góc dưới bên phải: “nguồn: <mã người xem> - <tên doanh nghiệp> - <địa chỉ trang>”. Âm thanh mang dấu chìm (không nghe thấy) chứa mã người xem ở đoạn đầu và đoạn cuối — để truy ra ai làm lộ dữ liệu."));
+                "Ảnh / video phát cho người làm, người duyệt và khách cổng link mang chữ mờ ở góc dưới bên phải: “nguồn: <mã người xem> - <địa chỉ trang>”. Âm thanh mang dấu chìm (không nghe thấy) chứa mã người xem ở đoạn đầu và đoạn cuối — để truy ra ai làm lộ dữ liệu."));
 
             // ================= GATEWAY =================
             ds.Add(Int(SettingKeys.GatewayRateLimitPerMinute, NhomKyThuat, 600, 10, 1000000, "request/phút",
@@ -765,7 +753,7 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Int(SettingKeys.GateMaxLabelsPerSample, NhomCongLink, 5, 1, 1000, "nhãn",
                 "Mỗi mẫu nhận tối đa bấy nhiêu nhãn từ cổng link."));
             ds.Add(Long(SettingKeys.GateUnitPriceVnd, NhomCongLink, 1000, 1, 10000000, "đ/nhãn",
-                "Đơn giá MỖI nhãn khách vãng lai gán ở cổng link (chốt vào dự án lúc publish). Chỉ admin đặt; doanh nghiệp chỉ được thông báo mức này và tự đặt ngân sách cổng."));
+                "Đơn giá MỖI nhãn khách vãng lai gán ở cổng link (chốt vào dự án lúc publish). Chỉ admin đặt; người thuê chỉ được thông báo mức này và tự đặt ngân sách cổng."));
             ds.Add(Int(SettingKeys.GateMaxFailsBeforeBlock, NhomCongLink, 3, 1, 100, "lần",
                 "Khách vãng lai trượt câu kiểm tra đủ bấy nhiêu lần (tính theo địa chỉ IP, trong khoảng “Thời gian chặn IP trượt cổng”) thì bị chặn IP."));
             ds.Add(Seconds(SettingKeys.GateBlockDuration, NhomCongLink, Ngay, 60, 30 * Ngay,
@@ -789,7 +777,7 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Int(SettingKeys.RecoExploreEvery, NhomGoiY, 10, 0, 100, "thẻ",
                 "Cứ bấy nhiêu thẻ thì có một thẻ “khám phá”: dự án mới hoặc loại việc labeler chưa từng làm, để thử sở thích. 0 = tắt."));
             ds.Add(Int(SettingKeys.RecoMaxPerBusinessTop, NhomGoiY, 2, 1, 10, "dự án",
-                "Trong mỗi 10 thẻ, tối đa bấy nhiêu dự án của cùng một doanh nghiệp."));
+                "Trong mỗi 10 thẻ, tối đa bấy nhiêu dự án của cùng một người thuê."));
             ds.Add(Int(SettingKeys.RecoNewInsertsPerPage, NhomGoiY, 2, 0, 10, "dự án",
                 "Dự án vừa mở trong lúc labeler đang lướt: chen tối đa bấy nhiêu dự án vào mỗi trang kế tiếp. 0 = chỉ thấy khi làm mới chợ."));
             ds.Add(Int(SettingKeys.RecoLikedReminderHours, NhomGoiY, 24, 1, 168, "giờ",

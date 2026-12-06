@@ -11,7 +11,7 @@ using Microsoft.Extensions.Options;
 namespace Crowd.Ledger.Api.Helpers
 {
     /// <summary>
-    /// Ten du an in len hoa don VAT — hoi project-svc qua gRPC LedgerData (kien truc 3.24) luc xuat / tam tinh
+    /// Ten du an in len hoa don — hoi project-svc qua gRPC LedgerData (kien truc 3.24) luc xuat / tam tinh
     /// hoa don; ledger khong con chep ten vao project_escrows. Ten duoc CHUP vao dong hoa don (doi ten du an sau
     /// nay khong sua hoa don cu). project-svc khong tra loi → DichVuKhongSanSangException (503; worker xuat tu
     /// dong thu lai vong sau).

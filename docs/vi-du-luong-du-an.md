@@ -15,28 +15,28 @@ Dữ liệu là giả định, ID được rút gọn cho dễ đọc. Nhưng t�
 
 ## A.1 Câu chuyện, kể không dùng từ kỹ thuật
 
-Công ty Văn Phong có 3 bình luận của khách hàng và muốn biết mỗi câu là **khen** hay **chê**. Họ lên hệ thống, tạo một dự án:
+Chị Lan bán điện thoại online, có 3 bình luận của khách hàng và muốn biết mỗi câu là **khen** hay **chê**. Chị lên hệ thống, tạo một dự án:
 
-- Họ đưa 3 bình luận lên, và đặt câu hỏi: *"Bình luận này là khen hay chê?"*.
-- Họ cài thêm 1 **câu vàng**: một bình luận họ đã biết chắc đáp án, để kiểm tra người làm có làm thật không.
-- Họ trả **20.000 đ cho mỗi người làm đạt**, tối đa **3 người**. Bài **đạt** khi giống số đông ít nhất 75% **và** đúng câu vàng.
-- Nền tảng thu phí 30%, tức 6.000 đ cho mỗi người đạt. Vì vậy công ty phải đặt cọc trước 3 × (20.000 + 6.000) = **78.000 đ**.
+- Chị đưa 3 bình luận lên, và đặt câu hỏi: *"Bình luận này là khen hay chê?"*.
+- Chị cài thêm 1 **câu vàng**: một bình luận chị đã biết chắc đáp án, để kiểm tra người làm có làm thật không.
+- Chị trả **20.000 đ cho mỗi người làm đạt**, tối đa **3 người**. Bài **đạt** khi giống số đông ít nhất 75% **và** đúng câu vàng.
+- Nền tảng thu phí 30%, tức 6.000 đ cho mỗi người đạt. Vì vậy chị Lan phải đặt cọc trước 3 × (20.000 + 6.000) = **78.000 đ**.
 
 Admin duyệt dự án. 4 người vào làm: An, Bình, Chi, Dũng. Mỗi người làm cả 4 câu (3 câu thật và câu vàng lẫn vào), không ai biết câu nào là câu vàng.
 
-Công ty bấm kết thúc. Hệ thống chấm:
+Chị Lan bấm kết thúc. Hệ thống chấm:
 
 - An và Bình làm tốt, mỗi người nhận 20.000 đ.
 - Chi khác số đông ở một câu, chỉ đạt 66%, nên trượt.
 - Dũng giống số đông cả 3 câu nhưng sai câu vàng, nên cũng trượt.
 
-Sau 3 ngày không ai khiếu nại, dự án đóng hẳn. Công ty được trả lại 26.000 đ của suất thứ ba không dùng tới.
+Sau 3 ngày không ai khiếu nại, dự án đóng hẳn. Chị Lan được trả lại 26.000 đ của suất thứ ba không dùng tới.
 
 ## A.2 Nhân vật và ID rút gọn
 
 | ID trong ví dụ | Là ai / cái gì |
 |---|---|
-| `DN1` | Công ty Văn Phong (vai trò **business**) |
+| `NT1` | Chị Trần Thị Lan, người thuê gán nhãn (vai trò **business**) |
 | `L1` An, `L2` Bình, `L3` Chi, `L4` Dũng | 4 người làm (vai trò **labeler**) |
 | `AD` | Quản trị viên (vai trò **admin**) |
 | `DA1` | Dự án "Khen hay chê?" |
@@ -61,7 +61,7 @@ Hệ thống gồm nhiều service. **Mỗi service có database riêng** và kh
 
 | Service | Database | Bảng dùng trong ví dụ | Giữ cái gì |
 |---|---|---|---|
-| **identity-svc** | identity_db | `users`, `business_profiles`, `labeler_stats` | Tài khoản, hồ sơ doanh nghiệp, cấp độ người làm |
+| **identity-svc** | identity_db | `users`, `business_profiles`, `labeler_stats` | Tài khoản, hồ sơ người thuê, cấp độ người làm |
 | **payment-svc** | payment_db | `payment_intents` | Lệnh nạp tiền qua cổng thanh toán |
 | **project-svc** | project_db | `projects`, `samples`, `gold_items`, `project_members`, `project_collections`, `attempts`, `annotations`, `sample_results` | Dự án, mẫu, câu vàng, thành viên, đợt thu bài, bài làm, nhãn, kết quả |
 | **ledger-svc** | ledger_db | `accounts`, `transfers`, `project_escrows`, `holds` | **Tiền**: số dư, sổ ghi chép mọi lần chuyển tiền, ký quỹ |
@@ -81,7 +81,7 @@ Mỗi lá thư gọi là một **event**. Trong tài liệu, event được vẽ
 
 ```
 project-svc ──[project.publish_requested]──► ledger-svc
-   nội dung: { projectId: DA1, ownerId: DN1, escrowAmountVnd: 78000 }
+   nội dung: { projectId: DA1, ownerId: NT1, escrowAmountVnd: 78000 }
 ```
 
 Ngoài event, có hai cách đọc dữ liệu của service khác: **gRPC** (gọi hàm trực tiếp, dùng khi cần đọc ngay) và **view** (service chủ mở một "cửa sổ chỉ đọc" vào database của nó). Các bước 9 và 12 có ví dụ.
@@ -104,9 +104,9 @@ Các setting dùng trong ví dụ đều là giá trị mặc định: hệ số
 
 # Phần B. Từng bước
 
-## Bước 0. Công ty nạp 500.000 đ (01/12, 08:00)
+## Bước 0. Chị Lan nạp 500.000 đ (01/12, 08:00)
 
-**Ngoài đời:** Công ty Văn Phong đã đăng ký tài khoản, xác thực email và được admin duyệt hồ sơ doanh nghiệp (KYB). Giờ họ nạp tiền vào ví.
+**Ngoài đời:** Chị Lan đã đăng ký tài khoản, xác thực email, nộp ảnh CCCD và được admin duyệt xác minh danh tính. Giờ chị nạp tiền vào ví.
 
 **identity_db** đã có sẵn từ lúc đăng ký:
 
@@ -114,26 +114,26 @@ Các setting dùng trong ví dụ đều là giá trị mặc định: hệ số
 
 | id | email | display_name | status | email_verified_at |
 |---|---|---|---|---|
-| DN1 | vanphong@vd.vn | Công ty Văn Phong | Active | 30/11 15:00 |
+| NT1 | lan.tran@vd.vn | Trần Thị Lan | Active | 30/11 15:00 |
 
 - `status`: `Active` hoặc `Blocked`. Tài khoản bị khoá thì không làm gì được.
 - `email_verified_at`: thời điểm bấm link xác thực. Chưa xác thực thì chưa được publish dự án hay rút tiền.
 
-`business_profiles`:
+`identity_verifications`:
 
-| user_id | company_name | tax_code | status |
+| user_id | full_name | id_number_last4 | status |
 |---|---|---|---|
-| DN1 | Công ty TNHH Văn Phong | 0109998887 | Verified |
+| NT1 | Trần Thị Lan | 7788 | Verified |
 
-`status = Verified` nghĩa là admin đã duyệt KYB. Chỉ doanh nghiệp đã duyệt mới publish được dự án.
+`status = Verified` nghĩa là admin đã duyệt xác minh danh tính (CCCD). Người thuê là cá nhân, không khai mã số thuế hay giấy phép; chỉ người thuê đã xác minh mới publish được dự án (kiến trúc 3.50). Hệ thống không lưu số CCCD thô, chỉ lưu băm và 4 số cuối.
 
-**Gọi:** `POST /payments/deposits {"amountVnd": 500000, "provider": "vnpay"}`. Hệ thống trả về link thanh toán; công ty trả tiền ở cổng (VNPay / MoMo / ZaloPay). Cổng báo về là đã trả xong. (Không dùng cổng thì nạp bằng chuyển khoản ngân hàng: công ty bấm "Đã chuyển", admin đối chiếu sao kê rồi duyệt — `provider = manual_transfer`.)
+**Gọi:** `POST /payments/deposits {"amountVnd": 500000, "provider": "vnpay"}`. Hệ thống trả về link thanh toán; chị Lan trả tiền ở cổng (VNPay / MoMo / ZaloPay). Cổng báo về là đã trả xong. (Không dùng cổng thì nạp bằng chuyển khoản ngân hàng: chị Lan bấm "Đã chuyển", admin đối chiếu sao kê rồi duyệt — `provider = manual_transfer`.)
 
 **payment_db.`payment_intents`:**
 
 | id | business_id | amount_vnd | provider | status | provider_txn_id |
 |---|---|---|---|---|---|
-| NT1 | DN1 | 500000 | vnpay | Pending → **Succeeded** | 14512345 |
+| NT1 | NT1 | 500000 | vnpay | Pending → **Succeeded** | 14512345 |
 
 - Tiền luôn lưu bằng **số nguyên đồng** (`bigint`), không dùng số thực, để không sai số làm tròn.
 - `provider_txn_id`: mã giao dịch phía cổng thanh toán, dùng khi đối soát.
@@ -141,7 +141,7 @@ Các setting dùng trong ví dụ đều là giá trị mặc định: hệ số
 **Gửi đi:**
 ```
 payment-svc ──[deposit.confirmed]──► ledger-svc, notification-svc
-   nội dung: { intentId: NT1, businessId: DN1, amountVnd: 500000 }
+   nội dung: { intentId: NT1, businessId: NT1, amountVnd: 500000 }
 ```
 
 **ledger-svc ghi sổ.** Sổ cái ghi theo kiểu **ghi kép**: mỗi hàng của `transfers` là **một lần chuyển tiền** từ tài khoản này (`from_account`) sang tài khoản kia (`to_account`), số tiền luôn dương. Tài khoản nguồn mất bao nhiêu thì tài khoản đích nhận đúng bấy nhiêu: tiền không tự sinh ra hay mất đi.
@@ -150,7 +150,7 @@ payment-svc ──[deposit.confirmed]──► ledger-svc, notification-svc
 
 | id | type | reference | from_account | to_account | amount |
 |---|---|---|---|---|---|
-| #1 | Deposit | deposit:NT1 | gateway:vnpay | business:DN1:available | 500.000 |
+| #1 | Deposit | deposit:NT1 | gateway:vnpay | business:NT1:available | 500.000 |
 
 - `id`: số thứ tự ghi sổ toàn hệ thống.
 - `type` + `reference`: sự việc gốc. Thư `deposit.confirmed` có đến hai lần thì lần thứ hai thấy `(Deposit, deposit:NT1)` đã có, không cộng tiền hai lần.
@@ -160,15 +160,15 @@ payment-svc ──[deposit.confirmed]──► ledger-svc, notification-svc
 
 | code | balance | Nghĩa |
 |---|---|---|
-| business:DN1:available | 500.000 | Ví của công ty, tiền dùng được |
+| business:NT1:available | 500.000 | Ví của chị Lan, tiền dùng được |
 
-**notification-svc** tạo một dòng `notifications` cho DN1: "Nạp tiền thành công — Đã cộng 500.000 đ vào ví doanh nghiệp."
+**notification-svc** tạo một dòng `notifications` cho NT1: "Nạp tiền thành công — Đã cộng 500.000 đ vào ví người thuê."
 
 ---
 
 ## Bước 1. Tạo dự án (08:10)
 
-**Ngoài đời:** Công ty bấm "Tạo dự án", nhập tên, chọn loại dữ liệu là văn bản, để dự án công khai.
+**Ngoài đời:** Chị Lan bấm "Tạo dự án", nhập tên, chọn loại dữ liệu là văn bản, để dự án công khai.
 
 **Gọi:** `POST /projects`
 ```json
@@ -180,7 +180,7 @@ payment-svc ──[deposit.confirmed]──► ledger-svc, notification-svc
 | Nhóm | Cột | Giá trị | Ý nghĩa |
 |---|---|---|---|
 | Định danh | `id` | DA1 | |
-| | `owner_id` | DN1 | Chủ dự án. Chỉ chủ mới sửa được dự án |
+| | `owner_id` | NT1 | Chủ dự án. Chỉ chủ mới sửa được dự án |
 | | `name`, `description` | Khen hay chê?, Bình luận của khách | |
 | | `modality` | text | Loại dữ liệu: image / text / audio / video / pair / list. Tạo rồi thì không đổi được |
 | Trạng thái | `status` | **Draft** | Đang soạn |
@@ -204,11 +204,11 @@ payment-svc ──[deposit.confirmed]──► ledger-svc, notification-svc
 | | `published_at`, `closed_at`… | null | Điền dần theo vòng đời |
 | | `was_escrowed` | false | Đã từng giữ ký quỹ chưa. Nếu huỷ, cột này cho biết có phải hoàn tiền không |
 
-**project_db.`project_members`.** Công ty tự thành thành viên với vai trò chủ:
+**project_db.`project_members`.** Chị Lan tự thành thành viên với vai trò chủ:
 
 | project_id | user_id | role | state | joined_at |
 |---|---|---|---|---|
-| DA1 | DN1 | Owner | Active | 08:10 |
+| DA1 | NT1 | Owner | Active | 08:10 |
 
 **Gửi đi:** `project-svc ──[member.added]──► admin-svc` (admin chỉ ghi vào nhật ký hệ thống).
 
@@ -216,7 +216,7 @@ payment-svc ──[deposit.confirmed]──► ledger-svc, notification-svc
 
 ## Bước 2. Đặt câu hỏi và công cụ gán nhãn (08:15)
 
-**Ngoài đời:** Công ty tạo một công cụ "chọn một trong hai: khen / chê" và viết câu hỏi cho công cụ đó.
+**Ngoài đời:** Chị Lan tạo một công cụ "chọn một trong hai: khen / chê" và viết câu hỏi cho công cụ đó.
 
 **Gọi:** `PATCH /projects/DA1`
 ```json
@@ -266,7 +266,7 @@ Nếu nhập thưởng 5.000 đ (dưới mức tối thiểu 10.000 đ) hoặc n
 
 ## Bước 4. Nạp 4 mẫu (08:20)
 
-**Ngoài đời:** Công ty dán 4 bình luận. Riêng M3 họ muốn hỏi khác đi, nên đặt câu hỏi riêng cho nó.
+**Ngoài đời:** Chị Lan dán 4 bình luận. Riêng M3 chị muốn hỏi khác đi, nên đặt câu hỏi riêng cho nó.
 
 **Gọi:** `POST /projects/DA1/samples`
 ```json
@@ -333,7 +333,7 @@ Nếu nhập thưởng 5.000 đ (dưới mức tối thiểu 10.000 đ) hoặc n
 
 ## Bước 6. Publish: giữ tiền ký quỹ (08:30)
 
-**Ngoài đời:** Công ty bấm "Publish". Hệ thống phải **khoá 78.000 đ** trong ví họ trước khi cho dự án chạy, để chắc chắn có tiền trả người làm.
+**Ngoài đời:** Chị Lan bấm "Publish". Hệ thống phải **khoá 78.000 đ** trong ví chị trước khi cho dự án chạy, để chắc chắn có tiền trả người làm.
 
 Tiền nằm ở **ledger-svc**, dự án nằm ở **project-svc**: hai database khác nhau. Vì vậy việc này đi qua **2 lá thư**. Cách làm nhiều bước nối nhau bằng thư như vậy gọi là **saga**.
 
@@ -365,7 +365,7 @@ Trong **một transaction**, project-svc:
 
 ```
 project-svc ──[project.publish_requested]──► ledger-svc, admin-svc
-   nội dung: { projectId: DA1, ownerId: DN1, projectName: "Khen hay chê?", escrowAmountVnd: 78000 }
+   nội dung: { projectId: DA1, ownerId: NT1, projectName: "Khen hay chê?", escrowAmountVnd: 78000 }
 ```
 
 API trả về ngay `status: "pendingEscrow"`, chưa chờ ledger xử lý xong.
@@ -375,18 +375,18 @@ API trả về ngay `status: "pendingEscrow"`, chưa chờ ledger xử lý xong.
 Trong **một transaction**, ledger-svc:
 
 1. Ghi `processed_events`: `(event_id = TH1, handler = "ledger-svc.project-publish-requested")`, để đánh dấu đã xử lý thư TH1.
-2. Kiểm ví DN1: còn 500.000 ≥ 78.000, đủ.
+2. Kiểm ví NT1: còn 500.000 ≥ 78.000, đủ.
 3. Ghi lần chuyển #2:
 
    | id | type | reference | from_account | to_account | amount |
    |---|---|---|---|---|---|
-   | #2 | EscrowReserve | escrow:DA1 | business:DN1:available | escrow:project:DA1 | 78.000 |
+   | #2 | EscrowReserve | escrow:DA1 | business:NT1:available | escrow:project:DA1 | 78.000 |
 
 4. Tạo dòng `project_escrows`:
 
    | Cột | Giá trị | Ý nghĩa |
    |---|---|---|
-   | project_id, owner_id | DA1, DN1 | |
+   | project_id, owner_id | DA1, NT1 | |
    | reserved_vnd | 78.000 | Đã giữ bao nhiêu |
    | state | **Active** | `Active` → (`Closing`) → `Closed` |
    | slots, reward_vnd, platform_fee_vnd | 0, 0, 0 | Chưa biết. Sẽ điền khi dự án chạy (bước 7) |
@@ -405,7 +405,7 @@ ledger-svc ──[escrow.reserved]──► project-svc
 
 | code | balance |
 |---|---|
-| business:DN1:available | 500.000 → **422.000** |
+| business:NT1:available | 500.000 → **422.000** |
 | escrow:project:DA1 | **78.000** |
 
 Ký quỹ là một **tài khoản riêng của dự án DA1** trong sổ cái. Tiền ở đây không dùng được cho dự án khác.
@@ -416,7 +416,7 @@ Trong **một transaction**:
 - `processed_events`: `(event_id = escrow.reserved, handler = "project-svc.escrow-reserved")`.
 - `projects`: `status` PendingEscrow → **PendingApproval**, `was_escrowed = true`, `submitted_for_approval_at = 08:30:01`.
 
-**Nếu ví không đủ tiền:** ledger gửi `escrow.reserved` thay bằng `escrow.rejected`. project đưa dự án về `Draft`, ghi `status_reason = "Không đủ số dư để ký quỹ"`, và notification báo cho công ty.
+**Nếu ví không đủ tiền:** ledger gửi `escrow.reserved` thay bằng `escrow.rejected`. project đưa dự án về `Draft`, ghi `status_reason = "Không đủ số dư để ký quỹ"`, và notification báo cho chị Lan.
 
 ---
 
@@ -446,13 +446,13 @@ Trong **một transaction**, project-svc:
 
 ```
 project-svc ──[project.published]──► ledger-svc, notification-svc, ml-svc
-   nội dung: { projectId: DA1, ownerId: DN1, rewardVnd: 20000, platformFeeVnd: 6000, slots: 3,
+   nội dung: { projectId: DA1, ownerId: NT1, rewardVnd: 20000, platformFeeVnd: 6000, slots: 3,
                passThresholdPercent: 75, questionCount: 3, deadline: 31/12, labelSchema: {…}, … }
 ```
 
 **Bên nhận làm gì:**
 - **ledger-svc** điền điều khoản vào `project_escrows`: `slots = 3`, `reward_vnd = 20000`, `platform_fee_vnd = 6000`. Từ giờ ledger tự chặn: không bao giờ trả quá 3 bài cho dự án này.
-- **notification-svc** gửi công ty: "Dự án đã được duyệt và đang chạy".
+- **notification-svc** gửi chị Lan: "Dự án đã được duyệt và đang chạy".
 
 `GET /tasks/projects/DA1/slots` lúc này trả `{ slots: 3, maxParticipants: 6, submitted: 0, inProgress: 0, available: 6, phase: "open" }`.
 
@@ -468,7 +468,7 @@ project-svc ──[project.published]──► ledger-svc, notification-svc, ml-
 
 | project_id | user_id | role | state | blocked_by_owner_list | joined_at |
 |---|---|---|---|---|---|
-| DA1 | DN1 | Owner | Active | false | 08:10 |
+| DA1 | NT1 | Owner | Active | false | 08:10 |
 | DA1 | L1 (An) | Labeler | Active | false | 10:00 |
 | DA1 | L2 (Bình) | Labeler | Active | false | 10:00 |
 | DA1 | L3 (Chi) | Labeler | Active | false | 10:01 |
@@ -478,7 +478,7 @@ project-svc ──[project.published]──► ledger-svc, notification-svc, ml-
 |---|---|
 | `role` | Owner (chủ), Labeler (người làm), Reviewer (người duyệt) |
 | `state` | Active, hoặc Blocked (bị chủ chặn khỏi dự án) |
-| `blocked_by_owner_list` | true nếu công ty đã đưa người này vào danh sách chặn chung của họ |
+| `blocked_by_owner_list` | true nếu chị Lan đã đưa người này vào danh sách chặn chung của chị |
 
 Bảng này dùng để **phân quyền**: muốn xem mẫu, mở bài, xem kết quả của DA1 thì phải có dòng `Active` ở đây.
 
@@ -625,7 +625,7 @@ Có 3 cách đóng thu bài:
 | Hết hạn | Tiến trình nền quét mỗi 30 giây thấy đã qua `deadline` | `het_han` |
 | Kết thúc sớm | Chủ dự án bấm "Kết thúc" | `ket_thuc_som` |
 
-**Ngoài đời:** Công ty thấy 4 bài là đủ, bấm "Kết thúc sớm".
+**Ngoài đời:** Chị Lan thấy 4 bài là đủ, bấm "Kết thúc sớm".
 
 **Gọi:** `POST /projects/DA1/finish`
 
@@ -704,7 +704,7 @@ Nếu có 5 bài đạt thì chỉ 3 bài nộp sớm nhất được thưởng;
 **Gửi đi:**
 ```
 quality-svc ──[project.graded]──► project-svc, ledger-svc, notification-svc
-   nội dung: { projectId: DA1, ownerId: DN1, passThresholdPercent: 75, majorityUsed: true, gradedAt: 11:00:01,
+   nội dung: { projectId: DA1, ownerId: NT1, passThresholdPercent: 75, majorityUsed: true, gradedAt: 11:00:01,
      attempts: [
        { B1, L1, comparable 3, matched 3, 100%, gold 1/1, passed: true,  rewarded: true  },
        { B2, L2, comparable 3, matched 3, 100%, gold 1/1, passed: true,  rewarded: true  },
@@ -742,7 +742,7 @@ Dự án **vẫn ở `Grading`**, chưa xong hẳn vì còn hạn khiếu nại.
 
 **Trạng thái của 12 nhãn giờ suy ra được, không sửa dòng nào trong `annotations`:**
 
-| Nhãn của | Bài | Trạng thái suy ra | Vào kết quả giao công ty? |
+| Nhãn của | Bài | Trạng thái suy ra | Vào kết quả giao chị Lan? |
 |---|---|---|---|
 | An, Bình | đạt | Accepted | Có |
 | Chi, Dũng | trượt, chưa khiếu nại | Excluded | Không |
@@ -789,7 +789,7 @@ Bình được ghi y hệt: lần chuyển #6, #7 (thưởng), #8 (giải phóng
 
 | code | balance | Nghĩa |
 |---|---|---|
-| business:DN1:available | 422.000 | Ví công ty (chưa đổi) |
+| business:NT1:available | 422.000 | Ví chị Lan (chưa đổi) |
 | escrow:project:DA1 | 78.000 → **26.000** | Còn lại tiền của suất thứ ba |
 | labeler:L1:available | **20.000** | An rút được |
 | labeler:L2:available | **20.000** | Bình rút được |
@@ -806,7 +806,7 @@ Bình được ghi y hệt: lần chuyển #6, #7 (thưởng), #8 (giải phóng
 | L1 An | ket_qua_bai | Bài làm đã đạt | Bạn giống đa số 100% (ngưỡng 75%) và đúng hết câu kiểm tra. Tiền thưởng đã được trả vào ví. |
 | L1 An | tien_kha_dung | Tiền đã khả dụng | 20.000 đ đã chuyển sang số dư khả dụng — có thể rút. |
 | L3 Chi | ket_qua_bai | Bài làm chưa đạt | Bạn giống đa số 66% (ngưỡng 75%)… Bạn có thể khiếu nại trước 04/12. |
-| DN1 | du_an | Dự án đã chấm xong | 2/4 bài đạt, 2 bài nộp sớm nhất được trả thưởng. Phần ký quỹ còn dư hoàn về ví khi hết hạn khiếu nại. |
+| NT1 | du_an | Dự án đã chấm xong | 2/4 bài đạt, 2 bài nộp sớm nhất được trả thưởng. Phần ký quỹ còn dư hoàn về ví khi hết hạn khiếu nại. |
 
 (Bình và Dũng nhận thông báo tương tự.)
 
@@ -858,7 +858,7 @@ identity nhận `project.grading_applied` và `reputation.changed`, rồi xếp 
 
 Mới 3 câu được chấp nhận nên chưa đủ để lên cấp 2.
 
-### 14c. Công ty xem kết quả
+### 14c. Chị Lan xem kết quả
 
 **Gọi:** `GET /annotations/projects/DA1/results`. Kết quả **chỉ gộp nhãn đã được chấp nhận** (An, Bình):
 
@@ -868,7 +868,7 @@ Mới 3 câu được chấp nhận nên chưa đủ để lên cấp 2.
 | M2 | Bình luận này là khen hay chê? | chê 2 | **chê** |
 | M3 | Xét cả câu, người viết có hài lòng không? | khen 2 | **khen** |
 
-Lưu ý: "số đông **để chấm**" ở bước 12 dùng nhãn của **cả 4 người**. Còn "kết quả **giao cho công ty**" chỉ dùng nhãn của **bài đạt**, nên kết quả không lẫn nhãn của người làm kém.
+Lưu ý: "số đông **để chấm**" ở bước 12 dùng nhãn của **cả 4 người**. Còn "kết quả **giao cho chị Lan**" chỉ dùng nhãn của **bài đạt**, nên kết quả không lẫn nhãn của người làm kém.
 
 project-svc lưu kết quả gộp này vào **`sample_results`** để lần sau đọc nhanh:
 
@@ -893,23 +893,23 @@ Tiến trình nền của project-svc quét mỗi 30 giây. Nó thấy đã qua 
 
 ```
 project-svc ──[project.completed]──► ledger-svc, quality-svc, notification-svc
-   nội dung: { projectId: DA1, ownerId: DN1, passedAttemptCount: 2 }
+   nội dung: { projectId: DA1, ownerId: NT1, passedAttemptCount: 2 }
 ```
 
-**ledger-svc** kiểm: đã trả đủ 2 bài chưa? Đủ rồi. Vậy trả phần còn lại cho công ty.
+**ledger-svc** kiểm: đã trả đủ 2 bài chưa? Đủ rồi. Vậy trả phần còn lại cho chị Lan.
 
 Lần chuyển #9 (`type = EscrowRelease`, `reference = release:DA1`, "Trả ký quỹ còn dư khi hoàn thành"):
 
 | id | from_account | to_account | amount |
 |---|---|---|---|
-| #9 | escrow:project:DA1 | business:DN1:available | 26.000 |
+| #9 | escrow:project:DA1 | business:NT1:available | 26.000 |
 
 `project_escrows`: `state` → **Closed**, `closed_at = 04/12 11:00:31`.
 
 Nếu thư trả thưởng của ai đó **chưa tới kịp** (thư có thể đến lộn thứ tự), ledger chuyển ký quỹ sang `Closing` và ghi `expected_paid_attempts = 2`. Trả xong bài còn thiếu thì nó mới tự hoàn tiền dư.
 
 - **quality-svc** lấy mốc này để bắt đầu đếm thời hạn lưu trữ, hết hạn thì dọn dữ liệu trung gian.
-- **notification-svc** báo công ty: "Đã hoàn 26.000 đ ký quỹ chưa dùng về ví doanh nghiệp."
+- **notification-svc** báo chị Lan: "Đã hoàn 26.000 đ ký quỹ chưa dùng về ví người thuê."
 
 ### Nếu Chi khiếu nại (trước 04/12)
 
@@ -940,7 +940,7 @@ Nếu thư trả thưởng của ai đó **chưa tới kịp** (thư có thể �
 
 ## C.2 Tiền đi đâu
 
-| Sau bước | Ví công ty | Ký quỹ DA1 | An | Bình | Nền tảng |
+| Sau bước | Ví chị Lan | Ký quỹ DA1 | An | Bình | Nền tảng |
 |---|---|---|---|---|---|
 | 0. Nạp | 500.000 | | | | |
 | 6. Publish | 422.000 | 78.000 | | | |

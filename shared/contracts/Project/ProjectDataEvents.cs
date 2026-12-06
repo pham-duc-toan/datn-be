@@ -31,7 +31,7 @@ namespace Crowd.Contracts.Project
         public required IReadOnlyList<IngestedSample> Samples { get; init; }
 
         /// <summary>
-        /// Chu watermark noi in vao phan giua video (dung chung moi nguoi xem): "nguồn: &lt;doanh nghiep&gt; - &lt;domain&gt;"
+        /// Chu watermark noi in vao phan giua video (dung chung moi nguoi xem): "nguồn: &lt;nguoi thue&gt; - &lt;domain&gt;"
         /// (Crowd.BuildingBlocks.Storage.ChuWatermark). media-svc ve nguyen chu nay, khong tu ghep.
         /// </summary>
         public required string WatermarkText { get; init; }
@@ -39,7 +39,7 @@ namespace Crowd.Contracts.Project
 
     /// <summary>
     /// project-svc → media-svc (kien truc 3.40): tao SAN ban xem truoc DUNG CHUNG cua the cho du an luc du an bat dau chay
-    /// (duyet / tu duyet) va luc doanh nghiep bat lai xem truoc. Mau = mau he thong tu lay (mau that nap som nhat, khong
+    /// (duyet / tu duyet) va luc nguoi thue bat lai xem truoc. Mau = mau he thong tu lay (mau that nap som nhat, khong
     /// phai cau vang). Anh: thu nho canh dai 1080 px; video / am thanh: clip 15 giay dau doan mau. Chu in vao = chu DUNG
     /// CHUNG (khong co nguoi xem) — frontend ve them chu cua nguoi xem de len. Chi gui voi mau co file (anh / video / am thanh).
     /// </summary>
@@ -69,7 +69,7 @@ namespace Crowd.Contracts.Project
         /// <summary>Mili-giay ket thuc cua mau trong file (null = het file).</summary>
         public long? SegmentEndMs { get; init; }
 
-        /// <summary>"nguồn: &lt;doanh nghiep&gt; - &lt;domain&gt;" (ChuWatermark.DungChung); null = admin tat watermark.</summary>
+        /// <summary>"nguồn: &lt;nguoi thue&gt; - &lt;domain&gt;" (ChuWatermark.DungChung); null = admin tat watermark.</summary>
         public string? WatermarkText { get; init; }
     }
 

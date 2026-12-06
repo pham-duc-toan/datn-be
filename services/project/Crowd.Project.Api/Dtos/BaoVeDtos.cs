@@ -143,7 +143,7 @@ namespace Crowd.Project.Api.Dtos
 
         public required DateTimeOffset UpdatedAt { get; init; }
 
-        /// <summary>So du an cua doanh nghiep vua chan / mo lai labeler nay (chi khi doi danh sach).</summary>
+        /// <summary>So du an cua nguoi thue vua chan / mo lai labeler nay (chi khi doi danh sach).</summary>
         public int? AffectedProjects { get; init; }
     }
 

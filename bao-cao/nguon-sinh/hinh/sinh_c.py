@@ -339,7 +339,7 @@ PS --> FE : ready = true
 FE -> GW : POST /projects/{id}/publish
 GW -> PC : Publish(id)
 PC -> PS : YeuCauPublishAsync()
-PS -> PS : LayDeQuanLyAsync()\nkiểm KYB, email
+PS -> PS : LayDeQuanLyAsync()\nkiểm xác minh\ndanh tính, email
 PS -> LP : YeuCauPublish()
 LP -> LP : Nháp → Chờ ký quỹ
 PS -> DB : outbox\nproject.publish_requested
@@ -611,7 +611,7 @@ participant "Labeling\nProject" as LP
 actor "Quản trị\nviên" as AD
 P -> MQ : project.publish_requested
 MQ -> MF : DatKyQuyAsync()
-MF -> LDB : khoá ví doanh nghiệp\n(SELECT … FOR UPDATE)
+MF -> LDB : khoá ví người thuê\n(SELECT … FOR UPDATE)
 MF -> LDB : SoDuAsync(business:available)
 alt đủ tiền
   MF -> LDB : GhiAsync(DatKyQuy)\navailable → escrow

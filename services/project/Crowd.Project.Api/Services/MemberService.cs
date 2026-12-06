@@ -398,10 +398,10 @@ namespace Crowd.Project.Api.Services
 
             duAn.KiemTraLabelerDuDieuKien(nguoi.HoSo());
 
-            // FB-23: bi doanh nghiep dua vao danh sach chan → khong vao duoc moi du an cua doanh nghiep do.
+            // FB-23: bi nguoi thue dua vao danh sach chan → khong vao duoc moi du an cua nguoi thue do.
             if (await BiDoanhNghiepChanAsync(duAn.OwnerId, userId, ct))
             {
-                throw new RuleViolationException("bi_chan_boi_doanh_nghiep", "Doanh nghiệp sở hữu dự án đã chặn tài khoản này.");
+                throw new RuleViolationException("bi_chan_boi_doanh_nghiep", "Người thuê sở hữu dự án đã chặn tài khoản này.");
             }
 
             // Muc 2.9 / FP-01 / FP-05: xac minh danh tinh, du tuoi (lay tu identity luc vao — moi hon claim
@@ -695,7 +695,7 @@ namespace Crowd.Project.Api.Services
                     else if (biChanDn.Contains(n.UserId))
                     {
                         trangThai = "bi_chan_boi_doanh_nghiep";
-                        loiGiai = "Nguoi nay nam trong danh sach chan cua doanh nghiep — bo khoi danh sach truoc.";
+                        loiGiai = "Nguoi nay nam trong danh sach chan cua nguoi thue — bo khoi danh sach truoc.";
                     }
                     else if (lyDoBaoVe != null)
                     {

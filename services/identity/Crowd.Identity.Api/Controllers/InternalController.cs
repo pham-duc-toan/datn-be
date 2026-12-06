@@ -91,26 +91,27 @@ namespace Crowd.Identity.Api.Controllers
         }
 
         /// <summary>
-        /// GET /internal/businesses/{id} — ho so doanh nghiep (KYB) de ledger in len hoa don VAT (FB-05).
-        /// Hoi CHU du lieu dung luc xuat hoa don va CHUP vao hoa don (doi ten sau nay khong sua hoa don cu).
+        /// GET /internal/users/{id}/invoice-buyer — nguoi mua tren hoa don thang cua nguoi thue (FB-05). Hoi CHU du lieu
+        /// dung luc xuat hoa don va CHUP vao hoa don (doi ten sau nay khong sua hoa don cu).
         /// </summary>
-        [HttpGet("businesses/{businessId:guid}")]
-        public async Task<IActionResult> DoanhNghiep(Guid businessId, CancellationToken ct)
+        [HttpGet("users/{userId:guid}/invoice-buyer")]
+        public async Task<IActionResult> NguoiMuaHoaDon(Guid userId, CancellationToken ct)
         {
-            BusinessProfile? p = await _db.BusinessProfiles.AsNoTracking().FirstOrDefaultAsync(x => x.UserId == businessId, ct);
-            Crowd.Identity.Api.Entities.User? u = await _db.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Id == businessId, ct);
-            if (p == null || u == null)
+            Crowd.Identity.Api.Entities.User? u = await _db.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Id == userId, ct);
+            if (u == null)
             {
                 return NotFound();
             }
 
-            return Ok(new BusinessInternalDto
+            string? hoTen = await _db.XacMinhDanhTinhs.AsNoTracking()
+                .Where(x => x.UserId == userId && x.Status == VerificationStatus.Verified)
+                .Select(x => x.FullName)
+                .FirstOrDefaultAsync(ct);
+
+            return Ok(new InvoiceBuyerDto
             {
-                BusinessId = p.UserId,
-                Status = Crowd.Identity.Api.Services.KybService.TenTrangThai(p.Status),
-                CompanyName = p.CompanyName,
-                TaxCode = p.TaxCode,
-                Address = p.Address,
+                UserId = u.Id,
+                Name = string.IsNullOrWhiteSpace(hoTen) ? u.DisplayName : hoTen,
                 Email = u.Email,
             });
         }

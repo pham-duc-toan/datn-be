@@ -118,13 +118,13 @@ namespace Crowd.Project.Api.Dtos
         public required IReadOnlyList<RawJson> Labels { get; init; }
 
         /// <summary>
-        /// Doanh nghiep da sua ket qua cuoi cua mau nay (sample_overrides); null = giu nguyen ket qua so dong. Cong cu da
+        /// Nguoi thue da sua ket qua cuoi cua mau nay (sample_overrides); null = giu nguyen ket qua so dong. Cong cu da
         /// sua trong Tools co method = "owner", ownerEdited = true va consensusFinal = ket qua so dong de doi chieu.
         /// </summary>
         public SampleOverrideInfo? OwnerEdit { get; init; }
     }
 
-    /// <summary>Phan sua cua doanh nghiep tren mot mau.</summary>
+    /// <summary>Phan sua cua nguoi thue tren mot mau.</summary>
     public sealed class SampleOverrideInfo
     {
         /// <summary>Ten cac cong cu da sua.</summary>
@@ -141,7 +141,7 @@ namespace Crowd.Project.Api.Dtos
     }
 
     /// <summary>
-    /// PUT /annotations/projects/{projectId}/results/{sampleId}/override — gia tri doanh nghiep chon cho cac cong cu muon
+    /// PUT /annotations/projects/{projectId}/results/{sampleId}/override — gia tri nguoi thue chon cho cac cong cu muon
     /// sua: {"data": {"ten cong cu": ket qua, ...}, "note": "..."}. THAY TOAN BO phan sua cu cua mau; cong cu khong gui =
     /// dung ket qua so dong. Hinh dang ket qua giong phan du lieu cua mot nhan.
     /// </summary>
@@ -171,7 +171,7 @@ namespace Crowd.Project.Api.Dtos
 
         public required int DisputedCount { get; init; }
 
-        /// <summary>So mau doanh nghiep da sua ket qua.</summary>
+        /// <summary>So mau nguoi thue da sua ket qua.</summary>
         public int EditedCount { get; init; }
 
         /// <summary>Phan bo nhan theo tung cong cu: {"ten cong cu":{"lop":so}} — nen cua canh bao lech lop (FB-24).</summary>

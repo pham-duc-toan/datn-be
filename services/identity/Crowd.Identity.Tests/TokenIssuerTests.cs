@@ -119,19 +119,20 @@ namespace Crowd.Identity.Tests
         }
 
         [Fact]
-        public void Token_mang_claim_xac_thuc_email_va_KYB()
+        public void Token_mang_claim_xac_thuc_email_va_xac_minh_danh_tinh()
         {
-            // Tai khoan moi: chua xac thuc email, chua KYB.
+            // Tai khoan moi: chua xac thuc email, chua xac minh danh tinh (CCCD).
             JsonWebToken chua = new JsonWebToken(_issuer.TaoAccessToken(_user));
             ClaimsPrincipal p0 = new ClaimsPrincipal(new ClaimsIdentity(chua.Claims));
             Assert.False(CrowdClaims.DaXacThucEmail(p0));
-            Assert.False(CrowdClaims.DaXacMinhDoanhNghiep(p0));
+            Assert.False(CrowdClaims.DaXacMinhDanhTinh(p0));
+            Assert.Null(chua.Claims.FirstOrDefault(c => c.Type == "kyb_verified"));
 
             _user.XacThucEmail(DateTimeOffset.UtcNow);
-            JsonWebToken roi = new JsonWebToken(_issuer.TaoAccessToken(_user, true));
+            JsonWebToken roi = new JsonWebToken(_issuer.TaoAccessToken(_user, true, false));
             ClaimsPrincipal p1 = new ClaimsPrincipal(new ClaimsIdentity(roi.Claims));
             Assert.True(CrowdClaims.DaXacThucEmail(p1));
-            Assert.True(CrowdClaims.DaXacMinhDoanhNghiep(p1));
+            Assert.True(CrowdClaims.DaXacMinhDanhTinh(p1));
         }
 
         [Fact]

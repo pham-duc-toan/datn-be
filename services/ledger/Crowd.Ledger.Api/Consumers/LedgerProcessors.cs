@@ -66,7 +66,7 @@ namespace Crowd.Ledger.Api.Consumers
                 case "chua_ky_quy":
                     return "dự án không có tiền ký quỹ trong sổ";
                 case "ky_quy_da_dong":
-                    return "tiền ký quỹ của dự án đã được hoàn về doanh nghiệp";
+                    return "tiền ký quỹ của dự án đã được hoàn về người thuê";
                 case "vuot_so_suat":
                     return "dự án đã trả đủ số suất thưởng";
                 default:
@@ -164,7 +164,7 @@ namespace Crowd.Ledger.Api.Consumers
                         Loai = "thuong_khong_chi_duoc",
                         TieuDe = "Không trả được thưởng cho bài đạt",
                         MoTa = "Dự án đã chấm xong với " + soBai + " bài đạt được thưởng nhưng " + lyDo
-                            + ", nên chưa bài nào được trả. Kiểm tra dự án rồi trả tay cho người làm (hoặc thu lại tiền từ doanh nghiệp).",
+                            + ", nên chưa bài nào được trả. Kiểm tra dự án rồi trả tay cho người làm (hoặc thu lại tiền từ người thuê).",
                         ProjectId = p.ProjectId,
                         UserId = p.OwnerId,
                     };
@@ -322,10 +322,10 @@ namespace Crowd.Ledger.Api.Consumers
                 {
                     Loai = "doi_soat_rut_tien",
                     TieuDe = "Đã xác nhận chuyển tiền cho lệnh rút không có trong hệ thống",
-                    MoTa = "Có xác nhận đã chuyển " + ViecCanXuLyTay.Tien(p.NetAmountVnd) + " (mã giao dịch "
+                    MoTa = "Có xác nhận đã chuyển " + ViecCanXuLyTay.Tien(p.AmountVnd) + " (mã giao dịch "
                         + p.ProviderTxnId + ") cho một lệnh rút mà hệ thống không tìm thấy. Đối chiếu sao kê ngân hàng và ví của người nhận.",
                     UserId = p.LabelerId,
-                    AmountVnd = p.NetAmountVnd,
+                    AmountVnd = p.AmountVnd,
                 });
         }
     }
@@ -358,10 +358,10 @@ namespace Crowd.Ledger.Api.Consumers
                 {
                     Loai = "doi_soat_rut_tien",
                     TieuDe = "Báo không chuyển được tiền cho lệnh rút không có trong hệ thống",
-                    MoTa = "Có báo không chuyển được " + ViecCanXuLyTay.Tien(p.NetAmountVnd) + " (" + p.Reason
+                    MoTa = "Có báo không chuyển được " + ViecCanXuLyTay.Tien(p.AmountVnd) + " (" + p.Reason
                         + ") cho một lệnh rút mà hệ thống không tìm thấy. Đối chiếu sao kê ngân hàng và ví của người nhận.",
                     UserId = p.LabelerId,
-                    AmountVnd = p.NetAmountVnd,
+                    AmountVnd = p.AmountVnd,
                 });
         }
     }

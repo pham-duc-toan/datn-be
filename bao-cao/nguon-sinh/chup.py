@@ -40,7 +40,7 @@ def h(tok):
 
 
 TK = {k: dang_nhap(e) for k, e in {
-    "admin": "admin@crowd.local", "biz1": "doanhnghiep1@crowd.local", "lab1": "labeler1@crowd.local",
+    "admin": "admin@crowd.local", "biz1": "nguoithue1@crowd.local", "lab1": "labeler1@crowd.local",
     "lab2": "labeler2@crowd.local", "lab3": "labeler3@crowd.local"}.items()}
 
 # ------------------------------------------------------------------ chuan bi bai lam + nhap
@@ -128,7 +128,7 @@ with sync_playwright() as pw:
     try:
         o = pg.locator("input").all()
         if len(o) >= 2:
-            o[0].fill("doanhnghiep1@crowd.local")
+            o[0].fill("nguoithue1@crowd.local")
             o[1].fill("Matkhau@123")
     except Exception as ex:
         print("dien form loi", ex)

@@ -1,5 +1,5 @@
 # E2E VAN HANH ADMIN:
-#   duyet tung loai don o API cua service chu (KYB, du an, khieu nai, link bi bao cao, gioi thieu) — hang doi duyet
+#   duyet tung loai don o API cua service chu (xac minh danh tinh, du an, khieu nai, link bi bao cao, gioi thieu) — hang doi duyet
 #   chung da bo (kien truc 3.33); mau bai toan (FM-03);
 #   nhat ky audit chi ghi them o muc CSDL (P-03); log loi di Elasticsearch (khong con man hinh DLQ).
 # Chay: python e2e_hang_doi_duyet.py   (stack demo: E2E_PROFILE=demo)
@@ -13,9 +13,9 @@ from moi_truong import RABBIT_MGMT, RABBIT_PASSWORD, RABBIT_USER, URL_LINK  # no
 MGMT = (RABBIT_USER, RABBIT_PASSWORD)
 
 
-def kyb(status, business_id):
-    r = requests.get(G + f"/kyb/admin?status={status}&pageSize=200", headers=admin)
-    return next((x for x in r.json()["items"] if x["profile"]["businessId"] == business_id), None)
+def ho_so_xac_minh(status, user_id):
+    r = requests.get(G + f"/users/admin/identity-verifications?status={status}&pageSize=200", headers=admin)
+    return next((x for x in r.json()["items"] if x["verification"]["userId"] == user_id), None)
 
 
 def du_an_cho_duyet(pid):
@@ -34,22 +34,23 @@ def link_cho_kiem(link_id):
 
 try:
     # =================================================================================
-    print("\n[1] Duyet KYB (API cua identity)")
+    print("\n[1] Duyet xac minh danh tinh nguoi thue (API cua identity)")
     kiem("hang doi duyet chung da bo (3.33): /admin/approvals → 404",
          requests.get(G + "/admin/approvals", headers=admin).status_code == 404
          and requests.get(G + "/admin/approvals/summary", headers=admin).status_code == 404)
     kiem("bang approval_requests khong con", sql("admin", "select count(*) from pg_tables where tablename='approval_requests'") == "0")
     biz = dang_ky(["business"], "hdd", xac_minh=False)
-    nop_kyb(biz, "Cong ty Hang Doi").raise_for_status()
-    d = kyb("submitted", biz["id"])
-    kiem("nop KYB → co trong danh sach cho duyet cua identity (ten cong ty)", d and d["profile"]["companyName"] == "Cong ty Hang Doi", d)
-    kiem("nguoi khong phai admin → 403", requests.get(G + "/kyb/admin", headers=biz["h"]).status_code == 403)
-    ct_kyb = requests.get(G + f"/kyb/admin/{biz['id']}", headers=admin).json()
-    kiem("S-07: admin lay link xem giay phep → nhat ky audit ghi lan xem (ai xem, giay to cua ai)",
+    nop_xac_minh(biz, "Le Van Hang Doi").raise_for_status()
+    d = ho_so_xac_minh("submitted", biz["id"])
+    kiem("gui CCCD → co trong danh sach cho duyet cua identity (ho ten)", d and d["verification"]["fullName"] == "Le Van Hang Doi", d)
+    kiem("nguoi khong phai admin → 403", requests.get(G + "/users/admin/identity-verifications", headers=biz["h"]).status_code == 403)
+    ct = requests.get(G + f"/users/admin/identity-verifications/{biz['id']}", headers=admin).json()
+    kiem("S-07: admin lay link xem anh CCCD → nhat ky audit ghi lan xem (ai xem, giay to cua ai)",
          cho(lambda: sql("admin", "select count(*) from audit_events where event_type = 'sensitive_document.viewed' "
-                                  f"and payload->>'subjectUserId' = '{biz['id']}' and actor_role = 'admin'") == "1", 20), ct_kyb.get("licenseUrl"))
-    requests.post(G + f"/kyb/admin/{biz['id']}/approve", headers=admin).raise_for_status()
-    kiem("admin duyet → roi danh sach cho duyet, sang verified", kyb("submitted", biz["id"]) is None and kyb("verified", biz["id"]) is not None)
+                                  f"and payload->>'subjectUserId' = '{biz['id']}' and actor_role = 'admin'") == "1", 20), ct.get("frontUrl"))
+    requests.post(G + f"/users/admin/identity-verifications/{biz['id']}/approve", headers=admin).raise_for_status()
+    kiem("admin duyet → roi danh sach cho duyet, sang verified",
+         ho_so_xac_minh("submitted", biz["id"]) is None and ho_so_xac_minh("verified", biz["id"]) is not None)
     lam_moi_token(biz)
 
     # =================================================================================
@@ -148,9 +149,9 @@ try:
     sai = dict(mau, code=ma[:50] + "-sai", labelSchema={"modality": "text", "tools": [{"name": "x", "kind": "khong-co", "classes": ["a"]}]})
     r = requests.post(G + "/admin/templates", headers=admin, json=sai)
     kiem("tap nhan sai (cung bo kiem cua project-svc) → 400", r.status_code == 400 and "tap_nhan_khong_hop_le" in r.text, r.text)
-    kiem("doanh nghiep khong tao duoc mau → 403", requests.post(G + "/admin/templates", headers=biz["h"], json=mau).status_code == 403)
+    kiem("nguoi thue khong tao duoc mau → 403", requests.post(G + "/admin/templates", headers=biz["h"], json=mau).status_code == 403)
     ds_mau = requests.get(G + "/templates?modality=text", headers=biz["h"]).json()
-    kiem("doanh nghiep thay mau dang bat", any(m["id"] == mid for m in ds_mau), ds_mau[:1])
+    kiem("nguoi thue thay mau dang bat", any(m["id"] == mid for m in ds_mau), ds_mau[:1])
     m1 = requests.get(G + f"/templates/{mid}", headers=biz["h"]).json()
     nhap = requests.post(G + "/projects", headers=biz["h"], json={"name": f"[e2e] tu mau {TAG}", "description": m1["description"],
                                                                "modality": m1["modality"], "visibility": "public"}).json()["id"]
@@ -159,7 +160,7 @@ try:
     r = requests.put(G + f"/admin/templates/{mid}", headers=admin, json=dict(mau, name="NER v2"))
     kiem("sua mau → version 2", r.status_code == 200 and r.json()["version"] == 2 and r.json()["name"] == "NER v2", r.text)
     requests.post(G + f"/admin/templates/{mid}/deactivate", headers=admin).raise_for_status()
-    kiem("tat mau → doanh nghiep khong thay / 404", all(m["id"] != mid for m in requests.get(G + "/templates", headers=biz["h"]).json())
+    kiem("tat mau → nguoi thue khong thay / 404", all(m["id"] != mid for m in requests.get(G + "/templates", headers=biz["h"]).json())
          and requests.get(G + f"/templates/{mid}", headers=biz["h"]).status_code == 404)
     kiem("admin van thay mau da tat", any(m["id"] == mid and not m["active"] for m in requests.get(G + "/admin/templates", headers=admin).json()))
 

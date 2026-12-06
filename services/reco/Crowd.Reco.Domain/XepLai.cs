@@ -6,11 +6,11 @@ namespace Crowd.Reco.Domain
 {
     /// <summary>
     /// Xep lai sau khi cham diem (muc 5.1 + 5.6 ke hoach):
-    ///   - trong moi khung 10 the, toi da N du an cung doanh nghiep (setting reco.max_per_business_top);
+    ///   - trong moi khung 10 the, toi da N du an cung nguoi thue (setting reco.max_per_business_top);
     ///   - khong de 3 the lien tiep cung loai du lieu (xen loai);
     ///   - o thu K, 2K, ... (setting reco.explore_every) la the KHAM PHA: du an con trong be du an moi, hoac loai viec
     ///     labeler chua tung lam — chon ngau nhien co trong so theo diem.
-    /// Ket qua toi da KichThuocDanhSach the; the khong xep duoc vi luat (het cho cho doanh nghiep) bi day xuong cuoi.
+    /// Ket qua toi da KichThuocDanhSach the; the khong xep duoc vi luat (het cho cho nguoi thue) bi day xuong cuoi.
     /// </summary>
     public static class XepLai
     {
@@ -71,7 +71,7 @@ namespace Crowd.Reco.Domain
             return kq;
         }
 
-        /// <summary>The dau tien (theo diem) trong NhinTruoc the khong pham luat doanh nghiep / xen loai; khong co thi the dau.</summary>
+        /// <summary>The dau tien (theo diem) trong NhinTruoc the khong pham luat nguoi thue / xen loai; khong co thi the dau.</summary>
         private static DuAnDaCham ChonTheoLuat(List<DuAnDaCham> conLai, List<DuAnDaCham> kq, ThongSoGoiY thongSo)
         {
             int gioiHan = Math.Min(conLai.Count, NhinTruoc);
@@ -83,7 +83,7 @@ namespace Crowd.Reco.Domain
                 }
             }
 
-            // Khong the nao hop luat (vd chi con du an cua mot doanh nghiep): uu tien luat doanh nghiep, bo luat xen loai.
+            // Khong the nao hop luat (vd chi con du an cua mot nguoi thue): uu tien luat nguoi thue, bo luat xen loai.
             for (int i = 0; i < gioiHan; i++)
             {
                 if (DuChoDoanhNghiep(conLai[i], kq, thongSo))
@@ -162,7 +162,7 @@ namespace Crowd.Reco.Domain
             return true;
         }
 
-        /// <summary>Trong khung 10 the hien tai, doanh nghiep nay con cho khong.</summary>
+        /// <summary>Trong khung 10 the hien tai, nguoi thue nay con cho khong.</summary>
         private static bool DuChoDoanhNghiep(DuAnDaCham x, List<DuAnDaCham> kq, ThongSoGoiY thongSo)
         {
             int dauKhung = kq.Count / Khung * Khung;

@@ -17,7 +17,7 @@ namespace Crowd.Link.Api.Helpers
     /// truong hop nay; endpoint can token van gan [Authorize].
     ///
     /// Chia se link la CHUC NANG cua labeler (nguoi kiem tien), khong phai vai tro rieng.
-    /// Doanh nghiep / admin khong chia se link: doanh nghiep khong duoc nhan tien tu chinh ngan
+    /// Nguoi thue / admin khong chia se link: nguoi thue khong duoc nhan tien tu chinh ngan
     /// sach minh chi, admin la ben kiem duyet link. Tai khoan cu dang ky voi vai tro "sharer"
     /// van dung duoc. API key chi tao duoc bang token cua tai khoan hop le nen khong kiem lai.
     /// </summary>

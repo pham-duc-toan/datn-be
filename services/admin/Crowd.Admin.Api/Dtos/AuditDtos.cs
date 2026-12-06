@@ -49,7 +49,8 @@ namespace Crowd.Admin.Api.Dtos
 
         public required int NewUsers { get; init; }
 
-        public required int BusinessesVerified { get; init; }
+        /// <summary>So nguoi duoc duyet xac minh danh tinh (CCCD) trong khoang.</summary>
+        public required int IdentitiesVerified { get; init; }
 
         public required int ProjectsPublished { get; init; }
 

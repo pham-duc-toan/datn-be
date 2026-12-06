@@ -6,15 +6,15 @@ using Crowd.Ledger.Domain.Common;
 namespace Crowd.Ledger.Domain.Invoices
 {
     /// <summary>
-    /// Hoa don GTGT (FB-05) cua MOT doanh nghiep cho MOT thang. Nen tang thu doanh nghiep hai khoan:
-    ///   - thu lao labeler / sharer: tien CHI HO, khong phai doanh thu nen tang → KHONG xuat hoa don GTGT,
-    ///     chi liet ke o bang ke (PassThrough) de doanh nghiep doi chieu;
-    ///   - phi nen tang (fee.platform_percent): DOANH THU dich vu → xuat hoa don. Phi da thu la gia DA GOM
-    ///     thue (doanh nghiep thay mot con so), hoa don tach nguoc: chua thue = round(phi x 100 / (100 + VAT%)),
-    ///     thue = phi - chua thue — tong luon khop dung so tien da tru trong so cai.
+    /// Hoa don thang (FB-05) cua MOT nguoi thue cho MOT thang. Nen tang thu nguoi thue hai khoan:
+    ///   - thu lao labeler / sharer: tien CHI HO, khong phai doanh thu nen tang → chi liet ke o bang ke
+    ///     (PassThrough) de nguoi thue doi chieu, khong nam trong tong hoa don;
+    ///   - phi nen tang (fee.platform_percent): doanh thu dich vu → cac dong cua hoa don, tong khop dung so tien
+    ///     da tru trong so cai.
+    /// KHONG tinh thue (khong tach VAT, khong ma so thue): thue de o huong phat trien (kien truc 3.50).
     ///
-    /// BAT BIEN sau khi xuat: thong tin nguoi mua / nguoi ban / dong hang duoc CHUP luc xuat; doanh nghiep
-    /// doi ten sau nay khong lam doi hoa don cu. Sai thi xuat hoa don dieu chinh (chua lam), khong sua.
+    /// BAT BIEN sau khi xuat: thong tin nguoi mua / nguoi ban / dong hang duoc CHUP luc xuat; nguoi thue doi ten
+    /// sau nay khong lam doi hoa don cu. Sai thi xuat hoa don dieu chinh (chua lam), khong sua.
     /// UNIQUE (business_id, period): moi thang mot hoa don.
     /// </summary>
     public sealed class Invoice
@@ -27,11 +27,8 @@ namespace Crowd.Ledger.Domain.Invoices
             Period = string.Empty;
             Serial = string.Empty;
             BuyerName = string.Empty;
-            BuyerTaxCode = string.Empty;
-            BuyerAddress = string.Empty;
             BuyerEmail = string.Empty;
             SellerName = string.Empty;
-            SellerTaxCode = string.Empty;
             SellerAddress = string.Empty;
             AmountInWords = string.Empty;
             _items = new List<InvoiceItem>();
@@ -45,7 +42,7 @@ namespace Crowd.Ledger.Domain.Invoices
         /// <summary>Thang "yyyy-MM" (gio Viet Nam).</summary>
         public string Period { get; private set; }
 
-        /// <summary>Ky hieu hoa don, vd 1C26TDN (1 = GTGT, C = co ma CQT, 26 = nam, T = dien tu, DN = nen tang).</summary>
+        /// <summary>Ky hieu hoa don theo setting invoice.serial_template, vd HD26 (26 = nam) — moi nam danh so lai.</summary>
         public string Serial { get; private set; }
 
         /// <summary>So hoa don, tang dan trong nam, bat dau tu 1.</summary>
@@ -53,32 +50,22 @@ namespace Crowd.Ledger.Domain.Invoices
 
         public DateTimeOffset IssuedAt { get; private set; }
 
+        /// <summary>Ho ten tren CCCD da xac minh (chua xac minh thi ten hien thi) luc xuat.</summary>
         public string BuyerName { get; private set; }
-
-        public string BuyerTaxCode { get; private set; }
-
-        public string BuyerAddress { get; private set; }
 
         public string BuyerEmail { get; private set; }
 
         public string SellerName { get; private set; }
 
-        public string SellerTaxCode { get; private set; }
-
         public string SellerAddress { get; private set; }
 
-        public int VatPercent { get; private set; }
-
-        public long TotalNetVnd { get; private set; }
-
-        public long TotalVatVnd { get; private set; }
-
+        /// <summary>Tong phi nen tang trong thang.</summary>
         public long TotalVnd { get; private set; }
 
         /// <summary>Tong thanh toan bang chu (bat buoc tren hoa don).</summary>
         public string AmountInWords { get; private set; }
 
-        /// <summary>Tong tien chi ho labeler / sharer trong thang (bang ke, khong chiu VAT).</summary>
+        /// <summary>Tong tien chi ho labeler / sharer trong thang (bang ke, ngoai tong hoa don).</summary>
         public long PassThroughVnd { get; private set; }
 
         public IReadOnlyList<InvoiceItem> Items
@@ -97,7 +84,7 @@ namespace Crowd.Ledger.Domain.Invoices
             get { return Number.ToString("D7", CultureInfo.InvariantCulture); }
         }
 
-        /// <param name="phiTheoDuAn">Phi nen tang (DA gom VAT) theo tung du an trong thang; khoa null = dieu chinh khong gan du an.</param>
+        /// <param name="phiTheoDuAn">Phi nen tang theo tung du an trong thang; ProjectId null = dieu chinh khong gan du an.</param>
         public static Invoice Xuat(
             Guid businessId,
             string period,
@@ -105,7 +92,6 @@ namespace Crowd.Ledger.Domain.Invoices
             int number,
             NguoiMua nguoiMua,
             NguoiBan nguoiBan,
-            int vatPercent,
             IReadOnlyList<DongPhi> phiTheoDuAn,
             IReadOnlyList<PassThroughItem> chiHo,
             DateTimeOffset luc)
@@ -130,11 +116,6 @@ namespace Crowd.Ledger.Domain.Invoices
                 throw new ArgumentNullException(nameof(chiHo));
             }
 
-            if (vatPercent < 0 || vatPercent > 100)
-            {
-                throw new InvalidValueException("vat_khong_hop_le", "Thuế suất GTGT 0–100%.");
-            }
-
             Invoice h = new Invoice();
             h.Id = Guid.CreateVersion7();
             h.BusinessId = businessId;
@@ -143,34 +124,25 @@ namespace Crowd.Ledger.Domain.Invoices
             h.Number = number;
             h.IssuedAt = luc;
             h.BuyerName = nguoiMua.Ten;
-            h.BuyerTaxCode = nguoiMua.MaSoThue;
-            h.BuyerAddress = nguoiMua.DiaChi;
             h.BuyerEmail = nguoiMua.Email;
             h.SellerName = nguoiBan.Ten;
-            h.SellerTaxCode = nguoiBan.MaSoThue;
             h.SellerAddress = nguoiBan.DiaChi;
-            h.VatPercent = vatPercent;
 
             foreach (DongPhi d in phiTheoDuAn)
             {
-                if (d.PhiDaGomThueVnd == 0)
+                if (d.PhiVnd == 0)
                 {
                     continue;
                 }
 
-                long chuaThue = TachChuaThue(d.PhiDaGomThueVnd, vatPercent);
                 h._items.Add(new InvoiceItem
                 {
                     ProjectId = d.ProjectId,
                     Description = d.MoTa,
                     Quantity = d.SoLuong,
-                    NetVnd = chuaThue,
-                    VatVnd = d.PhiDaGomThueVnd - chuaThue,
-                    TotalVnd = d.PhiDaGomThueVnd,
+                    AmountVnd = d.PhiVnd,
                 });
-                h.TotalNetVnd += chuaThue;
-                h.TotalVatVnd += d.PhiDaGomThueVnd - chuaThue;
-                h.TotalVnd += d.PhiDaGomThueVnd;
+                h.TotalVnd += d.PhiVnd;
             }
 
             if (h.TotalVnd <= 0)
@@ -186,18 +158,6 @@ namespace Crowd.Ledger.Domain.Invoices
 
             h.AmountInWords = DocSoTien.BangChu(h.TotalVnd);
             return h;
-        }
-
-        /// <summary>Gia chua thue tu gia da gom thue, lam tron toi dong gan nhat (0,5 lam tron len).</summary>
-        public static long TachChuaThue(long daGomThue, int vatPercent)
-        {
-            if (vatPercent == 0)
-            {
-                return daGomThue;
-            }
-
-            decimal chuaThue = (decimal)daGomThue * 100m / (100m + vatPercent);
-            return (long)Math.Round(chuaThue, MidpointRounding.AwayFromZero);
         }
 
         /// <summary>Kiem va chuan hoa ky "yyyy-MM".</summary>
@@ -236,14 +196,10 @@ namespace Crowd.Ledger.Domain.Invoices
         /// <summary>So luot tinh phi (nhan duoc duyet + luot vuot link) trong thang; 0 voi dong dieu chinh.</summary>
         public required long Quantity { get; init; }
 
-        public required long NetVnd { get; init; }
-
-        public required long VatVnd { get; init; }
-
-        public required long TotalVnd { get; init; }
+        public required long AmountVnd { get; init; }
     }
 
-    /// <summary>Mot dong bang ke tien chi ho (thu lao labeler / sharer) — khong chiu VAT.</summary>
+    /// <summary>Mot dong bang ke tien chi ho (thu lao labeler / sharer) — ngoai tong hoa don.</summary>
     public sealed class PassThroughItem
     {
         public Guid? ProjectId { get; init; }
@@ -253,7 +209,7 @@ namespace Crowd.Ledger.Domain.Invoices
         public required long AmountVnd { get; init; }
     }
 
-    /// <summary>Phi nen tang (da gom VAT) cua mot du an trong thang — dau vao de xuat hoa don.</summary>
+    /// <summary>Phi nen tang cua mot du an trong thang — dau vao de xuat hoa don.</summary>
     public sealed class DongPhi
     {
         public Guid? ProjectId { get; init; }
@@ -262,16 +218,12 @@ namespace Crowd.Ledger.Domain.Invoices
 
         public required long SoLuong { get; init; }
 
-        public required long PhiDaGomThueVnd { get; init; }
+        public required long PhiVnd { get; init; }
     }
 
     public sealed class NguoiMua
     {
         public required string Ten { get; init; }
-
-        public required string MaSoThue { get; init; }
-
-        public required string DiaChi { get; init; }
 
         public required string Email { get; init; }
     }
@@ -279,8 +231,6 @@ namespace Crowd.Ledger.Domain.Invoices
     public sealed class NguoiBan
     {
         public required string Ten { get; init; }
-
-        public required string MaSoThue { get; init; }
 
         public required string DiaChi { get; init; }
     }

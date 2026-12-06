@@ -22,7 +22,7 @@ namespace Crowd.Project.Api.Services
 {
     /// <summary>
     /// Hai thu chu du an dung de thay du an "qua mat labeler" (kien truc 3.39):
-    ///   - MAU XEM TRUOC (P1): he thong tu lay MOT mau that hien tren the cho du an; doanh nghiep chi bat / tat (mac dinh
+    ///   - MAU XEM TRUOC (P1): he thong tu lay MOT mau that hien tren the cho du an; nguoi thue chi bat / tat (mac dinh
     ///     bat). Luat an toan (khong NDA / nhay cam / rieng tu / cau vang) nam ca o domain lan view v_reco_preview_samples.
     ///   - BAI XEM THU (Q2): dung y bai that tu du lieu that, KHONG ghi DB; cham ngay cau vang bang CUNG luat luc nop bai.
     /// </summary>
@@ -35,7 +35,6 @@ namespace Crowd.Project.Api.Services
         private readonly ProjectDbContext _db;
         private readonly ProjectAccessService _access;
         private readonly IMediaLinks _media;
-        private readonly TenDoanhNghiep _tenDoanhNghiep;
         private readonly ISettings _settings;
         private readonly TimeProvider _clock;
         private readonly YeuCauXemTruoc _xemTruoc;
@@ -44,7 +43,6 @@ namespace Crowd.Project.Api.Services
             ProjectDbContext db,
             ProjectAccessService access,
             IMediaLinks media,
-            TenDoanhNghiep tenDoanhNghiep,
             ISettings settings,
             TimeProvider clock,
             YeuCauXemTruoc xemTruoc)
@@ -71,10 +69,6 @@ namespace Crowd.Project.Api.Services
                 throw new ArgumentNullException(nameof(media));
             }
 
-            if (tenDoanhNghiep == null)
-            {
-                throw new ArgumentNullException(nameof(tenDoanhNghiep));
-            }
 
             if (settings == null)
             {
@@ -89,13 +83,12 @@ namespace Crowd.Project.Api.Services
             _db = db;
             _access = access;
             _media = media;
-            _tenDoanhNghiep = tenDoanhNghiep;
             _settings = settings;
             _clock = clock;
         }
 
         // =====================================================================
-        // MAU XEM TRUOC (P1) — he thong tu lay MOT mau, doanh nghiep chi bat / tat
+        // MAU XEM TRUOC (P1) — he thong tu lay MOT mau, nguoi thue chi bat / tat
         // =====================================================================
 
         /// <summary>PUT /projects/{id}/preview { enabled } — bat / tat mau xem truoc tren the cho du an.</summary>
@@ -172,11 +165,6 @@ namespace Crowd.Project.Api.Services
             int soCauVangDe = await _db.GoldItems.AsNoTracking().CountAsync(g => g.ProjectId == projectId && g.Purpose == GoldPurpose.QualityCheck, ct);
 
             List<Sample> de = that.Concat(vang).OrderBy(s => Random.Shared.Next()).ToList();
-            string? tenDoanhNghiep = null;
-            if (de.Any(s => s.StorageKey != null))
-            {
-                tenDoanhNghiep = await _tenDoanhNghiep.LayAsync(duAn.OwnerId, ct);
-            }
 
             NguoiXem nguoi = NguoiXem.Labeler(caller.LayUserId());
             List<AttemptQuestion> cau = new List<AttemptQuestion>();
@@ -187,7 +175,7 @@ namespace Crowd.Project.Api.Services
                 string? chuNoi = null;
                 if (s.StorageKey != null)
                 {
-                    MauCanXem mau = MauService.MauXem(s, tenDoanhNghiep);
+                    MauCanXem mau = MauService.MauXem(s);
                     fileUrl = _media.TaoLink(mau, nguoi, CheDoXem.Watermark);
                     chuNoi = _media.ChuDeLenTrinhPhat(mau, nguoi, CheDoXem.Watermark);
                 }

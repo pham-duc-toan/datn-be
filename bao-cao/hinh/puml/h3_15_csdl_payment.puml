@@ -59,13 +59,13 @@ entity payouts {
   * id : uuid <<PK>>
   --
   labeler_id : uuid
-  net_vnd : bigint
+  amount_vnd : bigint
   bank_account : varchar
   status : varchar
-  attempts : int
-  last_error : varchar
+  failure_reason : varchar
   provider_txn_id : varchar
-  sent_at, completed_at : timestamptz
+  reviewed_by : uuid
+  created_at, completed_at : timestamptz
 }
 payment_intents -[hidden]right- payouts
 @enduml

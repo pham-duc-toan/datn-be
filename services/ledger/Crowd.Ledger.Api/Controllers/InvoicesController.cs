@@ -13,7 +13,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Crowd.Ledger.Api.Controllers
 {
-    /// <summary>Hoa don GTGT phi nen tang (FB-05).</summary>
+    /// <summary>Hoa don dich vu phi nen tang (FB-05).</summary>
     [ApiController]
     [Route("ledger/invoices")]
     [Authorize]
@@ -78,16 +78,6 @@ namespace Crowd.Ledger.Api.Controllers
         {
             Invoice h = await _service.LayAsync(id, NguoiXem(), ct);
             return Content(HoaDonRenderer.Html(h), "text/html; charset=utf-8");
-        }
-
-        /// <summary>GET /ledger/invoices/{id}/xml — du lieu hoa don dien tu (cau truc Thong tu 78).</summary>
-        [HttpGet("{id:guid}/xml")]
-        [Authorize(Roles = CrowdRoles.Business + "," + CrowdRoles.Admin)]
-        public async Task<IActionResult> Xml(Guid id, CancellationToken ct)
-        {
-            Invoice h = await _service.LayAsync(id, NguoiXem(), ct);
-            Response.Headers.ContentDisposition = "attachment; filename=\"hoa-don-" + h.Serial + "-" + h.SoHienThi + ".xml\"";
-            return Content(HoaDonRenderer.Xml(h), "application/xml; charset=utf-8");
         }
 
         private Caller DoanhNghiep()

@@ -84,7 +84,7 @@ try:
     nap(biz2, 500000)
     P0, _ = tao_du_an(biz2, "XT", {"x1": "Mau x"}, thuong=THUONG, suat=3)
     r = requests.post(G + f"/projects/{P0}/publish", headers=biz2["h"])
-    kiem("doanh nghiep da KYB nhung chua xac thuc email → publish 409 chua_xac_thuc_email",
+    kiem("nguoi thue da xac minh danh tinh nhung chua xac thuc email → publish 409 chua_xac_thuc_email",
          r.status_code == 409 and code(r) == "chua_xac_thuc_email", r.text)
     xac_thuc_email(biz2["email"])
     lam_moi_token(biz2)
@@ -153,7 +153,7 @@ try:
     kiem("loai du lieu la luc dang ky → 400", r.status_code == 400 and code(r) == "loai_du_lieu_khong_hop_le", r.text)
     r = requests.post(G + "/auth/register", json={"email": f"e2e-{TAG}-st3@crowd.local", "username": f"st3_{TAG}", "password": PW,
                                                    "displayName": "So thich", "roles": ["business"], "skills": {"domains": ["y-te"]}})
-    kiem("doanh nghiep gui so thich → 400", r.status_code == 400, r.text)
+    kiem("nguoi thue gui so thich → 400", r.status_code == 400, r.text)
     kiem("danh muc the doc duoc khi chua dang nhap (o chon luc dang ky)", requests.get(G + "/tags").status_code == 200)
     r = requests.post(G + "/me/avatar/upload-url", headers=hs["h"], json={"fileName": "a.exe", "sizeBytes": 10})
     kiem("anh .exe → 400 file_khong_hop_le", r.status_code == 400 and code(r) == "file_khong_hop_le", r.text)
@@ -268,7 +268,7 @@ try:
     kiem("chi phi du an: 3 suat x thuong, da tra 3 bai dat", cp["slots"] == 3 and cp["rewardPerAttemptVnd"] == THUONG
          and cp["paidAttempts"] == 3 and cp["heldVnd"] == 0
          and cp["spentRewardsVnd"] == 3 * (THUONG + cp["platformFeePerAttemptVnd"]) and cp["reservedVnd"] == cp["spentRewardsVnd"], cp)
-    kiem("doanh nghiep khac xem chi phi → 404", requests.get(G + f"/ledger/projects/{P1}/cost", headers=biz2["h"]).status_code == 404)
+    kiem("nguoi thue khac xem chi phi → 404", requests.get(G + f"/ledger/projects/{P1}/cost", headers=biz2["h"]).status_code == 404)
     dat_va_cho("annotation.imbalance_min_labels", 2, ("project",))
     pb = cho(lambda: (lambda j: j if j["imbalanceWarnings"] else None)(
         requests.get(G + f"/annotations/projects/{P1}/distribution", headers=biz["h"]).json()), 30) or {}
@@ -430,7 +430,7 @@ try:
     kiem("gui thong bao cho labeler → 201", r.status_code == 201, r.text)
     # Gui cho MOI labeler (hang tram tren stack demo): kiem tren tai khoan tao gan nhat (gui truoc).
     kiem("labeler nhan thong bao + email", cho(lambda: tieu_de in tb(lx) and tieu_de in thu_cua(lx["email"]), 60), tb(lx))
-    kiem("doanh nghiep (khong phai labeler) khong nhan", tieu_de not in tb(biz2))
+    kiem("nguoi thue (khong phai labeler) khong nhan", tieu_de not in tb(biz2))
     kiem("danh sach thong bao da gui", any(a["title"] == tieu_de for a in requests.get(G + "/admin/announcements", headers=admin).json()))
 
     # =================================================================================

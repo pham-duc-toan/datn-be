@@ -1,8 +1,7 @@
-# E2E HOA DON GTGT (FB-05): tinh phi nen tang cua thang tu so cai, xuat hoa don (so tang dan, chup ho so KYB),
-# tam tinh, HTML / XML, phan quyen, bat bien o tang database.
+# E2E HOA DON DICH VU (FB-05): tinh phi nen tang cua thang tu so cai, xuat hoa don (so tang dan, chup ten nguoi
+# thue da xac minh), tam tinh, HTML, phan quyen, bat bien o tang database. Khong tinh thue (kien truc 3.50).
 # Chay: python e2e_hoa_don.py   (stack demo: E2E_PROFILE=demo)
 import os, sys, time, uuid
-import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 import requests
 
@@ -32,8 +31,9 @@ try:
     print("\n[2] Tam tinh thang nay (chua xuat)")
     r = requests.get(G + f"/ledger/invoices/preview?period={THANG_NAY}", headers=biz["h"])
     j = r.json()
-    kiem("tam tinh: phi 30% x 60.000 = 18.000 (da gom VAT)", r.status_code == 200 and j["totalVnd"] == 18000, j)
-    kiem("tach VAT 10%: 16.364 + 1.636", j["totalNetVnd"] == 16364 and j["totalVatVnd"] == 1636, j)
+    kiem("tam tinh: phi 30% x 60.000 = 18.000", r.status_code == 200 and j["totalVnd"] == 18000, j)
+    kiem("khong tach thue: dong hang = tong, khong con truong VAT",
+         j["items"][0]["amountVnd"] == 18000 and "totalVatVnd" not in j and "vatPercent" not in j, j)
     kiem("bang ke chi ho labeler 60.000", j["passThroughVnd"] == 60000, j)
     kiem("so luot tinh phi = 1 bai dat, dong ghi ten du an", j["items"][0]["quantity"] == 1 and ten_du_an in j["items"][0]["description"], j)
     kiem("chua xuat", j["issued"] is False)
@@ -51,11 +51,12 @@ try:
     r = requests.post(G + "/ledger/invoices", headers=biz["h"], json={"period": THANG_NAY})
     h = r.json()
     kiem("xuat (setting kiem thu cho thang dang chay) → 200", r.status_code == 200, r.text)
-    kiem("so lieu khop tam tinh", h["totalVnd"] == 18000 and h["totalNetVnd"] == 16364 and h["totalVatVnd"] == 1636, h)
+    kiem("so lieu khop tam tinh", h["totalVnd"] == 18000 and h["items"][0]["amountVnd"] == 18000, h)
     kiem("chu so tien: Mười tám nghìn đồng", h["amountInWords"] == "Mười tám nghìn đồng", h["amountInWords"])
-    kiem("nguoi mua = ho so KYB (ten, MST)", h["buyerName"] == "Cong ty E2E" and h["buyerTaxCode"] == "0312345678", h)
+    kiem("nguoi mua = ho ten da xac minh + email (khong ma so thue)",
+         h["buyerName"] == "Nguyen Van E2E" and h["buyerEmail"] == biz["email"] and "buyerTaxCode" not in h, h)
     yy = THANG_NAY[2:4]
-    kiem(f"ky hieu 1C{yy}TDN, so 7 chu so", h["serial"] == f"1C{yy}TDN" and len(h["number"]) == 7, h)
+    kiem(f"ky hieu HD{yy}, so 7 chu so", h["serial"] == f"HD{yy}" and len(h["number"]) == 7, h)
     r2 = requests.post(G + "/ledger/invoices", headers=biz["h"], json={"period": THANG_NAY})
     kiem("xuat lai cung ky → tra lai DUNG hoa don cu (idempotent)", r2.json()["invoiceId"] == h["invoiceId"] and r2.json()["number"] == h["number"], r2.text)
     kiem("tam tinh bao issued = true", requests.get(G + f"/ledger/invoices/preview?period={THANG_NAY}", headers=biz["h"]).json()["issued"] is True)
@@ -71,21 +72,17 @@ try:
     cho(lambda: requests.get(G + f"/ledger/projects/{pid2}/cost", headers=biz2["h"]).json().get("paidAttempts") == 1, 60)
     time.sleep(2)
     h2 = requests.post(G + "/ledger/invoices", headers=biz2["h"], json={"period": THANG_NAY}).json()
-    kiem("hoa don doanh nghiep khac: so ke tiep (tang dan)", int(h2["number"]) > int(h["number"]) and h2["totalVnd"] == 3000, h2)
+    kiem("hoa don nguoi thue khac: so ke tiep (tang dan)", int(h2["number"]) > int(h["number"]) and h2["totalVnd"] == 3000, h2)
 
-    print("\n[4] Xem / tai: HTML, XML; phan quyen")
+    print("\n[4] Xem / in: HTML; phan quyen")
     ds_hd = requests.get(G + "/ledger/invoices", headers=biz["h"]).json()
-    kiem("danh sach cua doanh nghiep co hoa don", any(x["invoiceId"] == h["invoiceId"] for x in ds_hd), ds_hd)
+    kiem("danh sach cua nguoi thue co hoa don", any(x["invoiceId"] == h["invoiceId"] for x in ds_hd), ds_hd)
     r = requests.get(G + f"/ledger/invoices/{h['invoiceId']}/html", headers=biz["h"])
-    kiem("HTML in duoc: tieu de + ten cong ty + so tien bang chu",
-         r.status_code == 200 and "HÓA ĐƠN GIÁ TRỊ GIA TĂNG" in r.text and "Cong ty E2E" in r.text and "Mười tám nghìn đồng" in r.text, r.status_code)
-    r = requests.get(G + f"/ledger/invoices/{h['invoiceId']}/xml", headers=biz["h"])
-    ok = r.status_code == 200
-    if ok:
-        x = ET.fromstring(r.content)
-        ok = x.find("DLHDon/NDHDon/TToan/TgTTTBSo").text == "18000" and x.find("DLHDon/NDHDon/NMua/MST").text == "0312345678"
-    kiem("XML (TT78): TgTTTBSo = 18000, MST nguoi mua", ok, r.text[:300])
-    kiem("doanh nghiep khac xem → 404 (BOLA)", requests.get(G + f"/ledger/invoices/{h['invoiceId']}", headers=biz2["h"]).status_code == 404)
+    kiem("HTML in duoc: tieu de + ten nguoi mua + so tien bang chu",
+         r.status_code == 200 and "HÓA ĐƠN DỊCH VỤ" in r.text and "Nguyen Van E2E" in r.text and "Mười tám nghìn đồng" in r.text, r.status_code)
+    kiem("ban XML cho co quan thue da bo → 404",
+         requests.get(G + f"/ledger/invoices/{h['invoiceId']}/xml", headers=biz["h"]).status_code == 404)
+    kiem("nguoi thue khac xem → 404 (BOLA)", requests.get(G + f"/ledger/invoices/{h['invoiceId']}", headers=biz2["h"]).status_code == 404)
     kiem("labeler xem → 403", requests.get(G + f"/ledger/invoices/{h['invoiceId']}", headers=lab["h"]).status_code == 403)
     kiem("admin xem duoc", requests.get(G + f"/ledger/invoices/{h['invoiceId']}", headers=admin).status_code == 200)
     a = requests.get(G + f"/ledger/invoices/admin?period={THANG_NAY}&pageSize=100", headers=admin).json()

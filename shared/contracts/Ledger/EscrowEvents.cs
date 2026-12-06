@@ -46,7 +46,7 @@ namespace Crowd.Contracts.Ledger
 
         public required Guid OwnerId { get; init; }
 
-        /// <summary>Hien cho doanh nghiep, vd "So du kha dung 2.000.000d, can 5.000.000d".</summary>
+        /// <summary>Hien cho nguoi thue, vd "So du kha dung 2.000.000d, can 5.000.000d".</summary>
         public required string Reason { get; init; }
     }
 }

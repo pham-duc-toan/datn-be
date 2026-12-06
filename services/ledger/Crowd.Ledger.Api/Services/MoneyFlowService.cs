@@ -107,7 +107,7 @@ namespace Crowd.Ledger.Api.Services
 
             if (moi)
             {
-                _logger.LogInformation("Nap {Amount}d cho doanh nghiep {BusinessId}", p.AmountVnd, p.BusinessId);
+                _logger.LogInformation("Nap {Amount}d cho nguoi thue {BusinessId}", p.AmountVnd, p.BusinessId);
             }
         }
 
@@ -122,8 +122,8 @@ namespace Crowd.Ledger.Api.Services
         /// </summary>
         public async Task DatKyQuyAsync(ProjectPublishRequested p, Caller caller, CancellationToken ct)
         {
-            // Khoa vi doanh nghiep: cac yeu cau ky quy cua CUNG doanh nghiep xep hang (ke ca event
-            // giao lai cua cung du an), doanh nghiep khac chay song song.
+            // Khoa vi nguoi thue: cac yeu cau ky quy cua CUNG nguoi thue xep hang (ke ca event
+            // giao lai cua cung du an), nguoi thue khac chay song song.
             await _writer.KhoaTaiKhoanAsync(new List<string> { AccountCodes.BusinessAvailable(p.OwnerId) }, ct);
 
             if (await _db.Escrows.AnyAsync(x => x.ProjectId == p.ProjectId, ct))
@@ -515,7 +515,7 @@ namespace Crowd.Ledger.Api.Services
 
             if (escrow.State == EscrowState.Closed)
             {
-                throw new RuleViolationException("ky_quy_da_dong", "Ký quỹ dự án " + projectId + " đã trả về doanh nghiệp.");
+                throw new RuleViolationException("ky_quy_da_dong", "Ký quỹ dự án " + projectId + " đã trả về người thuê.");
             }
 
             return escrow;
@@ -592,7 +592,7 @@ namespace Crowd.Ledger.Api.Services
         // =====================================================================
 
         /// <summary>
-        /// Huy / hoan thanh: tra TOAN BO so du ky quy con lai ve doanh nghiep. So du do lay tu CHINH tai
+        /// Huy / hoan thanh: tra TOAN BO so du ky quy con lai ve nguoi thue. So du do lay tu CHINH tai
         /// khoan escrow:project (VD-M-10) — khong tinh lai tu thuong x so bai, nen khong the lech voi thuc
         /// te da chi.
         ///
@@ -666,10 +666,10 @@ namespace Crowd.Ledger.Api.Services
 
             DateTimeOffset bayGio = _clock.GetUtcNow();
             w.HoanTat(bayGio);
-            await _writer.GhiAsync(Postings.HoanTatRut(w.Id, w.NetVnd, p.Provider, bayGio), ct);
+            await _writer.GhiAsync(Postings.HoanTatRut(w.Id, w.AmountVnd, p.Provider, bayGio), ct);
         }
 
-        /// <summary>Cong that bai: chuyen NGUOC — tien ve lai labeler, ke ca thue da giu.</summary>
+        /// <summary>Khong chuyen duoc: chuyen NGUOC — tien ve lai labeler.</summary>
         public async Task ThatBaiRutAsync(PayoutFailed p, CancellationToken ct)
         {
             Withdrawal? w = await _writer.KhoaLenhRutAsync(p.WithdrawalId, ct);
@@ -685,7 +685,7 @@ namespace Crowd.Ledger.Api.Services
 
             DateTimeOffset bayGio = _clock.GetUtcNow();
             w.ThatBai(p.Reason, bayGio);
-            await _writer.GhiAsync(Postings.DaoRut(w.Id, w.LabelerId, w.NetVnd, w.TaxVnd, bayGio), ct);
+            await _writer.GhiAsync(Postings.DaoRut(w.Id, w.LabelerId, w.AmountVnd, bayGio), ct);
         }
     }
 }

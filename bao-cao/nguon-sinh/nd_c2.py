@@ -41,7 +41,7 @@ KHOI = [
           "chủ, và mức cao nhất là mỗi dịch vụ một máy chủ cơ sở dữ liệu riêng. Hệ thống áp dụng mức cao nhất: mỗi dịch vụ có container "
           "PostgreSQL riêng với tài khoản riêng, nên một dịch vụ không có thông tin đăng nhập để chạm vào dữ liệu của dịch vụ khác."),
     ("p", "Khi một dịch vụ cần dữ liệu của dịch vụ khác, hệ thống dùng ba cách thay cho truy vấn chéo: (1) sự thật một chiều về chính "
-          "người đang gọi (đã xác thực email, doanh nghiệp đã được duyệt) được đưa vào claim của access token; (2) dữ liệu cần đọc "
+          "người đang gọi (đã xác thực email, đã được duyệt xác minh danh tính) được đưa vào claim của access token; (2) dữ liệu cần đọc "
           "nhiều được chủ dữ liệu mở dưới dạng view chỉ đọc, bên đọc nạp vào bộ nhớ lúc khởi động; (3) việc chạy nền ít khi xảy ra "
           "thì hỏi thẳng chủ dữ liệu qua gRPC."),
 
@@ -184,7 +184,7 @@ KHOI = [
           "lại một refresh token cũ bị coi là bị đánh cắp và cả phiên bị thu hồi."),
     ("li", "Các đặc điểm chính:"),
     ("b", "Xác thực (Authentication): đăng nhập bằng email hoặc username, xác thực hai lớp bằng mã TOTP, khoá ký RSA."),
-    ("b", "Phân quyền dọc (RBAC): vai trò doanh nghiệp, người gán nhãn, người chia sẻ link, quản trị viên nằm trong claim role."),
+    ("b", "Phân quyền dọc (RBAC): vai trò người thuê, người gán nhãn, người chia sẻ link, quản trị viên nằm trong claim role."),
     ("b", "Phân quyền ngang: quyền trên từng dự án kiểm tra theo bảng thành viên dự án, chống truy cập trái phép dữ liệu của người khác (BOLA)."),
     ("h3", "2.3.5. Ngôn ngữ Python và framework FastAPI"),
     ("p", "Python là ngôn ngữ có hệ sinh thái mạnh nhất cho xử lý dữ liệu và học máy. FastAPI [20] là framework xây dựng API hiệu năng "
@@ -221,7 +221,7 @@ KHOI = [
           "để học mô hình gợi ý cũng được lưu ở đây."),
     ("h3", "2.4.4. MinIO"),
     ("p", "MinIO [26] là hệ thống lưu trữ đối tượng mã nguồn mở tương thích giao diện Amazon S3. Hệ thống lưu file mẫu (ảnh, âm thanh, "
-          "video), file kết quả xuất, giấy tờ xác minh doanh nghiệp, ảnh đại diện và file mô hình học máy trong các bucket riêng. "
+          "video), file kết quả xuất, ảnh giấy tờ xác minh danh tính, ảnh đại diện và file mô hình học máy trong các bucket riêng. "
           "Client tải file lên thẳng MinIO bằng đường dẫn ký sẵn (presigned URL) nên dữ liệu lớn không đi qua các dịch vụ."),
 
     ("h2", "2.5. Công nghệ triển khai và vận hành"),
@@ -252,7 +252,7 @@ KHOI = [
           "các vector nhúng câu. Câu hỏi vàng là câu đã biết đáp án, được trộn lẫn vào bài để người làm không phân biệt được; sai câu "
           "vàng là dấu hiệu làm ẩu hoặc gian lận."),
     ("p", "Hệ thống chấm mỗi bài làm theo công thức: tỉ lệ giống = ⌊100 × số câu giống đa số / số câu so được⌋; bài **đạt** khi tỉ lệ "
-          "giống không nhỏ hơn ngưỡng t do doanh nghiệp chọn và trả lời đúng hết câu vàng kiểm tra. Khi dự án có ít hơn ba bài nộp, "
+          "giống không nhỏ hơn ngưỡng t do người thuê chọn và trả lời đúng hết câu vàng kiểm tra. Khi dự án có ít hơn ba bài nộp, "
           "khái niệm đa số không còn ý nghĩa thống kê nên chỉ xét câu vàng."),
     ("h3", "2.6.2. Điểm uy tín của người gán nhãn"),
     ("p", "Mỗi người gán nhãn có một điểm uy tín thang 0–100, cập nhật dần sau mỗi bài được chấm bằng trung bình trượt có hệ số "
@@ -270,7 +270,7 @@ KHOI = [
           "đồng thuận đã trừ phần trùng hợp ngẫu nhiên. Đồ án đã cài đặt thử cả hai cùng Fleiss' kappa và STAPLE, sau đó bỏ khỏi bản "
           "cuối vì: (1) chúng không ảnh hưởng tới việc chấm và trả thưởng, chỉ để báo cáo; (2) Dawid–Skene chỉ áp dụng cho công cụ chọn "
           "một giá trị và cần mỗi người có đủ nhãn mới ước lượng ổn định, trong khi một bài làm thường ngắn; (3) các con số này khó "
-          "giải thích cho doanh nghiệp và người gán nhãn so với tỉ lệ câu có đa số, tỉ lệ đúng câu vàng và tỉ lệ giống đa số."),
+          "giải thích cho người thuê và người gán nhãn so với tỉ lệ câu có đa số, tỉ lệ đúng câu vàng và tỉ lệ giống đa số."),
 
     ("h2", "2.7. Kết luận chương"),
     ("p", "Chương 2 đã trình bày các cơ sở lý thuyết và công nghệ để xây dựng nền tảng gán nhãn dữ liệu cộng đồng theo kiến trúc "

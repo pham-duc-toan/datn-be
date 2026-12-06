@@ -1,4 +1,4 @@
-"""Watermark NOI cho anh / video (FP-02): chu mo goc duoi phai, VD "nguồn: <nguoi xem> - <doanh nghiep> - <domain>".
+"""Watermark NOI cho anh / video (FP-02): chu mo goc duoi phai, VD "nguồn: <nguoi xem> - <nguoi thue> - <domain>".
 
 Chu do project-svc / gate-svc dung san (Crowd.BuildingBlocks.Storage.ChuWatermark) va gui qua token / event —
 media-svc chi VE, khong tu ghep noi dung.

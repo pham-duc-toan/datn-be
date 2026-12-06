@@ -37,7 +37,6 @@ namespace Crowd.Project.Api.Services
         private readonly MemberService _members;
         private readonly JoinRequestService _joinRequests;
         private readonly IMediaLinks _media;
-        private readonly TenDoanhNghiep _tenDoanhNghiep;
         private readonly TimeProvider _clock;
         private readonly ISettings _settings;
 
@@ -47,7 +46,6 @@ namespace Crowd.Project.Api.Services
             MemberService members,
             JoinRequestService joinRequests,
             IMediaLinks media,
-            TenDoanhNghiep tenDoanhNghiep,
             TimeProvider clock,
             ISettings settings)
         {
@@ -83,10 +81,6 @@ namespace Crowd.Project.Api.Services
                 throw new ArgumentNullException(nameof(media));
             }
 
-            if (tenDoanhNghiep == null)
-            {
-                throw new ArgumentNullException(nameof(tenDoanhNghiep));
-            }
 
             if (clock == null)
             {
@@ -98,7 +92,6 @@ namespace Crowd.Project.Api.Services
             _members = members;
             _joinRequests = joinRequests;
             _media = media;
-            _tenDoanhNghiep = tenDoanhNghiep;
             _clock = clock;
         }
 
@@ -156,15 +149,12 @@ namespace Crowd.Project.Api.Services
 
             // Cau hoi hien thi giong het mot task that: file (qua media-svc: anh / video chu noi mang ma labeler, am
             // thanh watermark chim — FP-02/03) hoac noi dung (van ban / cap), kem metadata.
-            string? tenDoanhNghiep = mau.Values.Any(s => s.StorageKey != null)
-                ? await _tenDoanhNghiep.LayAsync(duAn.OwnerId, ct)
-                : null;
             NguoiXem labeler = NguoiXem.Labeler(userId);
             List<EntranceQuestion> ds = new List<EntranceQuestion>();
             foreach (Guid id in lanMoi.QuestionSampleIds)
             {
                 Sample s = mau[id];
-                MauCanXem? xem = s.StorageKey == null ? null : MauService.MauXem(s, tenDoanhNghiep);
+                MauCanXem? xem = s.StorageKey == null ? null : MauService.MauXem(s);
                 ds.Add(new EntranceQuestion
                 {
                     SampleId = id,

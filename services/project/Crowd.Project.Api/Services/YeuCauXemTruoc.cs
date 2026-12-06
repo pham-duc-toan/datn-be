@@ -18,7 +18,7 @@ namespace Crowd.Project.Api.Services
 {
     /// <summary>
     /// Kien truc 3.40: nho media-svc tao SAN ban xem truoc DUNG CHUNG cho the cho du an (anh thu nho / clip 15 giay, chu
-    /// "nguồn: &lt;doanh nghiep&gt; - &lt;domain&gt;"). Goi khi du an bat dau chay (duyet / tu duyet) va khi doanh nghiep bat
+    /// "nguồn: &lt;nguoi thue&gt; - &lt;domain&gt;"). Goi khi du an bat dau chay (duyet / tu duyet) va khi nguoi thue bat
     /// lai xem truoc luc dang chay. Mau = CUNG luat voi view v_reco_preview_samples (mau that nap som nhat, khong phai cau
     /// vang). KHONG SaveChanges — event vao outbox cung transaction cua noi goi. media-svc chua kip tao thi tu tao luc phat.
     /// </summary>
@@ -27,10 +27,9 @@ namespace Crowd.Project.Api.Services
         private readonly ProjectDbContext _db;
         private readonly ProjectEventPublisher _events;
         private readonly IMediaLinks _media;
-        private readonly TenDoanhNghiep _tenDoanhNghiep;
         private readonly ISettings _settings;
 
-        public YeuCauXemTruoc(ProjectDbContext db, ProjectEventPublisher events, IMediaLinks media, TenDoanhNghiep tenDoanhNghiep, ISettings settings)
+        public YeuCauXemTruoc(ProjectDbContext db, ProjectEventPublisher events, IMediaLinks media, ISettings settings)
         {
             if (db == null)
             {
@@ -47,10 +46,6 @@ namespace Crowd.Project.Api.Services
                 throw new ArgumentNullException(nameof(media));
             }
 
-            if (tenDoanhNghiep == null)
-            {
-                throw new ArgumentNullException(nameof(tenDoanhNghiep));
-            }
 
             if (settings == null)
             {
@@ -60,7 +55,6 @@ namespace Crowd.Project.Api.Services
             _db = db;
             _events = events;
             _media = media;
-            _tenDoanhNghiep = tenDoanhNghiep;
             _settings = settings;
         }
 
@@ -97,7 +91,7 @@ namespace Crowd.Project.Api.Services
             string? chu = null;
             if (_settings.DungSai(SettingKeys.MediaWatermarkEnabled) && mau.Modality != Modalities.Audio)
             {
-                chu = _media.ChuDungChung(await _tenDoanhNghiep.LayAsync(duAn.OwnerId, ct));
+                chu = _media.ChuDungChung();
             }
 
             _events.Phat(caller, new ProjectPreviewRequested

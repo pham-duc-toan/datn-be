@@ -110,7 +110,7 @@ namespace Crowd.Ledger.Api.Services
             {
                 w.TuChoi(admin, lyDo ?? string.Empty, bayGio);
                 await _writer.GhiAsync(
-                    Postings.DaoRut(w.Id, w.LabelerId, w.NetVnd, w.TaxVnd, bayGio),
+                    Postings.DaoRut(w.Id, w.LabelerId, w.AmountVnd, bayGio),
                     ct);
 
                 // Bao labeler (notification-svc): khong co event nay thi labeler chi thay tien
@@ -119,7 +119,7 @@ namespace Crowd.Ledger.Api.Services
                 {
                     WithdrawalId = w.Id,
                     LabelerId = w.LabelerId,
-                    AmountVnd = w.NetVnd + w.TaxVnd,
+                    AmountVnd = w.AmountVnd,
                     Reason = w.FailureReason ?? string.Empty,
                 });
             }, ct);
@@ -156,8 +156,6 @@ namespace Crowd.Ledger.Api.Services
                 Id = w.Id,
                 LabelerId = w.LabelerId,
                 AmountVnd = w.AmountVnd,
-                TaxVnd = w.TaxVnd,
-                NetVnd = w.NetVnd,
                 BankAccount = w.BankAccount,
                 State = w.State,
                 CreatedAt = w.CreatedAt,

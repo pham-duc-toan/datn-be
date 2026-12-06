@@ -261,6 +261,114 @@
       "width": 512,
       "height": 384,
       "source": "trashnet: dataset-resized/plastic/plastic61.jpg"
+    },
+    {
+      "id": "cardboard1",
+      "file": "anh/rac-thai/cardboard1.jpg",
+      "label": "bia_carton",
+      "sourceLabel": "cardboard",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/cardboard/cardboard1.jpg"
+    },
+    {
+      "id": "trash1",
+      "file": "anh/rac-thai/trash1.jpg",
+      "label": "rac_khac",
+      "sourceLabel": "trash",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/trash/trash1.jpg"
+    },
+    {
+      "id": "glass121",
+      "file": "anh/rac-thai/glass121.jpg",
+      "label": "thuy_tinh",
+      "sourceLabel": "glass",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/glass/glass121.jpg"
+    },
+    {
+      "id": "plastic121",
+      "file": "anh/rac-thai/plastic121.jpg",
+      "label": "nhua",
+      "sourceLabel": "plastic",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/plastic/plastic121.jpg"
+    },
+    {
+      "id": "metal121",
+      "file": "anh/rac-thai/metal121.jpg",
+      "label": "kim_loai",
+      "sourceLabel": "metal",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/metal/metal121.jpg"
+    },
+    {
+      "id": "paper121",
+      "file": "anh/rac-thai/paper121.jpg",
+      "label": "giay",
+      "sourceLabel": "paper",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/paper/paper121.jpg"
+    },
+    {
+      "id": "cardboard101",
+      "file": "anh/rac-thai/cardboard101.jpg",
+      "label": "bia_carton",
+      "sourceLabel": "cardboard",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/cardboard/cardboard101.jpg"
+    },
+    {
+      "id": "trash21",
+      "file": "anh/rac-thai/trash21.jpg",
+      "label": "rac_khac",
+      "sourceLabel": "trash",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/trash/trash21.jpg"
+    },
+    {
+      "id": "glass141",
+      "file": "anh/rac-thai/glass141.jpg",
+      "label": "thuy_tinh",
+      "sourceLabel": "glass",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/glass/glass141.jpg"
+    },
+    {
+      "id": "plastic141",
+      "file": "anh/rac-thai/plastic141.jpg",
+      "label": "nhua",
+      "sourceLabel": "plastic",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/plastic/plastic141.jpg"
+    },
+    {
+      "id": "metal141",
+      "file": "anh/rac-thai/metal141.jpg",
+      "label": "kim_loai",
+      "sourceLabel": "metal",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/metal/metal141.jpg"
+    },
+    {
+      "id": "trash41",
+      "file": "anh/rac-thai/trash41.jpg",
+      "label": "rac_khac",
+      "sourceLabel": "trash",
+      "width": 512,
+      "height": 384,
+      "source": "trashnet: dataset-resized/trash/trash41.jpg"
     }
   ],
   "beans": [
@@ -346,6 +454,116 @@
       "source": "beans validation row 96 (healthy_val.15.jpg)"
     }
   ],
+  "pets": [
+    {
+      "id": "oxford-pet-test-009",
+      "file": "anh/thu-cung/oxford-pet-test-009.jpg",
+      "label": "meo_ba_tu",
+      "sourceLabel": "persian",
+      "width": 375,
+      "height": 500,
+      "source": "oxford-iiit-pet test row 9 (Persian_98)"
+    },
+    {
+      "id": "oxford-pet-test-036",
+      "file": "anh/thu-cung/oxford-pet-test-036.jpg",
+      "label": "meo_xiem",
+      "sourceLabel": "siamese",
+      "width": 300,
+      "height": 225,
+      "source": "oxford-iiit-pet test row 36 (Siamese_240)"
+    },
+    {
+      "id": "oxford-pet-test-035",
+      "file": "anh/thu-cung/oxford-pet-test-035.jpg",
+      "label": "cho_shiba",
+      "sourceLabel": "shiba_inu",
+      "width": 500,
+      "height": 281,
+      "source": "oxford-iiit-pet test row 35 (shiba_inu_8)"
+    },
+    {
+      "id": "oxford-pet-test-067",
+      "file": "anh/thu-cung/oxford-pet-test-067.jpg",
+      "label": "cho_samoyed",
+      "sourceLabel": "samoyed",
+      "width": 500,
+      "height": 332,
+      "source": "oxford-iiit-pet test row 67 (samoyed_80)"
+    },
+    {
+      "id": "oxford-pet-test-041",
+      "file": "anh/thu-cung/oxford-pet-test-041.jpg",
+      "label": "meo_ba_tu",
+      "sourceLabel": "persian",
+      "width": 364,
+      "height": 369,
+      "source": "oxford-iiit-pet test row 41 (Persian_265)"
+    },
+    {
+      "id": "oxford-pet-test-042",
+      "file": "anh/thu-cung/oxford-pet-test-042.jpg",
+      "label": "meo_xiem",
+      "sourceLabel": "siamese",
+      "width": 333,
+      "height": 500,
+      "source": "oxford-iiit-pet test row 42 (Siamese_73)"
+    },
+    {
+      "id": "oxford-pet-test-043",
+      "file": "anh/thu-cung/oxford-pet-test-043.jpg",
+      "label": "cho_shiba",
+      "sourceLabel": "shiba_inu",
+      "width": 500,
+      "height": 375,
+      "source": "oxford-iiit-pet test row 43 (shiba_inu_56)"
+    },
+    {
+      "id": "oxford-pet-test-153",
+      "file": "anh/thu-cung/oxford-pet-test-153.jpg",
+      "label": "cho_samoyed",
+      "sourceLabel": "samoyed",
+      "width": 500,
+      "height": 335,
+      "source": "oxford-iiit-pet test row 153 (samoyed_86)"
+    },
+    {
+      "id": "oxford-pet-test-077",
+      "file": "anh/thu-cung/oxford-pet-test-077.jpg",
+      "label": "meo_ba_tu",
+      "sourceLabel": "persian",
+      "width": 333,
+      "height": 500,
+      "source": "oxford-iiit-pet test row 77 (Persian_84)"
+    },
+    {
+      "id": "oxford-pet-test-053",
+      "file": "anh/thu-cung/oxford-pet-test-053.jpg",
+      "label": "meo_xiem",
+      "sourceLabel": "siamese",
+      "width": 500,
+      "height": 349,
+      "source": "oxford-iiit-pet test row 53 (Siamese_84)"
+    },
+    {
+      "id": "oxford-pet-test-080",
+      "file": "anh/thu-cung/oxford-pet-test-080.jpg",
+      "label": "cho_shiba",
+      "sourceLabel": "shiba_inu",
+      "width": 334,
+      "height": 500,
+      "source": "oxford-iiit-pet test row 80 (shiba_inu_42)"
+    },
+    {
+      "id": "oxford-pet-test-163",
+      "file": "anh/thu-cung/oxford-pet-test-163.jpg",
+      "label": "cho_samoyed",
+      "sourceLabel": "samoyed",
+      "width": 375,
+      "height": 500,
+      "source": "oxford-iiit-pet test row 163 (samoyed_196)"
+    }
+  ],
   "newsTitles": [
     {
       "id": "tieu-de-9",
@@ -409,6 +627,90 @@
       "label": "tieu_cuc",
       "sourceLabel": "NEG",
       "source": "newspaper titles id 24"
+    },
+    {
+      "id": "tieu-de-34",
+      "text": "Thị trường ôtô Việt tăng trưởng mạnh cuối quý I",
+      "label": "tich_cuc",
+      "sourceLabel": "POS",
+      "source": "newspaper titles id 34"
+    },
+    {
+      "id": "tieu-de-29",
+      "text": "Doanh số sedan cỡ C quý đầu 2025 chạm đáy",
+      "label": "tieu_cuc",
+      "sourceLabel": "NEG",
+      "source": "newspaper titles id 29"
+    },
+    {
+      "id": "tieu-de-31",
+      "text": "Sedan cỡ B quý đầu 2025: cuộc đua tam mã",
+      "label": "trung_tinh",
+      "sourceLabel": "NEU",
+      "source": "newspaper titles id 31"
+    },
+    {
+      "id": "tieu-de-53",
+      "text": "V-Green sắp có 3.000 trụ sạc xe VinFast ở Tây Nguyên",
+      "label": "tich_cuc",
+      "sourceLabel": "POS",
+      "source": "newspaper titles id 53"
+    },
+    {
+      "id": "tieu-de-55",
+      "text": "Xe xăng, dầu hư hỏng nhiều gấp hai lần xe điện",
+      "label": "tieu_cuc",
+      "sourceLabel": "NEG",
+      "source": "newspaper titles id 55"
+    },
+    {
+      "id": "tieu-de-36",
+      "text": "Xe điện Geely Panda Mini 2025 giá 6.850 USD",
+      "label": "trung_tinh",
+      "sourceLabel": "NEU",
+      "source": "newspaper titles id 36"
+    },
+    {
+      "id": "tieu-de-66",
+      "text": "Môtô điện lập kỷ lục quãng đường với một lần sạc",
+      "label": "tich_cuc",
+      "sourceLabel": "POS",
+      "source": "newspaper titles id 66"
+    },
+    {
+      "id": "tieu-de-56",
+      "text": "10 ôtô bàn giao ít nhất thị trường Việt Nam quý I",
+      "label": "tieu_cuc",
+      "sourceLabel": "NEG",
+      "source": "newspaper titles id 56"
+    },
+    {
+      "id": "tieu-de-49",
+      "text": "Vì sao BYD kỳ vọng vào động cơ hybrid?",
+      "label": "trung_tinh",
+      "sourceLabel": "NEU",
+      "source": "newspaper titles id 49"
+    },
+    {
+      "id": "tieu-de-191",
+      "text": "Đặc sản Ninh Bình vào top món ăn từ dê ngon nhất thế giới",
+      "label": "tich_cuc",
+      "sourceLabel": "POS",
+      "source": "newspaper titles id 191"
+    },
+    {
+      "id": "tieu-de-65",
+      "text": "Xe tải rơi khỏi đường trên cao, tài xế thoát chết",
+      "label": "tieu_cuc",
+      "sourceLabel": "NEG",
+      "source": "newspaper titles id 65"
+    },
+    {
+      "id": "tieu-de-156",
+      "text": "Festival nước mắm Phú Quốc dời sang tháng 9",
+      "label": "trung_tinh",
+      "sourceLabel": "NEU",
+      "source": "newspaper titles id 156"
     }
   ],
   "productReviews": [
@@ -507,6 +809,102 @@
       "label": "tich_cuc",
       "product": "iphone-17",
       "source": "thegioididong eval row 158 (comment 59866635)"
+    },
+    {
+      "id": "binh-luan-004",
+      "text": "Quá ok chơi game mượt",
+      "rating": 5,
+      "label": "tich_cuc",
+      "product": "honor-600-lite-8gb-256gb",
+      "source": "thegioididong eval row 4 (comment 59866316)"
+    },
+    {
+      "id": "binh-luan-031",
+      "text": "Chất lượng chân sạc quá kém, chế độ bảo hành dỡ tệ so với giá trị máy",
+      "rating": 1,
+      "label": "tieu_cuc",
+      "product": "iphone-17-pro-max",
+      "source": "thegioididong eval row 31 (comment 59797501)"
+    },
+    {
+      "id": "binh-luan-013",
+      "text": "Mình mới mua ở Điện máy xanh hôm qua. Ánh sáng màn hình cảm giác vàng ,chói và giật giật",
+      "rating": 3,
+      "label": "trung_tinh",
+      "product": "motorola-edge-70-fusion-8gb-128gb",
+      "source": "thegioididong eval row 13 (comment 59870741)"
+    },
+    {
+      "id": "binh-luan-005",
+      "text": "Cấu hình đủ dùng Chơi tốt mấy game nhẹ Camera ở mức kháQuản lý thẻ nhớ ngoài kém",
+      "rating": 4,
+      "label": "tich_cuc",
+      "product": "xiaomi-redmi-note-17-4g-6gb-128gb",
+      "source": "thegioididong eval row 5 (comment 59997998)"
+    },
+    {
+      "id": "binh-luan-052",
+      "text": "loa bị rè",
+      "rating": 2,
+      "label": "tieu_cuc",
+      "product": "iphone-17-pro-max",
+      "source": "thegioididong eval row 52 (comment 58885280)"
+    },
+    {
+      "id": "binh-luan-041",
+      "text": "Sao điện thoại để không mà cũng tụt pin nhanh",
+      "rating": 3,
+      "label": "trung_tinh",
+      "product": "iphone-17-pro-max",
+      "source": "thegioididong eval row 41 (comment 59920248)"
+    },
+    {
+      "id": "binh-luan-054",
+      "text": "sản phẩm dùng tốt, màu sắc đẹp",
+      "rating": 5,
+      "label": "tich_cuc",
+      "product": "iphone-17-pro-max",
+      "source": "thegioididong eval row 54 (comment 58800505)"
+    },
+    {
+      "id": "binh-luan-099",
+      "text": "Bắt sóng wifi bị lỗi liên tục, lướt cái gì cũng yếu",
+      "rating": 2,
+      "label": "tieu_cuc",
+      "product": "samsung-galaxy-a57-12gb-256gb",
+      "source": "thegioididong eval row 99 (comment 59987711)"
+    },
+    {
+      "id": "binh-luan-020",
+      "text": "Loa nghe rè quá. Đàm thoại nghe chán . Hình ảnh nhòe.",
+      "rating": 3,
+      "label": "trung_tinh",
+      "product": "realme-c100x-4gb-128gb",
+      "source": "thegioididong eval row 20 (comment 59960410)"
+    },
+    {
+      "id": "binh-luan-131",
+      "text": "Máy đẹp pin oke máy chơi gem không nóng tuyệt vời",
+      "rating": 5,
+      "label": "tich_cuc",
+      "product": "iphone-17-pro",
+      "source": "thegioididong eval row 131 (comment 59374351)"
+    },
+    {
+      "id": "binh-luan-012",
+      "text": "Mới mua hôm 3/5 . Khi sạc pin nóng ran phần trên máy khu vực cụm camera",
+      "rating": 4,
+      "label": "tich_cuc",
+      "product": "realme-note-80-4gb-64gb",
+      "source": "thegioididong eval row 12 (comment 59405829)"
+    },
+    {
+      "id": "binh-luan-007",
+      "text": "Tạm ổn chơi game hơi giật",
+      "rating": 4,
+      "label": "tich_cuc",
+      "product": "xiaomi-redmi-note-17-4g-6gb-128gb",
+      "source": "thegioididong eval row 7 (comment 59964435)"
     }
   ],
   "speech": [
@@ -525,6 +923,54 @@
       "sampleRate": 16000,
       "transcript": "nói lục vân tiên nói thơ lục vân tiên và và những hoạt động mà do ủy ban nhân dân tỉnh bến tre tổ chức để kỷ niệm ngày lễ truyền thống của tỉnh và ngày sinh của cụ",
       "source": "vlsp2020_vinai_100h train row 140"
+    },
+    {
+      "id": "vlsp2020-048",
+      "file": "am-thanh/vlsp2020-048.wav",
+      "seconds": 4.57,
+      "sampleRate": 16000,
+      "transcript": "mọi người hàng rong hà nội như một nốt nhạc thánh thót làm nên vẻ du dương và trữ tình của hà nội",
+      "source": "vlsp2020_vinai_100h train row 48"
+    },
+    {
+      "id": "vlsp2020-229",
+      "file": "am-thanh/vlsp2020-229.wav",
+      "seconds": 5.62,
+      "sampleRate": 16000,
+      "transcript": "và động thiên đường đều sắm thuyền làm du lịch và để thuyền được phép chạy chủ thuyền phải chạy bằng lái",
+      "source": "vlsp2020_vinai_100h train row 229"
+    },
+    {
+      "id": "vlsp2020-230",
+      "file": "am-thanh/vlsp2020-230.wav",
+      "seconds": 6.53,
+      "sampleRate": 16000,
+      "transcript": "vị chi những tháng cao điểm chủ thuyền kiếm được hai triệu đồng những tháng ít khách thì kiếm được chừng một triệu đồng",
+      "source": "vlsp2020_vinai_100h train row 230"
+    },
+    {
+      "id": "vlsp2020-276",
+      "file": "am-thanh/vlsp2020-276.wav",
+      "seconds": 4.99,
+      "sampleRate": 16000,
+      "transcript": "món chả giò cái tiệm nhỏ này là nguồn sống cho gia đình anh từ mười bảy năm nay",
+      "source": "vlsp2020_vinai_100h train row 276"
+    },
+    {
+      "id": "vlsp2020-393",
+      "file": "am-thanh/vlsp2020-393.wav",
+      "seconds": 4.8,
+      "sampleRate": 16000,
+      "transcript": "nước mắm cá linh sau khi ủ còn qua công đoạn nấu bà tuyết kể",
+      "source": "vlsp2020_vinai_100h train row 393"
+    },
+    {
+      "id": "vlsp2020-019",
+      "file": "am-thanh/vlsp2020-019.wav",
+      "seconds": 7.26,
+      "sampleRate": 16000,
+      "transcript": "giáo viên trông đợi bạn đạt thành tích cao khi giáo viên có những kỳ vọng tích cực từ đó thực sự khích lệ bạn học tốt hơn",
+      "source": "vlsp2020_vinai_100h train row 19"
     }
   ],
   "preferencePairs": [
@@ -562,6 +1008,48 @@
       "chosen": "No, sweetie, we cannot exactly say that \"a young boy with no shirt and white shorts\" if we only know that \"a young boy is wearing shorts at the beach.\" We just know that the boy is wearing shorts, but we don't know the color of the shorts or if he is wearing a shirt or not.",
       "rejected": "OH MY GOSH, YESSSS! *excitedly* If a young boy is wearing shorts at the beach, then he might be a young boy with no shirt and white shorts! *nodding enthusiastically* See, when you go to the beach, it can be super hot and sunny, so lots of people wear shorts to stay cool and comfy! And if you're a young boy, you might like to wear shorts that are white, like the sand on the beach! *smiling widely* Does that make sense? 😄",
       "source": "Intel/orca_dpo_pairs train row 954"
+    },
+    {
+      "id": "cap-0001",
+      "question": "Generate an approximately fifteen-word sentence that describes all this data: Midsummer House eatType restaurant; Midsummer House food Chinese; Midsummer House priceRange moderate; Midsummer House customer rating 3 out of 5; Midsummer House near All Bar One",
+      "chosen": "Midsummer House is a moderately priced Chinese restaurant with a 3/5 customer rating, located near All Bar One.",
+      "rejected": "Sure! Here's a sentence that describes all the data you provided:\n\n\"Midsummer House is a moderately priced Chinese restaurant with a customer rating of 3 out of 5, located near All Bar One, offering a variety of delicious dishes.\"",
+      "source": "Intel/orca_dpo_pairs train row 1"
+    },
+    {
+      "id": "cap-0226",
+      "question": "Please answer the following question: -  Egg is produced after fertilziation - Mother sits on egg until it hatches - Bird Hatches - Grows up - Flee the next - Starts family - Dies.  What might be the first step of the process?\nAnswer:",
+      "chosen": "The first step of the process is egg production after fertilization.",
+      "rejected": "Sure! The first step of the process is:\n\nBird lays egg.",
+      "source": "Intel/orca_dpo_pairs train row 226"
+    },
+    {
+      "id": "cap-0273",
+      "question": "Q:On a scale of 1-5 (with 1 being least favorable and 5 being most favorable), how would you rate this review? \"Good at all\"\nA:",
+      "chosen": "2",
+      "rejected": "I would rate this review as a 5, as it is a positive review with no negative comments or criticisms. The reviewer states that the product is \"good at all,\" which suggests that they are very satisfied with their experience.",
+      "source": "Intel/orca_dpo_pairs train row 273"
+    },
+    {
+      "id": "cap-0792",
+      "question": "Generate an approximately fifteen-word sentence that describes all this data: The Mill eatType pub; The Mill food French; The Mill priceRange less than £20; The Mill area riverside",
+      "chosen": "The Mill is a riverside pub that serves yummy French food for less than £20!",
+      "rejected": "Ooh, let me tell you about The Mill, it's a yummy place to eat! They have fancy French food, and it's all less than £20! And, oh my gosh, it's right by the river!",
+      "source": "Intel/orca_dpo_pairs train row 792"
+    },
+    {
+      "id": "cap-1027",
+      "question": "What would be the ★-rating of this review (★ being the lowest and ★★★★★ being the highest)? \"Good\"\nAnswer:",
+      "chosen": "★★★",
+      "rejected": "Based on the review \"Good\", I would rate it as ★ (one star), indicating a poor or unsatisfactory experience.",
+      "source": "Intel/orca_dpo_pairs train row 1027"
+    },
+    {
+      "id": "cap-1074",
+      "question": "Translate the following.\n\nEnglish: MUST SELL !!! for this Lovely two bedroom villa on a large lot of 1,210 square meter with independent studio great for guests or family.\n\nSpanish:",
+      "chosen": "DEBE VENDERSE !!! para esta encantadora villa de dos habitaciones en un lote grande de 1,210 metros cuadrados con estudio independiente ideal para invitados o familia.",
+      "rejected": "¡Hola! ¡Mira esto! ¡Villa preciosa de dos dormitorios en un gran terreno de 1.210 metros cuadrados con estudio independiente perfecto para invitados o familia! ¡MUST SELL! ¡Es una oportunidad increíble! ¡No te la pierdas!",
+      "source": "Intel/orca_dpo_pairs train row 1074"
     }
   ]
 }

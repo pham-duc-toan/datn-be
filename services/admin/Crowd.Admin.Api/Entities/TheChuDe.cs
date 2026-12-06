@@ -3,7 +3,7 @@ using System;
 namespace Crowd.Admin.Api.Entities
 {
     /// <summary>
-    /// The chu de (linh vuc / ngon ngu) — danh muc admin quan ly. Labeler chon the cho ho so ky nang, doanh nghiep
+    /// The chu de (linh vuc / ngon ngu) — danh muc admin quan ly. Labeler chon the cho ho so ky nang, nguoi thue
     /// chon the cho du an; goi y du an khop theo MA the (Crowd.BuildingBlocks.Tags.MaThe). Ma khong doi sau khi tao:
     /// doi ten chi doi ten hien thi. An = khong cho chon moi (noi da gan van giu). Gop = the nay het dung, moi noi
     /// dang gan duoc doi sang the dich (event tag.merged).

@@ -95,14 +95,14 @@ namespace Crowd.Identity.Api.Services
             List<User> ds = await q.OrderByDescending(u => u.CreatedAt).Skip((trang - 1) * co).Take(co).ToListAsync(ct);
 
             List<Guid> ids = ds.Select(u => u.Id).ToList();
-            Dictionary<Guid, KybStatus> kyb = await _db.BusinessProfiles.AsNoTracking()
+            Dictionary<Guid, VerificationStatus> xacMinh = await _db.XacMinhDanhTinhs.AsNoTracking()
                 .Where(p => ids.Contains(p.UserId))
                 .ToDictionaryAsync(p => p.UserId, p => p.Status, ct);
 
             List<AdminUserResponse> items = new List<AdminUserResponse>();
             foreach (User u in ds)
             {
-                items.Add(TaoResponse(u, kyb));
+                items.Add(TaoResponse(u, xacMinh));
             }
 
             return new PagedResponse<AdminUserResponse> { Items = items, Page = trang, PageSize = co, Total = tong };
@@ -206,19 +206,19 @@ namespace Crowd.Identity.Api.Services
 
         private async Task<AdminUserResponse> TaoResponseAsync(User u, CancellationToken ct)
         {
-            Dictionary<Guid, KybStatus> kyb = await _db.BusinessProfiles.AsNoTracking()
+            Dictionary<Guid, VerificationStatus> xacMinh = await _db.XacMinhDanhTinhs.AsNoTracking()
                 .Where(p => p.UserId == u.Id)
                 .ToDictionaryAsync(p => p.UserId, p => p.Status, ct);
-            return TaoResponse(u, kyb);
+            return TaoResponse(u, xacMinh);
         }
 
-        private static AdminUserResponse TaoResponse(User u, Dictionary<Guid, KybStatus> kyb)
+        private static AdminUserResponse TaoResponse(User u, Dictionary<Guid, VerificationStatus> xacMinh)
         {
-            KybStatus s;
-            string? kybStatus = null;
-            if (kyb.TryGetValue(u.Id, out s))
+            VerificationStatus s;
+            string? trangThaiXacMinh = null;
+            if (xacMinh.TryGetValue(u.Id, out s))
             {
-                kybStatus = KybService.TenTrangThai(s);
+                trangThaiXacMinh = XacMinhDanhTinhService.TenTrangThai(s);
             }
 
             return new AdminUserResponse
@@ -231,7 +231,7 @@ namespace Crowd.Identity.Api.Services
                 Status = u.Status == UserStatus.Blocked ? "blocked" : "active",
                 BlockedAt = u.BlockedAt,
                 BlockedReason = u.BlockedReason,
-                KybStatus = kybStatus,
+                IdentityStatus = trangThaiXacMinh,
                 CreatedAt = u.CreatedAt,
             };
         }

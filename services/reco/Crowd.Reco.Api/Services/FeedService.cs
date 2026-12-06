@@ -543,7 +543,7 @@ namespace Crowd.Reco.Api.Services
 
         /// <summary>
         /// Mau xem truoc (P1, toi da MOT mau). File: link ban xem truoc DUNG CHUNG (media-svc tao san luc du an chay, chu
-        /// "nguồn: doanh nghiep - domain" in san trong file, cache cong khai — kien truc 3.40). Khong ve them chu cua nguoi
+        /// "nguồn: domain" in san trong file, cache cong khai — kien truc 3.40). Khong ve them chu cua nguoi
         /// xem: mau xem truoc von cong khai cho moi labeler. Van ban: tra noi dung.
         /// </summary>
         private List<FeedPreview> XemTruoc(DuAnGoiY p, AnhCatalog anh, Guid userId)
@@ -555,15 +555,13 @@ namespace Crowd.Reco.Api.Services
                 return ds;
             }
 
-            string? tenDn;
-            anh.TenDoanhNghiep.TryGetValue(p.OwnerId, out tenDn);
             foreach (MauXemTruocRam m in mau)
             {
                 string? fileUrl = null;
                 RawJson metadata = RawJson.Tu(string.IsNullOrWhiteSpace(m.MetadataJson) ? "{}" : m.MetadataJson);
                 if (m.StorageKey != null)
                 {
-                    fileUrl = _linkXemTruoc.Lay(m, tenDn);
+                    fileUrl = _linkXemTruoc.Lay(m);
                 }
 
                 RawJson? noiDung = null;

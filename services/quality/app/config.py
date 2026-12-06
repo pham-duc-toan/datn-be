@@ -54,7 +54,7 @@ class Settings(BaseSettings):
     # ban sao. Khoa noi bo di trong metadata x-internal-key (cung khoa InternalApi:Key cua cac service C#).
     project_grpc: str = "localhost:9102"
     internal_api_key: str | None = None
-    # Cong gRPC quality PHUC VU (HTTP/2): project-svc nho gop nhan cho ket qua giao doanh nghiep (3.24). Cung khoa
+    # Cong gRPC quality PHUC VU (HTTP/2): project-svc nho gop nhan cho ket qua giao nguoi thue (3.24). Cung khoa
     # noi bo. 0 = khong mo (test).
     grpc_port: int = 9201
 

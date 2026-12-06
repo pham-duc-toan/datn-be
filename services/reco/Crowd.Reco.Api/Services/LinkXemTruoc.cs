@@ -34,7 +34,7 @@ namespace Crowd.Reco.Api.Services
             _clock = clock;
         }
 
-        public string? Lay(MauXemTruocRam m, string? tenDoanhNghiep)
+        public string? Lay(MauXemTruocRam m)
         {
             if (m == null)
             {
@@ -58,8 +58,7 @@ namespace Crowd.Reco.Api.Services
                 }
             }
 
-            string khoa = ngay.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture) + "|" + m.SampleId.ToString("N")
-                + "|" + (tenDoanhNghiep ?? string.Empty);
+            string khoa = ngay.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture) + "|" + m.SampleId.ToString("N");
             return _link.GetOrAdd(khoa, delegate
             {
                 MauCanXem mx = new MauCanXem
@@ -68,7 +67,6 @@ namespace Crowd.Reco.Api.Services
                     ProjectId = m.ProjectId,
                     StorageKey = m.StorageKey,
                     Modality = m.Modality,
-                    TenDoanhNghiep = tenDoanhNghiep,
                     BatDau = m.BatDau,
                     KetThuc = m.KetThuc,
                 };

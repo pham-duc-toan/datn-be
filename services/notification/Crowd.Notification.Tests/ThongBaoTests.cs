@@ -242,7 +242,7 @@ namespace Crowd.Notification.Tests
         {
             Assert.True(LoaiThongBao.Tim(LoaiThongBao.KetQuaBai)!.GuiEmail(null));
             Assert.False(LoaiThongBao.Tim(LoaiThongBao.CapDo)!.GuiEmail(null));
-            Assert.Equal(15, LoaiThongBao.TatCa.Count);
+            Assert.Equal(14, LoaiThongBao.TatCa.Count);
         }
 
         [Fact]
@@ -269,7 +269,7 @@ namespace Crowd.Notification.Tests
             Guid p = Guid.NewGuid();
             NoiDung[] ds = new NoiDung[]
             {
-                NoiDungThongBao.DoanhNghiepDaXacMinh(), NoiDungThongBao.DoanhNghiepBiTuChoi("x"), NoiDungThongBao.TaiKhoanBiKhoa(null),
+                NoiDungThongBao.TaiKhoanBiKhoa(null),
                 NoiDungThongBao.TaiKhoanMoKhoa(), NoiDungThongBao.NapTienThanhCong(1000), NoiDungThongBao.DuAnDangChay(p),
                 NoiDungThongBao.DuAnThieuKyQuy(p, "x"), NoiDungThongBao.DuAnBiHuy(p, "x"), NoiDungThongBao.HoanKyQuy(p, 1),
                 NoiDungThongBao.BaiDat(p, 90, 80, true, true), NoiDungThongBao.BaiDat(p, 90, 80, true, false), NoiDungThongBao.BaiTruot(p, 50, 80, 0, 1, true), NoiDungThongBao.TienKhaDung(1, 1),

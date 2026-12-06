@@ -20,13 +20,14 @@ using Microsoft.Extensions.Logging;
 namespace Crowd.Ledger.Api.Services
 {
     /// <summary>
-    /// Hoa don GTGT hang thang (FB-05). Moi thang, moi doanh nghiep mot hoa don cho PHI NEN TANG da
-    /// thu trong thang — tinh thang tu SO CAI (khong co bang tong hop rieng de lech):
-    ///   phi    = tong cac lan chuyen trong thang TU ky quy cac du an cua doanh nghiep SANG platform:fee
+    /// Hoa don hang thang (FB-05). Moi thang, moi nguoi thue mot hoa don cho PHI NEN TANG da thu trong thang —
+    /// tinh thang tu SO CAI (khong co bang tong hop rieng de lech):
+    ///   phi    = tong cac lan chuyen trong thang TU ky quy cac du an cua nguoi thue SANG platform:fee
     ///            (thuong bai dat, chi tra cong link);
-    ///   chi ho = tong cac lan chuyen tu cung cac ky quy do SANG labeler:*:pending (bang ke, khong chiu VAT).
+    ///   chi ho = tong cac lan chuyen tu cung cac ky quy do SANG labeler:*:pending (bang ke, ngoai tong).
+    /// Khong tinh thue (kien truc 3.50).
     ///
-    /// Xuat: doanh nghiep tu bam (POST /ledger/invoices) hoac worker dau thang. Idempotent: UNIQUE
+    /// Xuat: nguoi thue tu bam (POST /ledger/invoices) hoac worker dau thang. Idempotent: UNIQUE
     /// (business, period) — hai ben cung xuat thi mot ben thua va doc lai hoa don cua ben kia. So hoa
     /// don = MAX(so cung ky hieu) + 1, tinh trong CUNG transaction khi dang khoa ghi bang invoices:
     /// khong trung (UNIQUE serial + number chan them lop nua), khong nhay so (rollback thi khong co
@@ -98,7 +99,7 @@ namespace Crowd.Ledger.Api.Services
         // XUAT
         // =====================================================================
 
-        /// <summary>Doanh nghiep xuat hoa don thang da ket thuc cua chinh minh. Da co thi tra lai.</summary>
+        /// <summary>Nguoi thue xuat hoa don thang da ket thuc cua chinh minh. Da co thi tra lai.</summary>
         public async Task<InvoiceResponse> XuatAsync(string? ky, Caller caller, CancellationToken ct)
         {
             Guid businessId = caller.LayUserId();
@@ -109,7 +110,7 @@ namespace Crowd.Ledger.Api.Services
 
         /// <summary>
         /// Tam tinh (KHONG luu, khong cap so): phi + chi ho cua mot thang, ke ca thang dang chay — de
-        /// doanh nghiep theo doi truoc khi hoa don duoc xuat.
+        /// nguoi thue theo doi truoc khi hoa don duoc xuat.
         /// </summary>
         public async Task<InvoicePreviewResponse> TamTinhAsync(string? ky, Caller caller, CancellationToken ct)
         {
@@ -117,39 +118,32 @@ namespace Crowd.Ledger.Api.Services
             string period = Invoice.ChuanHoaKy(ky, HomNay(_clock.GetUtcNow()), true);
             DateOnly dau = DateOnly.ParseExact(period + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
             TinhKetQuaThang kq = await TinhThangAsync(businessId, dau, ct);
-            int vat = _settings.SoNguyen(SettingKeys.InvoiceVatPercent);
 
             List<InvoiceItemDto> dong = new List<InvoiceItemDto>();
             foreach (DongPhi d in kq.Phi)
             {
-                long chuaThue = Invoice.TachChuaThue(d.PhiDaGomThueVnd, vat);
                 dong.Add(new InvoiceItemDto
                 {
                     ProjectId = d.ProjectId,
                     Description = d.MoTa,
                     Quantity = d.SoLuong,
-                    NetVnd = chuaThue,
-                    VatVnd = d.PhiDaGomThueVnd - chuaThue,
-                    TotalVnd = d.PhiDaGomThueVnd,
+                    AmountVnd = d.PhiVnd,
                 });
             }
 
             return new InvoicePreviewResponse
             {
                 Period = period,
-                VatPercent = vat,
                 Items = dong,
-                TotalVnd = dong.Sum(x => x.TotalVnd),
-                TotalNetVnd = dong.Sum(x => x.NetVnd),
-                TotalVatVnd = dong.Sum(x => x.VatVnd),
+                TotalVnd = dong.Sum(x => x.AmountVnd),
                 PassThroughVnd = kq.ChiHo.Sum(x => x.AmountVnd),
                 Issued = await _db.Invoices.AnyAsync(x => x.BusinessId == businessId && x.Period == period, ct),
             };
         }
 
         /// <summary>
-        /// Xuat (hoac lay lai) hoa don cua doanh nghiep cho ky. Khong co phi → 409 khong_co_phi; chua
-        /// xac minh KYB → 409 chua_xac_minh_doanh_nghiep (hoa don GTGT can ma so thue nguoi mua).
+        /// Xuat (hoac lay lai) hoa don cua nguoi thue cho ky. Khong co phi → 409 khong_co_phi. Ten nguoi mua hoi
+        /// identity luc xuat (ho ten CCCD da xac minh) va chup vao hoa don.
         /// </summary>
         public async Task<Invoice> XuatChoAsync(Guid businessId, string period, CancellationToken ct)
         {
@@ -165,15 +159,15 @@ namespace Crowd.Ledger.Api.Services
             TinhKetQuaThang kq = await TinhThangAsync(businessId, dau, ct);
             phi = kq.Phi;
             chiHo = kq.ChiHo;
-            if (phi.Sum(p => p.PhiDaGomThueVnd) <= 0)
+            if (phi.Sum(p => p.PhiVnd) <= 0)
             {
                 throw new RuleViolationException("khong_co_phi", "Tháng " + period + " không có phí nền tảng nào để xuất hoá đơn.");
             }
 
-            HoSoDoanhNghiep? hs = await _identity.LayDoanhNghiepAsync(businessId, ct);
-            if (hs == null || hs.Status != "verified")
+            NguoiMuaHoaDon? nguoiMua = await _identity.LayNguoiMuaHoaDonAsync(businessId, ct);
+            if (nguoiMua == null)
             {
-                throw new RuleViolationException("chua_xac_minh_doanh_nghiep", "Doanh nghiệp chưa được xác minh (KYB) — hoá đơn GTGT cần tên và mã số thuế đã xác minh.");
+                throw new NotFoundException("Không tìm thấy tài khoản người thuê.");
             }
 
             DateTimeOffset bayGio = _clock.GetUtcNow();
@@ -190,14 +184,12 @@ namespace Crowd.Ledger.Api.Services
                     period,
                     serial,
                     so,
-                    new NguoiMua { Ten = hs.CompanyName, MaSoThue = hs.TaxCode, DiaChi = hs.Address, Email = hs.Email },
+                    new NguoiMua { Ten = nguoiMua.Name, Email = nguoiMua.Email },
                     new NguoiBan
                     {
                         Ten = _settings.Chuoi(SettingKeys.InvoiceSellerName),
-                        MaSoThue = _settings.Chuoi(SettingKeys.InvoiceSellerTaxCode),
                         DiaChi = _settings.Chuoi(SettingKeys.InvoiceSellerAddress),
                     },
-                    _settings.SoNguyen(SettingKeys.InvoiceVatPercent),
                     phi,
                     chiHo,
                     bayGio);
@@ -205,7 +197,7 @@ namespace Crowd.Ledger.Api.Services
                 _db.Invoices.Add(h);
                 await _db.SaveChangesAsync(ct);
                 await tx.CommitAsync(ct);
-                _logger.LogInformation("Xuat hoa don {Serial}-{So} ky {Ky} cho doanh nghiep {BusinessId}: {Tong}d",
+                _logger.LogInformation("Xuat hoa don {Serial}-{So} ky {Ky} cho nguoi thue {BusinessId}: {Tong}d",
                     serial, so, period, businessId, h.TotalVnd);
                 return h;
             }
@@ -223,8 +215,7 @@ namespace Crowd.Ledger.Api.Services
         }
 
         /// <summary>
-        /// Worker: xuat hoa don THANG TRUOC cho moi doanh nghiep co phi ma chua co hoa don. Doanh nghiep
-        /// chua KYB thi bo qua (tu xuat sau khi xac minh). Tra so hoa don vua xuat.
+        /// Worker: xuat hoa don THANG TRUOC cho moi nguoi thue co phi ma chua co hoa don. Tra so hoa don vua xuat.
         /// </summary>
         public async Task<int> TuXuatThangTruocAsync(CancellationToken ct)
         {
@@ -323,7 +314,7 @@ namespace Crowd.Ledger.Api.Services
         {
             DateTimeOffset tu = DauNgayVietNam(dauThang);
             DateTimeOffset den = DauNgayVietNam(dauThang.AddMonths(1));
-            // Moi lan chuyen trong thang RA KHOI ky quy mot du an cua doanh nghiep: sang platform:fee la
+            // Moi lan chuyen trong thang RA KHOI ky quy mot du an cua nguoi thue: sang platform:fee la
             // phi, sang labeler:*:pending la chi ho. Moi luot (bai dat / luot link) mot reference.
             List<DongTongHop> dong = await _db.Database.SqlQuery<DongTongHop>($@"
                 WITH du_an AS (
@@ -353,7 +344,7 @@ namespace Crowd.Ledger.Api.Services
                         ProjectId = d.ProjectId,
                         MoTa = "Phí dịch vụ nền tảng gán nhãn dữ liệu — " + tenDuAn,
                         SoLuong = d.SoLuot,
-                        PhiDaGomThueVnd = d.Phi,
+                        PhiVnd = d.Phi,
                     });
                 }
 
@@ -416,14 +407,9 @@ namespace Crowd.Ledger.Api.Services
                 Number = h.SoHienThi,
                 IssuedAt = h.IssuedAt,
                 BuyerName = h.BuyerName,
-                BuyerTaxCode = h.BuyerTaxCode,
-                BuyerAddress = h.BuyerAddress,
+                BuyerEmail = h.BuyerEmail,
                 SellerName = h.SellerName,
-                SellerTaxCode = h.SellerTaxCode,
                 SellerAddress = h.SellerAddress,
-                VatPercent = h.VatPercent,
-                TotalNetVnd = h.TotalNetVnd,
-                TotalVatVnd = h.TotalVatVnd,
                 TotalVnd = h.TotalVnd,
                 AmountInWords = h.AmountInWords,
                 Items = h.Items.Select(i => new InvoiceItemDto
@@ -431,9 +417,7 @@ namespace Crowd.Ledger.Api.Services
                     ProjectId = i.ProjectId,
                     Description = i.Description,
                     Quantity = i.Quantity,
-                    NetVnd = i.NetVnd,
-                    VatVnd = i.VatVnd,
-                    TotalVnd = i.TotalVnd,
+                    AmountVnd = i.AmountVnd,
                 }).ToList(),
                 PassThrough = h.PassThrough.Select(p => new PassThroughItemDto
                 {

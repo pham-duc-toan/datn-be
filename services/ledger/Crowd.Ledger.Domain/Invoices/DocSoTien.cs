@@ -5,7 +5,7 @@ using System.Text;
 namespace Crowd.Ledger.Domain.Invoices
 {
     /// <summary>
-    /// Doc so tien bang chu tieng Viet cho dong "So tien viet bang chu" tren hoa don GTGT.
+    /// Doc so tien bang chu tieng Viet cho dong "So tien viet bang chu" tren hoa don dich vu.
     ///   50.000        → "Năm mươi nghìn đồng"
     ///   1.005.000     → "Một triệu không trăm linh năm nghìn đồng"
     ///   21.415.000    → "Hai mươi mốt triệu bốn trăm mười lăm nghìn đồng"

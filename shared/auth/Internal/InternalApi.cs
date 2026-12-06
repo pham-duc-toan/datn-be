@@ -36,7 +36,7 @@ namespace Crowd.BuildingBlocks.Auth.Internal
         /// <summary>identity-svc gRPC (HTTP/2, cong 9101): project-svc tra cuu nguoi dung (moi / tham gia / mo bai).</summary>
         public string IdentityGrpcUrl { get; set; } = string.Empty;
 
-        /// <summary>quality-svc gRPC (HTTP/2, cong 9201): project-svc nho gop nhan cho ket qua giao doanh nghiep.</summary>
+        /// <summary>quality-svc gRPC (HTTP/2, cong 9201): project-svc nho gop nhan cho ket qua giao nguoi thue.</summary>
         public string QualityGrpcUrl { get; set; } = string.Empty;
 
         /// <summary>Het gio moi loi goi noi bo.</summary>

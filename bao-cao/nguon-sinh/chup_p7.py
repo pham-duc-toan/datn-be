@@ -4,7 +4,7 @@ import requests
 from playwright.sync_api import sync_playwright
 API = "http://127.0.0.1:18080"; FE = "http://localhost:5173"; RA = sys.argv[1]
 P7 = "12d52faa-09b4-5cd1-b21d-16984c952fec"
-j = requests.post(API + "/auth/login", json={"email": "doanhnghiep1@crowd.local", "password": "Matkhau@123"}, timeout=30).json()
+j = requests.post(API + "/auth/login", json={"email": "nguoithue1@crowd.local", "password": "Matkhau@123"}, timeout=30).json()
 tk = {"accessToken": j["accessToken"], "refreshToken": j["refreshToken"], "expiresAt": int(time.time() * 1000) + j["expiresIn"] * 1000}
 hd = json.dumps({"tourDone": True, "creatorTourDone": True, "toolsLearned": ["classification", "pairwise"]})
 js = "try{localStorage.setItem('crowd.tokens',%s);localStorage.setItem('crowd:huong-dan:v1',%s);}catch(e){}" % (json.dumps(json.dumps(tk)), json.dumps(hd))

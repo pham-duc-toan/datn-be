@@ -83,7 +83,7 @@ entity withdrawals {
   * id : uuid <<PK>>
   --
   labeler_id : uuid
-  amount_vnd, tax_vnd, net_vnd : bigint
+  amount_vnd : bigint
   bank_account : varchar
   state : varchar
   idempotency_key : varchar

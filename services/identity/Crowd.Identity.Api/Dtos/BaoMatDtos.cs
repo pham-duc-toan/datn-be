@@ -100,6 +100,16 @@ namespace Crowd.Identity.Api.Dtos
         public long SizeBytes { get; init; }
     }
 
+    /// <summary>Link tai anh giay to (PUT thang len kho file).</summary>
+    public sealed class IdentityDocumentUploadResponse
+    {
+        public required string UploadUrl { get; init; }
+
+        public required string Method { get; init; }
+
+        public required DateTimeOffset ExpiresAt { get; init; }
+    }
+
     public sealed class IdentityVerificationAdminResponse
     {
         public required IdentityVerificationResponse Verification { get; init; }

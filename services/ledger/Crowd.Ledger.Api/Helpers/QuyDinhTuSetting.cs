@@ -17,8 +17,6 @@ namespace Crowd.Ledger.Api.Helpers
             return new QuyDinhRut
             {
                 ToiThieuVnd = s.SoLon(SettingKeys.LedgerWithdrawMinVnd),
-                NguongThueVnd = s.SoLon(SettingKeys.LedgerWithdrawTaxThresholdVnd),
-                ThueSuatPhanTram = s.SoNguyen(SettingKeys.LedgerWithdrawTaxPercent),
             };
         }
 

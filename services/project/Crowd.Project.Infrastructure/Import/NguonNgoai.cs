@@ -44,7 +44,7 @@ namespace Crowd.Project.Infrastructure.Import
     }
 
     /// <summary>
-    /// Doc tu bucket S3 cua doanh nghiep (FB-11): liet ke theo prefix roi tai tung doi tuong. Ket noi qua
+    /// Doc tu bucket S3 cua nguoi thue (FB-11): liet ke theo prefix roi tai tung doi tuong. Ket noi qua
     /// handler ChanSsrf (endpoint do nguoi dung nhap cung la mot URL).
     /// </summary>
     public sealed class NguonS3 : IDisposable
@@ -142,7 +142,7 @@ namespace Crowd.Project.Infrastructure.Import
 
         /// <summary>
         /// Link GET ky san het han sau <paramref name="han" />: worker tai file bang link nay nen KHONG phai giu khoa
-        /// bi mat cua doanh nghiep sau khi request ket thuc (link chi cho doc dung mot file va tu het han).
+        /// bi mat cua nguoi thue sau khi request ket thuc (link chi cho doc dung mot file va tu het han).
         /// </summary>
         public string TaoLinkTai(MucNguon muc, TimeSpan han)
         {

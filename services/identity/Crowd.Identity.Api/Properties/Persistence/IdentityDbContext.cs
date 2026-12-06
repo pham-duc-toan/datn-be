@@ -24,7 +24,6 @@ namespace Crowd.Identity.Api.Persistence
 
         public DbSet<PhienDangNhap> PhienDangNhaps => Set<PhienDangNhap>();
 
-        public DbSet<BusinessProfile> BusinessProfiles => Set<BusinessProfile>();
 
         public DbSet<MaTaiKhoan> MaTaiKhoans => Set<MaTaiKhoan>();
 
@@ -56,7 +55,6 @@ namespace Crowd.Identity.Api.Persistence
             // Nghiep vu cua rieng identity-svc
             modelBuilder.ApplyConfiguration(new UserConfiguration());
             modelBuilder.ApplyConfiguration(new PhienDangNhapConfiguration());
-            modelBuilder.ApplyConfiguration(new BusinessProfileConfiguration());
             modelBuilder.ApplyConfiguration(new MaTaiKhoanConfiguration());
             modelBuilder.ApplyConfiguration(new ThongKeLabelerConfiguration());
             modelBuilder.ApplyConfiguration(new HangChoTinhCapConfiguration());

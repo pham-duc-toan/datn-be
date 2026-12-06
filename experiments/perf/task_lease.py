@@ -53,7 +53,7 @@ async def dang_nhap(c: httpx.AsyncClient, email: str) -> str:
 
 
 async def chuan_bi(c: httpx.AsyncClient, so_labeler: int, so_mau: int) -> tuple[str, list[str]]:
-    biz = {"Authorization": "Bearer " + await dang_nhap(c, "doanhnghiep1@crowd.local")}
+    biz = {"Authorization": "Bearer " + await dang_nhap(c, "nguoithue1@crowd.local")}
     admin = {"Authorization": "Bearer " + await dang_nhap(c, "admin@crowd.local")}
 
     # Nap du tien ky quy: so mau x 3 x (100 + 30).

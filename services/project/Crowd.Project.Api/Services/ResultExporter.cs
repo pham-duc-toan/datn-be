@@ -355,7 +355,7 @@ namespace Crowd.Project.Api.Services
         /// Mot o CSV an toan:
         ///   - boc ngoac kep neu co dau phay/ngoac kep/xuong dong;
         ///   - CHONG CSV INJECTION: o bat dau bang = + - @ se bi Excel chay nhu
-        ///     CONG THUC (vd ten lop "=HYPERLINK(...)" do doanh nghiep khac dat).
+        ///     CONG THUC (vd ten lop "=HYPERLINK(...)" do nguoi thue khac dat).
         ///     Chen dau ' phia truoc de Excel coi la chu.
         /// </summary>
         internal static string OCsv(string giaTri)

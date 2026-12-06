@@ -41,13 +41,11 @@ builder.Services.AddOutbox<NotificationDbContext>(cfg);
 
 // ---- Ban sao (khong tao thong bao) ----
 
-// ---- Tai khoan, KYB ----
-builder.Services.AddEventConsumer<NotificationDbContext, BusinessVerified, BusinessVerifiedProcessor>(cfg, "notification-svc.business-verified");
-builder.Services.AddEventConsumer<NotificationDbContext, BusinessKybRejected, BusinessKybRejectedProcessor>(cfg, "notification-svc.business-kyb-rejected");
+// ---- Tai khoan ----
 builder.Services.AddEventConsumer<NotificationDbContext, UserBlocked, UserBlockedProcessor>(cfg, "notification-svc.user-blocked");
 builder.Services.AddEventConsumer<NotificationDbContext, UserUnblocked, UserUnblockedProcessor>(cfg, "notification-svc.user-unblocked");
 
-// ---- Doanh nghiep: tien, du an ----
+// ---- Nguoi thue: tien, du an ----
 builder.Services.AddEventConsumer<NotificationDbContext, DepositConfirmed, DepositConfirmedProcessor>(cfg, "notification-svc.deposit-confirmed");
 builder.Services.AddEventConsumer<NotificationDbContext, ProjectPublished, ProjectPublishedProcessor>(cfg, "notification-svc.project-published");
 builder.Services.AddEventConsumer<NotificationDbContext, EscrowRejected, EscrowRejectedProcessor>(cfg, "notification-svc.escrow-rejected");

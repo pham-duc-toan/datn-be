@@ -11,7 +11,7 @@ Mục lục:
 1. [Quy ước chung](#1-quy-ước-chung)
 2. [Xác thực](#2-xác-thực)
 3. [Bản đồ màn hình → API theo vai trò](#3-bản-đồ-màn-hình--api-theo-vai-trò)
-4. [Doanh nghiệp: tạo và vận hành dự án](#4-doanh-nghiệp-tạo-và-vận-hành-dự-án)
+4. [Người thuê: tạo và vận hành dự án](#4-doanh-nghiệp-tạo-và-vận-hành-dự-án)
 5. [Labeler: nhận việc, gán nhãn, nhận tiền](#5-labeler-nhận-việc-gán-nhãn-nhận-tiền)
 6. [Workspace gán nhãn: hợp đồng chi tiết](#6-workspace-gán-nhãn-hợp-đồng-chi-tiết) — ví dụ trọn vẹn từng bài toán ở [6.6](#66-ví-dụ-trọn-vẹn-theo-từng-bài-toán)
 7. [Admin](#7-admin)
@@ -20,7 +20,7 @@ Mục lục:
 10. [Giới hạn](#10-giới-hạn)
 11. [Backend chưa có / cần lưu ý](#11-backend-chưa-có--cần-lưu-ý)
 12. [Cổng link: người chia sẻ và trang vượt link](#12-cổng-link-người-chia-sẻ-và-trang-vượt-link)
-13. [Xác minh doanh nghiệp (KYB)](#13-xác-minh-doanh-nghiệp-kyb)
+13. [Người thuê xác minh danh tính trước khi publish](#13-người-thuê-xác-minh-danh-tính-trước-khi-publish-kiến-trúc-350)
 14. [Thông báo trong ứng dụng và email](#14-thông-báo-trong-ứng-dụng-và-email)
 15. [Hồ sơ, kỹ năng, cấp độ, bảng xếp hạng](#15-hồ-sơ-kỹ-năng-cấp-độ-bảng-xếp-hạng)
 16. [Bảo vệ dữ liệu: link xem file, watermark](#16-bảo-vệ-dữ-liệu-link-xem-file-watermark)
@@ -138,9 +138,9 @@ Cách làm khuyến nghị:
 | Claim | Ý nghĩa | Đổi khi nào |
 |---|---|---|
 | `email_verified` | Đã xác thực email | Sau `POST /auth/verify-email` |
-| `kyb_verified` | Doanh nghiệp đã được admin duyệt KYB | Sau khi admin duyệt (mục 13) |
+| `identity_verified` | Đã được admin duyệt xác minh danh tính (CCCD) — người thuê cần cờ này để publish | Sau khi admin duyệt (mục 13, 15) |
 
-Hai cờ được ghi **lúc cấp token**, nên token đang cầm vẫn mang giá trị cũ. **Ngay sau khi xác thực email hoặc nhận thông báo "đã xác minh doanh nghiệp", gọi `POST /auth/refresh` một lần** rồi mới cho rút tiền / publish. Không làm thì người dùng vẫn bị 409 `chua_xac_thuc_email` / `chua_xac_minh_doanh_nghiep` cho tới khi token tự hết hạn (tối đa 15 phút). Để hiển thị giao diện vẫn dùng `GET /me/profile` (`emailVerified`) và `GET /kyb/me` (`status`) — không cần giải mã token.
+Hai cờ được ghi **lúc cấp token**, nên token đang cầm vẫn mang giá trị cũ. **Ngay sau khi xác thực email hoặc nhận thông báo "danh tính đã được xác minh", gọi `POST /auth/refresh` một lần** rồi mới cho rút tiền / publish. Không làm thì người dùng vẫn bị 409 `chua_xac_thuc_email` / `chua_xac_minh_danh_tinh` cho tới khi token tự hết hạn (tối đa 15 phút). Để hiển thị giao diện vẫn dùng `GET /me/profile` (`emailVerified`) và `GET /me/identity-verification` (`status`) — không cần giải mã token.
 
 ### 2.4 Xác thực email
 
@@ -198,7 +198,7 @@ Lưu ý: mốc thu hồi tính theo **giây** — token cấp trong cùng giây 
 | Mọi vai trò | Xác thực email, quên / đổi mật khẩu, đăng xuất mọi nơi | `POST /auth/verify-email`, `POST /me/verify-email/resend`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `POST /me/password`, `POST /me/logout-all` (mục 2.4–2.6) |
 | | Hồ sơ, ảnh đại diện, kỹ năng | `GET/PUT /me/profile`, `POST /me/avatar/upload-url`, `PUT /me/avatar`, `GET /users/public?ids=` (sở thích chọn lúc đăng ký — `PUT /me/skills` đã bỏ, 3.38) (mục 15) |
 | | Chuông thông báo, tuỳ chọn email | `GET /notifications/me/unread-count`, `GET /notifications/me`, `POST /notifications/me/{id}/read`, `POST /notifications/me/read-all`, `GET/PUT /notifications/me/preferences` (mục 14) |
-| Doanh nghiệp | Hồ sơ doanh nghiệp (KYB) — **phải được duyệt mới publish được** | `GET/PUT /kyb/me`, `POST /kyb/me/license`, `POST /kyb/me/submit` (mục 13) |
+| Người thuê | Xác minh danh tính (CCCD) — **phải được duyệt mới publish được** | `GET/PUT /me/identity-verification`, `POST /me/identity-verification/upload-url`, `POST /me/identity-verification/submit` (mục 13) |
 | | Ví, nạp tiền | `GET /ledger/me/balance`, `POST /payments/deposits`, `GET /payments/deposits/{id}` |
 | | Danh sách dự án của tôi | `GET /projects?mine=true` |
 | | Wizard tạo dự án | `POST /projects`, `PATCH /projects/{id}` (mỗi bước gửi một nhóm: `labelSchema` — mỗi công cụ kèm câu hỏi, `pricing`, `channels`, `eligibility`… — mục 21, 22) |
@@ -218,12 +218,12 @@ Lưu ý: mốc thu hồi tính theo **giây** — token cấp trong cùng giây 
 | | Lịch sử, khiếu nại, uy tín | `GET /annotations/mine`, `POST /annotations/{id}/appeal`, `GET /quality/me` |
 | | Ví, rút tiền, thống kê thu nhập | `GET /ledger/me/balance`, `GET /ledger/me/transactions`, `GET /ledger/me/earnings`, `POST /ledger/withdrawals`, `GET /ledger/withdrawals/mine` |
 | | Cấp độ, huy hiệu, bảng xếp hạng | `GET /me/level`, `GET /users/leaderboard` (mục 15) |
-| Reviewer (trong dự án) | Duyệt nhãn của dự án được giao | Giống phần duyệt nhãn của doanh nghiệp |
+| Reviewer (trong dự án) | Duyệt nhãn của dự án được giao | Giống phần duyệt nhãn của người thuê |
 | Labeler (chia sẻ link) | Quản lý link, chiến dịch | `POST /links`, `POST /links/bulk`, `GET /links`, `GET/PUT/DELETE /links/{id}`, `GET/POST /links/campaigns` |
 | | API token, API rút gọn, Quick Link | `POST/GET /links/api-key`, `GET /links/api-shorten?api=&url=`, `GET /links/quick?api=&url=` |
 | | Thống kê, giới thiệu, ví | `GET /gate/stats/me/daily` / `top-links` / `sources` / `outcomes`, `GET /links/referrals/me`, `POST /links/referrals/claim`, ví như labeler (mục 5.7) |
 | Khách vãng lai | Trang vượt link (không đăng nhập) | `GET /g/{code}`, `POST /g/{code}/sessions`, `POST /g/sessions/{id}/submit`, `GET /go/{code}?t=`, `POST /links/r/{code}/report` |
-| Admin | Duyệt hồ sơ doanh nghiệp | `GET /kyb/admin`, `GET /kyb/admin/{businessId}`, `POST /kyb/admin/{businessId}/approve` / `reject` (mục 13.2) |
+| Admin | Duyệt xác minh danh tính (cả người thuê) | `GET /users/admin/identity-verifications`, `GET /users/admin/identity-verifications/{userId}`, `POST …/{userId}/approve` / `reject` (mục 13) |
 | | Quản lý tài khoản, khoá / mở khoá | `GET /users/admin`, `POST /users/admin/{userId}/block` / `unblock` (mục 7.4) |
 | | Duyệt dự án | `GET /projects/pending-approval`, `POST /projects/{id}/approve` / `reject` |
 | | Khiếu nại | `GET /annotations/appeals`, `POST /annotations/{id}/appeal/resolve` |
@@ -241,11 +241,11 @@ Lưu ý: mốc thu hồi tính theo **giây** — token cấp trong cùng giây 
 
 ---
 
-## 4. Doanh nghiệp: tạo và vận hành dự án
+## 4. Người thuê: tạo và vận hành dự án
 
 ### 4.1 Nạp tiền
 
-Dự án cần **ký quỹ** trước khi chạy: tiền được khóa từ số dư khả dụng của doanh nghiệp (giải thích chi tiết ở mục "Tiền" của hướng dẫn chạy).
+Dự án cần **ký quỹ** trước khi chạy: tiền được khóa từ số dư khả dụng của người thuê (giải thích chi tiết ở mục "Tiền" của hướng dẫn chạy).
 
 ```http
 POST /payments/deposits
@@ -265,7 +265,7 @@ GET /ledger/me/balance
 → { "businessAvailableVnd": 950000, "escrowVnd": 931700, "pendingVnd": 0, "availableVnd": 0 }
 ```
 
-`businessAvailableVnd` / `escrowVnd` là phần doanh nghiệp; `pendingVnd` / `availableVnd` là phần labeler (một tài khoản có thể có cả hai).
+`businessAvailableVnd` / `escrowVnd` là phần người thuê; `pendingVnd` / `availableVnd` là phần labeler (một tài khoản có thể có cả hai).
 
 Số tiền nạp phải nằm trong hạn mức admin đặt (mặc định 10.000 – 500.000.000đ); ngoài hạn mức → **400** `so_tien_nap_khong_hop_le`, thông báo có sẵn hạn mức hiện tại.
 
@@ -307,7 +307,7 @@ draft ──publish──► pendingEscrow ──ledger giữ tiền──► pe
 - Chỉ `draft` mới sửa được cấu hình (tập nhãn, giá, dữ liệu…). Câu vàng sửa được khi `draft` hoặc `paused`.
 - Admin bật `project.auto_approve` (mục 7.1) thì dự án đi thẳng `pendingEscrow → running`, không dừng ở `pendingApproval`. Frontend cứ hỏi lại `GET /projects/{id}` đến khi khác `pendingEscrow`, rồi hiện đúng trạng thái nhận được. "Quá 72 giờ" cũng là setting (`project.approval_timeout`).
 - `pendingEscrow` thường chỉ kéo dài vài giây. Thiếu tiền thì dự án **quay về `draft`** và `statusReason` ghi rõ, ví dụ `"So du kha dung 0d, can ky quy 100000d. Hay nap them tien."`.
-- Kết thúc (`completed` / `cancelled`): phần ký quỹ chưa dùng tự trả về ví doanh nghiệp.
+- Kết thúc (`completed` / `cancelled`): phần ký quỹ chưa dùng tự trả về ví người thuê.
 
 ### 4.3 Tạo dự án
 
@@ -562,7 +562,7 @@ GET /projects/{id}/samples?ids=<id1>,<id2>,...      ← chỉ các mẫu này (t
 
 `fileUrl` chỉ sống **5 phút**; hết hạn thì gọi lại API để lấy link mới.
 
-**Hiển thị cho doanh nghiệp:** trang kết quả (`GET /annotations/projects/{id}/results`), trang duyệt, câu vàng, báo lỗi task chỉ trả `sampleId`. Frontend gọi `?ids=` cho các mẫu **đang hiện trên trang** để có `originalName` (tên file lúc upload) và ảnh xem trước — không bày mã mẫu hay JSON cho người dùng. JSON chỉ có trong file xuất. Chỉ chủ dự án / admin gọi được (labeler, reviewer → 403: dữ liệu gốc là tài sản của doanh nghiệp).
+**Hiển thị cho người thuê:** trang kết quả (`GET /annotations/projects/{id}/results`), trang duyệt, câu vàng, báo lỗi task chỉ trả `sampleId`. Frontend gọi `?ids=` cho các mẫu **đang hiện trên trang** để có `originalName` (tên file lúc upload) và ảnh xem trước — không bày mã mẫu hay JSON cho người dùng. JSON chỉ có trong file xuất. Chỉ chủ dự án / admin gọi được (labeler, reviewer → 403: dữ liệu gốc là tài sản của người thuê).
 
 ### 4.7 Câu hỏi vàng
 
@@ -576,7 +576,7 @@ POST /projects/{id}/gold-items
 → 200 [ { "id", "sampleId", "expectedPayload": { "taskType": "image", "schemaVersion": 1, "data": {...} }, "purpose" } ]
 ```
 
-`expectedPayload` có **đúng hình dạng nhãn labeler nộp** (mục 6) và được kiểm y như vậy, nên có thể dùng lại chính workspace gán nhãn để doanh nghiệp tạo đáp án. Tối đa 2.000 câu mỗi dự án.
+`expectedPayload` có **đúng hình dạng nhãn labeler nộp** (mục 6) và được kiểm y như vậy, nên có thể dùng lại chính workspace gán nhãn để người thuê tạo đáp án. Tối đa 2.000 câu mỗi dự án.
 
 ### 4.8 Checklist và publish
 
@@ -593,11 +593,11 @@ GET /projects/{id}/readiness
 ```http
 POST /projects/{id}/publish
 → 200 ProjectResponse { "status": "pendingEscrow" }
-→ 409 chua_xac_minh_doanh_nghiep   (hồ sơ KYB chưa được admin duyệt — mục 13; đã duyệt mà vẫn 409 → làm mới token, mục 2.3)
+→ 409 chua_xac_minh_danh_tinh      (chưa được admin duyệt xác minh danh tính — mục 13; đã duyệt mà vẫn 409 → làm mới token, mục 2.3)
 → 409 chua_xac_thuc_email            (chưa xác thực email, hoặc token chưa được làm mới sau khi xác thực)
 ```
 
-Nên gọi `GET /kyb/me` trước khi mở checklist: `status` khác `verified` thì hiện thẻ "Xác minh doanh nghiệp" đứng đầu checklist và khoá nút publish. Các bước còn lại (tạo dự án, tập nhãn, nạp dữ liệu, nạp tiền) **không** cần KYB.
+Nên gọi `GET /me/identity-verification` trước khi mở checklist: `status` khác `verified` thì hiện thẻ "Xác minh danh tính" đứng đầu checklist và khoá nút publish. Các bước còn lại (tạo dự án, tập nhãn, nạp dữ liệu, nạp tiền) **không** cần xác minh.
 
 Sau đó hỏi lại `GET /projects/{id}` mỗi 1–2 giây trong tối đa ~30 giây:
 
@@ -606,7 +606,7 @@ Sau đó hỏi lại `GET /projects/{id}` mỗi 1–2 giây trong tối đa ~30 
 
 ### 4.8b Xoá dự án
 
-`DELETE /projects/{id}` → 204, cho dự án **Nháp**, **Hoàn thành** hoặc **Đã huỷ**; dự án chưa kết thúc (chờ ký quỹ / chờ duyệt / đang chạy / tạm dừng / đang chấm) → 409 `khong_the_xoa_du_an` (hãy huỷ / kết thúc trước). Với doanh nghiệp, dự án biến mất như nhau (khỏi danh sách, mở theo id → 404), nhưng backend làm khác nhau (kiến trúc 3.36):
+`DELETE /projects/{id}` → 204, cho dự án **Nháp**, **Hoàn thành** hoặc **Đã huỷ**; dự án chưa kết thúc (chờ ký quỹ / chờ duyệt / đang chạy / tạm dừng / đang chấm) → 409 `khong_the_xoa_du_an` (hãy huỷ / kết thúc trước). Với người thuê, dự án biến mất như nhau (khỏi danh sách, mở theo id → 404), nhưng backend làm khác nhau (kiến trúc 3.36):
 
 - **Nháp** (hoặc huỷ khi chưa từng publish): xoá hẳn kèm mẫu, file, câu vàng, thành viên — không khôi phục được.
 - **Đã kết thúc sau publish**: chỉ ẩn với chủ dự án; ký quỹ, hoá đơn, bài làm, nhãn của các bên giữ nguyên. Hộp thoại nên nói "xoá khỏi tài khoản của bạn, lịch sử thanh toán và hoá đơn vẫn được giữ"; nhắc tải kết quả về trước.
@@ -652,7 +652,7 @@ POST /projects/{id}/pause | /resume | /complete
 POST /projects/{id}/cancel   { "reason": "..." }
 ```
 
-**Hoàn thành / hủy dự án đã chạy** (ký quỹ còn lại về ví doanh nghiệp) chỉ được khi không còn việc nào có thể sinh tiền cho labeler. Gợi ý màn hình theo từng bước:
+**Hoàn thành / hủy dự án đã chạy** (ký quỹ còn lại về ví người thuê) chỉ được khi không còn việc nào có thể sinh tiền cho labeler. Gợi ý màn hình theo từng bước:
 
 | Phản hồi | Ý nghĩa | FE làm gì |
 |---|---|---|
@@ -802,7 +802,7 @@ GET /annotations/projects/{id}/results
   | `kind` | Loại công cụ |
   | `method` | Cách gộp, bảng dưới. `"none"` = không gộp (công cụ `freeText`, hoặc chưa ai làm công cụ tùy chọn này): xem `labels` |
   | `final` | Kết quả gộp, **cùng hình dạng với nhãn nộp lên** của công cụ đó. `null` = tranh chấp |
-  | `disputed` | `true` = không có kết quả được quá nửa số người ủng hộ. Nên làm nổi bật cho doanh nghiệp xem lại |
+  | `disputed` | `true` = không có kết quả được quá nửa số người ủng hộ. Nên làm nổi bật cho người thuê xem lại |
   | `agrees` | Mảng `true` / `false`, **theo thứ tự `labels`** (bỏ qua người không làm công cụ này): nhãn của người đó có khớp `final` không |
   | `supports` | Chỉ công cụ dạng danh sách: số người vẽ từng đối tượng trong `final` (cùng thứ tự) |
   | `votes` / `scores` | Phân loại, cặp: số phiếu từng lựa chọn. Xếp hạng: điểm Borda từng mục |
@@ -833,7 +833,7 @@ GET /annotations/projects/{id}/results
 - `imbalanceWarnings` (FB-24): cảnh báo lệch lớp, cùng hình dạng với API `distribution` dưới đây.
 - `samples[].consensusStatus` (`agreed` | `disputed` | `notApplicable` | `null`) và `consensusFinal` (`{ "<tên công cụ>": <final> \| null }`): kết quả đồng thuận của quality-svc tính trên **mọi** nhãn đã nộp (kể cả chưa duyệt, bằng đúng thuật toán trên), khác với `tools` chỉ tính trên nhãn đã duyệt. `notApplicable` = tập nhãn chỉ có `freeText`.
 
-#### Doanh nghiệp sửa kết quả cuối
+#### Người thuê sửa kết quả cuối
 
 Sau khi dự án **chấm xong**, chủ dự án xem lại từng mẫu và thay kết quả của vài công cụ bằng giá trị mình thấy đúng hơn số đông. Sửa chỉ đổi **kết quả và file xuất**, không đổi chấm bài, tiền thưởng hay uy tín của labeler.
 
@@ -848,8 +848,8 @@ DELETE /annotations/projects/{id}/results/{sampleId}/override   → 204 (mẫu t
 - `data`: `{ tên công cụ: kết quả }`, **cùng hình dạng với nhãn nộp lên**, chỉ cần các công cụ muốn sửa (không bắt buộc đủ công cụ bắt buộc). Kiểm bằng đúng bộ kiểm của lúc nộp bài → sai thì 400 `nhan_sai_dinh_dang` / `nhan_khong_hop_le`. Quan hệ (`relation`) trỏ tới đoạn của công cụ `span` không sửa thì kiểm theo kết quả hiện tại.
 - PUT **thay toàn bộ** chỗ sửa cũ của mẫu: công cụ không gửi = dùng kết quả số đông. `note` ≤ 500 ký tự.
 - Lỗi: 403 `khong_co_quyen` (không phải chủ dự án, kể cả admin), 409 `chua_cham_xong` (dự án chưa chấm), 409 `mau_chua_co_ket_qua` (mẫu không có câu trả lời nào được chấp nhận), 404 mẫu / dự án không có.
-- Trong `results`: công cụ đã sửa có `method: "owner"`, `ownerEdited: true`, `final` = giá trị doanh nghiệp, `disputed: false`, kèm `consensusFinal` / `consensusMethod` / `consensusDisputed` = kết quả số đông để đối chiếu; bỏ `supports`. Mẫu đã sửa có `ownerEdit` (`tools`, `note`, `editedBy`, `editedAt`, `consensusChanged`); `editedCount` = số mẫu đã sửa. `disputed`, `disputedCount`, `labelDistribution` và mọi file xuất tính trên kết quả **cuối**.
-- `consensusChanged: true`: kết quả số đông của **chính các công cụ đã sửa** đổi sau lần sửa (vd khiếu nại được chấp nhận thêm nhãn) — nên báo doanh nghiệp xem lại. Chỗ sửa vẫn được giữ.
+- Trong `results`: công cụ đã sửa có `method: "owner"`, `ownerEdited: true`, `final` = giá trị người thuê, `disputed: false`, kèm `consensusFinal` / `consensusMethod` / `consensusDisputed` = kết quả số đông để đối chiếu; bỏ `supports`. Mẫu đã sửa có `ownerEdit` (`tools`, `note`, `editedBy`, `editedAt`, `consensusChanged`); `editedCount` = số mẫu đã sửa. `disputed`, `disputedCount`, `labelDistribution` và mọi file xuất tính trên kết quả **cuối**.
+- `consensusChanged: true`: kết quả số đông của **chính các công cụ đã sửa** đổi sau lần sửa (vd khiếu nại được chấp nhận thêm nhãn) — nên báo người thuê xem lại. Chỗ sửa vẫn được giữ.
 - File đã tạo trước khi sửa không tự đổi: bấm tạo lại (dấu vân tay kết quả đổi nên tạo file mới).
 
 Phân bố nhãn (nhẹ hơn `results`, dùng cho biểu đồ trên trang dự án):
@@ -889,7 +889,7 @@ Nội dung từng định dạng:
 - `json`: giống `results`.
 - `csv`: một dòng một mẫu, một cột một công cụ (UTF-8 có BOM, mở bằng Excel được). Ô ghi **kết quả gộp**: lớp (`a;b`), lựa chọn, bản chép, số, thứ tự xếp hạng (`2;0;1`); công cụ dạng danh sách ghi JSON các đối tượng đã gộp; tranh chấp để trống; `freeText` ghi JSON câu trả lời của từng người.
 - `coco`: chỉ dự án ảnh có công cụ `bbox` / `polygon` / `mask`; dự án khác → 400 `coco_chi_cho_khung_anh`. Mỗi đối tượng **đã gộp** là một annotation (thêm `support` = số người vẽ, `attributes` nếu có); mặt nạ xuất `segmentation` dạng RLE không nén của COCO. Ảnh tranh chấp có `"disputed": true` trong `images` và không có annotation của công cụ tranh chấp.
-- `yolo` / `voc` (FB-25): file **zip**, chỉ dự án ảnh có công cụ `bbox` (đa giác không xuất); dự án khác → 400 `khung_chi_cho_anh`. YOLO: `labels/{sampleId}.txt` (mỗi dòng `lớp tâm_x tâm_y rộng cao`, chuẩn hoá 0–1), `classes.txt`, `data.yaml`. VOC: `Annotations/{sampleId}.xml` (toạ độ pixel), `ImageSets/Main/default.txt`. Zip **không** chứa ảnh (ảnh đã có ở doanh nghiệp): `images.txt` ánh xạ `sampleId` → khoá file lưu trữ. Giống COCO, mỗi khung **đã gộp** là một dòng; mẫu tranh chấp có file nhãn rỗng. Ảnh thiếu kích thước bị bỏ qua và được đếm trong `README.txt`.
+- `yolo` / `voc` (FB-25): file **zip**, chỉ dự án ảnh có công cụ `bbox` (đa giác không xuất); dự án khác → 400 `khung_chi_cho_anh`. YOLO: `labels/{sampleId}.txt` (mỗi dòng `lớp tâm_x tâm_y rộng cao`, chuẩn hoá 0–1), `classes.txt`, `data.yaml`. VOC: `Annotations/{sampleId}.xml` (toạ độ pixel), `ImageSets/Main/default.txt`. Zip **không** chứa ảnh (ảnh đã có ở người thuê): `images.txt` ánh xạ `sampleId` → khoá file lưu trữ. Giống COCO, mỗi khung **đã gộp** là một dòng; mẫu tranh chấp có file nhãn rỗng. Ảnh thiếu kích thước bị bỏ qua và được đếm trong `README.txt`.
 
 Gọi bằng `fetch` có header Authorization rồi tạo blob để tải (thẻ `<a href>` không gửi được token).
 
@@ -944,7 +944,7 @@ POST /tasks/reports/{reportId}/resolve   { "action": "dismiss" | "exclude" }   �
 
 > **Đã thay bằng [mục 18](#18-dự-án-làm-trung-tâm-kiến-trúc-mục-318)** (dự án làm trung tâm). Phần dưới mô tả API cũ, giữ lại để đối chiếu.
 
-Doanh nghiệp phát hiện một nhãn **đã duyệt** là sai (ví dụ sau khi kiểm tra lại) và đòi lại tiền. Chỉ mở được khi thù lao của nhãn **còn đang treo** (chưa về ví khả dụng của labeler — mặc định 3 ngày sau khi duyệt). Mỗi nhãn một tranh chấp.
+Người thuê phát hiện một nhãn **đã duyệt** là sai (ví dụ sau khi kiểm tra lại) và đòi lại tiền. Chỉ mở được khi thù lao của nhãn **còn đang treo** (chưa về ví khả dụng của labeler — mặc định 3 ngày sau khi duyệt). Mỗi nhãn một tranh chấp.
 
 ```http
 POST /ledger/disputes   { "annotationId": "...", "reason": "Khung lech han doi tuong" }
@@ -978,14 +978,14 @@ PUT|DELETE /reco/likes/{projectId}?sessionId=   thích / bỏ thích → { proje
 POST /reco/events  { events: [{ eventId, at, kind: "impression"|"open"|"not_interested", projectId, position, requestId, sessionId }] }
 ```
 
-- `FeedCard`: `name`, `description`, `modality`, `rewardVnd`, `slots`, `questionCount`, `estimatedMinutes`, `deadline`, `toolKinds`, `domains`, `languages`, cờ điều kiện, `isNew`, `explore` (thẻ khám phá 1 / 10), `position`, `reasons` (`kiem_tot | hop_so_thich | hay_dat | lam_nhanh | moi | kham_pha`), `tools` (TOÀN BỘ công cụ: `name`, `kind`, `question`, `classes`), `previews` (tối đa 1 mẫu hệ thống tự lấy: `fileUrl` qua media-svc có watermark, `content` / `snippet` văn bản; rỗng khi doanh nghiệp tắt / NDA / nhạy cảm / riêng tư). **Không có số người đang làm / đã nộp.**
+- `FeedCard`: `name`, `description`, `modality`, `rewardVnd`, `slots`, `questionCount`, `estimatedMinutes`, `deadline`, `toolKinds`, `domains`, `languages`, cờ điều kiện, `isNew`, `explore` (thẻ khám phá 1 / 10), `position`, `reasons` (`kiem_tot | hop_so_thich | hay_dat | lam_nhanh | moi | kham_pha`), `tools` (TOÀN BỘ công cụ: `name`, `kind`, `question`, `classes`), `previews` (tối đa 1 mẫu hệ thống tự lấy: `fileUrl` qua media-svc có watermark, `content` / `snippet` văn bản; rỗng khi người thuê tắt / NDA / nhạy cảm / riêng tư). **Không có số người đang làm / đã nộp.**
 - Danh sách của một lượt không đổi; dự án vừa mở tự chen vào đầu trang KẾ TIẾP (không có thông báo "có dự án mới"). Thẻ đã hiện mà dự án vừa đóng thì vẫn hiện — bấm vào mới báo ngừng nhận bài. Frontend lọc trùng id lần cuối.
 - Lượt hiện: IntersectionObserver ≥ 60 %, một lần mỗi dự án mỗi phiên. Hàng đợi lưu localStorage (mỗi tài khoản một khoá) kèm `eventId` (UUID) + `at`; gửi **mỗi 1 phút** (≤ 100 lượt / request), khi đủ 100, khi rời trang (fetch keepalive), trước khi tải trang đầu của lượt lướt mới (bộ gợi ý biết dự án vừa lướt qua — phạt mềm, 3.40). Server bỏ trùng theo `eventId`. "Không quan tâm" gửi ngay; dự án biến khỏi các trang sau.
-- `FeedCard.liked`: tim đỏ. Bản xem trước ảnh / video là bản DÙNG CHUNG (`fileUrl` `/media/xt/…`, trình duyệt cache được), chữ "nguồn: doanh nghiệp - domain" in sẵn trong file; `watermarkText` = null (không vẽ đè).
+- `FeedCard.liked`: tim đỏ. Bản xem trước ảnh / video là bản DÙNG CHUNG (`fileUrl` `/media/xt/…`, trình duyệt cache được), chữ "nguồn: người thuê - domain" in sẵn trong file; `watermarkText` = null (không vẽ đè).
 - Bố cục F3 kiểu TikTok, CẢ HAI tab: mỗi dự án một màn (scroll-snap dọc, phím ↑ ↓ / J K). Khung sáng chứa 1 mẫu + toàn bộ câu hỏi, công cụ; khung hẹp thêm hàng nút dọc (Bỏ qua, Chi tiết) và thông tin gọn, khung rộng hiện toàn bộ thông tin bên phải.
 - "Dành cho bạn" lỗi (5xx / 503 khi reco đang nạp) → mời chuyển tab "Mới nhất"; "Mới nhất" lỗi → dự phòng `GET /projects/market` (project-svc) hiện cùng kiểu thẻ nhưng không có mẫu / câu hỏi.
 
-**Xem như labeler (doanh nghiệp, 3.39).** Mẫu xem trước: hệ thống tự lấy 1 mẫu, doanh nghiệp chỉ gạt công tắc trong thẻ "Bảo vệ nội dung & NDA" → `PUT /projects/{id}/preview` `{ enabled }` → `{ enabled, blockedReason, showing }` (lưu ngay, đổi được khi đang chạy; bật khi có NDA / nhạy cảm / riêng tư → 400 `xem_truoc_khi_co_nda` / `xem_truoc_noi_dung_nhay_cam` / `xem_truoc_du_an_rieng_tu`). `Project` có `previewEnabled`, `previewBlockedReason`. `GET /projects/{id}/trial` → bài xem thử (mẫu thật + câu kiểm tra, định dạng như `Attempt.questions`, `previewSampleId` = mẫu hiện trên thẻ chợ), `POST /projects/{id}/trial/check` `{ answers }` → `{ goldTotal, goldCorrect, invalidAnswers, gold[{ sampleId, correct, expected }], wouldFailGold }`. Không ghi gì.
+**Xem như labeler (người thuê, 3.39).** Mẫu xem trước: hệ thống tự lấy 1 mẫu, người thuê chỉ gạt công tắc trong thẻ "Bảo vệ nội dung & NDA" → `PUT /projects/{id}/preview` `{ enabled }` → `{ enabled, blockedReason, showing }` (lưu ngay, đổi được khi đang chạy; bật khi có NDA / nhạy cảm / riêng tư → 400 `xem_truoc_khi_co_nda` / `xem_truoc_noi_dung_nhay_cam` / `xem_truoc_du_an_rieng_tu`). `Project` có `previewEnabled`, `previewBlockedReason`. `GET /projects/{id}/trial` → bài xem thử (mẫu thật + câu kiểm tra, định dạng như `Attempt.questions`, `previewSampleId` = mẫu hiện trên thẻ chợ), `POST /projects/{id}/trial/check` `{ answers }` → `{ goldTotal, goldCorrect, invalidAnswers, gold[{ sampleId, correct, expected }], wouldFailGold }`. Không ghi gì.
 
 **Danh sách và chi tiết.**
 
@@ -1004,7 +1004,7 @@ POST /projects/join-by-code   { "code": "k7qx-3mwp-a9tr-hc2n" }
 → 200 { "projectId", "projectName", "member": { "userId", "role": "labeler", "state": "active", "joinedAt" } }
 ```
 
-404 mã không tồn tại; 409 `ma_moi_het_han` / `ma_moi_het_luot` / `ma_moi_da_thu_hoi` / `da_la_thanh_vien` / `bi_chan` / `chua_du_cap_do` / `chua_du_uy_tin`. Chỉ tài khoản labeler (doanh nghiệp → 403).
+404 mã không tồn tại; 409 `ma_moi_het_han` / `ma_moi_het_luot` / `ma_moi_da_thu_hoi` / `da_la_thanh_vien` / `bi_chan` / `chua_du_cap_do` / `chua_du_uy_tin`. Chỉ tài khoản labeler (người thuê → 403).
 
 Dự án `approval` (nút "Xin tham gia" thay cho "Tham gia"):
 
@@ -1132,13 +1132,13 @@ GET /ledger/me/transactions?page=1&pageSize=20
 POST /ledger/withdrawals
 Idempotency-Key: <uuid, giữ nguyên khi bấm lại>
 { "amountVnd": 50000, "bankAccount": "..." }
-→ { "id", "amountVnd", "taxVnd", "netVnd", "state": "requested", "createdAt", "failureReason" }
+→ { "id", "amountVnd", "state": "requested", "createdAt", "failureReason" }
 
 GET /ledger/withdrawals/mine
 ```
 
 - `pendingVnd`: nhãn đã duyệt nhưng tiền còn **treo** (mặc định 3 ngày; dev 2 phút) để xử lý khiếu nại / gian lận. Hết hạn treo thì chuyển sang `availableVnd`.
-- Thuế: mặc định rút ≥ 2.000.000đ bị khấu trừ 10% (`taxVnd`); mức rút tối thiểu mặc định 50.000đ. Các con số này admin đổi được, nên **đừng hard-code**: hiện `taxVnd` / `netVnd` backend trả về, và hiện nguyên thông báo của lỗi `duoi_muc_toi_thieu`.
+- Không khấu trừ thuế (thuế để ở hướng phát triển, kiến trúc 3.50): người rút nhận đủ `amountVnd`. Mức rút tối thiểu mặc định 50.000đ, admin đổi được — **đừng hard-code**, hiện nguyên thông báo của lỗi `duoi_muc_toi_thieu`.
 - `state`:
 
 | `state` | Ý nghĩa | Hiển thị |
@@ -1164,7 +1164,7 @@ GET /ledger/me/earnings?from=2026-10-01&to=2026-10-31&groupBy=day|project
 
 - Ngày tính theo **giờ Việt Nam**. Mặc định 30 ngày gần nhất; tối đa 366 ngày (`khoang_ngay_khong_hop_le`).
 - `groupBy=project` thì `key` là `projectId`. Ngày không có thu nhập thì **không có** trong `items` — biểu đồ tự điền 0.
-- Tính mọi khoản thu kể cả đang treo; **không** tính khoản bị giữ lại (link vi phạm) và khoản đã hoàn cho doanh nghiệp do thua tranh chấp.
+- Tính mọi khoản thu kể cả đang treo; **không** tính khoản bị giữ lại (link vi phạm) và khoản đã hoàn cho người thuê do thua tranh chấp.
 
 ---
 
@@ -1394,7 +1394,7 @@ Ngưỡng đổi được bằng `matchThreshold` của công cụ; không khai 
 
 ### 6.6 Ví dụ trọn vẹn theo từng bài toán
 
-Mỗi ví dụ đi đủ bốn bước: **(a)** doanh nghiệp đặt tập nhãn (`PATCH /projects/{id}` nhóm `labelSchema`), **(b)** một dòng manifest khi nạp dữ liệu, **(c)** phần đáng chú ý của task FE nhận từ `POST /tasks/projects/{id}/next`, **(d)** body FE gửi lên `POST /tasks/assignments/{assignmentId}/submit`, kèm các lỗi hay gặp. Mọi ví dụ (cả các ca sai) đã được chạy qua thư viện kiểm nhãn của backend.
+Mỗi ví dụ đi đủ bốn bước: **(a)** người thuê đặt tập nhãn (`PATCH /projects/{id}` nhóm `labelSchema`), **(b)** một dòng manifest khi nạp dữ liệu, **(c)** phần đáng chú ý của task FE nhận từ `POST /tasks/projects/{id}/next`, **(d)** body FE gửi lên `POST /tasks/assignments/{assignmentId}/submit`, kèm các lỗi hay gặp. Mọi ví dụ (cả các ca sai) đã được chạy qua thư viện kiểm nhãn của backend.
 
 Câu vàng (`expectedPayload`) và câu trả lời bài test đầu vào (`payload`) dùng **đúng hình dạng ở bước (d)**.
 
@@ -2005,7 +2005,7 @@ Các setting tự duyệt đáng làm nổi bật trên màn hình:
 
 ```http
 GET  /ledger/admin/withdrawals?state=pendingApproval&page=1&pageSize=20     (mặc định state = pendingApproval, cũ nhất trước)
-→ { "items": [ { "id", "labelerId", "amountVnd", "taxVnd", "netVnd", "bankAccount", "state",
+→ { "items": [ { "id", "labelerId", "amountVnd", "bankAccount", "state",
                  "createdAt", "reviewedBy", "reviewedAt", "failureReason" } ], "page", "pageSize", "total" }
 POST /ledger/admin/withdrawals/{id}/approve                         → state requested (gửi chuyển khoản)
 POST /ledger/admin/withdrawals/{id}/reject  { "reason": "..." }     → state rejected, tiền về ví labeler
@@ -2023,7 +2023,7 @@ POST /payments/admin/deposits/{intentId}/reject   { "reason": "..." }           
 ```
 
 - Admin tìm giao dịch trong sao kê theo `transferCode` và `amountVnd`, nhập **mã giao dịch ngân hàng** vào `bankTxnRef` (tùy chọn nhưng nên có). Một mã chỉ dùng cho một lệnh: dùng lại → **409** `ma_giao_dich_trung`.
-- Duyệt được cả lệnh `pending` (tiền đã về nhưng doanh nghiệp chưa bấm "đã chuyển").
+- Duyệt được cả lệnh `pending` (tiền đã về nhưng người thuê chưa bấm "đã chuyển").
 
 ### 7.3b Chi tiền rút bằng tay (kiến trúc 3.49)
 
@@ -2031,13 +2031,13 @@ Lệnh rút đã duyệt (`requested`) **không tự chuyển**: admin chuyển 
 
 ```http
 GET  /payments/admin/payouts?status=requested&page=1&pageSize=20      (mặc định requested, cũ nhất trước; succeeded | failed: mới nhất trước)
-→ { "items": [ { "id", "labelerId", "netVnd", "bankAccount", "status", "bankTxnRef", "failureReason",
+→ { "items": [ { "id", "labelerId", "amountVnd", "bankAccount", "status", "bankTxnRef", "failureReason",
                  "reviewedBy", "createdAt", "completedAt" } ], "page", "pageSize", "total", "hasMore" }
 POST /payments/admin/payouts/{id}/paid  { "bankTxnRef": "FT26120512345" }   → succeeded; lệnh rút của labeler thành completed
-POST /payments/admin/payouts/{id}/fail  { "reason": "Sai số tài khoản" }   → failed; tiền (kể cả thuế đã giữ) về lại ví labeler
+POST /payments/admin/payouts/{id}/fail  { "reason": "Sai số tài khoản" }   → failed; toàn bộ số tiền về lại ví labeler
 ```
 
-- `id` = id lệnh rút bên ledger. `netVnd` = số phải chuyển (đã trừ thuế); chuyển đúng số này tới `bankAccount`.
+- `id` = id lệnh rút bên ledger. `amountVnd` = số phải chuyển (đúng số labeler xin rút); chuyển đúng số này tới `bankAccount`.
 - Hàng chờ (`requested`) có `total` thật. Lịch sử (`succeeded` / `failed`) **không đếm toàn bộ**: `total` chỉ là số đã thấy tới trang này, dùng `hasMore` để hiện nút "Trang sau".
 - Thiếu mã giao dịch / lý do → **400** (`thieu_ma_giao_dich` / `thieu_ly_do`). Lệnh đã được admin khác chốt → **409** `lenh_chi_da_chot` (tải lại danh sách). Mã giao dịch đã dùng cho lệnh khác → **409** `ma_giao_dich_trung`.
 - Lệnh chờ quá `ledger.stuck_payout_after` (1 ngày) hiện thêm thành việc cần xử lý "rút tiền treo".
@@ -2047,14 +2047,14 @@ POST /payments/admin/payouts/{id}/fail  { "reason": "Sai số tài khoản" }   
 ```http
 GET  /users/admin?search=&role=&status=&page=1&pageSize=20      (mới tạo trước)
 → { "items": [ { "userId", "email", "displayName", "roles": ["business"], "status": "active",
-                 "blockedAt": null, "blockedReason": null, "kybStatus": "verified", "createdAt" } ],
+                 "blockedAt": null, "blockedReason": null, "identityStatus": "verified", "createdAt" } ],
     "page", "pageSize", "total" }
 POST /users/admin/{userId}/block    { "reason": "Gian lận nhãn" }   → AdminUserResponse (status blocked)
 POST /users/admin/{userId}/unblock                                 → AdminUserResponse (status active)
 ```
 
 - `search`: tìm trong email và tên hiển thị (không phân biệt hoa thường). `role`: `business` / `labeler` / `sharer` / `admin`. `status`: `active` / `blocked`.
-- `kybStatus` chỉ có ở tài khoản doanh nghiệp: `draft` / `submitted` / `verified` / `rejected`, `null` nếu chưa mở hồ sơ.
+- `identityStatus`: trạng thái xác minh danh tính `draft` / `submitted` / `verified` / `rejected`, `null` nếu chưa mở hồ sơ.
 - Khoá có hiệu lực **ngay**: đăng nhập trả 403, refresh token bị thu hồi, access token đang dùng bị gateway trả 401 `phien_da_bi_thu_hoi` (mục 2.6); nhận task và rút tiền bị chặn. Người bị khoá nhận email có lý do (thông báo trong ứng dụng thấy khi được mở khoá).
 - Khoá / mở khoá lại tài khoản đã ở trạng thái đó: trả 200, không làm gì. Không ghi lý do → **400** `thieu_ly_do`. Khoá admin → **409** `khong_khoa_admin`.
 - Tài khoản cũng có thể bị khoá khi admin xác nhận hồ sơ gian lận kèm khoá (mục 7.6).
@@ -2071,7 +2071,7 @@ POST /ledger/admin/disputes/{id}/resolve   { "outcome": "refundBusiness" | "payL
 → 400 ket_cuc_khong_hop_le | thieu_ghi_chu   |   409 tranh_chap_da_xu
 ```
 
-Màn hình phân xử nên hiện nhãn (`GET /annotations/{annotationId}` + lịch sử `.../history`), lý do của doanh nghiệp, số tiền. Cả hai bên nhận thông báo kết quả (`tranh_chap`, email bắt buộc).
+Màn hình phân xử nên hiện nhãn (`GET /annotations/{annotationId}` + lịch sử `.../history`), lý do của người thuê, số tiền. Cả hai bên nhận thông báo kết quả (`tranh_chap`, email bắt buộc).
 
 ### 7.6 Hồ sơ nghi gian lận (FM-07)
 
@@ -2117,7 +2117,7 @@ POST /quality/admin/fraud-cases/{id}/resolve
 
 ### 7.7 Nhật ký hệ thống và báo cáo (FP-06, FM-09)
 
-admin-svc ghi lại **các thao tác nghiệp vụ quan trọng** (ai làm gì, lúc nào: tài khoản, KYB, dự án, nạp / rút, tranh chấp, gian lận, setting…) — giữ 365 ngày (`admin.audit_retention_days`). Sự kiện phát sinh theo **từng lượt nộp / từng nhãn / từng click** (`annotation.submitted`, `annotation.approved`, `consensus.reached`, `funds.held`…) **không lưu chi tiết** ở đây (danh sách: setting `admin.audit_excluded_types`) nhưng vẫn được **đếm** cho báo cáo bên dưới; muốn xem lịch sử một nhãn thì dùng `GET /annotations/attempts/{attemptId}/history` (lịch sử theo bài chứa nhãn — nhãn không có id riêng).
+admin-svc ghi lại **các thao tác nghiệp vụ quan trọng** (ai làm gì, lúc nào: tài khoản, xác minh danh tính, dự án, nạp / rút, tranh chấp, gian lận, setting…) — giữ 365 ngày (`admin.audit_retention_days`). Sự kiện phát sinh theo **từng lượt nộp / từng nhãn / từng click** (`annotation.submitted`, `annotation.approved`, `consensus.reached`, `funds.held`…) **không lưu chi tiết** ở đây (danh sách: setting `admin.audit_excluded_types`) nhưng vẫn được **đếm** cho báo cáo bên dưới; muốn xem lịch sử một nhãn thì dùng `GET /annotations/attempts/{attemptId}/history` (lịch sử theo bài chứa nhãn — nhãn không có id riêng).
 
 ```http
 GET /admin/audit?actorId=&eventType=project.published&correlationId=&from=2026-10-01T00:00:00Z&to=&page=1&pageSize=50
@@ -2171,7 +2171,7 @@ Các service trao đổi với nhau qua hàng đợi sự kiện, nên một s�
 | Rút tiền | `withdrawals/mine` → `completed` / `failed` | Mỗi vài giây. Lệnh `pendingApproval` chờ người duyệt: không polling, hỏi lại khi mở trang |
 | Admin duyệt rút / nạp chuyển khoản | Số dư người dùng đổi | Vài giây |
 | Admin đổi setting | Mọi service áp dụng | Thường < 1 giây; service đang tắt sẽ nhận khi bật lại |
-| Admin duyệt KYB | `POST /projects/{id}/publish` hết trả 409 `chua_xac_minh_doanh_nghiep` | **Làm mới token** (`POST /auth/refresh`) khi nhận thông báo "đã xác minh" hoặc khi `GET /kyb/me` chuyển `verified` — có hiệu lực ngay với token mới |
+| Admin duyệt xác minh danh tính của người thuê | `POST /projects/{id}/publish` hết trả 409 `chua_xac_minh_danh_tinh` | **Làm mới token** (`POST /auth/refresh`) khi nhận thông báo "danh tính đã được xác minh" hoặc khi `GET /me/identity-verification` chuyển `verified` — có hiệu lực ngay với token mới |
 | Xác thực email | Rút tiền / publish hết trả 409 `chua_xac_thuc_email` | **Làm mới token** ngay sau `POST /auth/verify-email` — có hiệu lực ngay với token mới |
 | Nhãn được duyệt | `GET /me/level` tăng `approvedCount`, có thể lên cấp / có huy hiệu | Vài giây |
 | Đổi mật khẩu, đăng xuất mọi nơi, bị khoá | Token cũ bị 401 `phien_da_bi_thu_hoi` | Vài trăm ms |
@@ -2224,7 +2224,7 @@ Danh sách các `code` thường gặp để frontend dịch. Mã không có tro
 | `gia_tri_khong_hop_le`, `thieu_gia_tri` | 400 | (admin) Giá trị setting sai kiểu / ngoài giới hạn |
 | `url_khong_hop_le`, `ten_mien_bi_chan`, `alias_khong_hop_le`, `mat_khau_khong_hop_le`, `het_han_trong_qua_khu`, `qua_nhieu_url` | 400 | Tạo link sai |
 | `alias_da_ton_tai`, `chien_dich_da_ton_tai`, `link_da_ngung` | 409 | Tạo / sửa link xung đột |
-| `khong_duoc_chia_se_link`, `chua_xac_thuc` | 403 / 401 | Tài khoản không phải labeler (doanh nghiệp / admin không chia sẻ link) / không có token, API key sai hoặc đã bị thay |
+| `khong_duoc_chia_se_link`, `chua_xac_thuc` | 403 / 401 | Tài khoản không phải labeler (người thuê / admin không chia sẻ link) / không có token, API key sai hoặc đã bị thay |
 | `ma_gioi_thieu_sai`, `tu_gioi_thieu`, `qua_han_nhap_ma`, `da_co_nguoi_gioi_thieu`, `gioi_thieu_vong` | 404 / 409 | Nhập mã giới thiệu không được |
 | `link_khong_ton_tai` | 404 | Trang vượt link: link không tồn tại / chưa duyệt xong / hết hạn / bị vô hiệu hoá |
 | `sai_mat_khau`, `turnstile_that_bai` | 403 | Trang vượt link: mật khẩu sai / xác minh chống bot thất bại |
@@ -2234,10 +2234,8 @@ Danh sách các `code` thường gặp để frontend dịch. Mã không có tro
 | `token_khong_hop_le` | 403 | Token mở link sai hoặc hết hạn (3 phút) |
 | `xung_dot_setting` | 409 | (admin) Setting mâu thuẫn với setting khác (min > max) |
 | `dinh_dang_chua_ho_tro`, `coco_chi_cho_khung_anh` | 400 | Định dạng xuất không hợp lệ |
-| `chua_xac_minh_doanh_nghiep` | 409 | Publish khi hồ sơ KYB chưa được duyệt |
-| `ten_doanh_nghiep_khong_hop_le`, `ma_so_thue_khong_hop_le`, `dia_chi_khong_hop_le` | 400 | Khai hồ sơ KYB sai (mã số thuế: 10 chữ số, chi nhánh `0123456789-001`) |
-| `file_khong_hop_le`, `file_qua_lon` | 400 | Giấy phép không phải pdf/png/jpg hoặc quá dung lượng |
-| `ho_so_chua_du`, `thieu_giay_phep` | 409 | Nộp KYB khi chưa khai đủ / chưa tải giấy phép lên |
+| `chua_xac_minh_danh_tinh` | 409 | Người thuê publish khi chưa được duyệt xác minh danh tính (hoặc token chưa làm mới) |
+| `file_khong_hop_le`, `file_qua_lon` | 400 | Ảnh CCCD không phải png/jpg hoặc quá dung lượng |
 | `ho_so_dang_cho_duyet`, `da_xac_minh` | 409 | Sửa / nộp lại hồ sơ đang chờ duyệt hoặc đã xác minh |
 | `khong_cho_duyet` | 409 | (admin) Duyệt / từ chối hồ sơ không ở trạng thái chờ |
 | `khong_khoa_admin` | 409 | (admin) Khoá tài khoản admin |
@@ -2293,7 +2291,7 @@ Các con số dưới đây là **giá trị mặc định** — admin đổi đ
 | Dòng dữ liệu | `rows` ≤ 1.000 dòng mỗi lần gửi; ảnh upload thẳng ≤ 50 MB (`dataset.manifest_inline_max_rows`, `dataset.image_max_bytes`) |
 | Văn bản một mẫu | 100.000 ký tự (`dataset.text_max_chars`) |
 | Nạp tiền | 10.000 – 500.000.000đ mỗi lần (`payment.deposit_min_vnd`, `payment.deposit_max_vnd`) |
-| Rút tiền | tối thiểu 50.000đ; thuế 10% từ 2.000.000đ (`ledger.withdraw_*`) |
+| Rút tiền | tối thiểu 50.000đ (`ledger.withdraw_min_vnd`); không khấu trừ thuế |
 | Duyệt hàng loạt nhãn khớp | 500 nhãn mỗi lần bấm (`annotation.bulk_approve_max`) |
 | Trang vượt link | Đếm ngược 8 giây (`gate.countdown`); 1 câu vàng + 2 câu thật (`gate.gold_per_session`, `gate.real_per_session`); bộ câu sống 10 phút (`gate.session_ttl`); token mở link 3 phút, dùng một lần (`gate.token_ttl`) |
 | Link rút gọn | Mã 7 ký tự (`link.code_length`); alias 3–32 ký tự `[A-Za-z0-9_-]`; mật khẩu 4–100 ký tự; hàng loạt 100 URL (`link.bulk_max`) |
@@ -2303,7 +2301,7 @@ Các con số dưới đây là **giá trị mặc định** — admin đổi đ
 | Theo dõi (`track`) | ≤ 500 chuỗi mỗi nhãn; mỗi chuỗi 2–2.000 keyframe |
 | Xếp hạng (`ranking`) | Mẫu danh sách 2–50 mục |
 | Câu vàng | ≤ 2.000 mỗi dự án (`project.gold_items_max`) |
-| Giấy phép kinh doanh (KYB) | `.pdf` / `.png` / `.jpg`, ≤ 10 MB (`identity.kyb_file_max_bytes`) |
+| Ảnh giấy tờ tuỳ thân (CCCD) | `.png` / `.jpg`, ≤ 10 MB mỗi mặt (`identity.document_file_max_bytes`) |
 | Phân trang | `pageSize` ≤ 100 |
 | Giới hạn tần suất (gateway, mỗi phút) | Mọi API 600 / người dùng; xác thực 20 / IP; tạo lệnh nạp / rút 30 (`gateway.rate_limit_per_minute`, `..._auth_per_minute`, `..._money_per_minute`) |
 | Link xác thực email / đặt lại mật khẩu | 1 ngày / 30 phút, dùng một lần (`identity.email_verify_ttl`, `identity.password_reset_ttl`); gửi lại email xác thực cách nhau ≥ 60 giây |
@@ -2322,7 +2320,7 @@ Các con số dưới đây là **giá trị mặc định** — admin đổi đ
 |---|---|
 | Upload thẳng lên MinIO | Chỉ **tải lên** còn đi thẳng MinIO (xem file thì qua media-svc, mục 16). Link upload trỏ tới `http://localhost:9000` ở dev. Trình duyệt báo lỗi CORS khi `PUT` thì cấu hình MinIO cho phép origin của frontend (biến môi trường `MINIO_API_CORS_ALLOW_ORIGIN`) |
 | Thông báo đẩy chỉ cho thông báo | WebSocket chỉ đẩy **thông báo** (mục 17.9); trạng thái từng màn hình (tiến độ dự án, số dư…) vẫn hỏi lại theo mục 8 |
-| Chưa xác minh tự động với cơ quan thuế | Admin tự đối chiếu giấy phép và mã số thuế (mục 13.2). Hồ sơ đã xác minh không sửa được qua API |
+| Chưa có thuế | Không khấu trừ thuế TNCN khi rút, không hoá đơn GTGT, không mã số thuế — hướng phát triển (kiến trúc 3.50) |
 | `freeText` không gộp tự động | Câu trả lời mở không có một đáp án đúng: màn hình kết quả hiện câu trả lời của từng người (`labels`), không có `final` |
 | Chưa có: hình khối 3D / point cloud, quan hệ giữa các khung trên ảnh, xếp hạng một phần (top-k) | Không làm UI cho các dạng này. Khung xoay, track ẩn / hiện lại, xuất MOT / COCO keypoints đã có (mục 17.6) |
 | Cổng vượt link chỉ cho công cụ làm nhanh | Danh sách là setting `gate.allowed_tools` (mục 17.5) |
@@ -2333,7 +2331,7 @@ Các con số dưới đây là **giá trị mặc định** — admin đổi đ
 
 ## 12. Cổng link: người chia sẻ và trang vượt link
 
-Kênh thu thập thứ hai (đặc tả 2.4), giống các dịch vụ rút gọn link kiếm tiền kiểu link4m. **Người chia sẻ** là **labeler** (không cần vai trò riêng; tài khoản cũ có vai trò `sharer` vẫn dùng được): rút gọn link và chia sẻ. Doanh nghiệp và admin **không** chia sẻ link (`403 khong_duoc_chia_se_link`): doanh nghiệp không được nhận tiền từ chính ngân sách mình chi, admin là bên kiểm duyệt link. Tài khoản vừa doanh nghiệp vừa labeler vẫn chia sẻ được, nhưng trang vượt link của họ **không bao giờ phát câu của dự án do chính họ sở hữu**. **Khách vãng lai** mở link, giải 1–3 câu gán nhãn nhỏ (có câu vàng) thì được chuyển tới link đích. Người chia sẻ được trả tiền theo lượt vượt hợp lệ, vào **cùng ví** với thu nhập labeler (mục 5.7, rút tiền như labeler).
+Kênh thu thập thứ hai (đặc tả 2.4), giống các dịch vụ rút gọn link kiếm tiền kiểu link4m. **Người chia sẻ** là **labeler** (không cần vai trò riêng; tài khoản cũ có vai trò `sharer` vẫn dùng được): rút gọn link và chia sẻ. Người thuê và admin **không** chia sẻ link (`403 khong_duoc_chia_se_link`): người thuê không được nhận tiền từ chính ngân sách mình chi, admin là bên kiểm duyệt link. Tài khoản vừa người thuê vừa labeler vẫn chia sẻ được, nhưng trang vượt link của họ **không bao giờ phát câu của dự án do chính họ sở hữu**. **Khách vãng lai** mở link, giải 1–3 câu gán nhãn nhỏ (có câu vàng) thì được chuyển tới link đích. Người chia sẻ được trả tiền theo lượt vượt hợp lệ, vào **cùng ví** với thu nhập labeler (mục 5.7, rút tiền như labeler).
 
 ### 12.1 Người chia sẻ: tạo và quản lý link
 
@@ -2438,7 +2436,7 @@ Luồng giao diện:
 
 Lượt vượt chỉ sinh tiền khi đạt câu vàng, không phải chính chủ link (đăng nhập hoặc cùng IP lúc tạo link), không trùng IP trong 24 giờ, và dự án còn ngân sách cổng. Frontend **không** hiển thị điều này cho khách; người chia sẻ xem ở `outcomes`.
 
-### 12.3 Doanh nghiệp: bật cổng link cho dự án
+### 12.3 Người thuê: bật cổng link cho dự án
 
 - Wizard: `PATCH /projects/{id} { "channels": { "allowProfessional": true, "allowLinkGateway": true, "allowCollaborative": false } }`.
 - Dự án chỉ lên cổng khi dữ liệu là **ảnh / văn bản / cặp**, mọi công cụ là **phân loại chọn một** hoặc **so sánh cặp**, và có câu vàng mục đích `qualityCheck`. Nên cảnh báo ở wizard nếu bật cổng mà không thoả.
@@ -2461,54 +2459,21 @@ DELETE /links/admin/blocked-domains/{domain}
 
 ---
 
-## 13. Xác minh doanh nghiệp (KYB)
+## 13. Người thuê xác minh danh tính trước khi publish (kiến trúc 3.50)
 
-Doanh nghiệp phải được admin xác minh mới **publish** được dự án; mọi bước khác (tạo dự án, tập nhãn, nạp dữ liệu, nạp tiền) làm được ngay sau khi đăng ký. Tài khoản seed `doanhnghiep*@crowd.local` đã được xác minh sẵn.
+Người thuê là **cá nhân** thuê gán nhãn — không có hồ sơ doanh nghiệp, mã số thuế hay giấy phép kinh doanh (KYB đã bỏ). Điều kiện duy nhất để **publish** là **xác minh danh tính bằng CCCD** như mọi người dùng khác (mục 15.x, `GET/PUT /me/identity-verification`); mọi bước khác (tạo dự án, tập nhãn, nạp dữ liệu, nạp tiền) làm được ngay sau khi đăng ký. Tài khoản seed `nguoithue*@crowd.local` đã được xác minh sẵn.
 
 ```
-draft ──nộp──► submitted ──duyệt──► verified   (khoá, không sửa được nữa)
+draft ──nộp──► submitted ──duyệt──► verified
   ▲               │
   │            từ chối (kèm lý do)
   └── sửa ◄── rejected
 ```
 
-### 13.1 Doanh nghiệp: khai hồ sơ và nộp
-
-```http
-GET /kyb/me
-→ { "businessId", "status": "draft", "companyName": "", "taxCode": "", "address": "",
-    "hasLicense": false, "licenseFileName": null, "rejectReason": null, "submittedAt": null, "reviewedAt": null }
-
-PUT /kyb/me   { "companyName": "Công ty TNHH ABC", "taxCode": "0312345678", "address": "Hà Nội" }   → KybResponse
-
-POST /kyb/me/license   { "fileName": "giay-phep.pdf", "sizeBytes": 245000 }
-→ { "uploadUrl": "http://localhost:9000/kyb-docs/...", "method": "PUT", "expiresAt": "..." }
-PUT <uploadUrl>   (body = nội dung file, gửi thẳng lên kho file — không qua gateway, không kèm Authorization)
-
-POST /kyb/me/submit   → KybResponse { "status": "submitted" }
-```
-
-- Màn hình: một form (tên, mã số thuế, địa chỉ) + ô chọn file giấy phép + nút "Nộp hồ sơ". Thứ tự gọi: `PUT /kyb/me` → `POST /kyb/me/license` → `PUT <uploadUrl>` → `POST /kyb/me/submit`.
-- Tải file mới thì giấy phép cũ được thay. `hasLicense: true` nghĩa là đã xin link; nộp mà file chưa thực sự lên kho → **409** `thieu_giay_phep`.
-- `submitted`: hiện "Đang chờ duyệt", khoá form (sửa → **409** `ho_so_dang_cho_duyet`).
-- `rejected`: hiện `rejectReason`, mở lại form để sửa và nộp lại.
-- `verified`: hiện huy hiệu "Đã xác minh". Kết quả duyệt / từ chối đến qua thông báo + **email bắt buộc** (mục 14).
-
-### 13.2 Admin: hàng đợi duyệt
-
-```http
-GET  /kyb/admin?status=submitted&page=1&pageSize=20     (mặc định submitted, nộp sớm nhất trước)
-→ { "items": [ { "profile": KybResponse, "email", "displayName", "accountStatus": "active", "licenseUrl": null } ],
-    "page", "pageSize", "total" }
-GET  /kyb/admin/{businessId}      → như trên, có "licenseUrl" (link xem giấy phép, sống 5 phút)
-POST /kyb/admin/{businessId}/approve                          → KybResponse { "status": "verified" }
-POST /kyb/admin/{businessId}/reject  { "reason": "Giấy phép bị mờ" }   → KybResponse { "status": "rejected" }
-```
-
-- `status` lọc được cả `verified` / `rejected` / `draft` để tra cứu.
-- Mở chi tiết mới có `licenseUrl`; link hết hạn thì gọi lại API chi tiết. Ảnh hiện bằng `<img>`, PDF bằng `<iframe>` hoặc mở tab mới.
-- Duyệt / từ chối hồ sơ không còn chờ (admin khác vừa xử lý) → **409** `khong_cho_duyet`. Từ chối thiếu lý do → **400** `thieu_ly_do`.
-- Sau khi duyệt, doanh nghiệp phải **làm mới token** mới publish được (mục 2.3) — phía doanh nghiệp tự làm khi thấy `GET /kyb/me` là `verified`.
+- Màn hình người thuê: checklist publish có thêm dòng "Xác minh danh tính" (đọc `GET /me/identity-verification`), `status` khác `verified` thì khoá nút publish và dẫn tới trang xác minh (khai họ tên / ngày sinh / số CCCD + tải hai mặt ảnh + nộp).
+- Publish khi chưa xác minh → **409** `chua_xac_minh_danh_tinh`. Vừa được duyệt mà vẫn 409 → **làm mới token** (mục 2.3) vì claim `identity_verified` ghi lúc cấp token.
+- Admin duyệt ở hàng đợi xác minh danh tính chung (`/users/admin/identity-verifications`), không còn hàng đợi KYB riêng. Kết quả duyệt / từ chối đến qua thông báo loại `xac_minh_danh_tinh` (mặc định có email).
+- API `/kyb/*` đã bỏ (gateway trả 404).
 
 **Dọn dữ liệu dự án đã đóng (admin, hiếm dùng).** Hệ thống tự dọn dữ liệu vận hành của dự án đã hoàn thành / huỷ sau `project.closed_data_retention` (mặc định 90 ngày; đặt 0 để tắt). Muốn dọn ngay một dự án:
 
@@ -2549,19 +2514,18 @@ Cách làm khuyến nghị:
 
 | `type` | Khi nào | Người nhận | Email |
 |---|---|---|---|
-| `kyb_ket_qua` | Hồ sơ KYB được duyệt / bị từ chối | Doanh nghiệp | **Bắt buộc** |
 | `tai_khoan` | Tài khoản bị khoá / mở khoá | Mọi vai trò | **Bắt buộc** |
 | `rut_tien` | Rút tiền thành công / thất bại / admin từ chối lệnh rút | Labeler, sharer | **Bắt buộc** |
-| `nap_tien` | Nạp tiền thành công | Doanh nghiệp | Bật (tắt được) |
-| `du_an` | Dự án được duyệt, publish không được (thiếu tiền, bị từ chối), bị huỷ (có ký quỹ), hoàn ký quỹ | Doanh nghiệp | Bật (tắt được) |
+| `nap_tien` | Nạp tiền thành công | Người thuê | Bật (tắt được) |
+| `du_an` | Dự án được duyệt, publish không được (thiếu tiền, bị từ chối), bị huỷ (có ký quỹ), hoàn ký quỹ | Người thuê | Bật (tắt được) |
 | `nhan_tu_choi` | Nhãn bị từ chối, khiếu nại bị bác | Labeler | Bật (tắt được) |
 | `nhan_duyet` | Nhãn được duyệt (chỉ kênh chuyên nghiệp — kênh cổng link không báo từng nhãn). **Gộp** theo dự án | Labeler | Tắt (bật được) |
 | `tien_kha_dung` | Tiền treo chuyển sang khả dụng (với sharer: mỗi lượt click / mỗi lô). **Gộp** | Labeler, sharer | Tắt (bật được) |
-| `tranh_chap` | Doanh nghiệp mở tranh chấp nhãn của bạn / admin phân xử xong | Labeler, doanh nghiệp | **Bắt buộc** |
+| `tranh_chap` | Người thuê mở tranh chấp nhãn của bạn / admin phân xử xong | Labeler, người thuê | **Bắt buộc** |
 | `he_thong` | Thông báo từ quản trị viên (mục 7.8) | Theo đối tượng admin chọn | Bật (tắt được); chỉ gửi khi admin chọn gửi email |
 | `cap_do` | Lên / xuống cấp, nhận huy hiệu (mục 15) | Labeler | Tắt (bật được) |
 | `thanh_vien` | Được chủ dự án mời vào dự án; đơn xin tham gia được duyệt / bị từ chối (kèm lý do) | Labeler, reviewer | Bật (tắt được) |
-| `don_tham_gia` | Có đơn xin tham gia mới (kèm điểm bài test nếu có); `link` = `/projects/{id}/join-requests` | Doanh nghiệp | Tắt (bật được) |
+| `don_tham_gia` | Có đơn xin tham gia mới (kèm điểm bài test nếu có); `link` = `/projects/{id}/join-requests` | Người thuê | Tắt (bật được) |
 
 **Gộp:** hai loại phát sinh nhiều (`nhan_duyet`, `tien_kha_dung`) không tạo một dòng cho mỗi sự kiện. Sự kiện mới được **cộng dồn** vào thông báo cùng loại (và cùng dự án) còn **chưa đọc**, chưa gửi email, có sự kiện gần nhất trong 24 giờ. Thông báo đó được viết lại ("3 nhãn được duyệt, tổng +60.000 đ…", "60.000 đ (3 khoản) đã chuyển…") và `createdAt` chuyển thành thời điểm sự kiện mới nhất, nên dòng này nổi lên đầu danh sách (`unread-count` không tăng thêm). Người dùng đọc rồi thì sự kiện sau mở dòng mới.
 
@@ -2592,7 +2556,7 @@ PUT /me/profile   { "displayName": "...", "bio": "..." }      → hồ sơ sau k
 - `avatarUrl` là link ký **có hạn** — đừng lưu lại lâu, lấy lại khi tải trang.
 - Sở thích (FL-01, 3.38): chọn **một lần** lúc đăng ký (`POST /auth/register` trường `skills`), hồ sơ không trả lại và không sửa được — gợi ý học từ hành vi. `modalities` ∈ `image`, `text`, `audio`, `video`, `pair`, `list`; `domains` / `languages` là mã thẻ (trùng nhau thì gộp). Đổi tên hiển thị có hiệu lực trong token **từ lần đăng nhập / refresh sau**.
 
-**Ảnh đại diện** — tải thẳng lên kho file như KYB:
+**Ảnh đại diện** — tải thẳng lên kho file như ảnh CCCD:
 
 ```http
 POST /me/avatar/upload-url   { "fileName": "a.png", "sizeBytes": 120000 }
@@ -2739,19 +2703,18 @@ GET  /payments/deposits/{intentId}
 
 Tiền chỉ vào ví khi cổng báo qua IPN (`/payments/webhooks/vnpay`, `/payments/webhooks/momo` — cổng gọi, không phải frontend) hoặc khi `sync` / worker đối soát xác nhận. Lệnh treo quá `payment.deposit_expire_after` thành hết hạn. Không có cổng giả lập (bỏ ở kiến trúc 3.49): môi trường chưa có khoá cổng thì danh sách chỉ có `manual_transfer`.
 
-### 17.4 Hoá đơn VAT phí nền tảng (FB-05)
+### 17.4 Hoá đơn phí nền tảng (FB-05)
 
 ```http
-GET  /ledger/invoices                          → hoá đơn của tôi (doanh nghiệp)
+GET  /ledger/invoices                          → hoá đơn của tôi (người thuê)
 GET  /ledger/invoices/preview?period=2026-10   → tạm tính (kể cả tháng đang chạy), không lưu
 POST /ledger/invoices   { period: "2026-09" }  → xuất hoá đơn tháng đã kết thúc (đã có thì trả lại bản cũ)
 GET  /ledger/invoices/{id}
 GET  /ledger/invoices/{id}/html                → bản thể hiện in được (mở tab mới / in)
-GET  /ledger/invoices/{id}/xml                 → dữ liệu hoá đơn điện tử (cấu trúc Thông tư 78)
 GET  /ledger/invoices/admin?period=&page=&pageSize=   (admin)
 ```
 
-Phí nền tảng đã thu là giá **đã gồm thuế**; hoá đơn tách tiền hàng + VAT (`invoice.vat_percent`). Đầu tháng hệ thống tự xuất hoá đơn tháng trước (`invoice.auto_issue`). Hoá đơn đã xuất không sửa / xoá được.
+Hoá đơn ghi phí nền tảng của từng dự án trong tháng (`items[].amountVnd`) và bảng kê chi hộ thù lao người làm (`passThrough`). **Không tính thuế** — không tách VAT, không mã số thuế, không xuất XML cho cơ quan thuế (hướng phát triển, kiến trúc 3.50). Người mua = họ tên đã xác minh của người thuê + email. Đầu tháng hệ thống tự xuất hoá đơn tháng trước (`invoice.auto_issue`). Hoá đơn đã xuất không sửa / xoá được.
 
 ### 17.5 Dự án: bảo vệ nội dung, lời mời, quan hệ labeler, nhập nguồn ngoài
 
@@ -2781,7 +2744,7 @@ DELETE /projects/{id}/invitations/{invitationId}
 
 Đơn xin tham gia chủ dự án không xử lý trong `project.join_request_ttl` tự hết hạn: labeler nhận thông báo "đơn đã hết hạn" (`join_request.decided`, `reason = "het_han"`).
 
-**Danh sách labeler của doanh nghiệp, đánh giá, gợi ý (FB-23, FL-02):**
+**Danh sách labeler của người thuê, đánh giá, gợi ý (FB-23, FL-02):**
 
 ```http
 GET    /projects/labeler-lists?kind=preferred|blocked
@@ -2797,7 +2760,7 @@ GET    /projects/market?modality=&page=&pageSize=     → chợ dự án: chỉ 
 PATCH  /projects/{id}   { retention: { deleteFilesAfterClose } }   → đồng ý xoá file gốc khi dự án đóng quá hạn giữ
 ```
 
-Labeler trong danh sách chặn của doanh nghiệp không tham gia được mọi dự án của doanh nghiệp đó; danh sách ưu tiên được duyệt đơn tự động.
+Labeler trong danh sách chặn của người thuê không tham gia được mọi dự án của người thuê đó; danh sách ưu tiên được duyệt đơn tự động.
 
 **Đơn giá tối thiểu (FM-04):** `PATCH /projects/{id}` nhóm `pricing` với đơn giá < `project.min_unit_price_vnd` → `400 don_gia_duoi_toi_thieu`; checklist publish cũng báo mã này khi admin nâng mức sau.
 
@@ -2828,7 +2791,7 @@ Server **liệt kê nguồn ngay trong request** (S3: liệt kê bucket + ký li
 
 ### 17.8 Âm thanh / video có watermark — **(đổi)** mục 16
 
-Link xem của labeler / reviewer / khách cổng link với mẫu **âm thanh** trả `audio/flac`, **video** trả `video/mp4` (H.264) — đã nhúng watermark người xem. Âm thanh: chỉ đoạn đầu và đoạn cuối (~1 giây) mang watermark; lần mở đầu chỉ tốn thời gian giải mã + mã hoá FLAC, không có bước nhúng trên cả file. Video: chỉ khung đầu tiên và khung cuối cùng mang watermark, nên mỗi người xem chỉ chờ vài giây (không phụ thuộc độ dài); bước chuẩn hoá cả video (một lần, dùng chung mọi người) chạy nền ngay lúc doanh nghiệp nạp dữ liệu, nên người xem thường không phải chờ bước này. Các lần sau và khi tua (`Range`) lấy từ bộ đệm. Frontend dùng `<audio>` / `<video>` như cũ, nên hiện trạng thái "đang chuẩn bị" khi chờ.
+Link xem của labeler / reviewer / khách cổng link với mẫu **âm thanh** trả `audio/flac`, **video** trả `video/mp4` (H.264) — đã nhúng watermark người xem. Âm thanh: chỉ đoạn đầu và đoạn cuối (~1 giây) mang watermark; lần mở đầu chỉ tốn thời gian giải mã + mã hoá FLAC, không có bước nhúng trên cả file. Video: chỉ khung đầu tiên và khung cuối cùng mang watermark, nên mỗi người xem chỉ chờ vài giây (không phụ thuộc độ dài); bước chuẩn hoá cả video (một lần, dùng chung mọi người) chạy nền ngay lúc người thuê nạp dữ liệu, nên người xem thường không phải chờ bước này. Các lần sau và khi tua (`Range`) lấy từ bộ đệm. Frontend dùng `<audio>` / `<video>` như cũ, nên hiện trạng thái "đang chuẩn bị" khi chờ.
 
 `POST /media/admin/watermark/decode` nhận cả file âm thanh / video (tối đa 500 MB); response thêm `mediaType: image | audio | video`. Không chịu được: cắt đầu file âm thanh, đổi tốc độ / tần số lấy mẫu, thu âm lại qua loa, cắt xén / đổi kích thước video.
 
@@ -2852,7 +2815,7 @@ Loại thông báo mới (mục 14): `bao_mat` (bật / tắt 2FA — email bắ
 
 ### 17.10 Admin: việc cần xử lý tay, mẫu bài toán, vận hành
 
-**Hàng đợi duyệt chung đã bỏ (kiến trúc 3.33):** không còn `GET /admin/approvals` / `/summary` và trang `/admin/duyet`. Mỗi loại đơn duyệt ở trang riêng, gọi thẳng API của service chủ: KYB `GET /kyb/admin`, xác minh `/users/admin/identity-verifications`, dự án `GET /projects/pending-approval`, rút tiền `/ledger/admin/withdrawals`, khiếu nại `GET /tasks/admin/appeals`, link `GET /links/admin/review-queue`, giới thiệu `GET /links/admin/referrals/flagged`. Trang tổng quan admin chỉ có lối tắt tới các trang này (không đếm).
+**Hàng đợi duyệt chung đã bỏ (kiến trúc 3.33):** không còn `GET /admin/approvals` / `/summary` và trang `/admin/duyet`. Mỗi loại đơn duyệt ở trang riêng, gọi thẳng API của service chủ: xác minh danh tính `/users/admin/identity-verifications`, dự án `GET /projects/pending-approval`, rút tiền `/ledger/admin/withdrawals`, khiếu nại `GET /tasks/admin/appeals`, link `GET /links/admin/review-queue`, giới thiệu `GET /links/admin/referrals/flagged`. Trang tổng quan admin chỉ có lối tắt tới các trang này (không đếm).
 
 **Việc cần xử lý tay** (kiến trúc 3.29) — trang `/admin/viec-tay`:
 
@@ -2899,7 +2862,7 @@ Tạo dự án từ mẫu: frontend tạo dự án với `modality` của mẫu 
 
 Từ đợt này **tiền, bài làm và kết quả đi theo cả dự án**, không theo từng nhãn. Các mục cũ nói về đơn giá mỗi nhãn, lease task, duyệt / từ chối / khiếu nại / tranh chấp từng nhãn (4.5 phần giá, 4.9 phần tiến độ, 4.10, 4.14, 5.3–5.5, 7.5) **đã bị thay** bằng mục này.
 
-### 18.1 Doanh nghiệp: giá cả dự án, kênh, checklist
+### 18.1 Người thuê: giá cả dự án, kênh, checklist
 
 ```http
 PATCH /projects/{id}
@@ -2922,13 +2885,13 @@ PATCH /projects/{id}
   "limits": { "passThresholdMin": 60, "passThresholdMax": 95, "minSlots": 3, "maxSlots": 50, "maxQuestions": 500, "minRewardVnd": 10000 } }
 ```
 
-- `gateUnitPriceVnd`: đơn giá mỗi nhãn khách vãng lai — **do admin đặt** (setting `gate.unit_price_vnd`), doanh nghiệp chỉ được thông báo (ô chỉ đọc); chốt vào dự án lúc bật kênh và lúc publish.
+- `gateUnitPriceVnd`: đơn giá mỗi nhãn khách vãng lai — **do admin đặt** (setting `gate.unit_price_vnd`), người thuê chỉ được thông báo (ô chỉ đọc); chốt vào dự án lúc bật kênh và lúc publish.
 - `estimatedCostVnd` = ký quỹ khi publish = `slots × (rewardVnd + platformFeePerPassVnd) + gateBudgetVnd`.
 - `questionCount` = số câu THẬT (mẫu không phải câu vàng); câu vàng `qualityCheck` được chèn vào **mọi** bài, labeler không phân biệt được.
 - `warnings` không chặn publish. `missing` mới: `chua_cau_hinh_gia`, `thuong_duoi_toi_thieu`, `so_suat_khong_hop_le`, `nguong_dat_ngoai_khoang`, `qua_nhieu_cau`, `chua_cau_hinh_cong_link`.
 - `ProjectResponse` / `ProjectListItem` thay `unitPriceVnd`, `redundancy`, `maxRedundancy`, `goldCheckPercent`, `requireReview`, `budgetVnd` bằng: `rewardVnd`, `slots`, `passThresholdPercent`, `questionCount`, `toolKinds` (dạng gán nhãn, mỗi loại công cụ một lần — hiện trên thẻ chợ dự án), `gateUnitPriceVnd`, `gateBudgetVnd`, `finishRequestedAt`, `gradingStartedAt`, `closedAt`, `escrowVnd`, `platformFeePercent`. Trạng thái mới: `grading` (đã đóng thu bài, đang chấm / trong hạn khiếu nại).
 
-### 18.2 Doanh nghiệp: vận hành, kết thúc, kết quả
+### 18.2 Người thuê: vận hành, kết thúc, kết quả
 
 | Việc | API |
 |---|---|
@@ -3002,7 +2965,7 @@ Công cụ `freeText` (payload `{"text": "..."}`) giờ được **chấm**: lú
 - `GET /quality/projects/{id}/summary` → `freeTextAnalysis`: `null` (không có câu mở) | `{ "state": "pending" | "done", "method": null | "semantic" | "lexical" }`. `pending` = đã đóng thu bài, đang chờ phân tích; `lexical` = ml-svc không phân tích kịp, đã chấm bằng so chữ (nên hiện ghi chú cho chủ dự án).
 - Giai đoạn `finished` (`/tasks/projects/{id}/progress`, `/slots`) của dự án có freeText: hiển thị **"Đang phân tích câu trả lời mở"** thay vì "đang chấm".
 - Chỗ cần báo (frontend tham khảo `components/project/free-text-notice.tsx`):
-  - trình sửa tập nhãn, khi chọn công cụ freeText (doanh nghiệp);
+  - trình sửa tập nhãn, khi chọn công cụ freeText (người thuê);
   - thẻ chợ dự án (`toolKinds` có `freeText`);
   - trang chi tiết dự án của labeler;
   - hộp xác nhận nộp bài;
@@ -3025,7 +2988,7 @@ Công cụ `freeText` (payload `{"text": "..."}`) giờ được **chấm**: lú
 - `GET /admin/settings` thêm `name` (tên hiển thị có dấu); mô tả, nhóm, đơn vị đều có dấu.
 - Khoá công cụ của tập nhãn và tên lô dữ liệu do FE tự sinh (tên dự án không dấu + loại công cụ; tên dự án + ngày giờ nạp) — không còn ô nhập. Trình soạn tập nhãn có popup “Hướng dẫn các loại công cụ” kèm ví dụ và giải thích từng trường.
 - Thông báo lỗi backend trả cho người dùng là tiếng Việt có dấu; FE ưu tiên hiện nguyên văn câu của backend khi câu đó có dấu (giữ chi tiết như “Mật khẩu link phải từ 4 đến 100 ký tự.”).
-- Link xem giấy phép KYB / giấy tờ xác minh danh tính tự lấy lại mỗi 4 phút (hết hạn sau 5 phút) và khi ảnh tải lỗi. Không có nút bấm.
+- Link xem ảnh giấy tờ xác minh danh tính tự lấy lại mỗi 4 phút (hết hạn sau 5 phút) và khi ảnh tải lỗi. Không có nút bấm.
 - Danh sách labeler ưu tiên / chặn thêm theo username: `PUT /projects/labeler-lists/by-username/{username} { kind, note }` (404 khi không có tài khoản, 400 khi là chính mình). Đường cũ theo `{labelerId}` vẫn dùng được.
 
 ## 21. Một API sửa cấu hình dự án: `PATCH /projects/{id}` (11/2026)

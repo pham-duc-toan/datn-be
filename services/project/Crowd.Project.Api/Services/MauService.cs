@@ -398,7 +398,7 @@ namespace Crowd.Project.Api.Services
 
         /// <summary>
         /// Mau kem link xem file. CHI chu du an: link cho phep xem du lieu goc, va du
-        /// lieu goc la tai san cua doanh nghiep (P-01).
+        /// lieu goc la tai san cua nguoi thue (P-01).
         ///
         /// ids (tuy chon, toi da 100): chi lay cac mau nay — trang ket qua / duyet hien ten file goc va
         /// anh xem truoc cho dung cac mau dang hien, khong phai tai het du an.
@@ -649,17 +649,11 @@ namespace Crowd.Project.Api.Services
             return loi.Count;
         }
 
-        /// <summary>Mau co file → thong tin de media-svc phat dung file (khoa nam trong token da ma hoa).</summary>
-        public static MauCanXem MauXem(Sample s)
-        {
-            return MauXem(s, null);
-        }
-
         /// <summary>
-        /// Nhu tren, kem ten doanh nghiep (watermark noi anh / video) va doan cua mau trong file video (media-svc chi
-        /// phat doan nay, moc 0 = dau mau): segmentStart / segmentEnd, khong cat thi 0 / durationSec.
+        /// Mau co file → thong tin de media-svc phat dung file (khoa nam trong token da ma hoa), kem doan cua mau trong
+        /// file video (media-svc chi phat doan nay, moc 0 = dau mau): segmentStart / segmentEnd, khong cat thi 0 / durationSec.
         /// </summary>
-        public static MauCanXem MauXem(Sample s, string? tenDoanhNghiep)
+        public static MauCanXem MauXem(Sample s)
         {
             if (s == null)
             {
@@ -681,7 +675,6 @@ namespace Crowd.Project.Api.Services
                 ProjectId = s.ProjectId,
                 StorageKey = s.StorageKey ?? throw new InvalidOperationException("Mau khong co file."),
                 Modality = s.Modality,
-                TenDoanhNghiep = tenDoanhNghiep,
                 BatDau = batDau,
                 KetThuc = ketThuc,
             };

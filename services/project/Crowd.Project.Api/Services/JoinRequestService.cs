@@ -182,7 +182,7 @@ namespace Crowd.Project.Api.Services
 
             _db.JoinRequests.Add(don);
 
-            // FB-23: labeler trong danh sach UU TIEN cua doanh nghiep → don duoc tu duyet, vao luon.
+            // FB-23: labeler trong danh sach UU TIEN cua nguoi thue → don duoc tu duyet, vao luon.
             bool uuTien = await _db.OwnerLabelerEntries.AnyAsync(
                 e => e.OwnerId == duAn.OwnerId && e.LabelerId == don.UserId && e.Kind == OwnerListKind.Preferred, ct);
             if (uuTien)

@@ -135,7 +135,7 @@ def vuot(code, ip, extra=None, cho_dem=True):
     return n, s
 
 
-admin = login("admin@crowd.local"); biz = login("doanhnghiep1@crowd.local")
+admin = login("admin@crowd.local"); biz = login("nguoithue1@crowd.local")
 
 try:
     # Don cac du an cong link e2e con chay tu lan truoc: gate chia traffic NGAU NHIEN giua cac du
@@ -150,7 +150,7 @@ try:
     dat("gate.cache_refresh_interval", 2)
     dat("link.referral_min_earnings_vnd", 0)
 
-    print("\n[1] Doanh nghiep tao du an van ban BAT cong link, ngan sach vuot muc toi thieu")
+    print("\n[1] Nguoi thue tao du an van ban BAT cong link, ngan sach vuot muc toi thieu")
     r = requests.post(G + "/projects", headers=biz, json={"name": "[e2e-p2] Cong link", "description": "p2", "modality": "text", "visibility": "public"})
     pid = r.json()["id"]
     requests.patch(G + f"/projects/{pid}", headers=biz, json={"labelSchema": {"modality": "text", "tools": [
@@ -189,7 +189,7 @@ try:
     kiem("dang ky voi vai tro 'sharer' → 400 (khong con la vai tro)", r.status_code == 400, r.text)
     sh, sh_id = dang_ky(["labeler"])
     r = requests.post(G + "/links", headers=biz, json={"url": "https://example.com/a"})
-    kiem("doanh nghiep (chi vai tro business) tao link → 403 khong_duoc_chia_se_link", r.status_code == 403 and r.json().get("code") == "khong_duoc_chia_se_link", r.text)
+    kiem("nguoi thue (chi vai tro business) tao link → 403 khong_duoc_chia_se_link", r.status_code == 403 and r.json().get("code") == "khong_duoc_chia_se_link", r.text)
     kiem("admin tao link → 403", requests.post(G + "/links", headers=admin, json={"url": "https://example.com/a"}).status_code == 403)
     r = requests.post(G + "/links/api-key", headers=sh)
     key = r.json()["apiKey"]
@@ -362,7 +362,7 @@ try:
     kiem("ket cuc: co trungIp, tuVuot, truotCauVang", all(k in o for k in ("tinhTien", "trungIp", "tuVuot", "truotCauVang")), list(o))
     t = requests.get(G + "/gate/stats/me/top-links", headers=sh).json()
     kiem("top link dung link vua dung", t and t[0]["key"].replace("-", "") == lk["id"].replace("-", ""), t)
-    kiem("doanh nghiep xem thong ke link → 403", requests.get(G + "/gate/stats/me/daily", headers=biz).status_code == 403)
+    kiem("nguoi thue xem thong ke link → 403", requests.get(G + "/gate/stats/me/daily", headers=biz).status_code == 403)
 
     print("\n[10] Bao cao vi pham → kiem duyet → vo hieu hoa + giu doanh thu dang treo")
     dat("link.report_review_threshold", 2)
@@ -392,9 +392,9 @@ try:
            if ".dlq" in l and l.split()[-1] != "0" and not l.startswith("project-svc.escrow-reserved.dlq")]
     kiem("khong co message nao vao DLQ", dlq == [], dlq)
 
-    print("\n[12] Tai khoan vua doanh nghiep vua labeler: link cua minh KHONG phat cau tu du an cua minh")
+    print("\n[12] Tai khoan vua nguoi thue vua labeler: link cua minh KHONG phat cau tu du an cua minh")
     # Neu phat, tien nap (khong rut duoc) se thanh thu nhap (rut duoc) chi qua mot vong traffic.
-    import tro_giup  # noqa: E402  (dang ky + xac thuc email + KYB cho doanh nghiep moi)
+    import tro_giup  # noqa: E402  (dang ky + xac thuc email + xac minh CCCD cho nguoi thue moi)
     import e2e_cong_cu_helpers as cc  # noqa: E402
     requests.post(G + f"/projects/{pid}/pause", headers=biz)
     cho(lambda: dang_chay() == [], 20)

@@ -1,4 +1,4 @@
-# E2E VIEC CHAY NEN CUA DOANH NGHIEP (kien truc 3.41 / 3.46): ZIP anh upload thang len kho + phieu giai nen nen; tao file
+# E2E VIEC CHAY NEN CUA NGUOI THUE (kien truc 3.41 / 3.46): ZIP anh upload thang len kho + phieu giai nen nen; tao file
 # ket qua. Ca hai la dong trong bang jobs dung chung (kind zip_import / export), bo chay JobWorker nhan viec bang
 # FOR UPDATE SKIP LOCKED. Khong viec nang nao con nam trong request.
 # Tu tao tai khoan + du an moi. Chay: python e2e_viec_nen.py   (stack demo: E2E_PROFILE=demo)

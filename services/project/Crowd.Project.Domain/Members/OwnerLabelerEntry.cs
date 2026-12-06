@@ -8,13 +8,13 @@ namespace Crowd.Project.Domain.Members
         /// <summary>Uu tien: moi nhanh vao du an moi, don xin tham gia tu duyet.</summary>
         Preferred,
 
-        /// <summary>Chan: khong vao duoc MOI du an cua doanh nghiep; dang o du an nao thi bi chan o do.</summary>
+        /// <summary>Chan: khong vao duoc MOI du an cua nguoi thue; dang o du an nao thi bi chan o do.</summary>
         Blocked,
     }
 
     /// <summary>
-    /// Danh sach UU TIEN / CHAN cua doanh nghiep doi voi labeler (FB-23) — ap cho MOI du an cua doanh
-    /// nghiep (chan rieng mot du an da co o project_members). Moi cap (doanh nghiep, labeler) mot dong:
+    /// Danh sach UU TIEN / CHAN cua nguoi thue doi voi labeler (FB-23) — ap cho MOI du an cua doanh
+    /// nghiep (chan rieng mot du an da co o project_members). Moi cap (nguoi thue, labeler) mot dong:
     /// mot nguoi hoac uu tien hoac bi chan, khong ca hai.
     /// </summary>
     public sealed class OwnerLabelerEntry
@@ -41,7 +41,7 @@ namespace Crowd.Project.Domain.Members
         {
             if (ownerId == Guid.Empty || labelerId == Guid.Empty)
             {
-                throw new InvalidValueException("id_rong", "Thiếu doanh nghiệp hoặc labeler.");
+                throw new InvalidValueException("id_rong", "Thiếu người thuê hoặc labeler.");
             }
 
             if (ownerId == labelerId)
@@ -72,7 +72,7 @@ namespace Crowd.Project.Domain.Members
     }
 
     /// <summary>
-    /// Doanh nghiep danh gia labeler da lam trong MOT du an cua minh (FB-23), 1–5 sao + nhan xet. Moi
+    /// Nguoi thue danh gia labeler da lam trong MOT du an cua minh (FB-23), 1–5 sao + nhan xet. Moi
     /// (du an, labeler) mot danh gia, sua lai duoc. Diem trung binh hien o ho so labeler cho doanh
     /// nghiep khac tham khao.
     /// </summary>

@@ -19,13 +19,13 @@ using Microsoft.Extensions.Logging;
 namespace Crowd.Project.Api.Services
 {
     /// <summary>
-    /// Doanh nghiep SUA ket qua cuoi cua tung mau truoc khi xuat file (bang sample_overrides — xem SampleOverride).
+    /// Nguoi thue SUA ket qua cuoi cua tung mau truoc khi xuat file (bang sample_overrides — xem SampleOverride).
     ///
     ///   PUT    /annotations/projects/{id}/results/{sampleId}/override  {data, note} → thay toan bo phan sua cua mau
     ///   DELETE /annotations/projects/{id}/results/{sampleId}/override                → tro ve ket qua so dong
     ///
     /// Luat:
-    ///   - chi CHU DU AN (admin khong sua du lieu cua doanh nghiep);
+    ///   - chi CHU DU AN (admin khong sua du lieu cua nguoi thue);
     ///   - chi khi du an da cham xong (project_collections.graded_at) — truoc do chua co ket qua de xem lai;
     ///   - chi mau dang co trong ket qua (co nhan da chot) — mau khong ai dat chua lam o buoc nay;
     ///   - gia tri sua qua CUNG bo kiem nhan voi luc labeler nop (LabelPayload.ChuanHoaMotPhan), nen file xuat khong
@@ -107,7 +107,7 @@ namespace Crowd.Project.Api.Services
                 throw new RuleViolationException("mau_chua_co_ket_qua", "Mẫu này chưa có câu trả lời nào được chấp nhận nên chưa sửa được.");
             }
 
-            // Ket qua so dong cua cac cong cu KHONG sua — de kiem quan he tro toi doan span doanh nghiep khong sua.
+            // Ket qua so dong cua cac cong cu KHONG sua — de kiem quan he tro toi doan span nguoi thue khong sua.
             JsonObject ngoaiCanh = new JsonObject();
             foreach (KeyValuePair<string, JsonNode?> t in soDong.Tools)
             {
@@ -153,7 +153,7 @@ namespace Crowd.Project.Api.Services
                 s = daCo;
             }
 
-            _logger.LogInformation("Doanh nghiep sua ket qua mau {SampleId} du an {ProjectId}: {CongCu}", sampleId, projectId, string.Join(",", congCu));
+            _logger.LogInformation("Nguoi thue sua ket qua mau {SampleId} du an {ProjectId}: {CongCu}", sampleId, projectId, string.Join(",", congCu));
             return new SampleOverrideInfo
             {
                 Tools = s.CongCu(),
@@ -171,7 +171,7 @@ namespace Crowd.Project.Api.Services
             int soDong = await _db.SampleOverrides.Where(s => s.ProjectId == projectId && s.SampleId == sampleId).ExecuteDeleteAsync(ct);
             if (soDong > 0)
             {
-                _logger.LogInformation("Doanh nghiep bo sua ket qua mau {SampleId} du an {ProjectId}", sampleId, projectId);
+                _logger.LogInformation("Nguoi thue bo sua ket qua mau {SampleId} du an {ProjectId}", sampleId, projectId);
             }
         }
 

@@ -11,24 +11,24 @@ KHOI = [
           "Vì từng người có thể nhầm lẫn hoặc làm ẩu, mỗi mẫu thường được giao cho nhiều người, kết quả cuối được gộp theo đa số; xen "
           "vào đó là các câu hỏi vàng (đã biết đáp án) để phát hiện người làm sai. Cách làm này cho phép thu được nhãn chất lượng tốt "
           "với chi phí thấp hơn nhiều so với thuê chuyên gia."),
-    ("p", "Nền tảng gán nhãn dữ liệu cộng đồng là hệ thống trung gian kết nối doanh nghiệp cần dữ liệu đã gán nhãn với cộng đồng "
-          "người gán nhãn. Doanh nghiệp nạp tiền vào ví, tạo dự án gồm dữ liệu cần gán nhãn, tập nhãn và mức thưởng; khi dự án được "
+    ("p", "Nền tảng gán nhãn dữ liệu cộng đồng là hệ thống trung gian kết nối người thuê gán nhãn (cá nhân cần dữ liệu đã gán nhãn) với cộng đồng "
+          "người gán nhãn. Người thuê nạp tiền vào ví, tạo dự án gồm dữ liệu cần gán nhãn, tập nhãn và mức thưởng; khi dự án được "
           "đăng, tiền thưởng được giữ lại (ký quỹ) để bảo đảm người làm đạt chuẩn chắc chắn được trả. Người gán nhãn chọn dự án phù hợp, "
           "làm một bài gồm toàn bộ câu hỏi của dự án và nộp bài. Khi dự án kết thúc thu bài, hệ thống tự chấm từng bài theo độ giống "
-          "với đa số và kết quả câu vàng, trả thưởng cho các bài đạt và hoàn phần ký quỹ thừa cho doanh nghiệp. Nền tảng thu phí trên "
+          "với đa số và kết quả câu vàng, trả thưởng cho các bài đạt và hoàn phần ký quỹ thừa cho người thuê. Nền tảng thu phí trên "
           "mỗi suất thưởng được chi trả."),
     ("p", "Ngoài kênh người gán nhãn chuyên nghiệp, nền tảng mở thêm kênh **cổng vượt link**: người chia sẻ link rút gọn đường dẫn và "
           "đăng lên mạng xã hội; khách muốn mở link phải giải một vài câu gán nhãn ngắn (trong đó có câu vàng). Bot không giải được câu "
           "vàng nên không sinh ra nhãn hợp lệ, còn người chia sẻ được trả tiền theo lượt vượt link hợp lệ."),
     ("p", "Hệ thống phục vụ các tác nhân sau:"),
-    ("b", "*Doanh nghiệp*: xác minh hồ sơ doanh nghiệp, nạp tiền vào ví, tạo và cấu hình dự án gán nhãn (dữ liệu, tập nhãn, câu hỏi "
+    ("b", "*Người thuê*: xác minh danh tính bằng căn cước công dân, nạp tiền vào ví, tạo và cấu hình dự án gán nhãn (dữ liệu, tập nhãn, câu hỏi "
           "vàng, mức thưởng, số suất, ngưỡng đạt, điều kiện tham gia), đăng dự án, theo dõi tiến độ và chất lượng, xem kết quả gộp và "
           "xuất dữ liệu theo các định dạng phổ biến, xuất hoá đơn."),
     ("b", "*Người gán nhãn*: lướt chợ dự án được gợi ý theo khả năng kiếm tiền, tham gia dự án, làm bài kiểm tra đầu vào, làm bài gán "
           "nhãn trên giao diện chuyên dụng cho từng loại dữ liệu, nộp bài, xem kết quả, khiếu nại, xem cấp độ, uy tín và rút tiền."),
     ("b", "*Người chia sẻ link*: rút gọn link (đơn lẻ, hàng loạt, qua API), quản lý chiến dịch, xem thống kê doanh thu và mời giới thiệu."),
     ("b", "*Khách vượt link*: mở link rút gọn, giải vài câu gán nhãn ngắn để nhận link đích."),
-    ("b", "*Quản trị viên*: duyệt hồ sơ doanh nghiệp, duyệt dự án, duyệt rút tiền, phân xử khiếu nại, xử lý gian lận, quản lý người "
+    ("b", "*Quản trị viên*: duyệt xác minh danh tính, duyệt dự án, duyệt rút tiền, phân xử khiếu nại, xử lý gian lận, quản lý người "
           "dùng và các tham số vận hành của hệ thống."),
 
     ("h2", "1.2. Khảo sát thực trạng"),
@@ -154,11 +154,11 @@ KHOI = [
     ("b", "Xuất kết quả theo các định dạng phổ biến: JSON, CSV, COCO, YOLO, Pascal VOC, CoNLL."),
     ("d", "Tự động đảm bảo chất lượng"),
     ("b", "Chấm bài một lần khi dự án kết thúc thu bài: so từng câu với kết quả đa số, kết hợp câu hỏi vàng trộn lẫn trong bài; "
-          "doanh nghiệp không phải duyệt từng nhãn."),
+          "người thuê không phải duyệt từng nhãn."),
     ("b", "Tính điểm uy tín của từng người gán nhãn từ câu vàng và tỉ lệ giống đa số, thống kê số câu có đa số của dự án, phát hiện gian lận."),
     ("d", "Minh bạch và an toàn về tiền"),
-    ("b", "Ký quỹ tiền thưởng ngay khi đăng dự án, trả thưởng tự động cho bài đạt, hoàn tiền thừa cho doanh nghiệp."),
-    ("b", "Sổ cái ghi kép bất biến, đối soát được; nạp tiền qua VNPay, MoMo, ZaloPay; xuất hoá đơn VAT."),
+    ("b", "Ký quỹ tiền thưởng ngay khi đăng dự án, trả thưởng tự động cho bài đạt, hoàn tiền thừa cho người thuê."),
+    ("b", "Sổ cái ghi kép bất biến, đối soát được; nạp tiền qua VNPay, MoMo, ZaloPay; xuất hoá đơn phí dịch vụ."),
     ("d", "Mở thêm kênh thu thập nhãn"),
     ("b", "Cổng vượt link rút gọn: khách giải câu gán nhãn ngắn để mở link, người chia sẻ được trả theo lượt hợp lệ."),
     ("d", "Bảo vệ dữ liệu và tài khoản"),

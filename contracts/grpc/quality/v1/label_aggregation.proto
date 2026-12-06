@@ -1,7 +1,7 @@
 // quality-svc phuc vu project-svc qua gRPC (noi bo, cong 9201 HTTP/2, metadata x-internal-key).
 //
 // VI SAO (kien truc 3.24): thuat toan GOP NHAN (da so, ghep cum, trung vi, Borda...) truoc day duoc viet HAI
-// lan — Python o quality-svc (cham bai) va C# o project-svc (ket qua giao doanh nghiep), giu khop nhau bang bo
+// lan — Python o quality-svc (cham bai) va C# o project-svc (ket qua giao nguoi thue), giu khop nhau bang bo
 // vi du contracts/labeling/testdata/gop.vectors.json. Nay chi con ban Python (app/gop.py): project-svc gui
 // nhan DA CHOT cua cac mau can tinh, quality gop va tra ket qua theo tung cong cu. Dau vao la cua project-svc
 // (nhan Accepted: bai dat + khach cong link, doi theo khieu nai) nen quality KHONG luu gi o day — tinh xong

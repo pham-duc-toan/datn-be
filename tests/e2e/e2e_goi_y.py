@@ -4,7 +4,7 @@
 #   [3] du an MOI mo giua luc luot → chen vao trang KE TIEP (khong lap, khong mat the)
 #   [4] "khong quan tam" → an khoi feed; luot hien → ClickHouse (reco_events, feed_served kem dac trung)
 #   [5] nop bai → du an bien khoi feed + bo dem so thich tang (attempt.started / attempt.submitted)
-#   [6] mau xem truoc (P1): he thong tu lay 1 mau, doanh nghiep bat / tat; the co toan bo cau hoi + cong cu; NDA khong bat duoc
+#   [6] mau xem truoc (P1): he thong tu lay 1 mau, nguoi thue bat / tat; the co toan bo cau hoi + cong cu; NDA khong bat duoc
 #   [6b] tab Moi nhat (order=newest): cung dang the, publish moi nhat truoc, khong lap, khong tinh A/B
 #   [7] bai xem thu (Q2): du lieu that, khong ghi gi, cham ngay cau kiem tra; labeler khong goi duoc
 #   [7b] ban xem truoc DUNG CHUNG (3.40): tao luc duyet du an, link /media/xt cache cong khai, giu nguyen trong ngay, khong
@@ -165,7 +165,7 @@ try:
          cho(lambda: ch(f"SELECT countIf(kind = 'start') > 0 AND countIf(kind = 'submit') > 0 FROM reco_events WHERE user_id = '{lab['id']}'") == "1", 30))
 
     # =================================================================================
-    print("\n[6] Mau xem truoc (P1) — tu lay 1 mau, doanh nghiep chi bat / tat; the co toan bo cau hoi + cong cu")
+    print("\n[6] Mau xem truoc (P1) — tu lay 1 mau, nguoi thue chi bat / tat; the co toan bo cau hoi + cong cu")
     P = duan[1]
     ct = requests.get(G + f"/projects/{P}", headers=biz["h"]).json()
     kiem("mac dinh bat xem truoc, du an duoc phep", ct.get("previewEnabled") is True and ct.get("previewBlockedReason") is None, ct.get("previewEnabled"))
@@ -179,7 +179,7 @@ try:
     kiem("mau xem truoc khong bao gio la cau vang",
          sql("project", f"select count(*) from gold_items g join v_reco_preview_samples v on v.sample_id = g.sample_id") == "0")
     r = requests.put(G + f"/projects/{P}/preview", headers=biz["h"], json={"enabled": False})
-    kiem("doanh nghiep tat xem truoc", r.status_code == 200 and r.json()["enabled"] is False and r.json()["showing"] is False, r.text)
+    kiem("nguoi thue tat xem truoc", r.status_code == 200 and r.json()["enabled"] is False and r.json()["showing"] is False, r.text)
     nap_lai_goi_y()
     tp = next((x for x in feed(lab)[0] if x["id"] == P), None)
     kiem("tat → the khong con mau nhung van co cau hoi + cong cu", tp and tp["previews"] == [] and tp["tools"], tp and (tp["previews"], tp["tools"]))

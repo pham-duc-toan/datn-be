@@ -54,7 +54,7 @@ namespace Crowd.Project.Domain.Datasets
         /// </summary>
         public string? Question { get; private set; }
 
-        /// <summary>Ten file goc / ten dong trong manifest — de doanh nghiep doi chieu voi du lieu goc.</summary>
+        /// <summary>Ten file goc / ten dong trong manifest — de nguoi thue doi chieu voi du lieu goc.</summary>
         public string OriginalName { get; private set; }
 
         /// <summary>MIME cua file. null voi text / pair.</summary>

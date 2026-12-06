@@ -72,8 +72,8 @@ namespace Crowd.Payment.Api.Dtos
 
         public required Guid LabelerId { get; init; }
 
-        /// <summary>So tien phai chuyen (da tru thue).</summary>
-        public required long NetVnd { get; init; }
+        /// <summary>So tien phai chuyen (= so tien labeler xin rut).</summary>
+        public required long AmountVnd { get; init; }
 
         public required string BankAccount { get; init; }
 

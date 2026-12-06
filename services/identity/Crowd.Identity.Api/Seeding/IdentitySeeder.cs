@@ -23,11 +23,17 @@ namespace Crowd.Identity.Api.Seeding
     {
         private readonly IdentityDbContext _db;
         private readonly MatKhauService _matKhau;
+        private readonly KhoaDuLieu _khoa;
         private readonly TimeProvider _clock;
         private readonly ILogger<IdentitySeeder> _logger;
 
-        public IdentitySeeder(IdentityDbContext db, MatKhauService matKhau, TimeProvider clock, ILogger<IdentitySeeder> logger)
+        public IdentitySeeder(IdentityDbContext db, MatKhauService matKhau, KhoaDuLieu khoa, TimeProvider clock, ILogger<IdentitySeeder> logger)
         {
+            if (khoa == null)
+            {
+                throw new ArgumentNullException(nameof(khoa));
+            }
+
             if (db == null)
             {
                 throw new ArgumentNullException(nameof(db));
@@ -50,6 +56,7 @@ namespace Crowd.Identity.Api.Seeding
 
             _db = db;
             _matKhau = matKhau;
+            _khoa = khoa;
             _clock = clock;
             _logger = logger;
         }
@@ -61,7 +68,7 @@ namespace Crowd.Identity.Api.Seeding
             if (await _db.Users.AnyAsync(u => u.Id == adminId, ct))
             {
                 _logger.LogInformation("Seed identity: da co du lieu seed — bo qua");
-                await DamBaoKybDoanhNghiepSeedAsync(ct);
+                await DamBaoXacMinhNguoiThueSeedAsync(ct);
                 return;
             }
 
@@ -115,15 +122,15 @@ namespace Crowd.Identity.Api.Seeding
                 soTao,
                 KichBanSeed.MatKhauChung);
 
-            await DamBaoKybDoanhNghiepSeedAsync(ct);
+            await DamBaoXacMinhNguoiThueSeedAsync(ct);
         }
 
         /// <summary>
-        /// Doanh nghiep seed da XAC MINH san (KYB) — kich ban demo publish duoc ngay. Chay ca khi
-        /// tai khoan da seed tu truoc (DB dev cu chua co bang business_profiles). project-svc tu
-        /// them ban sao "da xac minh" cho cung cac doanh nghiep nay (khong qua event).
+        /// Nguoi thue seed da XAC MINH DANH TINH san (CCCD, kien truc 3.50) — kich ban demo publish duoc ngay. So CCCD gia
+        /// tat dinh theo thu tu (khong trung nhau, khong trung nguoi that vi ma tinh 000 khong ton tai); chi luu ban bam co
+        /// khoa + 4 so cuoi nhu luong that. Chay ca khi tai khoan da seed tu truoc.
         /// </summary>
-        private async Task DamBaoKybDoanhNghiepSeedAsync(CancellationToken ct)
+        private async Task DamBaoXacMinhNguoiThueSeedAsync(CancellationToken ct)
         {
             DateTimeOffset luc = _clock.GetUtcNow() - TimeSpan.FromDays(10);
             int soTao = 0;
@@ -137,21 +144,23 @@ namespace Crowd.Identity.Api.Seeding
                 }
 
                 thuTu = thuTu + 1;
-                if (await _db.BusinessProfiles.AnyAsync(p => p.UserId == su.Id, ct)
+                if (await _db.XacMinhDanhTinhs.AnyAsync(x => x.UserId == su.Id, ct)
                     || !await _db.Users.AnyAsync(u => u.Id == su.Id, ct))
                 {
                     continue;
                 }
 
-                string maSoThue = "010" + thuTu.ToString("D7", System.Globalization.CultureInfo.InvariantCulture);
-                _db.BusinessProfiles.Add(BusinessProfile.TaoDaXacMinh(su.Id, su.DisplayName, maSoThue, "Hà Nội", luc));
+                string soCccd = "000" + thuTu.ToString("D9", System.Globalization.CultureInfo.InvariantCulture);
+                DateOnly ngaySinh = new DateOnly(1985 + (thuTu % 15), 1 + (thuTu % 12), 1 + (thuTu % 28));
+                _db.XacMinhDanhTinhs.Add(XacMinhDanhTinh.TaoDaXacMinh(
+                    su.Id, su.DisplayName, ngaySinh, _khoa.BamCoKhoa(soCccd), soCccd.Substring(soCccd.Length - 4), luc));
                 soTao = soTao + 1;
             }
 
             if (soTao > 0)
             {
                 await _db.SaveChangesAsync(ct);
-                _logger.LogInformation("Seed identity: {SoTao} ho so doanh nghiep da xac minh (KYB)", soTao);
+                _logger.LogInformation("Seed identity: {SoTao} nguoi thue da xac minh danh tinh", soTao);
             }
         }
     }

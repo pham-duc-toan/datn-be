@@ -27,7 +27,7 @@ namespace Crowd.Project.Infrastructure.Import
     }
 
     /// <summary>
-    /// CHONG SSRF khi server tai file theo URL NGUOI DUNG nhap (FB-11): neu khong chan, doanh nghiep nhap
+    /// CHONG SSRF khi server tai file theo URL NGUOI DUNG nhap (FB-11): neu khong chan, nguoi thue nhap
     /// "http://169.254.169.254/..." (metadata cloud), "http://identity:8101/internal/..." hay
     /// "http://localhost:5432" la bat server goi vao mang noi bo thay ho.
     ///
