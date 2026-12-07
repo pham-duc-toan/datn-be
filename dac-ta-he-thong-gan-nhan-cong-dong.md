@@ -176,11 +176,12 @@ Bước 4: Nút "Lấy link" → chuyển hướng về link đích
 ```
 CPM = (số nhãn hợp lệ / số lượt vượt link × 1000)
       × đơn giá nhãn
-      × (1 − phí nền tảng)
 ```
 
+Phí nền tảng **chỉ thu ở người thuê** (người thuê trả đơn giá + phí cho mỗi nhãn), người chia sẻ nhận trọn đơn giá.
+
 **Ví dụ:** 1.000 lượt × 2 nhãn/lượt × 60% hợp lệ = 1.200 nhãn.
-Đơn giá 200đ, phí 30% → **168.000đ / 1.000 lượt**.
+Đơn giá 200đ → người chia sẻ nhận **240.000đ / 1.000 lượt**; người thuê trả 1.200 × (200 + 60) = 312.000đ (phí 30%).
 
 > **Ưu điểm cốt lõi:** bot không giải được nhãn → không sinh nhãn hợp lệ → CPM tự động về 0. Cơ chế chống gian lận nằm sẵn trong mô hình kinh tế, không cần thêm tầng riêng.
 

@@ -137,9 +137,9 @@ namespace Crowd.Gate.Domain
         }
 
         /// <summary>
-        /// Tien mot luot (dac ta 2.4): ky quy tru (don gia + phi) moi nhan nhu kenh chuyen
-        /// nghiep; nguoi chia se nhan don gia x (1 − ti le phi) = don gia − phi; nen tang giu
-        /// phan con lai. Vi du don gia 200, phi 60 (30%): sharer 140, nen tang 120, ky quy 260.
+        /// Tien mot luot (kien truc 3.51 — phi MOT DAU): nguoi thue tra (don gia + phi) moi nhan nhu kenh
+        /// chuyen nghiep; nguoi chia se nhan TRON don gia; nen tang giu dung phan phi nguoi thue tra.
+        /// Vi du don gia 1.000, phi 300 (30%): sharer 1.000, nen tang 300, ky quy 1.300.
         /// </summary>
         public static TienLuot TinhTien(int soNhanThat, long donGiaVnd, long phiMoiNhanVnd)
         {
@@ -148,11 +148,9 @@ namespace Crowd.Gate.Domain
                 throw new ArgumentOutOfRangeException(nameof(soNhanThat), "Khong duoc am.");
             }
 
-            long moiNhanSharer = Math.Max(0, donGiaVnd - phiMoiNhanVnd);
-            long kyQuyMoiNhan = donGiaVnd + phiMoiNhanVnd;
-            long sharer = checked(soNhanThat * moiNhanSharer);
-            long kyQuy = checked(soNhanThat * kyQuyMoiNhan);
-            return new TienLuot(sharer, kyQuy - sharer);
+            long sharer = checked(soNhanThat * donGiaVnd);
+            long nenTang = checked(soNhanThat * phiMoiNhanVnd);
+            return new TienLuot(sharer, nenTang);
         }
 
         /// <summary>Ky quy mot luot tieu ton — gate chi phuc vu du an con ngan sach >= so nay.</summary>

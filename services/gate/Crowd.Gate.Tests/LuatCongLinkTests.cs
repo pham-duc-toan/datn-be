@@ -62,17 +62,20 @@ namespace Crowd.Gate.Tests
         }
 
         [Fact]
-        public void Tien_mot_luot_theo_dac_ta()
+        public void Tien_mot_luot_phi_mot_dau()
         {
-            // Dac ta 2.4: don gia 200, phi 30% = 60/nhan → sharer 140/nhan, nen tang 120/nhan.
-            TienLuot t = LuatCongLink.TinhTien(2, 200, 60);
-            Assert.Equal(280, t.SharerVnd);
-            Assert.Equal(240, t.NenTangVnd);
-            Assert.Equal(520, t.TongVnd);
-            Assert.Equal(520, LuatCongLink.ChiPhiMotLuot(2, 200, 60));
+            // Kien truc 3.51: don gia 1.000, phi 30% = 300/nhan → sharer nhan tron 1.000/nhan, nen tang 300/nhan
+            // (chi phi nguoi thue tra), ky quy tru 1.300/nhan.
+            TienLuot t = LuatCongLink.TinhTien(2, 1000, 300);
+            Assert.Equal(2000, t.SharerVnd);
+            Assert.Equal(600, t.NenTangVnd);
+            Assert.Equal(2600, t.TongVnd);
+            Assert.Equal(2600, LuatCongLink.ChiPhiMotLuot(2, 1000, 300));
 
-            // Phi lon hon don gia (phi toi da 90% nen thuc te khong xay ra): sharer khong am.
-            Assert.Equal(0, LuatCongLink.TinhTien(1, 100, 150).SharerVnd);
+            // Phi 0: nen tang khong lay gi, ky quy = tien sharer.
+            TienLuot k = LuatCongLink.TinhTien(3, 500, 0);
+            Assert.Equal(1500, k.SharerVnd);
+            Assert.Equal(0, k.NenTangVnd);
         }
 
         [Fact]

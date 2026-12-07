@@ -49,8 +49,9 @@ namespace Crowd.Contracts.Gate
     /// <summary>
     /// Luot vuot link HOP LE (dat cau vang, khong trung IP trong cua so, khong tu vuot):
     /// ledger chuyen tu ky quy du an sang vi nguoi chia se (treo) + phi nen tang.
-    /// So tien tinh theo don gia da chot cua du an (dac ta 2.4):
-    ///   sharer   = so nhan that x (don gia − phi moi nhan)
+    /// So tien tinh theo don gia da chot cua du an (kien truc 3.51 — phi mot dau, chi nguoi thue tra):
+    ///   sharer     = so nhan that x don gia
+    ///   nen tang   = so nhan that x phi moi nhan
     ///   ky quy tru = so nhan that x (don gia + phi moi nhan)
     /// </summary>
     public sealed record ClickValidated : IEventPayload

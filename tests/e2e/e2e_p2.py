@@ -289,9 +289,9 @@ try:
     g = requests.get(G + url.replace("?t=", "?t=x"), allow_redirects=False)
     kiem("token sai chu ky → 403", g.status_code == 403, g.status_code)
 
-    print("\n[4] Tien: ledger tra sharer 2 x (1000 − 300) = 1.400 (treo), ky quy du an giam 2.600")
+    print("\n[4] Tien (phi mot dau, 3.51): ledger tra sharer 2 x 1000 = 2.000 (treo), nen tang 2 x 300, ky quy du an giam 2.600")
     bal = lambda h: requests.get(G + "/ledger/me/balance", headers=h).json()
-    kiem("sharer pendingVnd = 1.400", cho(lambda: bal(sh)["pendingVnd"] == 1400, 20), bal(sh))
+    kiem("sharer pendingVnd = 2.000", cho(lambda: bal(sh)["pendingVnd"] == 2000, 20), bal(sh))
     kiem("ngan sach cong link con 9.600 (view ledger va bo nho gate)",
          cho(lambda: sql("ledger", f"select remaining_vnd from v_gate_budgets where project_id='{pid}'") == "9600"
              and ngan_sach(pid) == 9600, 20),
@@ -310,7 +310,7 @@ try:
     n, _ = vuot(code, "203.0.113.11", extra=sh)
     kiem("chu link dang nhap tu vuot (IP khac) → dat nhung khong tinh tien", n.status_code == 200 and n.json()["passed"], n.text)
     time.sleep(3)
-    kiem("van chi 1 luot duoc tra (pending 1.400)", bal(sh)["pendingVnd"] == 1400, bal(sh))
+    kiem("van chi 1 luot duoc tra (pending 2.000)", bal(sh)["pendingVnd"] == 2000, bal(sh))
     kiem("ledger: 1 khoan treo GateClick", sql("ledger", f"select count(*) from holds where project_id='{pid}' and kind='GateClick'") == "1")
 
     print("\n[6] Gioi thieu: tai khoan moi nhap ma, kiem tien → nguoi gioi thieu huong 10% tu phan nen tang")
@@ -330,8 +330,8 @@ try:
     cho(lambda: requests.get(GATE + f"/g/{l2['code']}").status_code == 200, 15)
     n, _ = vuot(l2["code"], "203.0.113.20")
     kiem("khach vuot link cua nguoi duoc moi", n.status_code == 200 and n.json()["passed"], n.text)
-    kiem("nguoi duoc moi: pending 1.400", cho(lambda: bal(sh2)["pendingVnd"] == 1400, 20), bal(sh2))
-    kiem("nguoi gioi thieu: them 140 (10% x 1.400) → pending 1.540", cho(lambda: bal(sh)["pendingVnd"] == 1540, 20), bal(sh))
+    kiem("nguoi duoc moi: pending 2.000", cho(lambda: bal(sh2)["pendingVnd"] == 2000, 20), bal(sh2))
+    kiem("nguoi gioi thieu: them 200 (10% x 2.000, lay tu phan nen tang 600) → pending 2.200", cho(lambda: bal(sh)["pendingVnd"] == 2200, 20), bal(sh))
 
     print("\n[7] Mat khau link (FS-06)")
     l3 = requests.post(G + "/links", headers=sh, json={"url": "https://example.com/bi-mat", "password": "mo-khoa-123"}).json()
@@ -357,7 +357,7 @@ try:
     time.sleep(2.5)
     d = requests.get(G + "/gate/stats/me/daily", headers=sh).json()
     hom = d[-1] if d else {}
-    kiem("theo ngay: 3 luot tinh tien cua sharer 1, doanh thu uoc tinh 4.200", hom.get("paidClicks") == 3 and hom.get("estimatedRevenueVnd") == 4200 and hom.get("views", 0) >= 6, d)
+    kiem("theo ngay: 3 luot tinh tien cua sharer 1, doanh thu uoc tinh 6.000", hom.get("paidClicks") == 3 and hom.get("estimatedRevenueVnd") == 6000 and hom.get("views", 0) >= 6, d)
     o = {x["key"]: x for x in requests.get(G + "/gate/stats/me/outcomes", headers=sh).json()}
     kiem("ket cuc: co trungIp, tuVuot, truotCauVang", all(k in o for k in ("tinhTien", "trungIp", "tuVuot", "truotCauVang")), list(o))
     t = requests.get(G + "/gate/stats/me/top-links", headers=sh).json()
@@ -375,8 +375,8 @@ try:
     r = requests.post(G + f"/links/admin/{lk['id']}/disable", headers=admin, json={"reason": "Lua dao", "withholdRevenue": True})
     kiem("admin vo hieu hoa link", r.status_code == 200 and r.json()["status"] == "disabled", r.text)
     kiem("trang vuot link → 404", cho(lambda: requests.get(GATE + f"/g/{code}").status_code == 404, 15))
-    kiem("doanh thu treo cua link bi giu (sharer pending giam 4.200)", cho(lambda: bal(sh)["pendingVnd"] == truoc - 4200, 15), (truoc, bal(sh)))
-    kiem("platform:withheld = 4.200 + hoa hong cua link khong anh huong",
+    kiem("doanh thu treo cua link bi giu (sharer pending giam 6.000)", cho(lambda: bal(sh)["pendingVnd"] == truoc - 6000, 15), (truoc, bal(sh)))
+    kiem("platform:withheld = 6.000 + hoa hong cua link khong anh huong",
          sql("ledger", "select balance from accounts where code='platform:withheld'") != "", sql("ledger", "select balance from accounts where code='platform:withheld'"))
 
     print("\n[11] Nhan cong link: vao ket qua ngay (da qua cau vang), KHONG chi tien theo nhan; doi soat lanh")

@@ -335,7 +335,7 @@ Reaper (30s/lần): Leased quá hạn → Expired, trả chỗ về pool (SKIP L
 | G1 | Câu hỏi lấy từ đâu | **Bản sao riêng trong gate** (dự án từ `project.published`; mẫu + câu vàng kéo **một lần** qua gRPC `GateData` sau publish — mục 3.23), nạp vào **bộ nhớ** (`GateCatalog`) | Đường nóng không gọi HTTP sang task-svc, không khoá dòng Postgres, khách bỏ ngang không để lại lease treo |
 | G2 | Nhãn của khách đi đâu | `gate.solved` → annotation-svc, nguồn `linkGateway`, **không** thuộc task, **không** tính vào redundancy / đồng thuận | Kênh nhãn rẻ, luôn qua câu vàng; người thuê vẫn duyệt / loại để chọn lọc dữ liệu |
 | G3 | Dự án nào lên cổng | Chỉ dự án **bật kênh cổng link**, dữ liệu ảnh / văn bản / cặp, mọi công cụ là **phân loại chọn một** hoặc **so sánh cặp**, có câu vàng **QualityCheck** | Khách có ~10 giây và không được huấn luyện (VD-L-08). Câu vàng của bài test đầu vào không đưa lên trang công khai |
-| G4 | Trả người chia sẻ khi nào | **Khi qua câu vàng**, tiền **treo** như labeler. Sharer = số nhãn thật × (đơn giá − phí/nhãn); ký quỹ trừ số nhãn × (đơn giá + phí) — đúng công thức đặc tả 2.4 | Không phải chờ ai duyệt; treo để kịp giữ lại khi link vi phạm |
+| G4 | Trả người chia sẻ khi nào | **Khi qua câu vàng**, tiền **treo** như labeler. Sharer = số nhãn thật × đơn giá (phí một đầu, mục 3.51); ký quỹ trừ số nhãn × (đơn giá + phí), nền tảng giữ phần phí | Không phải chờ ai duyệt; treo để kịp giữ lại khi link vi phạm |
 | G5 | Ngân sách cổng (VD-L-03) | Cổng chỉ tiêu phần ký quỹ **vượt** mức tối thiểu cho labeler (số mẫu × trần redundancy × (đơn giá + phí)). Ledger phát `gate.budget_changed` sau mỗi lượt | Cổng link **không bao giờ** ăn vào tiền đã dành cho labeler chuyên nghiệp. Người thuê muốn chạy cổng thì đặt ngân sách cao hơn mức tối thiểu |
 | G6 | Datastore | Redis (phiên, jti, chống trùng IP, Redis Stream) + ClickHouse (`click_events`) + **Postgres nhỏ** cho bản sao và outbox | Outbox và chống xử lý trùng cần transaction — Redis / ClickHouse không có. Postgres chỉ ở đường nguội |
 | G7 | Ai được chia sẻ link | **Labeler** (chức năng, không còn vai trò `sharer` riêng; token cũ có `sharer` vẫn được). Người thuê / admin → 403 `khong_duoc_chia_se_link`. Gate **không phát câu của dự án do chính chủ link sở hữu** (tài khoản vừa người thuê vừa labeler). API token + `GET /links/api-shorten` theo hình dạng link4m | Người thuê nhận tiền vượt link từ chính ký quỹ mình nạp = biến tiền nạp (không rút được) thành thu nhập (rút được) chỉ qua một vòng traffic. Admin là bên kiểm duyệt link. Chặn ở bước chọn câu (đường nóng, đọc bộ nhớ) nên lượt vượt vẫn được phục vụ bằng dự án khác |
@@ -2114,6 +2114,33 @@ Cổng giả lập vì vậy làm dữ liệu, trang admin và kết quả đố
   - `ThongBaoTests` (14 loại thông báo).
   - Snapshot hợp đồng event (bỏ `business.*`, đổi `payout.*`).
   - Snapshot seed (`KichBanSeedTests`: 41 ảnh rác, 12 ảnh thú cưng).
+
+### 3.51. Cổng link thu phí một đầu (12/2026)
+
+**Bối cảnh.** Đến 3.50, cổng link thu phí **hai đầu**:
+- người thuê trả đơn giá + phí cho mỗi nhãn;
+- người chia sẻ chỉ nhận đơn giá − phí;
+- nền tảng giữ 2 × phí.
+
+Với đơn giá 1.000đ, phí 30%: ký quỹ trừ 1.300đ, sharer nhận 700đ, nền tảng 600đ. Hai chỗ thu phí khó giải thích cho cả hai phía, và khác với kênh người làm bài (người thuê trả phí, labeler nhận trọn thưởng).
+
+**Quyết định.** Phí nền tảng **chỉ thu ở người thuê**. Người chia sẻ nhận **trọn đơn giá**.
+
+| Mỗi nhãn thật | Trước (hai đầu) | Nay (một đầu) |
+|---|---|---|
+| Ký quỹ bị trừ | đơn giá + phí = 1.300 | đơn giá + phí = 1.300 (không đổi) |
+| Người chia sẻ | đơn giá − phí = 700 | **đơn giá = 1.000** |
+| Nền tảng | 2 × phí = 600 | **phí = 300** |
+
+- Chỉ đổi `LuatCongLink.TinhTien` của gate. Ký quỹ, ngân sách cổng, `ChiPhiMotLuot` và ledger không đổi: ledger vẫn chuyển `SharerAmountVnd` cho sharer và `PlatformAmountVnd` cho `platform:fee`, tổng vẫn bằng đơn giá + phí.
+- Hoa hồng giới thiệu vẫn là `link.referral_percent` × tiền sharer, **lấy từ phần nền tảng** và không vượt phần đó: min(10% × 1.000, 300) = 100đ/nhãn.
+- Phí = 0 thì nền tảng không nhận gì từ lượt đó, và không có hoa hồng giới thiệu.
+
+**Đánh đổi.** Doanh thu nền tảng từ cổng link giảm một nửa (600 → 300 mỗi nhãn với phí 30%). Muốn giữ mức cũ thì tăng `fee.platform_percent` — người thuê thấy rõ con số phải trả, người chia sẻ không bị trừ.
+
+**Kiểm thử.**
+- Unit `LuatCongLinkTests.Tien_mot_luot_phi_mot_dau`: 2 nhãn × 1.000, phí 300 → sharer 2.000, nền tảng 600, ký quỹ 2.600; phí 0 → nền tảng 0.
+- E2E [e2e_p2.py](../tests/e2e/e2e_p2.py): sharer treo 2.000 mỗi lượt 2 nhãn; người giới thiệu thêm 200; thống kê doanh thu ước tính 6.000 cho 3 lượt; link vi phạm giữ lại 6.000.
 
 ## 4. Dữ liệu chéo — ba luật cứng
 

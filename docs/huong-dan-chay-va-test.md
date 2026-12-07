@@ -1121,7 +1121,7 @@ curl -s -i "http://localhost:8080/go/bai-viet-1?t=<token>"     # lần 2: 410 to
 **Tiền và thống kê:**
 
 ```bash
-curl -s http://localhost:8080/ledger/me/balance -H "Authorization: Bearer <token-sharer>"   # pendingVnd += 2 × (đơn giá − phí/nhãn)
+curl -s http://localhost:8080/ledger/me/balance -H "Authorization: Bearer <token-sharer>"   # pendingVnd += 2 × đơn giá (phí chỉ thu ở người thuê, kiến trúc 3.51)
 curl -s http://localhost:8080/gate/stats/me/daily -H "Authorization: Bearer <token-sharer>"
 curl -s http://localhost:8080/gate/stats/me/outcomes -H "Authorization: Bearer <token-sharer>"   # tinhTien / trungIp / tuVuot / truotCauVang / hetNganSach
 curl -s "http://localhost:8123/?user=gate_user&password=dev_gate_pw&database=gate_db" --data "SELECT kind, outcome, count() FROM click_events GROUP BY kind, outcome"
