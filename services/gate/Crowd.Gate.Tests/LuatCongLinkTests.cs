@@ -13,23 +13,37 @@ namespace Crowd.Gate.Tests
         private static readonly Guid Vang = Guid.NewGuid();
 
         [Fact]
-        public void Chi_ho_tro_nhan_re_va_nhanh_cho_khach_vang_lai()
+        public void Du_an_len_cong_khi_moi_cong_cu_nam_trong_gate_allowed_tools()
         {
-            Assert.Null(LuatCongLink.LyDoKhongHoTro(Modalities.Image, PhanLoaiAnh));
+            // Mac dinh cua setting gate.allowed_tools — cung danh sach project-svc kiem luc publish (kien truc 3.53).
+            HashSet<string> macDinh = LuatCongLink.DocCongCuChoPhep("classification,pairwise,number,bbox,keypoint,span");
+
+            Assert.Null(LuatCongLink.LyDoKhongHoTro(PhanLoaiAnh, macDinh));
 
             LabelSchema cap = LabelSchema.Doc("{\"modality\":\"pair\",\"tools\":[{\"name\":\"tot\",\"kind\":\"pairwise\"}]}");
-            Assert.Null(LuatCongLink.LyDoKhongHoTro(Modalities.Pair, cap));
+            Assert.Null(LuatCongLink.LyDoKhongHoTro(cap, macDinh));
 
+            // Truoc 3.53 gate tu cam nhieu lop / khung / am thanh du project-svc cho publish → du an nam im, ngan sach khong tieu.
             LabelSchema nhieuLop = LabelSchema.Doc(
                 "{\"modality\":\"image\",\"tools\":[{\"name\":\"loai\",\"kind\":\"classification\",\"allowMultiple\":true,\"classes\":[\"a\",\"b\"]}]}");
-            Assert.NotNull(LuatCongLink.LyDoKhongHoTro(Modalities.Image, nhieuLop));
+            Assert.Null(LuatCongLink.LyDoKhongHoTro(nhieuLop, macDinh));
 
             LabelSchema khung = LabelSchema.Doc("{\"modality\":\"image\",\"tools\":[{\"name\":\"vat\",\"kind\":\"bbox\",\"classes\":[\"xe\"]}]}");
-            Assert.NotNull(LuatCongLink.LyDoKhongHoTro(Modalities.Image, khung));
+            Assert.Null(LuatCongLink.LyDoKhongHoTro(khung, macDinh));
 
             LabelSchema amThanh = LabelSchema.Doc(
                 "{\"modality\":\"audio\",\"tools\":[{\"name\":\"loai\",\"kind\":\"classification\",\"classes\":[\"a\",\"b\"]}]}");
-            Assert.NotNull(LuatCongLink.LyDoKhongHoTro(Modalities.Audio, amThanh));
+            Assert.Null(LuatCongLink.LyDoKhongHoTro(amThanh, macDinh));
+
+            LabelSchema chep = LabelSchema.Doc(
+                "{\"modality\":\"text\",\"tools\":[{\"name\":\"loai\",\"kind\":\"classification\",\"classes\":[\"a\",\"b\"]},{\"name\":\"chep\",\"kind\":\"freeText\"}]}");
+            Assert.Contains("chep", LuatCongLink.LyDoKhongHoTro(chep, macDinh));
+
+            // Admin thu hep setting → khung roi khoi cong.
+            HashSet<string> hep = LuatCongLink.DocCongCuChoPhep(" classification , pairwise ");
+            Assert.Null(LuatCongLink.LyDoKhongHoTro(PhanLoaiAnh, hep));
+            Assert.NotNull(LuatCongLink.LyDoKhongHoTro(khung, hep));
+            Assert.NotNull(LuatCongLink.LyDoKhongHoTro(PhanLoaiAnh, LuatCongLink.DocCongCuChoPhep("")));
         }
 
         [Fact]

@@ -127,8 +127,7 @@ MinIO, khong phai event.
 | `escrow.reserved` | project | **Saga buoc 2** — du tien, cho phep publish |
 | `escrow.rejected` **v2** | project, notification | Thieu tien -> tra ve Nhap; bao "Du an chua publish duoc". v2 them `OwnerId` (notification khong can ban sao chu du an) |
 | `escrow.released` | notification | Bao doanh nghiep phan ky quy con du da ve vi |
-| `funds.held` | notification, admin (dem) | Mot khoan thu cua nguoi lam: thuong bai dat (`ledger.reward_hold` = 0 → giai phong ngay), doanh thu cong link, hoa hong. `AnnotationId` = id bai lam / luot click |
-| `hold.expired` | notification | Da rut duoc. Thong bao GOP (sharer: moi luot click mot khoan treo) |
+| `funds.earned` | notification, admin (dem) | Mot khoan thu da VAO VI KHA DUNG (khong treo — kien truc 3.52): `Kind` = projectReward (thuong bai dat) / gateClick (doanh thu cong link) / referral (hoa hong). `SourceId` = id bai lam / luot click. notification gop thong bao (sharer: moi luot click mot khoan) |
 | `payout.requested` | payment | Lenh rut DA DUYET (tu duyet theo nguong hoac admin duyet) -> chuyen sang tich hop ngoai. Lenh cho duyet KHONG phat |
 | `withdrawal.rejected` | notification | Admin tu choi lenh rut cho duyet; tien da ve vi kha dung. Bao + email (bat buoc) kem ly do |
 | `withdrawal.review_requested` | admin | Lenh rut cho admin duyet (khong tu duyet) — trang rut tien; dong boi `payout.requested` / `withdrawal.rejected` |
@@ -149,7 +148,7 @@ MinIO, khong phai event.
 | Event | Consumer | Muc dich |
 |---|---|---|
 | `link.activated` | (admin ghi audit) | Link qua kiem duyet (blacklist + quet URL). gate KHONG nghe nua (3.32): link dang chay doc qua view `v_gate_links` |
-| `link.disabled` | ledger | Chu link xoa / admin vo hieu hoa. `withholdRevenue = true` (vi pham) → ledger giu doanh thu dang treo cua link |
+| `link.disabled` | (admin ghi audit) | Chu link xoa / admin vo hieu hoa. Tu 3.52 ledger KHONG nghe: khong con khoan treo de giu lai, tien da tra khong thu hoi |
 | `referral.registered` | (admin ghi audit) | Quan he gioi thieu (FS-08). Tu 3.32 ledger KHONG nghe: doc view `v_referrals` cua link (chi quan he active) luc chi hoa hong tu phan nen tang |
 | `referral.flagged` | admin | Gioi thieu co dau hieu lam dung (`reasons`: trung_ip_nguoi_gioi_thieu, nhieu_tai_khoan_cung_ip, dot_bien) — CHUA phat `referral.registered` (chua tinh hoa hong) toi khi admin chap nhan |
 | `referral.rejected` | admin | Admin bac gioi thieu nghi ngo — khong bao gio tinh hoa hong |
@@ -160,7 +159,7 @@ MinIO, khong phai event.
 | Event | Consumer | Muc dich |
 |---|---|---|
 | `gate.solved` | project | Nhan cau THAT cua khach da qua cau vang, nguon `linkGateway`, khong thuoc bai lam nao |
-| `click.validated` | ledger | Luot vuot hop le: ky quy → sharer (treo) + nen tang |
+| `click.validated` | ledger | Luot vuot hop le: ky quy → sharer (vi kha dung, 3.52) + nen tang |
 
 ## collab-svc  *(Node)*
 
@@ -193,10 +192,10 @@ bang **viec can xu ly tay** (`manual_actions`) tu `manual_action.required` / `.r
 | Event | Consumer | Muc dich |
 |---|---|---|
 | `system.announcement` | notification | FM-09: thong bao toan he thong theo doi tuong (`all` / `labeler` / `business`), tuy chon gui email |
-| `manual_action.required` | admin | Kien truc 3.29 (loai 2): EventConsumer dung chung phat thay handler nem `CanXuLyTayException` — `{actionId, kind, title, description, projectId?, userId?, amountVnd?, sourceEventType, sourceEventId}`; admin dua vao hang doi duyet kind `manual`. Producer = service cua consumer |
+| `manual_action.required` | admin | Kien truc 3.29 (loai 2): EventConsumer dung chung phat thay handler nem `CanXuLyTayException` — `{actionId, kind, title, description, projectId?, userId?, amountVnd?, sourceEventType, sourceEventId}`; admin dua vao hang doi duyet kind `manual`. Producer = service cua consumer. **gate-svc** cung phat (kien truc 3.54): luot vuot link co nhan / tien ma relay de rieng sang `gate:events:dead` — kind `luot_vuot_link_khong_ghi_duoc`, `actionId` co dinh theo id muc stream, `sourceEventType = gate.events` |
 | `manual_action.resolved` | admin (audit) | Admin bam "Da xu ly" (`POST /admin/manual-actions/{id}/resolve`) — `{actionId, note}`, actor = admin |
 | `ops.dlq_alert` | notification | VD-D-06 / D-12, kien truc 3.29 (loai 3): DLQ vuot `ops.dlq_alert_threshold` (admin-svc doc RabbitMQ management API) — email toi `ops.alert_email` (doi ky thuat). Nay DLQ chi con loi ky thuat |
-| `ops.reconciliation_alert` | notification | Kien truc 3.48 (loai 3): job doi soat cua **ledger-svc** (so du lech lich su, tai khoan am, chep sang ClickHouse loi, lich su ngay cu bi sua, tien treo qua han) hoac **payment-svc** (khong lay duoc bao cao cua cong) — `{area, day, kind, count, summary}`; email toi `ops.alert_email`. Producer = ledger-svc / payment-svc (dat o day vi cung nhom canh bao van hanh) |
+| `ops.reconciliation_alert` | notification | Kien truc 3.48 (loai 3): job doi soat cua **ledger-svc** (so du lech lich su, tai khoan am, chep sang ClickHouse loi, lich su ngay cu bi sua) hoac **payment-svc** (khong lay duoc bao cao cua cong) — `{area, day, kind, count, summary}`; email toi `ops.alert_email`. Producer = ledger-svc / payment-svc (dat o day vi cung nhom canh bao van hanh) |
 | `setting.changed` | (admin ghi audit) | Admin doi mot setting: `{key, value, settingVersion, changedBy, changedAt}`. Tu 3.32 khong ai dong bo theo event nay: moi service doc view `v_settings` moi `settings.reload_interval` |
 | ~~`settings.snapshot`~~ | — | **DA BO (3.32)**: moi service doc thang view `v_settings` cua admin_db vao bo nho |
 | ~~`settings.snapshot_requested`~~ | — | **DA BO (3.32)** |
@@ -212,7 +211,7 @@ bang **viec can xu ly tay** (`manual_actions`) tu `manual_action.required` / `.r
 (ngay gio Viet Nam, loai, so luong, tien) cho bao cao; chi LUU CHI TIET event khong nam trong
 `admin.audit_excluded_types` vao `audit_events`, giu `admin.audit_retention_days` ngay. Mac dinh loai cac
 event theo tung luot nop / tung click (`assignment.submitted`, `annotation.*` tan suat cao,
-`consensus.reached`, `gold.answered`, `funds.held`, `click.validated`...).
+`consensus.reached`, `gold.answered`, `funds.earned`, `click.validated`...).
 
 **Don dep:** moi service xoa event DA GUI trong `outbox` sau `outbox.retention` (7 ngay) va dau vet
 `processed_events` sau `consumers.processed_retention` (14 ngay). Message nam trong DLQ lau hon thoi han
@@ -258,6 +257,11 @@ do roi moi dua lai co the bi xu ly lan hai — dua lai som, hoac tang `consumers
    *Ngoai le thu nam (2026-10-12, cung ly do):* `assignment.submitted` them `ClientIp` va
    `DeviceId` (`string?`) ngay tren v1 — dau vao chong gian lan cua quality-svc (FM-07).
    `null` = event cu hoac client khong gui header `X-Device-Id`: bo qua tieu chi IP / thiet bi.
+
+   *Ngoai le thu sau (2026-12-07, cung ly do — kien truc 3.52, bo treo tien):* bo `funds.held` va
+   `hold.expired`, thay bang MOT event `funds.earned` v1 (tien da vao vi kha dung); `link.disabled` bo
+   truong `WithholdRevenue` ngay tren v1 (ledger khong con nghe event nay). Ca ba service lien quan
+   (ledger, notification, admin) deploy dong loat.
 
 ## Dinh dang nhan: tap nhan (`LabelSchema`) + nhan (`LabelPayload`)
 

@@ -240,13 +240,13 @@ namespace Crowd.Notification.Api.Services
                     soDat + "/" + soBai + " attempts passed; the " + soThuong + " closest to the majority were paid. Results are ready; unused escrow returns to your wallet after the appeal window.");
         }
 
-        /// <summary>soKhoan &gt; 1: da gop nhieu khoan treo (vnd la tong).</summary>
+        /// <summary>soKhoan &gt; 1: da gop nhieu khoan thu (vnd la tong).</summary>
         public static NoiDung TienKhaDung(long vnd, int soKhoan)
         {
             string sau = soKhoan > 1 ? " (" + soKhoan + " khoản)" : string.Empty;
             string sauEn = soKhoan > 1 ? " (" + soKhoan + " items)" : string.Empty;
-            return new NoiDung("Tiền đã khả dụng", Tien(vnd) + sau + " đã chuyển sang số dư khả dụng — có thể rút.", "/ledger/me")
-                .En("Funds available", TienEn(vnd) + sauEn + " moved to your available balance — ready to withdraw.");
+            return new NoiDung("Bạn vừa nhận tiền", Tien(vnd) + sau + " đã vào số dư khả dụng — có thể rút ngay.", "/ledger/me")
+                .En("Funds received", TienEn(vnd) + sauEn + " added to your available balance — ready to withdraw.");
         }
 
         public static NoiDung RutThanhCong(long vnd)

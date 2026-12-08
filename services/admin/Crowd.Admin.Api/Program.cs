@@ -67,13 +67,9 @@ using (IServiceScope scope = app.Services.CreateScope())
     AdminDbContext db = scope.ServiceProvider.GetRequiredService<AdminDbContext>();
     await db.Database.MigrateAsync();
 
-    // Khoa moi trong danh muc → them voi gia tri khoi tao. Development (bat seed) dung
-    // vai gia tri de test nhanh — chi khi THEM MOI, khong ghi de gia tri admin da dat.
+    // Khoa moi trong danh muc → them voi gia tri khoi tao (chi khi THEM MOI, khong ghi de gia tri admin da dat).
+    // Hien khong co gia tri rieng cho Development (truoc day: ledger.hold_duration ngan — da bo, kien truc 3.52).
     Dictionary<string, JsonNode> giaTriDev = new Dictionary<string, JsonNode>(StringComparer.Ordinal);
-    if (SeedSwitch.DuocChay(app.Environment, app.Configuration))
-    {
-        giaTriDev[SettingKeys.LedgerHoldDuration] = JsonValue.Create(120);
-    }
 
     SettingService service = scope.ServiceProvider.GetRequiredService<SettingService>();
     int moi = await service.KhoiTaoAsync(giaTriDev, CancellationToken.None);

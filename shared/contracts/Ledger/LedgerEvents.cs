@@ -6,12 +6,16 @@ namespace Crowd.Contracts.Ledger
     // Event ledger-svc phat ra NGOAI escrow.reserved / escrow.rejected (xem
     // EscrowEvents.cs). Tien luon la long, so nguyen dong (VD-M-07).
 
-    /// <summary>Nhan duoc duyet: tien vao so du CHO cua labeler, treo HoldDays ngay.</summary>
-    public sealed record FundsHeld : IEventPayload
+    /// <summary>
+    /// Mot khoan thu da VAO SO DU KHA DUNG cua nguoi lam / nguoi chia se link — rut duoc ngay, khong treo (kien truc
+    /// 3.52). Kind: projectReward (thuong bai dat), gateClick (doanh thu cong link), referral (hoa hong gioi thieu).
+    /// SourceId = id bai lam / luot click (che do chi theo lo: khoa cua (sharer, link) trong lo).
+    /// </summary>
+    public sealed record FundsEarned : IEventPayload
     {
         public static string EventType
         {
-            get { return "funds.held"; }
+            get { return "funds.earned"; }
         }
 
         public static int Version
@@ -19,35 +23,19 @@ namespace Crowd.Contracts.Ledger
             get { return 1; }
         }
 
-        public required Guid HoldId { get; init; }
+        public required Guid EarningId { get; init; }
 
-        public required Guid AnnotationId { get; init; }
+        public required Guid SourceId { get; init; }
 
-        public required Guid LabelerId { get; init; }
-
-        public required long AmountVnd { get; init; }
-
-        public required DateTimeOffset ReleaseAt { get; init; }
-    }
-
-    /// <summary>Het thoi gian treo: tien chuyen sang so du kha dung, rut duoc.</summary>
-    public sealed record HoldExpired : IEventPayload
-    {
-        public static string EventType
-        {
-            get { return "hold.expired"; }
-        }
-
-        public static int Version
-        {
-            get { return 1; }
-        }
-
-        public required Guid HoldId { get; init; }
+        public required string Kind { get; init; }
 
         public required Guid LabelerId { get; init; }
 
+        public required Guid ProjectId { get; init; }
+
         public required long AmountVnd { get; init; }
+
+        public required DateTimeOffset EarnedAt { get; init; }
     }
 
     /// <summary>Du an ket thuc binh thuong: phan ky quy con du tra ve nguoi thue.</summary>

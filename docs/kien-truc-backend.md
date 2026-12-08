@@ -74,7 +74,7 @@ quality_db   ml_db   fraud_db        ledger_db  payment_db  collab_db  admin_db
 | `web-bff` | 8081 | — | C# | — | Gộp đa nguồn cho dashboard; nơi DUY NHẤT được biết nhiều service |
 | `identity-svc` | 8101 | identity_db | C# | users, credentials, sessions, roles, 2fa, profiles, reputation, badges | Bảo mật: DB chứa hash mật khẩu tách khỏi mọi thứ |
 | `project-svc` | 8102 | project_db | C# | projects (tập nhãn, mỗi công cụ kèm câu hỏi — mục 3.34, 3.35), samples (kèm tiến trình nạp `ingest_state`, ngữ cảnh riêng `question`; không còn bảng `datasets`), gold_items, entrance_tests, **project_members**; làm bài: project_collections, attempts, sample_reports; nhãn: annotations (6 cột — mục 3.25), sample_results — bảng đệm kết quả gộp, quality-svc gộp qua gRPC (mục 3.21, 3.24) | State machine vòng đời dự án — bài làm và nhãn cùng vòng đời nên cùng database (trước là task-svc :8103 và annotation-svc :8104) |
-| `ledger-svc` | 8105 | ledger_db | C# | accounts, transfers, holds, escrows | **Nhất quán tuyệt đối** |
+| `ledger-svc` | 8105 | ledger_db | C# | accounts, transfers, earnings, escrows | **Nhất quán tuyệt đối** |
 | `payment-svc` | 8106 | payment_db | C# | payment_intents, payouts, gateway_reconciliations | Tích hợp ngoài, webhook + retry, cô lập rủi ro |
 | `link-svc` | 8107 | link_db | C# | links, campaigns, api_keys, referral_codes, referrals, blocked_domains, link_reports | Bounded context của Sharer (**đã có**, mục 3.6) |
 | `gate-svc` | 8108 | **ClickHouse** + redis-gate + Postgres gate_db (outbox) | C# | Redis: phiên, jti, chống trùng IP, stream; ClickHouse: click_events; Postgres: chỉ outbox, processed_events. Dự án / mẫu / câu vàng / ngân sách / link đọc thẳng view `v_gate_*` của project / ledger / link vào bộ nhớ (mục 3.32) | **Traffic ~100× phần còn lại**, sập độc lập (**đã có**, mục 3.6) |
@@ -207,16 +207,17 @@ Không mặc định Postgres cho tất cả. Mỗi service chọn store hợp v
 ```
 Tài khoản:
   business:{id}:available   escrow:project:{id}        ← ký quỹ tách THEO DỰ ÁN
-  labeler:{id}:pending      labeler:{id}:available
+  labeler:{id}:available                               ← mọi khoản thu vào thẳng đây, không treo (3.52)
   platform:fee
   payout:in_flight                                     ← tiền rút đang trên đường tới ngân hàng
   gateway:{provider}                                   ← đối ứng thế giới ngoài, DUY NHẤT được âm
 
 Nạp tiền           gateway:{cổng}         → business:X:available   (cổng: vnpay, momo, zalopay, manual_transfer)
 Publish dự án      business:X:available   → escrow:project:P   (số mẫu × redundancy × (đơn giá + phí))
-Duyệt nhãn         escrow:project:P       → labeler:Y:pending  (đơn giá)
+Thưởng bài đạt     escrow:project:P       → labeler:Y:available  (thưởng một suất)
                    escrow:project:P       → platform:fee       (phí, VD-M-15)
-Hết treo 3–7 ngày  labeler:Y:pending      → labeler:Y:available
+Lượt vượt link     escrow:project:P       → labeler:S:available  (số nhãn × đơn giá) + phần phí → platform:fee
+Hoa hồng giới thiệu platform:fee          → labeler:R:available
 Xin rút            labeler:Y:available    → payout:in_flight   (đủ số xin rút — chưa khấu trừ thuế, 3.50)
 Admin đã chuyển    payout:in_flight       → gateway:manual_transfer   (chi tiền rút bằng tay, 3.49)
 Không chuyển được  chuyển NGƯỢC: payout:in_flight → labeler (trả toàn bộ)
@@ -230,8 +231,8 @@ Hủy / hoàn thành   escrow:project:P       → business:X:available   (toàn 
 | Rủi ro | Chặn bằng |
 |---|---|
 | Double-spend (VD-M-01) | Mỗi lần ghi **khoá đúng các hàng `accounts`** nó chạm (`SELECT … FOR UPDATE`, theo thứ tự mã tài khoản); chỗ phải đọc trạng thái rồi quyết định thì khoá hàng ký quỹ / lệnh rút / ví trước. Trừ tiền bằng `UPDATE … WHERE balance + Δ >= 0`, 0 dòng = không đủ tiền. Không có khoá toàn cục (mục 3.47) |
-| Trả trùng (VD-M-02) | `processed_events` **và** `UNIQUE(type, reference, from_account, to_account)` trên `transfers` (kiểm `(type, reference)` *sau* khi khoá tài khoản) **và** `UNIQUE(source_id, kind)` trên khoản treo |
-| Chi vượt số suất (VD-M-03) | Đếm khoản treo `ProjectReward` của dự án **dưới khoá hàng ký quỹ** của dự án, so với số suất |
+| Trả trùng (VD-M-02) | `processed_events` **và** `UNIQUE(type, reference, from_account, to_account)` trên `transfers` (kiểm `(type, reference)` *sau* khi khoá tài khoản) **và** `UNIQUE(source_id, kind)` trên khoản thu (`earnings`) |
+| Chi vượt số suất (VD-M-03) | Đếm khoản thu `ProjectReward` của dự án (`earnings`, index `ix_earnings_du_an`) **dưới khoá hàng ký quỹ** của dự án, so với số suất |
 | Sửa sổ (VD-M-04) | Trigger chặn `UPDATE/DELETE/TRUNCATE` trên `transfers` và `invoices` (kể cả chủ DB); ghi sai thì ghi thêm lần chuyển ngược. Đã bỏ chuỗi băm (mục 3.47) |
 | Số âm ở biên (VD-M-05) | Số tiền người dùng xin luôn > 0; mỗi hàng `transfers` có `CHECK (amount > 0)` và `CHECK (from_account <> to_account)` — ghi kép nằm ngay trong hình dạng của hàng, không cần kiểm "tổng = 0" |
 | Gọi cổng trong transaction (VD-M-09) | payment-svc ba pha: ghi ý định → commit → gọi cổng → transaction mới ghi kết quả; lệnh kẹt thì **tra cứu ngược** cổng |
@@ -334,10 +335,10 @@ Reaper (30s/lần): Leased quá hạn → Expired, trả chỗ về pool (SKIP L
 |---|---|---|---|
 | G1 | Câu hỏi lấy từ đâu | **Bản sao riêng trong gate** (dự án từ `project.published`; mẫu + câu vàng kéo **một lần** qua gRPC `GateData` sau publish — mục 3.23), nạp vào **bộ nhớ** (`GateCatalog`) | Đường nóng không gọi HTTP sang task-svc, không khoá dòng Postgres, khách bỏ ngang không để lại lease treo |
 | G2 | Nhãn của khách đi đâu | `gate.solved` → annotation-svc, nguồn `linkGateway`, **không** thuộc task, **không** tính vào redundancy / đồng thuận | Kênh nhãn rẻ, luôn qua câu vàng; người thuê vẫn duyệt / loại để chọn lọc dữ liệu |
-| G3 | Dự án nào lên cổng | Chỉ dự án **bật kênh cổng link**, dữ liệu ảnh / văn bản / cặp, mọi công cụ là **phân loại chọn một** hoặc **so sánh cặp**, có câu vàng **QualityCheck** | Khách có ~10 giây và không được huấn luyện (VD-L-08). Câu vàng của bài test đầu vào không đưa lên trang công khai |
-| G4 | Trả người chia sẻ khi nào | **Khi qua câu vàng**, tiền **treo** như labeler. Sharer = số nhãn thật × đơn giá (phí một đầu, mục 3.51); ký quỹ trừ số nhãn × (đơn giá + phí), nền tảng giữ phần phí | Không phải chờ ai duyệt; treo để kịp giữ lại khi link vi phạm |
+| G3 | Dự án nào lên cổng | Chỉ dự án **bật kênh cổng link**, mọi công cụ thuộc setting **`gate.allowed_tools`** (cùng luật project-svc kiểm lúc publish — mục 3.53), có câu vàng **QualityCheck** | Khách có ~10 giây và không được huấn luyện (VD-L-08). Câu vàng của bài test đầu vào không đưa lên trang công khai |
+| G4 | Trả người chia sẻ khi nào | **Khi qua câu vàng**, tiền vào thẳng ví khả dụng (mục 3.52). Sharer = số nhãn thật × đơn giá (phí một đầu, mục 3.51); ký quỹ trừ số nhãn × (đơn giá + phí), nền tảng giữ phần phí | Không phải chờ ai duyệt; không treo — link vi phạm chỉ bị vô hiệu hoá, chốt chặn là duyệt lệnh rút lớn (3.52) |
 | G5 | Ngân sách cổng (VD-L-03) | Cổng chỉ tiêu phần ký quỹ **vượt** mức tối thiểu cho labeler (số mẫu × trần redundancy × (đơn giá + phí)). Ledger phát `gate.budget_changed` sau mỗi lượt | Cổng link **không bao giờ** ăn vào tiền đã dành cho labeler chuyên nghiệp. Người thuê muốn chạy cổng thì đặt ngân sách cao hơn mức tối thiểu |
-| G6 | Datastore | Redis (phiên, jti, chống trùng IP, Redis Stream) + ClickHouse (`click_events`) + **Postgres nhỏ** cho bản sao và outbox | Outbox và chống xử lý trùng cần transaction — Redis / ClickHouse không có. Postgres chỉ ở đường nguội |
+| G6 | Datastore | Redis (phiên, jti, chống trùng IP, bộ đếm tiền đã phát và nhãn mỗi mẫu dùng chung giữa các pod — mục 3.54, Redis Stream) + ClickHouse (`click_events`) + **Postgres nhỏ** cho outbox | Outbox và chống xử lý trùng cần transaction — Redis / ClickHouse không có. Postgres chỉ ở đường nguội |
 | G7 | Ai được chia sẻ link | **Labeler** (chức năng, không còn vai trò `sharer` riêng; token cũ có `sharer` vẫn được). Người thuê / admin → 403 `khong_duoc_chia_se_link`. Gate **không phát câu của dự án do chính chủ link sở hữu** (tài khoản vừa người thuê vừa labeler). API token + `GET /links/api-shorten` theo hình dạng link4m | Người thuê nhận tiền vượt link từ chính ký quỹ mình nạp = biến tiền nạp (không rút được) thành thu nhập (rút được) chỉ qua một vòng traffic. Admin là bên kiểm duyệt link. Chặn ở bước chọn câu (đường nóng, đọc bộ nhớ) nên lượt vượt vẫn được phục vụ bằng dự án khác |
 
 ```
@@ -346,34 +347,38 @@ Bước 1  GET  /g/{code}                → cần mật khẩu? đếm ngược
 Bước 2  POST /g/{code}/sessions       → k câu vàng + m câu thật TRỘN LẪN, lưu phiên vào Redis
           (setting gate.gold_per_session / gate.real_per_session; mẫu đủ gate.max_labels_per_sample thì thôi phát)
 Bước 3  POST /g/sessions/{id}/submit  → server kiểm đếm ngược; kiểm định dạng nhãn (Crowd.Labeling);
-          DEL phiên (một request thắng); chấm CHỈ câu vàng
-          → trượt: bộ câu mới, không token
-          → đạt : phân loại lượt  tự vượt (token chủ link / cùng IP lúc tạo link) → không tiền
+          chấm CHỈ câu vàng còn đáp án (câu vàng bị loại → 409 cau_hoi_doi, mục 3.54)
+          → trượt: DEL phiên, khoá link với IP, không token
+          → đạt : MỘT script Lua (mục 3.54) — DEL phiên (một request thắng); chốt trần nhãn mỗi mẫu;
+                  phân loại lượt  tự vượt (token chủ link / cùng IP lúc tạo link) → không tiền
                                   trùng IP trong 24 giờ (SET NX)                → không tiền
-                                  hết ngân sách cổng                            → không tiền
-                                  còn lại                                       → tính tiền
-                  XADD gate:events {nhãn, lượt tính tiền, dòng thống kê}       (Redis Stream)
-                  SET jti EX 180 → JWT HS256 {jti, lnk, aud, exp}
+                                  trần ngân sách − gate:issued < chi phí         → không tiền
+                                  còn lại → INCRBY gate:issued                  → tính tiền
+                  XADD gate:events {mục nháp, kết cục, câu được ghi nhận}      (Redis Stream)
+                  SET jti → JWT HS256 {jti, lnk, aud, exp}
 Bước 4  GET  /go/{code}?t=JWT → kiểm chữ ký + đúng link → GETDEL jti (dùng một lần) → 302 link đích
 
-Relay (worker, theo lô): Redis Stream → outbox (gate.solved, click.validated) COMMIT → ClickHouse → ACK
-   chết giữa chừng: lần sau đọc lại mục chưa ACK; trùng bị chặn ở bên nhận
-   (ledger theo ClickId, annotation theo id tất định (phiên, mẫu), ClickHouse ReplacingMergeTree theo click_id)
+Relay (mục 3.54): HAI consumer group độc lập trên gate:events
+   outbox     → gate.solved + click.validated vào outbox Postgres → ACK
+   clickhouse → click_events → ACK
+   chết giữa chừng: XAUTOCLAIM mục chờ quá gate.event_claim_idle; lỗi mãi → gate:events:dead
+   trùng bị chặn ở bên nhận (ledger theo ClickId, annotation theo id tất định (phiên, mẫu),
+   ClickHouse ReplacingMergeTree theo click_id)
 ```
 
 Doanh thu cộng bởi consumer của ledger, không nằm trong request. Đúng như đặc tả: bot không giải được câu vàng thì không sinh lượt hợp lệ, nên doanh thu tự về 0.
 
 **Ledger chi theo lượt hay theo lô (VD-M-08).** Setting `ledger.gate_payout_mode`:
 
-- `perClick` (mặc định): mỗi `click.validated` là một lần ghi dưới khoá hàng ký quỹ của dự án (trước mục 3.47: khoá sổ cái toàn cục), tiền treo vào ví ngay.
-- `batched`: consumer chỉ INSERT một dòng `gate_clicks` (khoá chính `click_id`, chống trùng). Cứ `ledger.gate_batch_interval` (60 giây), `GateBatchWorker` gộp tối đa `ledger.gate_batch_size` lượt: mỗi dự án **một** bút toán `clickbatch:{lô}:{dự án}`, mỗi cặp (người chia sẻ, link) một khoản treo. Lượt vượt ngân sách bị từ chối, giống chế độ theo lượt.
+- `perClick` (mặc định): mỗi `click.validated` là một lần ghi dưới khoá hàng ký quỹ của dự án (trước mục 3.47: khoá sổ cái toàn cục), tiền vào ví khả dụng ngay.
+- `batched`: consumer chỉ INSERT một dòng `gate_clicks` (khoá chính `click_id`, chống trùng). Cứ `ledger.gate_batch_interval` (60 giây), `GateBatchWorker` gộp tối đa `ledger.gate_batch_size` lượt: mỗi dự án **một** bút toán `clickbatch:{lô}:{dự án}`, mỗi cặp (người chia sẻ, link) một khoản thu. Lượt vượt ngân sách bị từ chối, giống chế độ theo lượt.
 
 Đo ([NC-B-06](thi-nghiem/nc-b-06-hieu-nang.md#1-chi-tiền-cổng-link-perclick-so-với-batched)): perClick dừng ở ~30 lượt/giây và **không tăng khi thêm instance**. batched đạt ~70/s trên một instance và ~170/s với ba instance, đổi lại độ trễ tiền vào ví bằng khoảng nửa chu kỳ.
 
 **link-svc:**
 - Link mới ở `pendingScan`. Worker quét (Google Safe Browsing khi có khoá; dev dùng danh sách tên miền giả lập) rồi `active` + `link.activated`, hoặc `blocked`.
 - Tên miền bị chặn (admin) chặn cả tên miền con; chặn thêm thì link đang chạy tới tên miền đó bị vô hiệu hoá ngay.
-- Báo cáo từ trang vượt link: mỗi IP một lần, vượt `link.report_review_threshold` thì vào hàng đợi kiểm duyệt. Admin vô hiệu hoá kèm **giữ doanh thu** → ledger chuyển khoản đang treo của link sang `platform:withheld`.
+- Báo cáo từ trang vượt link: mỗi IP một lần, vượt `link.report_review_threshold` thì vào hàng đợi kiểm duyệt. Admin vô hiệu hoá thì link ngừng phục vụ ngay; tiền đã trả cho người chia sẻ không thu hồi (mục 3.52, phương án A).
 - API key (FS-05) và Quick Link (FS-02) cho công cụ tự động. Giới thiệu (FS-08): tài khoản mới nhập mã trong `link.referral_claim_window`; ledger trả 10% từ **phần nền tảng** khi người được mời đã tự kiếm ≥ `link.referral_min_earnings_vnd` (VD-L-05).
 
 IP không lưu thô: `sha256(muối | ip)` (muối `Privacy:IpSalt` dùng chung giữa link và gate để so "người vượt có phải người tạo link"); bản chống trùng theo ngày còn trộn thêm ngày.
@@ -513,7 +518,7 @@ assignments / annotations / gold_items:  task_type = modality,
 | S1 | Lưu ở đâu | **Một bảng chung `settings` trong `admin_db`**, mỗi dòng một khóa (`key`, `value jsonb`, `version`, `updated_at`, `updated_by`) + `setting_history` (cũ → mới, ai, lý do) | Một chỗ cho admin xem và sửa; lịch sử để truy "ai hạ phí lúc nào" |
 | S2 | Kiểu, mặc định, giới hạn khai ở đâu | **Catalog trong code** (`Crowd.BuildingBlocks.Settings.SettingCatalog`, 190 khóa): kiểu (`bool/int/long/double/durationSeconds/text`), mặc định, min/max, danh sách lựa chọn (`choices`, cho khoá text dạng enum), đơn vị, nhóm, mô tả, hiệu lực (`newOperations` / `restart`) | Kiểm giá trị trước khi lưu (phí 95 % → 400). Thêm khóa = thêm một dòng code + test, không cần migration. Python đọc bản xuất `shared/settings/catalog.json` (test C# canh file luôn khớp) |
 | S3 | Service đọc thế nào | ~~Bản sao `settings_replica` + `setting.changed` / `settings.snapshot`~~ → **từ 3.32: đọc thẳng view `v_settings` của admin_db** (role `settings_reader`) vào bộ nhớ (`SettingsStore`). **Warm-up** (`SettingsWarmup`) chặn khởi động tới khi đọc được; `SettingsReloadWorker` đọc lại mỗi `settings.reload_interval` | Không gọi admin-svc trong đường nóng (đọc bộ nhớ). Không chạy bằng giá trị khởi tạo có thể sai (phí, ngưỡng). Đang chạy mà admin_db tắt thì giữ giá trị đã nạp |
-| S4 | Đổi có hiệu lực khi nào | **Chỉ cho thao tác mới.** Chu kỳ worker (giải phóng tiền treo, reaper, quét link…) đọc lại mỗi giây qua `ChoTheoSetting`, nên rút ngắn chu kỳ có hiệu lực ngay, không phải chờ hết chu kỳ cũ. Giá trị đọc lại mỗi lần dùng; thứ đã chốt thì giữ: dự án đã publish giữ phí lúc publish, lease đang chạy giữ hạn cũ, lệnh rút đã tạo giữ thuế đã tính | Không ai bị đổi luật giữa chừng. `consumers.prefetch_count` là ngoại lệ (`restart`) vì chỉ đặt được lúc mở kênh |
+| S4 | Đổi có hiệu lực khi nào | **Chỉ cho thao tác mới.** Chu kỳ worker (gộp lô cổng link, reaper, quét link…) đọc lại mỗi giây qua `ChoTheoSetting`, nên rút ngắn chu kỳ có hiệu lực ngay, không phải chờ hết chu kỳ cũ. Giá trị đọc lại mỗi lần dùng; thứ đã chốt thì giữ: dự án đã publish giữ phí lúc publish, lease đang chạy giữ hạn cũ, lệnh rút đã tạo giữ thuế đã tính | Không ai bị đổi luật giữa chừng. `consumers.prefetch_count` là ngoại lệ (`restart`) vì chỉ đặt được lúc mở kênh |
 | S5 | Domain có đọc setting không | **Không.** Tầng Api đọc setting, dựng **đối tượng quy định** (`QuyDinhDuAn`, `QuyDinhDuLieu`, `QuyDinhBaiTest`, `QuyDinhDuyetNhan`, `QuyDinhRut`, `QuyDinhNap`, `NguongKhop`) truyền vào domain | Domain vẫn thuần, test không cần hạ tầng. Độ rộng cột DB (`CotDb.*`) vẫn là hằng số của schema — setting độ dài bị chặn trần ở đó |
 | S6 | Tiến trình không có DB | Gateway, media-svc cũng đọc `v_settings` vào bộ nhớ như mọi service (3.32; trước là queue tạm) | Không cần database riêng, chỉ cần quyền đọc view |
 
@@ -556,7 +561,7 @@ admin  PUT /admin/settings/{key} {value, reason}
 | K6 | Gửi email ở đâu | Consumer **chỉ ghi dòng** `notifications` (email `Pending`); `EmailWorker` gửi theo lô `FOR UPDATE SKIP LOCKED`, lỗi thì backoff 10 s × 2ⁿ (≤ 30 phút), tối đa `notification.email_max_attempts` lần | SMTP chậm / sập không làm nghẽn consumer, không đẩy message vào DLQ; chạy nhiều instance không gửi trùng. Thông báo trong ứng dụng luôn có, kể cả khi email hỏng |
 | K7 | Biết gửi cho ai | **Bản sao** địa chỉ (`user.registered`), chủ dự án (`project.publish_requested`), chủ lệnh rút (`payout.requested`) | Event tiền / dự án không mang email hay chủ sở hữu; notification không gọi ngược service khác |
 | K8 | Tuỳ chọn email | Theo **loại**; 3 loại **bắt buộc** (KYB, tài khoản, rút tiền — ảnh hưởng tài khoản hoặc tiền đã rời ví) không tắt được | Loại bán nhiều (`nhan_duyet`, `tien_kha_dung`) mặc định tắt email |
-| K9 | Loại bán nhiều | **Gộp**: sự kiện mới cộng dồn vào dòng cùng loại (và cùng đường dẫn) còn chưa đọc, chưa gửi email, sự kiện gần nhất trong 24 giờ; khoá dòng `FOR UPDATE` | Với sharer, **mỗi lượt click** sinh một khoản treo → không gộp thì nghìn thông báo / ngày. Khoá dòng: hai instance không cộng mất nhau; `EmailWorker` đang gửi dòng đó thì consumer chờ, Postgres kiểm lại điều kiện → dòng đã gửi không còn khớp → mở dòng mới |
+| K9 | Loại bán nhiều | **Gộp**: sự kiện mới cộng dồn vào dòng cùng loại (và cùng đường dẫn) còn chưa đọc, chưa gửi email, sự kiện gần nhất trong 24 giờ; khoá dòng `FOR UPDATE` | Với sharer, **mỗi lượt click** sinh một khoản thu → không gộp thì nghìn thông báo / ngày. Khoá dòng: hai instance không cộng mất nhau; `EmailWorker` đang gửi dòng đó thì consumer chờ, Postgres kiểm lại điều kiện → dòng đã gửi không còn khớp → mở dòng mới |
 | K10 | Đẩy hay hỏi | **Đẩy** thông báo mới qua WebSocket (vé dùng một lần, `pg_notify` sau commit — mục 3.17); frontend vẫn hỏi `unread-count` thưa làm dự phòng | Ban đầu chỉ hỏi mỗi 30 giây (truy vấn rẻ nhờ index một phần `read_at IS NULL`); đợt 10/2026 thêm WebSocket. Chưa có push lên thiết bị (Firebase / Web Push) |
 
 ### 3.12. Tài khoản, tranh chấp, chống gian lận, audit, bảo mật phiên
@@ -589,9 +594,9 @@ admin  PUT /admin/settings/{key} {value, reason}
 | D3 | YOLO / Pascal VOC (FB-25) | Xuất zip từ nhãn **khung (bbox)** của dự án ảnh; dự án không phải ảnh → 400 `khung_chi_cho_anh` | Hai định dạng phổ biến nhất cho detection; polygon / segment để sau |
 | D4 | Nháp (FL-05) | `assignments.draft_json` (≤ 256 KB), `PUT assignments/{id}/draft`, trả lại khi lease lại cùng assignment | Gắn với lượt lease nên tự hết khi lease hết; không cần bảng riêng |
 | D5 | Báo lỗi task (FL-07) | `task_reports` (broken / inappropriate / unclear / other). Người báo không bị giao lại task đó; đủ `task.report_auto_exclude` (3) người báo → task tự huỷ nếu không ai đang giữ; người thuê xem và xử lý (bỏ qua / loại task) | Không phạt labeler vì gặp dữ liệu hỏng |
-| D6 | Thu nhập (FL-11) | ledger tổng hợp khoản thu của labeler / sharer theo ngày (giờ Việt Nam) hoặc theo dự án, tách theo nguồn (nhãn / vượt link / hoa hồng); bỏ khoản bị giữ lại (vi phạm) và khoản đã hoàn do thua tranh chấp | Đọc thẳng `holds` (index `ix_holds_thu_nhap`) |
+| D6 | Thu nhập (FL-11) | ledger tổng hợp khoản thu của labeler / sharer theo ngày (giờ Việt Nam) hoặc theo dự án, tách theo nguồn (thưởng bài / vượt link / hoa hồng) | Đọc thẳng `earnings` (index `ix_earnings_thu_nhap`) |
 
-**Tranh chấp (FM-06, ledger-svc).** Người thuê mở tranh chấp cho **một nhãn đã duyệt** khi khoản treo của labeler **chưa giải phóng** (đã về ví khả dụng thì không đòi lại được). Mở → khoản treo `Disputed` (worker giải phóng bỏ qua), `dispute.opened`. Admin phân xử:
+**Tranh chấp (FM-06, ledger-svc) — đã bỏ ở mục 3.18; khoản treo bỏ hẳn ở mục 3.52.** Mô tả cũ: người thuê mở tranh chấp cho **một nhãn đã duyệt** khi khoản treo của labeler **chưa giải phóng** (đã về ví khả dụng thì không đòi lại được). Mở → khoản treo `Disputed` (worker giải phóng bỏ qua), `dispute.opened`. Admin phân xử:
 - `PayLabeler` → mở băng, khoản treo chạy tiếp như cũ;
 - `RefundBusiness` → bút toán `DisputeRefund` đảo dòng pending của labeler **và** phí nền tảng (lấy đúng từ bút toán gốc, không tính lại theo phí hiện tại), tiền về ký quỹ nếu ký quỹ còn mở, không thì về ví người thuê. `dispute.resolved` → annotation đánh dấu nhãn bị loại (`LoaiDoTranhChap`), identity trừ 1 nhãn đã duyệt, notification báo hai bên.
 
@@ -1300,14 +1305,14 @@ Mỗi cụm kéo theo consumer, chống event lộn thứ tự (`sequence`, `ver
 | View | DB chủ | Role | Bên đọc | Thay cho |
 |---|---|---|---|---|
 | `v_gate_projects`, `v_gate_samples`, `v_gate_gold` | project_db | `gate_reader` | gate (bộ nhớ) | 3 bảng bản sao + gRPC `GateData` + consumer `project.*` của gate |
-| `v_gate_budgets` | ledger_db | `gate_reader` | gate (bộ nhớ) | `gate_budgets` + event `gate.budget_changed` + cột `gate_budget_sequence` |
+| `v_gate_budgets` | ledger_db | `gate_reader` | gate (bộ nhớ) | `gate_budgets` + event `gate.budget_changed` + cột `gate_budget_sequence`. Từ 3.54 trả `cap_vnd` (trần) + `spent_vnd` (đã chi) thay `remaining_vnd` |
 | `v_gate_links` | link_db | `gate_reader` | gate (bộ nhớ) | `gate_links` + consumer `link.activated / disabled` |
 | `v_settings` | admin_db | `settings_reader` | mọi service, gateway, quality, media (bộ nhớ) | `settings_replica` × 8 + `settings.snapshot(_requested)` + `SnapshotWorker` + queue tạm |
 | `v_contacts` | identity_db | `notification_reader` | notification (lúc gửi) | `contacts` + consumer `user.registered` |
 | `v_reputations` | quality_db | `identity_reader` | identity (lúc tính cấp / tra cứu) | `labeler_stats.reputation`, `reputation_at` |
 | `v_referrals` | link_db | `ledger_reader` | ledger (lúc chi hoa hồng) | `ledger.referrals` + consumer `referral.registered` |
 
-**Gate.** `GateCatalog` đọc danh sách dự án + ngân sách + link mỗi `gate.cache_refresh_interval` (mặc định 60 → **5 giây**); mẫu + câu vàng mỗi dự án đọc **một lần** (không đổi sau publish). Dự án rời view (huỷ / hoàn thành) → bỏ khỏi bộ nhớ. Warm-up hai lớp: `CatalogWarmup` chạy trước Kestrel, và middleware trả 503 (`Retry-After`) nếu request tới khi bộ nhớ chưa nạp. Thêm `/health/live`, `/health/ready` (503 khi đang warm-up — readinessProbe của K8s), `/internal/catalog` (khoá nội bộ, tóm tắt không có đáp án vàng). Bỏ setting `gate.content_load_interval`. Đang dự án `Grading` vẫn lên cổng như trước (view giữ đúng hành vi cũ).
+**Gate.** `GateCatalog` đọc danh sách dự án + ngân sách + link mỗi `gate.cache_refresh_interval` (mặc định 60 → **5 giây**); mẫu + câu vàng mỗi dự án đọc **một lần** (không đổi sau publish). Dự án rời view (huỷ / hoàn thành) → bỏ khỏi bộ nhớ. Warm-up hai lớp: `CatalogWarmup` chạy trước Kestrel, và middleware trả 503 (`Retry-After`) nếu request tới khi bộ nhớ chưa nạp. Thêm `/health/live`, `/health/ready` (503 khi đang warm-up hoặc — từ 3.54 — dữ liệu cũ quá `gate.catalog_max_age`; readinessProbe của K8s), `/internal/catalog` (khoá nội bộ, tóm tắt không có đáp án vàng). Bỏ setting `gate.content_load_interval`. Đang dự án `Grading` vẫn lên cổng như trước (view giữ đúng hành vi cũ).
 
 **Setting.** `SettingsWarmup` chặn khởi động tới khi đọc được `v_settings` — không chạy bằng giá trị khởi tạo có thể sai (phí, ngưỡng); `SettingsReloadWorker` đọc lại mỗi `settings.reload_interval`. Bỏ setting `settings.snapshot_interval` (catalog còn **190 khoá**). `setting.changed` vẫn phát (nhật ký audit).
 
@@ -2141,6 +2146,153 @@ Với đơn giá 1.000đ, phí 30%: ký quỹ trừ 1.300đ, sharer nhận 700đ
 **Kiểm thử.**
 - Unit `LuatCongLinkTests.Tien_mot_luot_phi_mot_dau`: 2 nhãn × 1.000, phí 300 → sharer 2.000, nền tảng 600, ký quỹ 2.600; phí 0 → nền tảng 0.
 - E2E [e2e_p2.py](../tests/e2e/e2e_p2.py): sharer treo 2.000 mỗi lượt 2 nhãn; người giới thiệu thêm 200; thống kê doanh thu ước tính 6.000 cho 3 lượt; link vi phạm giữ lại 6.000.
+
+### 3.52. Bỏ treo tiền: mọi khoản thu vào thẳng ví khả dụng (12/2026)
+
+**Bối cảnh.** Đến 3.51, tiền của người chia sẻ link và hoa hồng giới thiệu **treo** `ledger.hold_duration` (72 giờ) ở `labeler:{id}:pending`, rồi `HoldReleaseWorker` mới chuyển sang `labeler:{id}:available`. Thưởng bài đạt cũng đi qua cùng cơ chế, nhưng `ledger.reward_hold` = 0 nên được giải phóng ngay. Thời gian treo là để admin kịp **giữ doanh thu** của link vi phạm (đặc tả 2.4, cũ): admin vô hiệu hoá link thì các khoản đang treo chuyển sang `platform:withheld`.
+
+Người dùng quyết định bỏ treo cho dễ hiểu. Khi link vi phạm, chọn **phương án A**: chỉ vô hiệu hoá link, không thu hồi tiền đã trả. Hai phương án còn lại bị loại: B (thu hồi từ số dư khả dụng còn lại) cần ghi doanh thu theo link và chỉ lấy lại được phần chưa rút; C (cho số dư âm thành nợ) phá luật "chỉ tài khoản cổng thanh toán được âm".
+
+**Quyết định.**
+
+| | Trước | Nay |
+|---|---|---|
+| Thưởng bài đạt | `escrow → labeler:pending`, rồi giải phóng ngay (`HoldRelease`) | `escrow → labeler:available` (một lần chuyển) |
+| Doanh thu cổng link | `escrow → labeler:pending`, treo 72 giờ | `escrow → labeler:available` |
+| Hoa hồng giới thiệu | `platform:fee → labeler:pending`, treo 72 giờ | `platform:fee → labeler:available` |
+| Link vi phạm | Khoản đang treo của link → `platform:withheld` | Chỉ vô hiệu hoá link; tiền đã trả không thu hồi |
+| Bảng | `holds` (trạng thái Held / Released / Withheld, `release_at`) | `earnings` (khoản thu, **không** trạng thái) |
+| Event | `funds.held` + `hold.expired` | `funds.earned` (một event: tiền đã vào ví khả dụng) |
+
+- **Sổ cái:** bỏ tài khoản `labeler:{id}:pending` và `platform:withheld`, bỏ loại chuyển khoản `HoldRelease` và `RevenueWithheld`.
+- **Bảng `earnings` thay `holds`.** Cột: `id`, `source_id`, `kind` (`ProjectReward` / `GateClick` / `Referral`), `link_id`, `labeler_id`, `project_id`, `amount_vnd`, `earned_at`. Không giữ tiền; mỗi dòng là chỉ mục nghiệp vụ của một lần chuyển vào ví khả dụng, ghi cùng transaction. Bảng vẫn cần cho bốn việc:
+  - chống trả trùng: `UNIQUE (source_id, kind)` (VD-M-02);
+  - đếm số bài đã trả thưởng của dự án dưới khoá ký quỹ (VD-M-03). Index mới `ix_earnings_du_an (project_id, kind)`, vì trước đây phép đếm này không có index riêng;
+  - tổng tiền đã kiếm qua cổng link, làm điều kiện hoa hồng (VD-L-05). Không còn khoản bị giữ, nên tổng này chỉ tăng;
+  - thống kê thu nhập theo ngày / dự án (FL-11), index `ix_earnings_thu_nhap (labeler_id, earned_at)`.
+- **Bỏ:** `HoldReleaseWorker`; consumer `link.disabled` của ledger; trường `WithholdRevenue` của `link.disabled` và của `POST /links/admin/{id}/disable`; năm setting `ledger.hold_duration`, `ledger.reward_hold`, `ledger.hold_release_interval`, `ledger.hold_release_batch_size`, `ledger.stuck_hold_after`; bước "khoản treo quá hạn" của job quét tiền nằm chờ (3.48). Job đó vẫn quét lệnh rút chờ chuyển quá lâu và ký quỹ còn tiền của dự án đã đóng.
+- **API:** `GET /ledger/me/balance` bỏ `pendingVnd`. `GET /ledger/projects/{id}/cost` bỏ `heldVnd`. Lịch sử ví không còn dòng "Hết thời gian treo".
+- **notification:** nghe `funds.earned` (queue `notification-svc.funds-earned`), vẫn gộp như trước, tiêu đề "Bạn vừa nhận tiền". **admin:** báo cáo tổng quan tính `labelerPayoutsVnd` từ `funds.earned`; mặc định `admin.audit_excluded_types` thay `funds.held,hold.expired` bằng `funds.earned`.
+- **Hợp đồng event:** ngoại lệ thứ sáu ghi trong [CATALOG.md](../contracts/events/CATALOG.md) (đổi trên v1, chưa có production).
+- **Không đổi:** `payout:in_flight`. Đây là tiền rút đang chuyển, không phải treo thu nhập; nó cần để trả lại ví khi chuyển khoản thất bại. Ký quỹ dự án cũng giữ nguyên: đó là tiền người thuê giữ cho dự án của họ.
+
+**Đánh đổi.**
+- Trại click (người thật được thuê, hoặc AI vượt câu vàng) có thể rút tiền ngay; không còn khoảng thời gian để giữ lại doanh thu. Chốt chặn còn lại là **duyệt lệnh rút**: lệnh lớn hơn `ledger.withdraw_auto_approve_max_vnd` (2.000.000đ) luôn chờ admin. Muốn admin xem nhiều lệnh hơn thì hạ ngưỡng này.
+- Phát hiện traffic bất thường (đặc tả 2.4: spike, referrer giả, dải IP tập trung) **chưa làm**. Đây là lớp bảo vệ chính cần có tiếp theo, để báo admin trước khi họ duyệt lệnh rút.
+- Đặc tả sửa theo: 2.4 bỏ "giữ doanh thu" khi vi phạm; 2.11 / FM-04 bỏ "thời gian treo ví".
+
+**Dữ liệu.** Migration ledger `BoTreoTien`: bỏ `holds`, tạo `earnings`, không chuyển dữ liệu cũ. DB chỉ chứa seed: xoá và seed lại. Seed ledger bỏ bước "giải phóng khoản treo đến hạn".
+
+**Kiểm chứng.**
+- Unit ledger: lần chuyển thưởng / cổng link / hoa hồng đều vào `labeler:available`; không còn `:pending`.
+- TLA+ `TienVaDongDuAn`: bỏ biến `treo` và action `GiaiPhongTreo`, khoản chi vào thẳng `khaDung`. Cả 6 biến thể vẫn đúng kỳ vọng (`dung` không vi phạm; các biến thể lỗi vẫn bắt đúng bất biến).
+- E2E:
+  - [e2e_p2.py](../tests/e2e/e2e_p2.py): sharer **khả dụng** 2.000 mỗi lượt 2 nhãn; người giới thiệu thêm 200; số dư không còn `pendingVnd`; link vi phạm bị vô hiệu hoá nhưng tiền của sharer giữ nguyên; không có tài khoản `:pending` hay `platform:withheld`.
+  - [e2e_so_cai_chuyen_khoan.py](../tests/e2e/e2e_so_cai_chuyen_khoan.py): thưởng là một lần chuyển `escrow → labeler:available`; không có `HoldRelease`.
+  - Các bài e2e từng đặt `ledger.reward_hold = 0` bỏ dòng đó; truy vấn `holds` đổi sang `earnings`.
+
+### 3.53. Cổng link: cùng luật công cụ với project-svc, hết lượt thì không mở link đích, khoá Turnstile qua .env (12/2026)
+
+**Vấn đề.**
+- **Hai luật chọn dự án lệch nhau.** project-svc cho publish dự án bật cổng link khi mọi công cụ thuộc setting `gate.allowed_tools` (mặc định `classification,pairwise,number,bbox,keypoint,span`). gate-svc lại có luật cứng riêng: chỉ ảnh / văn bản / cặp, chỉ phân loại chọn một hoặc so sánh cặp. Dự án khung, nhập số, phân loại nhiều lớp, âm thanh, video publish được, người thuê đặt ngân sách cổng, nhưng gate âm thầm bỏ qua: ngân sách nằm im, không ai báo.
+- **Không còn dự án nào phục vụ được thì khách vẫn sang link đích**, chỉ phải chờ đếm ngược. Người chia sẻ có traffic mà nền tảng không thu được nhãn nào. Người dùng chốt: hết lượt thì không đưa link đích.
+- **Khoá Turnstile cố định trong appsettings.** Code gọi `siteverify` thật của Cloudflare, nhưng cả dev lẫn demo đều dùng khoá test (mọi token đều đạt), muốn dùng khoá thật phải sửa file trong repo.
+
+**Quyết định.**
+1. **Gate đọc `gate.allowed_tools`.** `LuatCongLink.LyDoKhongHoTro(tapNhan, congCuChoPhep)` chỉ còn kiểm: mọi công cụ thuộc setting. Bỏ luật cứng về loại dữ liệu và "chọn một".
+   - `GateCatalog` đọc setting mỗi lần nạp lại (`gate.cache_refresh_interval`). Admin bỏ một công cụ khỏi setting → dự án đang chạy có công cụ đó rời cổng ở lần nạp kế tiếp; publish mới bị chặn như cũ.
+   - Trang vượt link dùng chung component workspace của labeler, media-svc đã phát được ảnh / âm thanh / video có watermark cho khách (`NguoiXem.Khach`), nên không cần thêm gì ở frontend.
+2. **Hết lượt.** Cổng đang bật (`gate.enabled`) mà không dự án nào phục vụ được (hết ngân sách, câu đủ `gate.max_labels_per_sample` nhãn, chỉ còn dự án của chính chủ link, không công cụ nào hợp setting):
+   - `POST /g/{code}/sessions` → **409 `het_luot`** "Hiện đã hết lượt, vui lòng liên hệ admin.". Không lưu phiên, không có token, **không mở link đích**.
+   - Vẫn ghi một dòng `click_events` `kind = view`, `outcome = khongCoCauHoi`, để người chia sẻ thấy lý do trong thống kê `outcomes` (truy vấn gom theo kết cục giờ lấy mọi dòng có `outcome`, không chỉ dòng `submit`).
+   - Phiên đã phát mà dự án rời cổng trước lúc nộp (không còn đáp án vàng để chấm) → `submit` cũng trả `het_luot`, ghi dòng `submit / khongCoCauHoi`.
+   - Giữ nguyên: admin **tắt hẳn** cổng (`gate.enabled = false`) thì trang chỉ đếm ngược rồi mở link đích, đúng mô tả của setting. Khách đạt câu vàng nhưng mọi câu thật bị loại giữa chừng (3.50) vẫn lấy được link — khách đã làm bài.
+3. **Turnstile cấu hình qua `.env`.** Turnstile miễn phí. `docker-compose.demo.yml` truyền `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`; để trống thì dùng khoá test của Cloudflare (bắt buộc cho E2E, vì E2E gửi token giả). gate chết lúc khởi động nếu bật Turnstile mà thiếu khoá, và ghi cảnh báo nếu còn dùng khoá test.
+
+**Đánh đổi.**
+- Khách có thể gặp công cụ khó hơn (khung, điểm) và trượt câu vàng nhiều hơn. Muốn giữ cổng chỉ cho câu dễ thì admin thu hẹp `gate.allowed_tools`; luật nằm ở một chỗ.
+- Hết lượt làm link của người chia sẻ "chết" cho tới khi có dự án mới hoặc người thuê nạp thêm ngân sách. Đây là chủ ý: không có nhãn thì không có lý do mở link.
+
+**Kiểm thử.**
+- Unit `LuatCongLinkTests.Du_an_len_cong_khi_moi_cong_cu_nam_trong_gate_allowed_tools`: mặc định nhận khung / nhiều lớp / âm thanh; công cụ ngoài danh sách bị loại; thu hẹp setting thì khung rời cổng.
+- E2E [e2e_p2.py](../tests/e2e/e2e_p2.py):
+  - [7b] đặt `gate.allowed_tools = pairwise` → dự án phân loại rời cổng, tạo phiên trả 409 `het_luot`; trả lại setting → dự án lên cổng lại.
+  - [8] hết ngân sách → 409 `het_luot` đúng câu thông báo (trước đây là bộ câu rỗng rồi mở link).
+  - [9] thống kê `outcomes` có `khongCoCauHoi`.
+
+### 3.54. Cổng link: trạng thái chung nằm ở Redis, nộp bài là một script nguyên tử, relay hai nhóm, dữ liệu cũ thì tạm ngừng (12/2026)
+
+**Vấn đề.** Rà lại toàn bộ đường đi của một lượt vượt link (từ lúc phát câu tới lúc tiền vào ví) thấy các chỗ có thể lệch:
+
+| # | Chỗ lệch | Hậu quả |
+|---|---|---|
+| L1 | Relay đọc stream bằng tên consumer `máy-PID`. Pod chết hoặc khởi động lại đổi tên → lô đã giao nhưng chưa ACK nằm mãi trong danh sách chờ của tên cũ | Lượt đã tính tiền không bao giờ tới ledger; nhãn không tới project-svc |
+| L2 | Relay làm tuần tự outbox COMMIT → ClickHouse → ACK. ClickHouse sập thì mỗi vòng ghi lại **cùng** lô vào outbox | Hàng trăm event trùng mỗi giây vào RabbitMQ (bên nhận chặn được nhưng tốn tải); stream phình vô hạn tới khi Redis đầy |
+| L3 | Một lần nộp gọi Redis nhiều lệnh rời (giữ IP, tăng đếm mẫu, XADD, SET jti). Redis / pod sập giữa chừng | IP đã bị đánh dấu mà không có sự kiện: khách mất lượt, người chia sẻ mất tiền |
+| L4 | Ngân sách "đã tiêu tại chỗ" (`_daTieuTaiCho`) nằm trong RAM **từng pod** | N pod cùng tiêu một ngân sách → phát vượt tới N lần; ledger từ chối phần vượt nhưng khách đã được mở link |
+| L5 | Nạp lại catalog xoá `_daTieuTaiCho` rồi lấy `remaining_vnd` từ ledger — các lượt đang trên đường (stream, outbox, broker) chưa vào ledger | Khoảng mỗi 5 giây "quên" phần đang trên đường → phát vượt ngân sách |
+| L6 | Pod khởi động lại mất `_daTieuTaiCho` | Như L5 |
+| L7 | Hai lần nộp cùng lúc cùng đọc "còn tiền" rồi cùng trừ | Vượt ngân sách |
+| L10 | DB nguồn (project / ledger / link) không đọc được → gate giữ ảnh chụp cũ **vô thời hạn** | Phát câu đã bị loại, mở link đã bị khoá, tính tiền theo đơn giá / trạng thái cũ |
+| G1 | `v_gate_gold` không lọc câu vàng đã bị loại; gate chỉ bỏ câu loại khỏi danh sách mẫu | Câu vàng đã loại vẫn được phát nhưng không còn nội dung để hiện; khách bị chấm trượt oan → khoá link, tăng đếm trượt, có thể chặn IP |
+| S1 | `gate.max_labels_per_sample` kiểm lúc phát câu, cộng đếm lúc nộp | Nhiều khách cùng làm một mẫu → mẫu vượt trần |
+| S2 | Lượt "tự vượt" / "trùng IP" vẫn lưu nhãn và vẫn cộng đếm mẫu | Mẫu có thể đầy bởi nhãn không tốn tiền (để sau, xem Đánh đổi) |
+
+Người dùng đề xuất: đưa catalog lên Redis để các pod đồng bộ; không đọc được nguồn thì ngừng phục vụ (fail-closed); sửa G1, S1; Redis chỉ là trạng thái đang xử lý, đĩa là bản thật. Các quyết định dưới đây giữ đúng ý đó nhưng tách **dữ liệu tham chiếu** (ít đổi, đọc nhiều) khỏi **trạng thái dùng chung** (đổi mỗi lượt).
+
+**Quyết định.**
+
+1. **K2 — dữ liệu tham chiếu ở RAM, trạng thái dùng chung ở Redis.** Dự án, mẫu, câu vàng, link vẫn nạp vào RAM từng pod từ view của chủ dữ liệu (3.32) — đưa cả catalog lên Redis thì mỗi lượt phải kéo vài chục khoá qua mạng mà không thêm độ đúng nào, vì chủ dữ liệu vẫn là project / ledger / link. Mọi thứ **thay đổi theo lượt** nằm ở `redis-gate`, dùng chung giữa các pod:
+
+   | Khoá | Ý nghĩa |
+   |---|---|
+   | `gate:issued:{dự án}` | **Tổng** tiền cổng link gate đã phát cho dự án (chỉ tăng, không TTL) — thay `_daTieuTaiCho` |
+   | `gate:sample:{id}:n` | Số nhãn cổng link đã ghi nhận cho mẫu — trần **cứng** |
+   | `gate:ip:{link}:{ipNgày}`, `gate:session:*`, `gate:jti:*`, `gate:fail:*`, `gate:block:*`, `gate:linklock:*` | Như trước |
+
+2. **Trần ngân sách thay cho "còn lại".** `v_gate_budgets` trả `cap_vnd` (trần cổng = `LEAST(gate_budget_vnd, reserved_vnd − phần dành cho labeler)`, chỉ khi ký quỹ `Active`) và `spent_vnd` (ledger đã chi), thay cho `remaining_vnd`. Gate so `cap_vnd − gate:issued` với chi phí lượt. `gate:issued` không bao giờ bị nạp lại đè lên, nên phần đang trên đường không bị "quên" (L5, L6), và mọi pod cùng một số (L4). Ledger thêm `ProjectEscrow.TranNganSachCong()`; `NganSachCongConLai()` = trần − đã chi, vẫn là chốt cuối khi chi.
+
+3. **Nộp bài là MỘT script Lua** (`RedisGateStore.NopBaiAsync`): xoá phiên (một request thắng) → tăng đếm từng mẫu, mẫu nào vượt trần thì trả lại và bỏ khỏi lượt (S1) → giữ IP (`SET NX PX`) → so `cap − issued ≥ chi phí` rồi `INCRBY` → `XADD` sự kiện kèm kết cục (`kq`) và danh sách câu được ghi nhận (`nhan`) → `SET` jti. Redis chạy script nguyên tử và ghi hiệu ứng vào AOF thành một khối: sập ở đâu thì hoặc có đủ, hoặc không có gì (L3, L7). Request chỉ ghi **mục nháp** (nhãn của mọi câu thật, đơn giá); relay gọi `SuKienCong.HoanTat` lọc nhãn theo `nhan` và dựng `click.validated` khi `kq = tinhTien` — tiền tính đúng theo số câu script đã ghi nhận.
+   - Thứ tự phân loại giữ như `LuatCongLink.PhanLoai`: không câu → tự vượt → trùng IP → hết ngân sách → tính tiền. Tự vượt không giữ IP.
+   - Khoá `gate:issued` của dự án chưa có (Redis mất dữ liệu) → script trả `chua_khoi_tao`, API trả **503 `cong_tam_ngung`**, phiên giữ nguyên để nộp lại.
+
+4. **Khôi phục bộ đếm tiền khi Redis mất dữ liệu.** Lúc nạp catalog, dự án thiếu `gate:issued`:
+   - ledger chưa chi đồng nào → `SET NX 0` ngay;
+   - ledger đã chi → **không phục vụ** dự án đó, chờ `gate.budget_reseed_wait` (60 giây) **và** outbox của gate không còn event chưa gửi, rồi `SET NX` bằng số ledger đã chi. `SET NX` để nhiều pod cùng khởi tạo thì một pod thắng, không pod nào ghi đè bộ đếm đang chạy.
+   - Đúng ý "xử lý hết phần tồn đọng rồi mới nạp lại": thứ cần cho tiền là ledger đã ghi hết các lượt trên đường; gate không đọc RabbitMQ, nên dùng "outbox rỗng + chờ một khoảng" làm điều kiện.
+
+5. **Độ bền Redis — D1.** `redis-gate` chạy `appendonly yes`, `appendfsync everysec`, `maxmemory-policy noeviction` (đã có). Mất điện mất tối đa ~1 giây lượt nộp; vì cả lượt nằm trong một script nên phần mất là **trọn lượt** (khách nộp lại được), không bao giờ là nửa lượt. Bản production (kế hoạch): **D3** — replica + Sentinel, `WAIT 1` sau script nộp bài để lượt đã báo "đạt" luôn có ở hai máy.
+
+6. **Relay hai nhóm đọc (C1).** Stream `gate:events` có hai consumer group độc lập: `outbox` (nhãn + tiền → outbox Postgres) và `clickhouse` (dòng `click_events`). ClickHouse sập không còn kéo outbox ghi lại (L2). Nhóm cũ `relay` bị xoá lúc khởi động; mục nó chưa xong vẫn còn trong stream và hai nhóm mới (đọc từ `0-0`) xử lý lại — bên nhận chặn trùng.
+
+7. **Không bỏ rơi mục (L1).** Mỗi vòng relay: đọc mục đã giao cho chính mình chưa ACK → `XAUTOCLAIM` mục của consumer khác im lặng quá `gate.event_claim_idle` (60 giây) → đọc mục mới.
+   - Lô lỗi thì thử **từng mục**. Mục vẫn lỗi trong khi đích còn sống (có mục khác cùng vòng ghi được, hoặc kiểm tra kết nối đích thành công) và đã thử `gate.event_max_deliveries` (10) lần → **để riêng** sang `gate:events:dead` (giới hạn ~100.000 mục). Nhóm outbox còn phát `manual_action.required` (kind `luot_vuot_link_khong_ghi_duoc`, mã việc cố định theo id mục) để admin thấy lượt có nhãn / tiền chưa ghi được. Mục có nội dung không đọc được thì để riêng ngay.
+   - Đích sập (Postgres / ClickHouse không trả lời) thì **không để riêng gì cả**: giữ nguyên trong stream, đích sống lại thì ghi tiếp.
+
+8. **Dọn stream.** `DonStreamWorker` mỗi 10 giây `XTRIM MINID` tới mục nhỏ nhất mà **cả hai** nhóm chưa xong. Stream dài quá `gate.event_stream_max` (1.000.000) thì bỏ phần **thống kê** chưa ghi (chỉ nhóm clickhouse) và ghi log lỗi; **không bao giờ** bỏ mục nhóm outbox chưa xong. Consumer không còn mục chờ và im lặng quá 1 giờ bị xoá.
+
+9. **Dữ liệu cũ thì tạm ngừng (L10).** `GateCatalog.QuaCu`: lần nạp thành công gần nhất cũ hơn `gate.catalog_max_age` (15 giây = 3 chu kỳ nạp 5 giây) → `/g/*` và `/go/*` trả **503 `cong_tam_ngung`** (`Retry-After: 30`), `/health/ready` trả 503 `stale` để load balancer rút pod. Nạp lại thành công là phục vụ tiếp. Nạp vẫn là "tất cả hoặc không": lỗi giữa chừng thì giữ nguyên ảnh chụp cũ (trong hạn tuổi).
+
+10. **Câu vàng bị loại (G1) — ba lớp.**
+    - View: migration project `CauVangBoMauDaLoai` thêm vào `v_gate_gold` điều kiện `samples.ingest_state = 'ready' AND excluded_at IS NULL`.
+    - Bộ nhớ: lần đọc tăng dần `v_gate_excluded` (3.50) bỏ mẫu khỏi **cả** danh sách mẫu **lẫn** đáp án vàng; lúc nạp, câu vàng không còn nội dung mẫu cũng bị bỏ.
+    - Lúc nộp: chỉ chấm câu vàng còn đáp án. Phiên không còn câu vàng nào để kiểm → **409 `cau_hoi_doi`** "Bộ câu hỏi vừa thay đổi. Tải lại trang để nhận bộ câu hỏi mới.": không tính trượt, không khoá link, không mở link đích (chưa chứng minh làm thật).
+
+11. **Setting mới** (nhóm kỹ thuật, catalog có **210 khoá**): `gate.event_claim_idle` (60 giây), `gate.event_max_deliveries` (10 lần), `gate.event_stream_max` (1.000.000 lượt), `gate.catalog_max_age` (15 giây), `gate.budget_reseed_wait` (60 giây). Mô tả `gate.cache_refresh_interval` ghi rõ: tạm dừng dự án / loại câu / khoá link có hiệu lực chậm nhất sau khoảng này, còn hết ngân sách có hiệu lực ngay.
+
+**Đánh đổi.**
+- Mỗi lần phát câu thêm một round-trip Redis (đọc `gate:issued` + đếm các mẫu ứng viên trong một lệnh); mỗi lần nộp vẫn một round-trip (script). Đổi lại số tiền phát ra đúng giữa mọi pod.
+- Fail-closed nghĩa là DB nguồn sập quá 15 giây thì **cả cổng** ngừng, kể cả link không liên quan tới dự án bị ảnh hưởng. Chọn vậy theo yêu cầu: thà khách chờ còn hơn trả tiền / phát câu theo dữ liệu sai. Muốn chịu lỗi lâu hơn thì tăng `gate.catalog_max_age`.
+- Redis mất trắng trong lúc dự án `spent = 0` còn lượt trên đường → khởi tạo 0, gate có thể phát vượt đúng phần đang trên đường; ledger từ chối phần vượt (khách đã mở link nhưng người chia sẻ không được trả lượt đó). Chấp nhận vì cần Redis mất trắng **và** dự án chưa từng được chi.
+- **S2 để sau:** lượt tự vượt / trùng IP vẫn lưu nhãn (đã qua câu vàng) và vẫn chiếm trần nhãn mỗi mẫu. Hướng sửa: tách trần "nhãn tính tiền" và "nhãn miễn phí", hoặc không lưu nhãn của lượt không tính tiền.
+- Phát hiện traffic bất thường vẫn chưa làm (3.52).
+
+**Kiểm chứng.**
+- Unit gate `SuKienCongTests`: tính tiền chỉ theo câu script ghi nhận, `ClickId` = `click_id` của dòng thống kê; trùng IP / hết ngân sách / tự vượt lưu nhãn nhưng không có `click.validated`; mọi mẫu đầy thì không có nhãn; JSON hỏng → null; so sánh id stream theo số (`9-0 < 10-0`). Unit ledger: `TranNganSachCong()` = `LEAST(gate_budget, reserved − phần labeler)`.
+- E2E [e2e_cong_bo_cau_loai.py](../tests/e2e/e2e_cong_bo_cau_loai.py) [4]: hai labeler báo lỗi câu vàng v1 → `v_gate_gold` không còn v1, gate còn 1 câu vàng, 10 phiên mới không có v1; phiên mở trước lúc loại nộp → 409 `cau_hoi_doi`, khách vẫn mở phiên mới trên **cùng** link (không bị khoá oan). 16/16 pass.
+- E2E [e2e_p2.py](../tests/e2e/e2e_p2.py): ngân sách đọc `cap_vnd − spent_vnd`; [12] (stack demo) tắt DB project 7 giây vẫn phục vụ; quá `gate.catalog_max_age` → `/g` 503 `cong_tam_ngung`, `/health/ready` 503, `/internal/catalog` `stale = true`; bật lại → phục vụ tiếp. 85/85 pass.
+- Thử tay trên stack demo: dừng gate, thêm một mục và giao cho consumer giả `pod-chet` ở cả hai nhóm → sau ~60 giây gate `XAUTOCLAIM`, ghi ClickHouse, danh sách chờ về 0; mục JSON hỏng → mỗi nhóm một bản trong `gate:events:dead`, admin có việc "Một lượt vượt link chưa ghi được nhãn hoặc tiền".
+- Khởi động gate mới trên dữ liệu cũ (chưa có `gate:issued`): dự án đã chi 10.400đ bị tạm ngừng phát câu, chờ rồi khởi tạo bằng số ledger đã chi.
 
 ## 4. Dữ liệu chéo — ba luật cứng
 

@@ -66,8 +66,5 @@ namespace Crowd.Ledger.Api.Dtos
 
         /// <summary>So bai dat da tra thuong.</summary>
         public required int PaidAttempts { get; init; }
-
-        /// <summary>Thuong dang treo (ledger.reward_hold &gt; 0) — chua rut duoc.</summary>
-        public required long HeldVnd { get; init; }
     }
 }

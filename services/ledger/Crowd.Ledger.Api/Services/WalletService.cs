@@ -97,7 +97,6 @@ namespace Crowd.Ledger.Api.Services
             List<string> maCuaToi = new List<string>
             {
                 AccountCodes.BusinessAvailable(uid),
-                AccountCodes.LabelerPending(uid),
                 AccountCodes.LabelerAvailable(uid),
             };
             maCuaToi.AddRange(maEscrow);
@@ -116,7 +115,6 @@ namespace Crowd.Ledger.Api.Services
             {
                 BusinessAvailableVnd = Lay(soDu, AccountCodes.BusinessAvailable(uid)),
                 EscrowVnd = escrow,
-                PendingVnd = Lay(soDu, AccountCodes.LabelerPending(uid)),
                 AvailableVnd = Lay(soDu, AccountCodes.LabelerAvailable(uid)),
             };
         }
@@ -124,7 +122,7 @@ namespace Crowd.Ledger.Api.Services
         /// <summary>
         /// Moi lan chuyen cham vao tai khoan CUA nguoi goi, moi nhat truoc. Mot lan chuyen ra khoi tai
         /// khoan cua toi la mot dong AM, chuyen vao la mot dong DUONG; chuyen giua hai tai khoan cua
-        /// chinh toi (treo → kha dung) hien ca hai dong.
+        /// chinh toi (vi nguoi thue → ky quy du an) hien ca hai dong.
         /// </summary>
         public async Task<PagedResponse<TransactionResponse>> LichSuAsync(Caller caller, int page, int pageSize, CancellationToken ct)
         {
@@ -144,7 +142,6 @@ namespace Crowd.Ledger.Api.Services
             List<string> ma = new List<string>
             {
                 AccountCodes.BusinessAvailable(uid),
-                AccountCodes.LabelerPending(uid),
                 AccountCodes.LabelerAvailable(uid),
             };
             foreach (Guid p in duAn)

@@ -28,8 +28,16 @@ KHOI = [
     ("b", "Kết nối PostgreSQL riêng; lắng nghe attempt.submitted, project.collection_finished; đọc dữ liệu chấm từ project-svc qua gRPC; "
           "gọi ml-svc lấy vector nhúng câu; phát project.graded, reputation.changed, reputation.penalized, fraud.case_confirmed."),
     ("lbi", "- Gate Service:"),
-    ("b", "Đường nóng chỉ dùng Redis và bộ nhớ: dự án, mẫu, câu vàng, ngân sách, link được đọc từ view của project, ledger, link vào bộ "
-          "nhớ lúc khởi động; lượt click ghi vào ClickHouse; phát gate.solved và click.validated."),
+    ("b", "Đường nóng chỉ dùng Redis và bộ nhớ: dự án, mẫu, câu vàng, trần ngân sách, link được đọc từ view của project, ledger, link "
+          "vào bộ nhớ lúc khởi động và đọc lại mỗi 5 giây; dữ liệu cũ quá 15 giây (cơ sở dữ liệu nguồn không đọc được) thì cổng tạm "
+          "ngừng thay vì phục vụ dữ liệu sai."),
+    ("b", "Trạng thái thay đổi theo từng lượt (tổng tiền đã phát của dự án, số nhãn của mỗi mẫu, chống trùng IP, phiên, token) nằm "
+          "trong Redis dùng chung cho mọi instance. Mỗi lần nộp bài là một script Lua chạy nguyên tử: xoá phiên, chốt trần nhãn mỗi "
+          "mẫu, giữ lượt IP, trừ ngân sách và ghi sự kiện vào Redis Stream cùng lúc, nên Redis sập ở bất kỳ đâu thì hoặc có đủ, hoặc "
+          "không có gì."),
+    ("b", "Hai nhóm đọc độc lập trên stream: một nhóm ghi gate.solved và click.validated vào outbox, một nhóm ghi lượt click vào "
+          "ClickHouse; ClickHouse sập không làm chậm phần nhãn và tiền. Mục bị bỏ dở khi instance chết được nhóm nhận lại sau 60 giây; "
+          "mục lỗi mãi được để riêng và báo quản trị viên."),
     ("lbi", "- Các dịch vụ còn lại:"),
     ("b", "notification-svc lắng nghe hầu hết sự kiện nghiệp vụ để tạo thông báo và email; admin-svc ghi nhật ký mọi sự kiện, quản lý "
           "cài đặt mà các dịch vụ khác đọc qua view; reco-svc đọc view dự án của project-svc để dựng feed; media-svc phát file mẫu có "
@@ -115,11 +123,11 @@ KHOI = [
           "luôn dương. Các lần chuyển của cùng một sự việc (ví dụ thưởng một bài: ký quỹ sang ví người gán nhãn và ký quỹ sang phí nền "
           "tảng) chung loại và mã tham chiếu, được gói trong lớp Posting để ghi cùng lúc."),
     ("b", "Ký quỹ dự án ⇒ lớp ProjectEscrow: số suất, thưởng mỗi suất, phí, số tiền đã giữ, ngân sách cổng link, trạng thái (đang giữ, "
-          "đang đóng, đã đóng); khoản tiền treo ⇒ lớp FundsHold; lệnh rút tiền ⇒ lớp Withdrawal; lượt click cổng link ⇒ GateClick; hoá đơn ⇒ Invoice."),
+          "đang đóng, đã đóng); khoản thu đã vào ví (thưởng bài đạt, doanh thu cổng link, hoa hồng) ⇒ lớp Earning; lệnh rút tiền ⇒ lớp Withdrawal; lượt click cổng link ⇒ GateClick; hoá đơn ⇒ Invoice."),
     ("li", "Quan hệ giữa các lớp thực thể:"),
     ("b", "Mỗi lần chuyển đi từ một tài khoản tới một tài khoản ⇒ Account – Transfer 1-n (theo nguồn và theo đích); "
           "một sự việc gồm một hoặc vài lần chuyển ⇒ Posting – Transfer 1-n."),
-    ("b", "Một ký quỹ dự án sinh nhiều khoản tiền treo hoặc trả thưởng ⇒ ProjectEscrow – FundsHold 1-n."),
+    ("b", "Một ký quỹ dự án sinh nhiều khoản thu cho người gán nhãn và người chia sẻ link ⇒ ProjectEscrow – Earning 1-n."),
     ("img", "h3_13_lop_ledger.png", 5.0, "lop_ledger", "Biểu đồ lớp thực thể cho Ledger service"),
     ("img", "h3_14_csdl_ledger.png", 6.0, "csdl_ledger", "Biểu đồ cơ sở dữ liệu cho Ledger service"),
     ("p", "Sổ cái gồm hai bảng: transfers là lịch sử, mỗi hàng một lần chuyển tiền; accounts là số dư hiện tại, bằng tổng chuyển vào trừ "
@@ -143,7 +151,9 @@ KHOI = [
 
     ("lbi", "e) Cơ sở dữ liệu của Link service, Gate service, Notification service và Admin service"),
     ("p", "Link service lưu link rút gọn, chiến dịch, báo cáo vi phạm, tên miền cấm, khoá API và quan hệ giới thiệu trong PostgreSQL; "
-          "Gate service lưu lượt click trong ClickHouse và trạng thái phiên vượt link trong Redis {H:csdl_link_gate}. Notification "
+          "Gate service lưu lượt click trong ClickHouse; Redis của gate (bật ghi nhật ký AOF mỗi giây) giữ phiên vượt link, token "
+          "dùng một lần, chống trùng IP, số nhãn của mỗi mẫu, tổng tiền đã phát của mỗi dự án và stream sự kiện; PostgreSQL của gate "
+          "chỉ giữ outbox {H:csdl_link_gate}. Notification "
           "service lưu thông báo, tuỳ chọn email, email giao dịch và vé WebSocket; Admin service lưu cài đặt và lịch sử thay đổi, nhật "
           "ký sự kiện, việc cần làm tay và mẫu bài toán {H:csdl_notification_admin}."),
     ("img", "h3_17_csdl_link_gate.png", 6.2, "csdl_link_gate", "Biểu đồ cơ sở dữ liệu cho Link service và Gate service"),
@@ -200,7 +210,7 @@ KHOI = [
     ("p", "Chức năng này chạy hoàn toàn bằng sự kiện giữa ba dịch vụ {H:tk_cham_diem}. Ở project-svc, ProjectService (người thuê kết "
           "thúc sớm) hoặc BaiLamWorker (dự án hết hạn chót) gọi ThuBaiService để đóng thu bài; QualityDataService cung cấp dữ liệu chấm qua "
           "gRPC. Ở quality-svc, mô-đun processors nhận sự kiện, project_client đọc dữ liệu, cham và consensus thực hiện thuật toán chấm. "
-          "Ở ledger-svc, ProjectGradedProcessor và MoneyFlowService trả thưởng bằng các khoản FundsHold; ProjectGradedProcessor của "
+          "Ở ledger-svc, ProjectGradedProcessor và MoneyFlowService trả thưởng thẳng vào ví khả dụng và ghi khoản thu Earning; ProjectGradedProcessor của "
           "project-svc ghi kết quả vào từng bài."),
     ("img", "h3_28_tk_cham_diem.png", 6.3, "tk_cham_diem", "Biểu đồ lớp thiết kế chức năng Chấm điểm và trả thưởng"),
 

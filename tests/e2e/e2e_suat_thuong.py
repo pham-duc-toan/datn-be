@@ -40,7 +40,6 @@ def bai_cua_toi(u, pid):
 try:
     dat_va_cho("task.appeal_window", 10, ["project"])
     dat_va_cho("task.reaper_interval", 2, ["project"])
-    dat_va_cho("ledger.reward_hold", 0, ["ledger"])
 
     biz = dang_ky(["business"], "suat-biz")
     lab = {k: dang_ky(["labeler"], "suat-" + k) for k in ("l1", "l2", "l3", "l4", "l5")}

@@ -34,5 +34,19 @@ namespace Crowd.Gate.Api.Helpers
         public string SiteKey { get; set; } = string.Empty;
 
         public string SecretKey { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Khoa test cong khai cua Cloudflare (secret 1x / 2x / 3x0000...): siteverify van goi that nhung ket qua co dinh,
+        /// nen khong chan duoc bot nao.
+        /// </summary>
+        public bool LaKhoaTest
+        {
+            get
+            {
+                return SecretKey.Length > 2
+                    && (SecretKey[0] == '1' || SecretKey[0] == '2' || SecretKey[0] == '3')
+                    && SecretKey.Substring(1).StartsWith("x0000000000", StringComparison.Ordinal);
+            }
+        }
     }
 }

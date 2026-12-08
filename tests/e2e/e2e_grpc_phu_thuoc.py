@@ -67,7 +67,6 @@ def chay_lai(ten):
 
 
 try:
-    dat_va_cho("ledger.reward_hold", 0, ["ledger"])
     biz = dang_ky(["business"], "grpc-biz")
     nap(biz, 2_000_000)
 

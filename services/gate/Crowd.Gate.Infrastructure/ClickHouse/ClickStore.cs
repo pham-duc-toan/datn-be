@@ -19,7 +19,10 @@ namespace Crowd.Gate.Infrastructure.ClickHouse
         /// <summary>"view" | "submit".</summary>
         public string Kind { get; set; } = string.Empty;
 
-        /// <summary>Voi submit: ten KetQuaLuot (camelCase). Voi view: rong.</summary>
+        /// <summary>
+        /// Voi submit: ten KetQuaLuot (camelCase). Voi view: rong, tru luot HET LUOT (khongCoCauHoi — khong phat duoc
+        /// phien nao, kien truc 3.53) — luot do khong co dong submit nen ly do nam o dong view.
+        /// </summary>
         public string Outcome { get; set; } = string.Empty;
 
         public Guid LinkId { get; set; }
@@ -130,6 +133,16 @@ ORDER BY (owner_id, event_date, link_id, click_id)";
             }
         }
 
+        /// <summary>ClickHouse con tra loi khong (relay phan biet "muc loi" voi "ClickHouse dang sap", kien truc 3.54).</summary>
+        public async Task KiemTraAsync(CancellationToken ct)
+        {
+            using (ClickHouseConnection c = new ClickHouseConnection(_chuoiKetNoi))
+            {
+                await c.OpenAsync(ct);
+                await c.ExecuteStatementAsync("SELECT 1");
+            }
+        }
+
         public async Task GhiAsync(IReadOnlyList<DongClick> dong, CancellationToken ct)
         {
             if (dong == null || dong.Count == 0)
@@ -203,7 +216,8 @@ ORDER BY event_date";
         }
 
         /// <summary>
-        /// Gom theo mot cot: "link" (Top Link), "referrer" (nguon traffic), "outcome" (ly do khong tinh tien).
+        /// Gom theo mot cot: "link" (Top Link), "referrer" (nguon traffic), "outcome" (ly do khong tinh tien — moi dong co
+        /// ket cuc: dong submit, va dong view het luot).
         /// Ten cot lay tu danh sach CO DINH — khong bao gio ghep chuoi tu nguoi dung vao SQL.
         /// </summary>
         public async Task<List<ThongKeNhom>> TheoNhomAsync(Guid ownerId, string nhom, DateOnly tu, DateOnly den, int gioiHan, CancellationToken ct)
@@ -230,7 +244,7 @@ SELECT " + cot + @"                                    AS khoa,
        countIf(outcome = 'tinhTien')                   AS luot_tinh_tien,
        sumIf(revenue_vnd, outcome = 'tinhTien')        AS doanh_thu
 FROM click_events FINAL
-WHERE owner_id = {o:UUID} AND event_date BETWEEN {tu:Date} AND {den:Date}" + (nhom == "outcome" ? " AND kind = 'submit'" : string.Empty) + @"
+WHERE owner_id = {o:UUID} AND event_date BETWEEN {tu:Date} AND {den:Date}" + (nhom == "outcome" ? " AND outcome != ''" : string.Empty) + @"
 GROUP BY khoa
 ORDER BY doanh_thu DESC, luot_xem DESC
 LIMIT {n:UInt32}";

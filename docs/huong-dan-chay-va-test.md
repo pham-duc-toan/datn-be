@@ -132,7 +132,7 @@ python tests/e2e/e2e_tong_the.py                   # hoặc từng bộ riêng
 | `e2e_bao_mat_tai_khoan.py` | 2FA (bật, đăng nhập hai bước, sai mã / hết lượt, mã dự phòng, tắt, admin đặt lại), xác minh danh tính + đủ tuổi (một giấy tờ một tài khoản), rate limit dùng chung qua Redis |
 | `e2e_cong_thanh_toan.py` | Danh sách cổng (không còn cổng giả lập), chọn cổng không mở / không chọn cổng → 400; VNPay ký URL, IPN giả bị từ chối, lệnh hết hạn (chỉ khi `.env` có khoá VNPay; MoMo tương tự); nạp chuyển khoản: admin từ chối / duyệt, một mã giao dịch ngân hàng chỉ duyệt một lần; quyền vào hàng chờ chi tiền rút |
 | `e2e_hoa_don.py` | Hoá đơn phí nền tảng (không tách VAT, không mã số thuế — 3.50): tạm tính, xuất tháng, số hoá đơn liên tục, HTML; bản XML cho cơ quan thuế → 404; không sửa / xoá được |
-| `e2e_cong_bo_cau_loai.py` | Cổng link bỏ câu đã loại (kiến trúc 3.50, cách A): hai labeler báo cùng câu → câu bị loại, gate còn 3/4 câu mà không nạp lại cả dự án, phiên mới không còn câu đó; phiên mở trước lúc loại nộp sau → `gate.solved` chỉ đếm câu còn hiệu lực |
+| `e2e_cong_bo_cau_loai.py` | Cổng link bỏ câu đã loại (kiến trúc 3.50, cách A): hai labeler báo cùng câu → câu bị loại, gate còn 3/4 câu mà không nạp lại cả dự án, phiên mới không còn câu đó; phiên mở trước lúc loại nộp sau → `gate.solved` chỉ đếm câu còn hiệu lực. Câu **vàng** bị loại (3.54): `v_gate_gold` không còn câu đó, gate còn 1 câu vàng, phiên cũ nộp → 409 `cau_hoi_doi`, khách không bị khoá link |
 | `e2e_doi_soat.py` | Đối soát bằng job (kiến trúc 3.48): bản sao ClickHouse đủ lần chuyển của ngày đã khép; sửa thẳng số dư → đối chiếu toàn bộ báo lệch + email đội kỹ thuật; payment có lệnh nạp thành công mà sổ cái không ghi → đối soát lại ngày đó báo lệch + một việc tay; lùi giờ lệnh rút chưa được chuyển → việc "rút tiền treo", admin bấm "Đã chuyển" → hết treo. **Chạy một mình** (sửa số dư) |
 | `e2e_bao_ve_du_an.py` | Nội dung nhạy cảm / NDA / yêu cầu xác minh, ép nghỉ giải lao (429), rời dự án, lời mời (email chưa có tài khoản, cần đồng ý), danh sách ưu tiên / chặn, đánh giá, gợi ý dự án, đơn hết hạn, xoá file sau khi đóng, đơn giá tối thiểu |
 | `e2e_nhap_nguon_ngoai.py` | Nhập dữ liệu từ S3 (MinIO), danh sách URL, Google Drive; chặn SSRF |
@@ -250,7 +250,7 @@ Seed identity: tao 7 tai khoan, mat khau chung 'Matkhau@123'
 Seed project: tao 7 du an, 34 mau
 Seed task: 7 du an, 34 task, 14 luot da nop
 Seed annotation: tao 14 nhan
-Seed ledger: 6 ky quy, 7 lan chi tra, 6 khoan treo da giai phong
+Seed ledger: 6 ky quy, 7 lan chi tra
 Seed payment: tao 2 lenh nap
 Seed quality: them 5 / 5 du an          (log của quality-svc, định dạng Python)
 ```
@@ -301,7 +301,7 @@ tài khoản   dự án, ảnh   task,      nhãn +          ký quỹ,     lệ
   - Nhờ vậy kịch bản sai luật (ví dụ ngân sách không đủ ký quỹ) sẽ ném lỗi ngay khi seed.
 - **quality-svc (Python) không đọc được kịch bản C#**, nên test [QualitySeedSnapshotTests](../shared/test/seeding-tests/QualitySeedSnapshotTests.cs) xuất kết quả chấm của các dự án seed (đề bài / bài nộp / nhãn quality đọc qua gRPC từ project-svc) ra [shared/seeding/quality-seed.json](../shared/seeding/quality-seed.json), quality-svc nạp file này lúc khởi động. Sửa kịch bản thì chạy `UPDATE_SEED_SNAPSHOT=1 dotnet test shared/test/seeding-tests`.
 - **Seed không phát event nào ra RabbitMQ.** Code nghiệp vụ có xếp event vào outbox, nhưng seeder gỡ các event đó trước khi lưu (`SeedOutbox.BoEventChuaGui`), vì service nào cũng đã tự seed phần của mình.
-- **Ledger seed bằng "đồng hồ lùi về quá khứ"** (`DongHoCoDinh`). Nhãn được duyệt 4 ngày trước thì khoản treo đã hết hạn, nên labeler rút được tiền ngay.
+- **Ledger seed bằng "đồng hồ lùi về quá khứ"** (`DongHoCoDinh`): mỗi lần chi ghi đúng thời điểm của kịch bản. Tiền vào thẳng ví khả dụng (không treo — kiến trúc 3.52), nên labeler rút được ngay.
 - **Chỉ chạy khi môi trường là `Development` và `Seed:Enabled = true`** ([`SeedSwitch`](../shared/seeding/SeedHelpers.cs)). Ở production, quên tắt cờ cũng không seed được.
 - **Chạy lại an toàn, theo từng dự án:** dự án nào đã có thì bỏ qua, dự án mới thêm vào kịch bản thì được seed thêm. Ví dụ DB cũ đã có P1–P4 thì lần chạy sau chỉ thêm P5–P7.
 - [shared/test/seeding-tests](../shared/test/seeding-tests/KichBanSeedTests.cs) kiểm kịch bản đúng luật: ngân sách ≥ ký quỹ tối thiểu, không vượt redundancy, reviewer không tự duyệt, khiếu nại còn trong hạn…
@@ -364,7 +364,7 @@ P1 và P4 dùng tập nhãn có một công cụ phân loại tên `label` với
 
 ### 4.5 Tiền lúc vừa seed
 
-Ký quỹ của từng dự án ở bảng trên (P7 đã hoàn suất thừa). lab1 và lab2 mỗi người có 30.000 khả dụng từ P7 (`ledger.reward_hold` = 0: thưởng vào thẳng số dư khả dụng). Đối soát `GET /ledger/admin/reconciliation` phải `healthy: true`.
+Ký quỹ của từng dự án ở bảng trên (P7 đã hoàn suất thừa). lab1 và lab2 mỗi người có 30.000 khả dụng từ P7 (thưởng vào thẳng số dư khả dụng — không treo, kiến trúc 3.52). Đối soát `GET /ledger/admin/reconciliation` phải `healthy: true`.
 
 > **DB demo có từ trước đợt 3.18** (đã seed theo kịch bản cũ) thì seed **không chạy lại** (mỗi service bỏ qua dự án đã có) — migration đã chuyển dữ liệu cũ sang mô hình mới nhưng số liệu không giống bảng trên. Muốn đúng kịch bản mới: `docker compose -f docker-compose.demo.yml down -v` rồi `up -d` (**xoá toàn bộ dữ liệu demo**).
 
@@ -568,7 +568,7 @@ curl -s -X POST http://localhost:8080/annotations/925b78bf-31e6-5534-b04d-505a00
   -H "Content-Type: application/json" -d '{"reason":"Thu tu choi"}'
 
 sleep 3
-curl -s http://localhost:8080/ledger/me/balance -H "Authorization: Bearer <token-lab1>"     # pendingVnd +20000 (sau 2 phút chuyển sang availableVnd)
+curl -s http://localhost:8080/ledger/me/balance -H "Authorization: Bearer <token-lab1>"     # availableVnd +20000 (vào thẳng, không treo)
 curl -s http://localhost:8080/annotations/374fd43c-82c4-55d6-ae35-f7258f7e063b/history -H "Authorization: Bearer <token-biz1>"
 ```
 
@@ -994,7 +994,7 @@ curl -s -X PUT http://localhost:8080/admin/settings/quality.redundancy_policy -H
 
 ### 6.16 Setting hệ thống (admin): phí, tự duyệt, hạn mức
 
-Mọi tham số nghiệp vụ và vận hành nằm trong bảng `settings` của admin-svc (190 khóa, xem [catalog.json](../shared/settings/catalog.json)). Đổi lúc đang chạy, **áp dụng cho thao tác mới** (dự án đã publish giữ phí cũ, lease đang chạy giữ hạn cũ…).
+Mọi tham số nghiệp vụ và vận hành nằm trong bảng `settings` của admin-svc (210 khóa, xem [catalog.json](../shared/settings/catalog.json)). Đổi lúc đang chạy, **áp dụng cho thao tác mới** (dự án đã publish giữ phí cũ, lease đang chạy giữ hạn cũ…).
 
 ```bash
 # Toàn bộ setting: key, group, type, value, defaultValue, min, max, unit, effect, description, version
@@ -1027,7 +1027,7 @@ curl -s -X PUT http://localhost:8080/admin/settings/project.auto_approve -H "Aut
 
 ```bash
 # Số dư seed nhỏ: hạ mức rút tối thiểu xuống 10.000 và ngưỡng tự duyệt xuống 20.000.
-# lab2 có 28.000 khả dụng sau khi khoản treo P1 giải phóng (mục 4.5).
+# lab2 có 28.000 khả dụng từ thưởng P1 (mục 4.5).
 curl -s -X PUT http://localhost:8080/admin/settings/ledger.withdraw_min_vnd -H "Authorization: Bearer <token-admin>" \
   -H "Content-Type: application/json" -d '{"value":10000}'
 curl -s -X PUT http://localhost:8080/admin/settings/ledger.withdraw_auto_approve_max_vnd -H "Authorization: Bearer <token-admin>" \
@@ -1078,7 +1078,8 @@ Chia sẻ link là chức năng của **labeler**, không phải vai trò riêng
 curl -s -X PATCH http://localhost:8080/projects/<id> -H "Authorization: Bearer <token-biz1>" \
   -H "Content-Type: application/json" -d '{"channels":{"allowProfessional":true,"allowLinkGateway":true,"allowCollaborative":false}}'
 # Sau publish: ngân sách cổng = ngân sách − số mẫu × trần redundancy × (đơn giá + phí)
-docker exec datn-db-ledger psql -U ledger_user -d ledger_db -c "select * from v_gate_budgets"   # ngan sach cong link (gate doc view nay, 3.32)
+docker exec datn-db-ledger psql -U ledger_user -d ledger_db -c "select project_id, cap_vnd, spent_vnd, cap_vnd - spent_vnd as con_lai from v_gate_budgets"   # tran ngan sach cong + ledger da chi (3.54)
+docker exec datn-redis-gate redis-cli --scan --pattern 'gate:issued:*'                          # tong tien gate da phat moi du an (dung chung moi pod)
 ```
 
 **Người chia sẻ tạo link** (bằng token, API key, Quick Link hoặc hàng loạt):
@@ -1121,7 +1122,7 @@ curl -s -i "http://localhost:8080/go/bai-viet-1?t=<token>"     # lần 2: 410 to
 **Tiền và thống kê:**
 
 ```bash
-curl -s http://localhost:8080/ledger/me/balance -H "Authorization: Bearer <token-sharer>"   # pendingVnd += 2 × đơn giá (phí chỉ thu ở người thuê, kiến trúc 3.51)
+curl -s http://localhost:8080/ledger/me/balance -H "Authorization: Bearer <token-sharer>"   # availableVnd += 2 × đơn giá (phí chỉ thu ở người thuê 3.51; không treo 3.52)
 curl -s http://localhost:8080/gate/stats/me/daily -H "Authorization: Bearer <token-sharer>"
 curl -s http://localhost:8080/gate/stats/me/outcomes -H "Authorization: Bearer <token-sharer>"   # tinhTien / trungIp / tuVuot / truotCauVang / hetNganSach
 curl -s "http://localhost:8123/?user=gate_user&password=dev_gate_pw&database=gate_db" --data "SELECT kind, outcome, count() FROM click_events GROUP BY kind, outcome"
@@ -1130,11 +1131,13 @@ curl -s "http://localhost:8123/?user=gate_user&password=dev_gate_pw&database=gat
 Kiểm tra thêm:
 - Vượt lại **từ cùng máy** đã tạo link: vẫn mở được link nhưng **không** tính tiền (`tuVuot` — cùng IP với lúc tạo link). Vượt hai lần cùng IP trong 24 giờ: lần hai `trungIp`.
 - Nhãn khách vượt link nằm ở bảng `annotations` của project-svc với `source: "linkGateway"`. Duyệt nhãn này **không** chi tiền (sharer đã được trả theo lượt).
-- Hết ngân sách cổng: bộ câu trả về rỗng (chỉ đếm ngược), ledger không chi vượt — ký quỹ dành cho labeler giữ nguyên.
-- **Giới thiệu:** `GET /links/referrals/me` lấy mã; tài khoản **mới đăng ký** gọi `POST /links/referrals/claim {"code":"..."}`. Khi người được mời kiếm tiền qua cổng (và đã vượt `link.referral_min_earnings_vnd`), người giới thiệu nhận 10% vào `pendingVnd`.
-- **Kiểm duyệt:** khách bấm báo cáo `POST /links/r/<code>/report {"reason":"..."}`. Đủ `link.report_review_threshold` IP khác nhau thì link vào `GET /links/admin/review-queue`. Admin `POST /links/admin/<id>/disable {"reason":"...","withholdRevenue":true}` → trang vượt link 404, doanh thu đang treo của link chuyển sang `platform:withheld`.
+- Hết ngân sách cổng: tạo phiên trả 409 `het_luot` (kiến trúc 3.53), ledger không chi vượt — ký quỹ dành cho labeler giữ nguyên. Gate so trần `cap_vnd` với `gate:issued:{dự án}` trong Redis, nên mọi pod cùng thấy một số (3.54).
+- **Relay sự kiện** (3.54): `docker exec datn-redis-gate redis-cli XINFO GROUPS gate:events` phải thấy hai nhóm `outbox` và `clickhouse`, `pending` về 0 sau vài giây. Mục lỗi mãi nằm ở `gate:events:dead` (`XRANGE gate:events:dead - +`); lượt có nhãn / tiền bị để riêng hiện thành việc "Một lượt vượt link chưa ghi được nhãn hoặc tiền" ở trang Việc cần xử lý tay của admin.
+- **Câu vàng bị loại** (3.54): phiên mở trước lúc câu vàng bị loại mà nộp sau → 409 `cau_hoi_doi` (không tính trượt); phiên mới không còn câu đó.
+- **Giới thiệu:** `GET /links/referrals/me` lấy mã; tài khoản **mới đăng ký** gọi `POST /links/referrals/claim {"code":"..."}`. Khi người được mời kiếm tiền qua cổng (và đã vượt `link.referral_min_earnings_vnd`), người giới thiệu nhận 10% vào `availableVnd`.
+- **Kiểm duyệt:** khách bấm báo cáo `POST /links/r/<code>/report {"reason":"..."}`. Đủ `link.report_review_threshold` IP khác nhau thì link vào `GET /links/admin/review-queue`. Admin `POST /links/admin/<id>/disable {"reason":"..."}` → trang vượt link 404. Tiền đã trả cho người chia sẻ không thu hồi (kiến trúc 3.52).
 - Chặn tên miền: `POST /links/admin/blocked-domains {"domain":"casino.com","reason":"..."}` — chặn cả tên miền con, link đang chạy tới đó bị vô hiệu hoá ngay.
-- **Chi theo lô:** đặt `ledger.gate_payout_mode = batched` (và `ledger.gate_batch_interval` nhỏ, vd 10 giây, cho dễ thấy). Lượt vượt link giờ chỉ nằm ở `gate_clicks` với `state = Queued`, ví chưa đổi. Sau một chu kỳ thì `state = Paid` và `pendingVnd` tăng, số tiền như chế độ theo lượt. Xem: `docker exec datn-db-ledger psql -U ledger_user -d ledger_db -c "select state, count(*), max(settled_at) from gate_clicks group by 1"`.
+- **Chi theo lô:** đặt `ledger.gate_payout_mode = batched` (và `ledger.gate_batch_interval` nhỏ, vd 10 giây, cho dễ thấy). Lượt vượt link giờ chỉ nằm ở `gate_clicks` với `state = Queued`, ví chưa đổi. Sau một chu kỳ thì `state = Paid` và `availableVnd` tăng, số tiền như chế độ theo lượt. Xem: `docker exec datn-db-ledger psql -U ledger_user -d ledger_db -c "select state, count(*), max(settled_at) from gate_clicks group by 1"`.
 
 ### 6.18 Người thuê xác minh danh tính (CCCD), thông báo, khoá tài khoản
 
@@ -1500,8 +1503,9 @@ cd perf
 | `/links/...`, `/g/...`, `/go/...` trả 502 | link-svc / gate-svc chưa chạy, hoặc chưa bật `--profile p2` |
 | Link đứng mãi ở `pendingScan` | link-svc không chạy (worker quét nằm trong nó), hoặc Safe Browsing lỗi mạng (khi có `UrlSafety:GoogleApiKey`) — xem log `Quet link loi` |
 | `GET /g/<code>` trả 404 dù link `active` | gate chưa nhận `link.activated` (gate tắt lúc link được kích hoạt sẽ nhận khi bật lại), hoặc link hết hạn |
-| Bộ câu hỏi luôn rỗng | Không có dự án nào phục vụ được: chưa bật kênh cổng link, công cụ không phải phân loại chọn một / so sánh cặp, thiếu câu vàng `qualityCheck`, hoặc ngân sách không vượt mức tối thiểu (`select * from v_gate_budgets` trong ledger_db) |
-| `turnstile_that_bai` | Thiếu `turnstileToken`, hoặc gate không gọi được `challenges.cloudflare.com` (cần mạng). Offline thì đặt `Gate:Turnstile:Enabled = false` trong appsettings.Development.json của gate |
+| Tạo phiên trả 409 `het_luot` ("Hiện đã hết lượt…") | Không có dự án nào phục vụ được (kiến trúc 3.53): chưa bật kênh cổng link, có công cụ ngoài setting `gate.allowed_tools`, thiếu câu vàng `qualityCheck`, câu đã đủ `gate.max_labels_per_sample` nhãn, hoặc hết ngân sách cổng (`select * from v_gate_budgets` trong ledger_db). Xem `GET :18108/internal/catalog` (header `X-Internal-Key`) để biết gate đang giữ dự án nào |
+| `/g/...` hoặc `/go/...` trả 503 `cong_tam_ngung` | Kiến trúc 3.54 (fail-closed): gate không đọc lại được view của project / ledger / link quá `gate.catalog_max_age` (mặc định 15 giây) nên tạm ngừng thay vì phục vụ dữ liệu cũ; `/health/ready` cũng 503 `stale`. Xem log gate `Nap lai du lieu cong link loi`, bật lại DB nguồn là tự phục vụ tiếp. Nếu chỉ một dự án bị và log ghi `mat bo dem tien da phat trong Redis` thì Redis gate vừa mất dữ liệu: dự án đó chờ `gate.budget_reseed_wait` + outbox gate gửi hết rồi tự khởi tạo lại |
+| `turnstile_that_bai` | Thiếu `turnstileToken`, hoặc gate không gọi được `challenges.cloudflare.com` (cần mạng). Offline thì đặt `Gate:Turnstile:Enabled = false` trong appsettings.Development.json của gate. Đã điền khoá Turnstile **thật** vào `.env` (`TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`) thì token giả của E2E bị từ chối — chạy E2E với hai biến này để trống (khoá test) |
 | `/quality/...` trả 502 | quality-svc chưa chạy (mục 3) hoặc chưa bật `--profile p3` |
 | Log quality `Bo qua dong thuan task ...: chua co ban sao du an` | Dự án publish **trước khi** quality-svc chạy lần đầu (không phải dự án seed): quality không có tập nhãn và trần redundancy nên bỏ qua. Dự án publish sau đó được tính bình thường |
 | Lô manifest đứng mãi ở `pending` | project-svc không chạy (worker nạp dữ liệu chạy bên trong nó). Bật lên là lô được xử lý; lô `ingesting` dở dang được làm lại từ đầu |

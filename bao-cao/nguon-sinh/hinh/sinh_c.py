@@ -555,8 +555,8 @@ package "ledger-svc" {
   class MoneyFlowService <<service>> {
     +ChiThuongDuAnAsync(graded, caller)
   }
-  class FundsHold <<entity>> {
-    +TaoChoBaiDat()
+  class Earning <<entity>> {
+    +ChoBaiDat()
   }
 }
 ProjectService --> ThuBaiService
@@ -567,7 +567,7 @@ processors --> cham
 cham --> consensus
 project_client ..> QualityDataService : gRPC
 LGP --> MoneyFlowService
-MoneyFlowService --> FundsHold
+MoneyFlowService --> Earning
 ThuBaiService ..> processors : project.collection_finished
 processors ..> LGP : project.graded
 processors ..> ProjectGradedProcessor : project.graded

@@ -109,7 +109,7 @@ namespace Crowd.Notification.Tests
             Assert.Equal(2, t.MergedCount);
             Assert.Equal(1200, t.AmountVnd);
             Assert.Equal(T.AddMinutes(5), t.CreatedAt);
-            Assert.Equal("1.200 đ (2 khoản) đã chuyển sang số dư khả dụng — có thể rút.", t.Body);
+            Assert.Equal("1.200 đ (2 khoản) đã vào số dư khả dụng — có thể rút ngay.", t.Body);
         }
 
         [Fact]

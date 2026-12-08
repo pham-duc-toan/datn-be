@@ -119,10 +119,10 @@ namespace Crowd.Gate.Infrastructure.Source
             return new NoiDungDuAn(mau, vang);
         }
 
-        /// <summary>Ngan sach cong link con lai (ledger tinh trong view) cua cac du an can.</summary>
-        public async Task<Dictionary<Guid, long>> DocNganSachAsync(IReadOnlyList<Guid> projectIds, CancellationToken ct)
+        /// <summary>Tran ngan sach cong link + so ledger da chi (view v_gate_budgets, kien truc 3.54) cua cac du an can.</summary>
+        public async Task<Dictionary<Guid, NganSachCong>> DocNganSachAsync(IReadOnlyList<Guid> projectIds, CancellationToken ct)
         {
-            Dictionary<Guid, long> d = new Dictionary<Guid, long>();
+            Dictionary<Guid, NganSachCong> d = new Dictionary<Guid, NganSachCong>();
             if (projectIds.Count == 0)
             {
                 return d;
@@ -135,14 +135,14 @@ namespace Crowd.Gate.Infrastructure.Source
             }
 
             await using (NpgsqlCommand cmd = _ledger.CreateCommand(
-                "SELECT project_id, remaining_vnd FROM v_gate_budgets WHERE project_id = ANY($1)"))
+                "SELECT project_id, cap_vnd, spent_vnd FROM v_gate_budgets WHERE project_id = ANY($1)"))
             {
                 cmd.Parameters.Add(new NpgsqlParameter { Value = ids });
                 await using (NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct))
                 {
                     while (await r.ReadAsync(ct))
                     {
-                        d[r.GetGuid(0)] = r.GetInt64(1);
+                        d[r.GetGuid(0)] = new NganSachCong(r.GetInt64(1), r.GetInt64(2));
                     }
                 }
             }

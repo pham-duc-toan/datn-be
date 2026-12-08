@@ -57,7 +57,7 @@ builder.Services.AddEventConsumer<NotificationDbContext, RefundIssued, RefundIss
 builder.Services.AddEventConsumer<NotificationDbContext, ProjectGraded, ProjectGradedProcessor>(cfg, "notification-svc.project-graded");
 builder.Services.AddEventConsumer<NotificationDbContext, LikedProjectDeadlineSoon, LikedProjectDeadlineSoonProcessor>(cfg, "notification-svc.liked-project-deadline-soon");
 builder.Services.AddEventConsumer<NotificationDbContext, AttemptAppealResolved, AttemptAppealResolvedProcessor>(cfg, "notification-svc.attempt-appeal-resolved");
-builder.Services.AddEventConsumer<NotificationDbContext, HoldExpired, HoldExpiredProcessor>(cfg, "notification-svc.hold-expired");
+builder.Services.AddEventConsumer<NotificationDbContext, FundsEarned, FundsEarnedProcessor>(cfg, "notification-svc.funds-earned");
 builder.Services.AddEventConsumer<NotificationDbContext, ReputationPenalized, ReputationPenalizedProcessor>(cfg, "notification-svc.reputation-penalized");
 builder.Services.AddEventConsumer<NotificationDbContext, PayoutCompleted, PayoutCompletedProcessor>(cfg, "notification-svc.payout-completed");
 builder.Services.AddEventConsumer<NotificationDbContext, PayoutFailed, PayoutFailedProcessor>(cfg, "notification-svc.payout-failed");

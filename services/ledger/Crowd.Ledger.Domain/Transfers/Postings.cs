@@ -30,7 +30,7 @@ namespace Crowd.Ledger.Domain.Transfers
         }
 
         /// <summary>
-        /// Bai dat cua du an (docs 3.18): ky quy → labeler TREO (thuong), ky quy → nen tang (phi).
+        /// Bai dat cua du an (docs 3.18): ky quy → labeler KHA DUNG (thuong, kien truc 3.52), ky quy → nen tang (phi).
         /// Phi = 0 thi khong co lan chuyen phi. Moi bai MOT posting (tham chieu attempt:{id}).
         /// </summary>
         public static Posting ChiThuongBaiDat(Guid attemptId, Guid projectId, Guid labelerId, long reward, long fee, DateTimeOffset luc)
@@ -43,7 +43,7 @@ namespace Crowd.Ledger.Domain.Transfers
 
             string kyQuy = AccountCodes.ProjectEscrow(projectId);
             Posting p = new Posting(TransferType.RewardPayout, "attempt:" + attemptId, luc)
-                .Chuyen(kyQuy, AccountCodes.LabelerPending(labelerId), reward);
+                .Chuyen(kyQuy, AccountCodes.LabelerAvailable(labelerId), reward);
 
             if (fee > 0)
             {
@@ -54,7 +54,7 @@ namespace Crowd.Ledger.Domain.Transfers
         }
 
         /// <summary>
-        /// Luot vuot link hop le (dac ta 2.4): ky quy → sharer TREO, ky quy → nen tang. Sharer dung
+        /// Luot vuot link hop le (dac ta 2.4): ky quy → sharer KHA DUNG, ky quy → nen tang. Sharer dung
         /// chung vi voi labeler (mot tai khoan, mot vi).
         /// </summary>
         public static Posting ChiTraCongLink(Guid clickId, Guid projectId, Guid sharerId, long sharerAmount, long platformAmount, DateTimeOffset luc)
@@ -67,7 +67,7 @@ namespace Crowd.Ledger.Domain.Transfers
 
             string kyQuy = AccountCodes.ProjectEscrow(projectId);
             Posting p = new Posting(TransferType.GateClickPayout, "click:" + clickId, luc)
-                .Chuyen(kyQuy, AccountCodes.LabelerPending(sharerId), sharerAmount);
+                .Chuyen(kyQuy, AccountCodes.LabelerAvailable(sharerId), sharerAmount);
 
             if (platformAmount > 0)
             {
@@ -94,7 +94,7 @@ namespace Crowd.Ledger.Domain.Transfers
             foreach (KeyValuePair<Guid, long> s in sharer)
             {
                 BatBuocDuong(s.Value);
-                p.Chuyen(kyQuy, AccountCodes.LabelerPending(s.Key), s.Value);
+                p.Chuyen(kyQuy, AccountCodes.LabelerAvailable(s.Key), s.Value);
             }
 
             if (platformAmount > 0)
@@ -110,23 +110,7 @@ namespace Crowd.Ledger.Domain.Transfers
         {
             BatBuocDuong(amount);
             return new Posting(TransferType.ReferralCommission, "referral:" + clickId, luc)
-                .Chuyen(AccountCodes.PlatformFee, AccountCodes.LabelerPending(referrerId), amount);
-        }
-
-        /// <summary>Link vi pham: khoan dang treo cua sharer → platform:withheld (cho xu ly).</summary>
-        public static Posting GiuDoanhThu(Guid holdId, Guid userId, long amount, DateTimeOffset luc)
-        {
-            BatBuocDuong(amount);
-            return new Posting(TransferType.RevenueWithheld, "withhold:" + holdId, luc)
-                .Chuyen(AccountCodes.LabelerPending(userId), AccountCodes.PlatformWithheld, amount);
-        }
-
-        /// <summary>Het thoi gian treo: labeler treo → labeler kha dung.</summary>
-        public static Posting GiaiPhongTreo(Guid holdId, Guid labelerId, long amount, DateTimeOffset luc)
-        {
-            BatBuocDuong(amount);
-            return new Posting(TransferType.HoldRelease, "hold:" + holdId, luc)
-                .Chuyen(AccountCodes.LabelerPending(labelerId), AccountCodes.LabelerAvailable(labelerId), amount);
+                .Chuyen(AccountCodes.PlatformFee, AccountCodes.LabelerAvailable(referrerId), amount);
         }
 
         /// <summary>Huy hoac hoan thanh: toan bo so du ky quy con lai → nguoi thue.</summary>

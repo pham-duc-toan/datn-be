@@ -21,6 +21,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 
@@ -87,7 +88,10 @@ builder.Services.AddScoped<GateEventPublisher>();
 // Warm-up: hosted service chay truoc khi Kestrel mo cong — nap xong bo nho moi nhan request (xem them chot 503 duoi).
 builder.Services.AddHostedService<CatalogWarmup>();
 builder.Services.AddHostedService<CatalogRefreshWorker>();
-builder.Services.AddHostedService<EventRelayWorker>();
+// Relay stream gate:events (kien truc 3.54): HAI nhom doc doc lap — nhan + tien (outbox) khong bi thong ke (ClickHouse) keo theo.
+builder.Services.AddHostedService<OutboxRelayWorker>();
+builder.Services.AddHostedService<ThongKeRelayWorker>();
+builder.Services.AddHostedService<DonStreamWorker>();
 
 // Token dang nhap la TUY CHON o trang vuot link: co thi dung de bat chu link tu vuot.
 builder.Services.AddCrowdJwtAuthentication(cfg);
@@ -114,6 +118,19 @@ if (string.IsNullOrWhiteSpace(app.Services.GetRequiredService<IOptions<PrivacyOp
 // Kiem khoa ky token ngay luc khoi dong (thieu thi chet som, khong doi toi request dau).
 app.Services.GetRequiredService<GateTokenService>();
 
+// Turnstile (kien truc 3.53): bat ma thieu khoa thi chet som; con dung khoa TEST cua Cloudflare (luon dat) thi canh bao —
+// dung cho dev / E2E, len that phai dien TURNSTILE_SITE_KEY / TURNSTILE_SECRET_KEY.
+TurnstileOptions turnstile = app.Services.GetRequiredService<IOptions<GateOptions>>().Value.Turnstile;
+if (turnstile.Enabled && (string.IsNullOrWhiteSpace(turnstile.SiteKey) || string.IsNullOrWhiteSpace(turnstile.SecretKey)))
+{
+    throw new InvalidOperationException("Gate:Turnstile:Enabled = true nhung thieu SiteKey / SecretKey.");
+}
+
+if (turnstile.Enabled && turnstile.LaKhoaTest)
+{
+    app.Logger.LogWarning("Turnstile dang dung khoa TEST cua Cloudflare (moi token deu dat) — chi danh cho dev / E2E");
+}
+
 using (IServiceScope scope = app.Services.CreateScope())
 {
     GateDbContext db = scope.ServiceProvider.GetRequiredService<GateDbContext>();
@@ -137,6 +154,22 @@ app.Use(async (context, next) =>
 
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
+
+// Fail-closed (kien truc 3.54): du lieu cong trong bo nho cu hon gate.catalog_max_age (DB nguon khong doc duoc lien tiep)
+// thi /g va /go TAM NGUNG — khong phat cau da bi loai, khong mo link da bi khoa, khong tinh tien theo du lieu cu.
+TimeProvider dongHo = app.Services.GetRequiredService<TimeProvider>();
+app.Use(async (context, next) =>
+{
+    bool duongCong = context.Request.Path.StartsWithSegments("/g") || context.Request.Path.StartsWithSegments("/go");
+    if (duongCong && catalogKhoiDong.QuaCu(dongHo.GetUtcNow()))
+    {
+        context.Response.Headers.RetryAfter = "30";
+        throw new GateException(503, "cong_tam_ngung", "Cổng link đang tạm ngừng, vui lòng thử lại sau ít phút.")
+            .Voi("retryAfterSeconds", 30);
+    }
+
+    await next(context);
+});
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

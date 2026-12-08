@@ -20,7 +20,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Crowd.Ledger.Api.Consumers
 {
     // Moi processor chi chuyen tiep sang MoneyFlowService — logic tien nam MOT cho.
-    // Chay ben trong transaction cua IdempotencyGuard: lan chuyen tien, khoan treo va
+    // Chay ben trong transaction cua IdempotencyGuard: lan chuyen tien, khoan thu va
     // event phat sinh commit CUNG processed_events (VD-D-02). Event phat sinh mang
     // causationId = eventId goc: tra loi duoc "vi sao labeler nay nhan tien".
 
@@ -401,32 +401,6 @@ namespace Crowd.Ledger.Api.Consumers
                     UserId = p.SharerId,
                     AmountVnd = p.SharerAmountVnd,
                 });
-        }
-    }
-
-    /// <summary>link.disabled (link-svc): vi pham da xac nhan → giu doanh thu dang treo cua link.</summary>
-    public sealed class LinkDisabledProcessor : IEventProcessor<LinkDisabled>
-    {
-        private readonly MoneyFlowService _flow;
-
-        public LinkDisabledProcessor(MoneyFlowService flow)
-        {
-            if (flow == null)
-            {
-                throw new ArgumentNullException(nameof(flow));
-            }
-
-            _flow = flow;
-        }
-
-        public Task XuLyAsync(EventEnvelope<LinkDisabled> envelope, CancellationToken ct)
-        {
-            if (envelope == null)
-            {
-                throw new ArgumentNullException(nameof(envelope));
-            }
-
-            return _flow.GiuDoanhThuLinkAsync(envelope.Payload, Nguon.Tu(envelope), ct);
         }
     }
 }

@@ -519,21 +519,20 @@ class ProjectEscrow {
   +Tao()
   +GhiDieuKhoan()
   +VuotSoSuat()
+  +TranNganSachCong() / NganSachCongConLai()
   +BatDauDong() / Dong()
 }
-class FundsHold {
+class Earning {
   -Id: Guid
-  -Kind: HoldKind
-  -State: HoldState
+  -Kind: EarningKind
   -SourceId: Guid
   -ProjectId: Guid
   -LabelerId: Guid
   -AmountVnd: long
-  -ReleaseAt: DateTimeOffset?
+  -EarnedAt: DateTimeOffset
   --
-  +TaoChoBaiDat()
-  +TaoChoCongLink()
-  +GiaiPhong() / GiuLai()
+  +ChoBaiDat()
+  +ChoCongLink()
 }
 class Withdrawal {
   -Id: Guid
@@ -555,7 +554,7 @@ class Invoice {
 }
 Posting "1" *-down- "1..*" Transfer
 Account "1" -right- "0..*" Transfer : from / to
-ProjectEscrow "1" -down- "0..*" FundsHold
+ProjectEscrow "1" -down- "0..*" Earning
 Account -[hidden]down- ProjectEscrow
 Transfer -[hidden]down- Withdrawal
 Withdrawal -[hidden]right- Invoice
@@ -589,14 +588,14 @@ entity project_escrows {
   expected_paid_attempts : int
   closed_at : timestamptz
 }
-entity holds {
+entity earnings {
   * id : uuid <<PK>>
   --
-  kind, state : varchar
+  kind : varchar
   source_id : uuid
   project_id, labeler_id : uuid
   amount_vnd : bigint
-  held_at, release_at : timestamptz
+  earned_at : timestamptz
 }
 entity withdrawals {
   * id : uuid <<PK>>
@@ -623,7 +622,7 @@ entity invoices {
   items : jsonb
 }
 accounts ||-right-o{ transfers
-project_escrows ||-down-o{ holds
+project_escrows ||-down-o{ earnings
 accounts -[hidden]down- project_escrows
 transfers -[hidden]down- withdrawals
 withdrawals -[hidden]down- gate_clicks

@@ -69,7 +69,6 @@ try:
 
     # =================================================================================
     print("\n[3] Vong doi du an: tao, gia CA DU AN, ky quy theo suat (saga), duyet, thieu tien")
-    dat_va_cho("ledger.reward_hold", 0, ("ledger",))
     dat_va_cho("task.appeal_window", 15, ("project",))
     dat_va_cho("task.reaper_interval", 2, ("project",))
     MAU_A = {"s1": "Hang tot nhung giao cham", "s2": "Tuyet voi", "s3": "Qua te", "s4": "Rat hai long", "s5": "That vong", "s6": "On"}
@@ -224,7 +223,7 @@ try:
     kiem("lab1, lab2 nhan thuong 60.000 vao so du kha dung", cho(lambda: vi(l1)["availableVnd"] == THUONG_A and vi(l2)["availableVnd"] == THUONG_A, 30),
          (vi(l1), vi(l2)))
     kiem("ledger: moi bai dat mot khoan ProjectReward (2)",
-         sql("ledger", f"select count(*) from holds where project_id='{A}' and kind='ProjectReward'") == "2")
+         sql("ledger", f"select count(*) from earnings where project_id='{A}' and kind='ProjectReward'") == "2")
     kiem("ket qua chi gom nhan bai dat: 2 x 6 = 12",
          cho(lambda: requests.get(G + f"/annotations/projects/{A}?status=accepted&pageSize=1", headers=biz["h"]).json()["total"] == 12, 30))
     kiem("nhan bai truot bi loai (6)", requests.get(G + f"/annotations/projects/{A}?status=excluded&pageSize=1", headers=biz["h"]).json()["total"] == 6)

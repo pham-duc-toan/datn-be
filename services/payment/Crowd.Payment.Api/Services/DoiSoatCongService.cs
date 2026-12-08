@@ -457,6 +457,33 @@ namespace Crowd.Payment.Api.Services
             return kq;
         }
 
+        /// <summary>So lan nap tien co trong so cai theo ma tham chieu ("deposit:{ma lenh}") — chi dung luc khoi dong
+        /// khi seed, de cho so cai seed xong truoc vong doi soat dau (xem DoiSoatCongChoSeed).</summary>
+        public async Task<int> DemNapTrongSoCaiAsync(IReadOnlyList<string> thamChieu, CancellationToken ct)
+        {
+            if (thamChieu == null)
+            {
+                throw new ArgumentNullException(nameof(thamChieu));
+            }
+
+            if (thamChieu.Count == 0)
+            {
+                return 0;
+            }
+
+            await using (NpgsqlConnection c = new NpgsqlConnection(_pgSoCai))
+            {
+                await c.OpenAsync(ct);
+                await using (NpgsqlCommand cmd = new NpgsqlCommand(
+                    "SELECT count(*) FROM v_chuyen_cong WHERE type = 'Deposit' AND reference = ANY(@r)", c))
+                {
+                    cmd.Parameters.AddWithValue("r", thamChieu.ToArray());
+                    object? v = await cmd.ExecuteScalarAsync(ct);
+                    return Convert.ToInt32(v, CultureInfo.InvariantCulture);
+                }
+            }
+        }
+
         /// <summary>Lan chuyen qua cong trong ngay tu view v_chuyen_cong (role chi doc payment_reader). Key = kenh.</summary>
         private async Task<List<KeyValuePair<string, GiaoDichDoiChieu>>> SoCaiTrongNgayAsync(DateTimeOffset a, DateTimeOffset b, CancellationToken ct)
         {

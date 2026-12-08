@@ -258,7 +258,7 @@ namespace Crowd.Link.Api.Controllers
             return Ok(await _moderation.HangDoiAsync(page, pageSize, ct));
         }
 
-        /// <summary>POST /links/admin/{id}/disable {"reason","withholdRevenue"} — vo hieu hoa vi vi pham.</summary>
+        /// <summary>POST /links/admin/{id}/disable {"reason"} — vo hieu hoa vi vi pham.</summary>
         [HttpPost("{id:guid}/disable")]
         public async Task<IActionResult> VoHieuHoa(Guid id, [FromBody] DisableLinkRequest? body, CancellationToken ct)
         {

@@ -145,6 +145,8 @@ KHOI = [
           "gán nhãn trước, học chủ động, phân vùng tương tác."),
     ("b", "Mở rộng thành chợ dữ liệu: chia sẻ, bán, cho thuê bộ dữ liệu đã gán nhãn kèm mã nguồn và notebook của cộng đồng."),
     ("b", "Phát triển ứng dụng di động cho người gán nhãn và tích hợp cổng thanh toán ở môi trường thật."),
+    ("b", "Nhân bản Redis của cổng vượt link (bản sao kèm Sentinel, chờ ghi sang bản sao trước khi báo khách đạt) để mất điện không "
+          "làm mất lượt nào; tách trần nhãn tính tiền và nhãn không tính tiền của mỗi mẫu; phát hiện traffic bất thường."),
     ("b", "Bổ sung phần thuế – phần duy nhất hiện chưa làm theo quy mô vận hành thật: khấu trừ thuế thu nhập cá nhân khi chi trả cho "
           "người gán nhãn và người chia sẻ link kèm chứng từ khấu trừ; hoá đơn giá trị gia tăng điện tử có ký số và gửi cơ quan thuế; "
           "mã số thuế cho người thuê muốn hoá đơn đứng tên tổ chức. Sổ cái sẽ thêm tài khoản thuế tạm giữ bằng migration mới, không "

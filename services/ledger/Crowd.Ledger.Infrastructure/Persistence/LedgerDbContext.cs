@@ -5,8 +5,9 @@ using System.Text.Json;
 using Crowd.BuildingBlocks.Persistence.Idempotency;
 using Crowd.BuildingBlocks.Persistence.Outbox;
 using Crowd.Ledger.Domain.Accounts;
+using Crowd.Ledger.Domain.Earnings;
 using Crowd.Ledger.Domain.Escrows;
-using Crowd.Ledger.Domain.Holds;
+using Crowd.Ledger.Domain.GateClicks;
 using Crowd.Ledger.Domain.Invoices;
 using Crowd.Ledger.Domain.Transfers;
 using Crowd.Ledger.Domain.Withdrawals;
@@ -32,7 +33,7 @@ namespace Crowd.Ledger.Infrastructure.Persistence
 
         public DbSet<GateClick> GateClicks => Set<GateClick>();
 
-        public DbSet<FundsHold> Holds => Set<FundsHold>();
+        public DbSet<Earning> Earnings => Set<Earning>();
 
         public DbSet<Withdrawal> Withdrawals => Set<Withdrawal>();
 
@@ -97,27 +98,26 @@ namespace Crowd.Ledger.Infrastructure.Persistence
                 b.HasIndex(x => new { x.CreatedAt, x.Id }).HasDatabaseName("ix_transfers_created_at");
             });
 
-            modelBuilder.Entity<FundsHold>(b =>
+            // Khoan thu (kien truc 3.52): chi muc nghiep vu cua lan chuyen vao vi kha dung — khong treo, khong trang thai.
+            modelBuilder.Entity<Earning>(b =>
             {
-                b.ToTable("holds");
+                b.ToTable("earnings");
                 b.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
                 b.HasKey(x => x.Id);
                 b.Property(x => x.SourceId).HasColumnName("source_id").IsRequired();
                 b.Property(x => x.LabelerId).HasColumnName("labeler_id").IsRequired();
                 b.Property(x => x.ProjectId).HasColumnName("project_id").IsRequired();
                 b.Property(x => x.AmountVnd).HasColumnName("amount_vnd").IsRequired();
-                b.Property(x => x.HeldAt).HasColumnName("held_at").IsRequired();
-                b.Property(x => x.ReleaseAt).HasColumnName("release_at").IsRequired();
-                b.Property(x => x.State).HasColumnName("state").HasConversion<string>().HasMaxLength(20).IsRequired();
-                b.Property(x => x.ReleasedAt).HasColumnName("released_at");
+                b.Property(x => x.EarnedAt).HasColumnName("earned_at").IsRequired();
                 b.Property(x => x.Kind).HasColumnName("kind").HasConversion<string>().HasMaxLength(20).IsRequired();
                 b.Property(x => x.LinkId).HasColumnName("link_id");
-                b.HasIndex(x => new { x.SourceId, x.Kind }).IsUnique().HasDatabaseName("ux_holds_source");
-                b.HasIndex(x => x.LinkId).HasFilter("link_id IS NOT NULL AND state = 'Held'").HasDatabaseName("ix_holds_link_dang_treo");
-                b.HasIndex(x => x.ReleaseAt).HasFilter("state = 'Held'").HasDatabaseName("ix_holds_den_han");
+                b.HasIndex(x => new { x.SourceId, x.Kind }).IsUnique().HasDatabaseName("ux_earnings_source");
 
-                // Thong ke thu nhap theo nguoi nhan + khoang thoi gian (FL-11).
-                b.HasIndex(x => new { x.LabelerId, x.HeldAt }).HasDatabaseName("ix_holds_thu_nhap");
+                // Dem bai da tra thuong cua du an (so suat) — moi lan tra thuong deu dem, khong quet ca bang.
+                b.HasIndex(x => new { x.ProjectId, x.Kind }).HasDatabaseName("ix_earnings_du_an");
+
+                // Thong ke thu nhap theo nguoi nhan + khoang thoi gian (FL-11), tong da kiem qua cong link (hoa hong).
+                b.HasIndex(x => new { x.LabelerId, x.EarnedAt }).HasDatabaseName("ix_earnings_thu_nhap");
             });
 
             modelBuilder.Entity<Withdrawal>(b =>

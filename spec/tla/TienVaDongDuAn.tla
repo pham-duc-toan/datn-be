@@ -6,7 +6,7 @@
 (*   project-svc   : publish (saga ky quy), tam dung / chay tiep, DONG     *)
 (*   task-svc      : cap lease, nhan nop, ban sao trang thai du an         *)
 (*   annotation-svc: nhan, duyet / tu choi, khieu nai, DONG SO             *)
-(*   ledger-svc    : ky quy, chi tien nhan (treo), giai phong, rut, hoan   *)
+(*   ledger-svc    : ky quy, chi tien nhan (vao vi kha dung), rut, hoan   *)
 (*   payment-svc   : chuyen tien rut (thanh cong / that bai)               *)
 (*                                                                         *)
 (* MOI ACTION = MOT TRANSACTION trong code (khoa dong / FOR SHARE /        *)
@@ -50,7 +50,7 @@ VARIABLES
     soTamDung, soPublish,
     dongDuyet,   \* -1 = chua goi dong so thanh cong; >= 0 = da dong so, so nhan da duyet luc dong
     \* ---- ledger-svc: so du (so cai ghi kep) va trang thai
-    ngoai, dn, kyQuy, treo, khaDung, dangChuyen, daRa,
+    ngoai, dn, kyQuy, khaDung, dangChuyen, daRa,   \* khong con 'treo' (kien truc 3.52)
     daNap, kyQuyTT, soCanChi, soLanChi, rut,
     \* ---- task-svc
     taskTT, taskN, lease, daNopTask,
@@ -60,7 +60,7 @@ VARIABLES
     msgs, daXuLy, dlq
 
 duAnVars == <<duAn, soSK, soTamDung, soPublish, dongDuyet>>
-tienVars == <<ngoai, dn, kyQuy, treo, khaDung, dangChuyen, daRa>>
+tienVars == <<ngoai, dn, kyQuy, khaDung, dangChuyen, daRa>>
 ledVars  == <<daNap, kyQuyTT, soCanChi, soLanChi, rut>>
 taskVars == <<taskTT, taskN, lease, daNopTask>>
 annVars  == <<nhan, conHan, annDong, annDongTai, annFinal>>
@@ -80,7 +80,7 @@ SoDuyet == Cardinality({a \in Ann : nhan[a] = "Duyet"})
 Init ==
     /\ duAn = "Nhap" /\ soSK = 0 /\ soTamDung = 0 /\ soPublish = 0 /\ dongDuyet = -1
     /\ ngoai = 0 /\ dn = 0 /\ kyQuy = 0 /\ dangChuyen = 0 /\ daRa = 0
-    /\ treo = [l \in Labelers |-> 0] /\ khaDung = [l \in Labelers |-> 0]
+    /\ khaDung = [l \in Labelers |-> 0]
     /\ daNap = FALSE /\ kyQuyTT = "Chua" /\ soCanChi = 0
     /\ soLanChi = [a \in Ann |-> 0] /\ rut = [l \in Labelers |-> "Khong"]
     /\ taskTT = "Chua" /\ taskN = 0 /\ lease = [a \in Ann |-> FALSE] /\ daNopTask = {}
@@ -105,7 +105,7 @@ NapTien ==
     /\ ~daNap
     /\ \E x \in SoTienNap : ngoai' = ngoai - x /\ dn' = dn + x
     /\ daNap' = TRUE
-    /\ UNCHANGED <<duAnVars, kyQuy, treo, khaDung, dangChuyen, daRa, kyQuyTT, soCanChi, soLanChi, rut,
+    /\ UNCHANGED <<duAnVars, kyQuy, khaDung, dangChuyen, daRa, kyQuyTT, soCanChi, soLanChi, rut,
                    taskVars, annVars, netVars>>
 
 Publish ==
@@ -252,10 +252,10 @@ LedgerKyQuy(m) ==
                /\ Phat({SK("escrow_reserved", m.n)})
           ELSE /\ Phat({SK("escrow_rejected", m.n)}) /\ UNCHANGED <<dn, kyQuy, kyQuyTT>>
     /\ DaXuLy("ledger", m)
-    /\ UNCHANGED <<duAnVars, ngoai, treo, khaDung, dangChuyen, daRa, daNap, soCanChi, soLanChi, rut,
+    /\ UNCHANGED <<duAnVars, ngoai, khaDung, dangChuyen, daRa, daNap, soCanChi, soLanChi, rut,
                    taskVars, annVars, dlq>>
 
-\* annotation.approved → ky quy chi Gia, treo cho labeler (ChiTraNhanAsync).
+\* annotation.approved → ky quy chi Gia vao THANG vi kha dung cua labeler (kien truc 3.52 — khong treo).
 LedgerChiNhan(m) ==
     /\ m.loai = "approved"
     /\ LET a == m.a  t == m.a[1]  l == m.a[2] IN
@@ -264,14 +264,14 @@ LedgerChiNhan(m) ==
                /\ UNCHANGED <<duAnVars, tienVars, ledVars, taskVars, annVars, msgs, dlq>>
        ELSE IF kyQuyTT \in {"Chua", "Dong"} \/ ChiCuaTask(t) >= R \/ kyQuy < Gia
           THEN VaoDLQ(m)                                                        \* ky_quy_da_dong / vuot_redundancy
-       ELSE /\ treo' = [treo EXCEPT ![l] = @ + Gia]
+       ELSE /\ khaDung' = [khaDung EXCEPT ![l] = @ + Gia]
             /\ soLanChi' = [soLanChi EXCEPT ![a] = @ + 1]
             \* Ban sua: ky quy DANG DONG cho chi not nhan da duyet → chi du thi hoan phan con lai.
             /\ IF kyQuyTT = "DangDong" /\ DaChi + 1 >= soCanChi
                   THEN /\ dn' = dn + (kyQuy - Gia) /\ kyQuy' = 0 /\ kyQuyTT' = "Dong"
                   ELSE /\ kyQuy' = kyQuy - Gia /\ UNCHANGED <<dn, kyQuyTT>>
             /\ DaXuLy("ledger", m)
-            /\ UNCHANGED <<duAnVars, ngoai, khaDung, dangChuyen, daRa, daNap, soCanChi, rut, taskVars, annVars, msgs, dlq>>
+            /\ UNCHANGED <<duAnVars, ngoai, dangChuyen, daRa, daNap, soCanChi, rut, taskVars, annVars, msgs, dlq>>
 
 \* project.completed → hoan ky quy con lai (TraKyQuyAsync).
 LedgerHoanKyQuy(m) ==
@@ -282,19 +282,14 @@ LedgerHoanKyQuy(m) ==
           ELSE /\ kyQuyTT' = "DangDong" /\ soCanChi' = m.duyet                 \* con nhan da duyet chua chi
                /\ UNCHANGED <<dn, kyQuy>>
     /\ DaXuLy("ledger", m)
-    /\ UNCHANGED <<duAnVars, ngoai, treo, khaDung, dangChuyen, daRa, daNap, soLanChi, rut, taskVars, annVars, msgs, dlq>>
-
-GiaiPhongTreo(l) ==   \* HoldReleaseWorker: khoan treo den han
-    /\ treo[l] >= Gia
-    /\ treo' = [treo EXCEPT ![l] = @ - Gia] /\ khaDung' = [khaDung EXCEPT ![l] = @ + Gia]
-    /\ UNCHANGED <<duAnVars, ngoai, dn, kyQuy, dangChuyen, daRa, ledVars, taskVars, annVars, netVars>>
+    /\ UNCHANGED <<duAnVars, ngoai, khaDung, dangChuyen, daRa, daNap, soLanChi, rut, taskVars, annVars, msgs, dlq>>
 
 RutTien(l) ==   \* tu duyet (duoi nguong) hoac cho admin duyet
     /\ rut[l] = "Khong" /\ khaDung[l] >= Gia
     /\ khaDung' = [khaDung EXCEPT ![l] = @ - Gia] /\ dangChuyen' = dangChuyen + Gia
     /\ \/ /\ rut' = [rut EXCEPT ![l] = "Gui"] /\ Phat({Msg("payout_requested", 0, KHONG, l, 0)})
        \/ /\ rut' = [rut EXCEPT ![l] = "ChoDuyet"] /\ UNCHANGED msgs
-    /\ UNCHANGED <<duAnVars, ngoai, dn, kyQuy, treo, daRa, daNap, kyQuyTT, soCanChi, soLanChi, taskVars, annVars, daXuLy, dlq>>
+    /\ UNCHANGED <<duAnVars, ngoai, dn, kyQuy, daRa, daNap, kyQuyTT, soCanChi, soLanChi, taskVars, annVars, daXuLy, dlq>>
 
 AdminDuyetRut(l) ==
     /\ rut[l] = "ChoDuyet"
@@ -305,7 +300,7 @@ AdminTuChoiRut(l) ==   \* but toan dao: tien ve vi
     /\ rut[l] = "ChoDuyet"
     /\ rut' = [rut EXCEPT ![l] = "TuChoi"]
     /\ dangChuyen' = dangChuyen - Gia /\ khaDung' = [khaDung EXCEPT ![l] = @ + Gia]
-    /\ UNCHANGED <<duAnVars, ngoai, dn, kyQuy, treo, daRa, daNap, kyQuyTT, soCanChi, soLanChi, taskVars, annVars, netVars>>
+    /\ UNCHANGED <<duAnVars, ngoai, dn, kyQuy, daRa, daNap, kyQuyTT, soCanChi, soLanChi, taskVars, annVars, netVars>>
 
 PaymentChuyen(m) ==   \* payment-svc goi cong ngoai: thanh cong hoac that bai
     /\ m.loai = "payout_requested"
@@ -323,7 +318,7 @@ LedgerKetQuaRut(m) ==
                /\ dangChuyen' = dangChuyen - Gia /\ khaDung' = [khaDung EXCEPT ![m.l] = @ + Gia]
                /\ UNCHANGED daRa
     /\ DaXuLy("ledger", m)
-    /\ UNCHANGED <<duAnVars, ngoai, dn, kyQuy, treo, daNap, kyQuyTT, soCanChi, soLanChi, taskVars, annVars, msgs, dlq>>
+    /\ UNCHANGED <<duAnVars, ngoai, dn, kyQuy, daNap, kyQuyTT, soCanChi, soLanChi, taskVars, annVars, msgs, dlq>>
 
 \* ===================================================================== tong hop
 Giao ==
@@ -338,7 +333,7 @@ Next ==
     \/ NapTien \/ Publish \/ TamDung \/ ChayTiep \/ GoiDongSo \/ ChotHoanThanh
     \/ \E a \in Ann : Lease(a) \/ HetLease(a) \/ Nop(a)
     \/ \E a \in Ann : Duyet(a) \/ TuChoi(a) \/ HetHanKhieuNai(a) \/ KhieuNai(a) \/ PhanXu(a)
-    \/ \E l \in Labelers : GiaiPhongTreo(l) \/ RutTien(l) \/ AdminDuyetRut(l) \/ AdminTuChoiRut(l)
+    \/ \E l \in Labelers : RutTien(l) \/ AdminDuyetRut(l) \/ AdminTuChoiRut(l)
     \/ Giao
 
 Spec == Init /\ [][Next]_vars
@@ -349,11 +344,11 @@ DoiXungLabeler == Permutations(Labelers)
 \* ===================================================================== BAT BIEN
 \* So cai ghi kep: tong moi tai khoan luon bang 0 (tien khong tu sinh ra / mat di).
 BaoToanTien ==
-    ngoai + dn + kyQuy + Tong(treo, Labelers) + Tong(khaDung, Labelers) + dangChuyen + daRa = 0
+    ngoai + dn + kyQuy + Tong(khaDung, Labelers) + dangChuyen + daRa = 0
 
 KhongSoDuAm ==
     /\ dn >= 0 /\ kyQuy >= 0 /\ dangChuyen >= 0
-    /\ \A l \in Labelers : treo[l] >= 0 /\ khaDung[l] >= 0
+    /\ \A l \in Labelers : khaDung[l] >= 0
 
 \* Moi nhan chi duoc tra MOT lan, du event approved bi giao lap (VD-M-02).
 ChiMotLan == \A a \in Ann : soLanChi[a] <= 1

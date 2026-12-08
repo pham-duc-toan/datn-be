@@ -259,8 +259,8 @@ package "ledger-svc" as LS {
   class MoneyFlowService <<service>> {
     +ChiThuongDuAnAsync()
   }
-  class FundsHold <<entity>> {
-    +TaoChoBaiDat()
+  class Earning <<entity>> {
+    +ChoBaiDat()
   }
 }
 ProjectService --> ThuBaiService
@@ -271,7 +271,7 @@ processors --> cham
 cham --> consensus
 project_client ..> QualityDataService : gRPC
 LGP --> MoneyFlowService
-MoneyFlowService --> FundsHold
+MoneyFlowService --> Earning
 ThuBaiService ..> processors : collection_finished
 processors ..> LGP : project.graded
 processors ..> PGP : project.graded
@@ -315,7 +315,7 @@ package "link_db (PostgreSQL)" as LDB {
     status : varchar
   }
 }
-package "gate (ClickHouse + Redis)" as GDB {
+package "gate (ClickHouse + Redis + PostgreSQL)" as GDB {
   entity click_events {
     click_id : UUID
     event_time : DateTime
@@ -325,7 +325,17 @@ package "gate (ClickHouse + Redis)" as GDB {
     revenue_vnd : Int64
     ip_hash_day, referrer_host : String
   }
-  entity "Redis: phiên vượt link,\njti, chống trùng IP" as redis_gate {
+  entity "Redis gate (AOF mỗi giây)" as redis_gate {
+    gate:session:* : phiên vượt link
+    gate:jti:* : token dùng một lần
+    gate:ip:* : chống trùng IP
+    gate:sample:*:n : số nhãn của mẫu, có trần
+    gate:issued:* : tiền đã phát của dự án
+    gate:events : stream, 2 nhóm đọc
+  }
+  entity "gate_db (PostgreSQL)" as gate_pg {
+    outbox
+    processed_events
   }
 }
 campaigns ||--o{ links

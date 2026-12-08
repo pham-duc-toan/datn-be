@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Crowd.BuildingBlocks.Auth.Http;
@@ -96,6 +97,7 @@ builder.Services.AddSingleton(sp => new DoiSoatCongService(
     sp.GetRequiredService<IServiceScopeFactory>(),
     sp.GetRequiredService<ILogger<DoiSoatCongService>>()));
 builder.Services.AddSingleton<DoiSoatCongTrigger>();
+builder.Services.AddSingleton<DoiSoatCongChoSeed>();
 builder.Services.AddHostedService<DoiSoatCongWorker>();
 builder.Services.AddScoped<PaymentSeeder>();
 
@@ -124,6 +126,18 @@ using (IServiceScope scope = app.Services.CreateScope())
     {
         PaymentSeeder seeder = scope.ServiceProvider.GetRequiredService<PaymentSeeder>();
         await seeder.ChayAsync(CancellationToken.None);
+
+        // Ledger seed song song: vong doi soat dau cho so cai co du lenh nap mau, tranh bao lech gia.
+        List<string> napMau = new List<string>();
+        foreach (SeedDeposit d in KichBanSeed.Deposits)
+        {
+            if (d.DaThanhToan)
+            {
+                napMau.Add("deposit:" + d.IntentId);
+            }
+        }
+
+        app.Services.GetRequiredService<DoiSoatCongChoSeed>().Cho(napMau);
     }
 }
 

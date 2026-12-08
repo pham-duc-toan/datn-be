@@ -86,12 +86,14 @@ fraud.case_confirmed v1  (FraudCaseConfirmed)
     Reason                   String               required
     UserIds                  IReadOnlyList<Guid>  required
 
-funds.held v1  (FundsHeld)
+funds.earned v1  (FundsEarned)
     AmountVnd                Int64                required
-    AnnotationId             Guid                 required
-    HoldId                   Guid                 required
+    EarnedAt                 DateTimeOffset       required
+    EarningId                Guid                 required
+    Kind                     String               required
     LabelerId                Guid                 required
-    ReleaseAt                DateTimeOffset       required
+    ProjectId                Guid                 required
+    SourceId                 Guid                 required
 
 gate.solved v1  (GateSolved)
     Labels                   IReadOnlyList<GateLabel> required
@@ -99,11 +101,6 @@ gate.solved v1  (GateSolved)
     ProjectId                Guid                 required
     SessionId                Guid                 required
     SolvedAt                 DateTimeOffset       required
-
-hold.expired v1  (HoldExpired)
-    AmountVnd                Int64                required
-    HoldId                   Guid                 required
-    LabelerId                Guid                 required
 
 join_request.decided v1  (JoinRequestDecided)
     Approved                 Boolean              required
@@ -145,7 +142,6 @@ link.disabled v1  (LinkDisabled)
     LinkId                   Guid                 required
     OwnerId                  Guid                 required
     Reason                   String               required
-    WithholdRevenue          Boolean              required
 
 link.review_dismissed v1  (LinkReviewDismissed)
     LinkId                   Guid                 required

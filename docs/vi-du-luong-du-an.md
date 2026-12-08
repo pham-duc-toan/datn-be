@@ -64,7 +64,7 @@ Hệ thống gồm nhiều service. **Mỗi service có database riêng** và kh
 | **identity-svc** | identity_db | `users`, `business_profiles`, `labeler_stats` | Tài khoản, hồ sơ người thuê, cấp độ người làm |
 | **payment-svc** | payment_db | `payment_intents` | Lệnh nạp tiền qua cổng thanh toán |
 | **project-svc** | project_db | `projects`, `samples`, `gold_items`, `project_members`, `project_collections`, `attempts`, `annotations`, `sample_results` | Dự án, mẫu, câu vàng, thành viên, đợt thu bài, bài làm, nhãn, kết quả |
-| **ledger-svc** | ledger_db | `accounts`, `transfers`, `project_escrows`, `holds` | **Tiền**: số dư, sổ ghi chép mọi lần chuyển tiền, ký quỹ |
+| **ledger-svc** | ledger_db | `accounts`, `transfers`, `project_escrows`, `earnings` | **Tiền**: số dư, sổ ghi chép mọi lần chuyển tiền, ký quỹ |
 | **quality-svc** (Python) | quality_db | `pending_attempts`, `project_gradings`, `sample_majorities`, `reputations` | Chấm bài, tính uy tín |
 | **notification-svc** | notification_db | `notifications` | Thông báo gửi người dùng |
 | (mỗi service) | (của nó) | `outbox`, `processed_events` | Thư đi và sổ "đã xử lý thư nào" (mục A.5) |
@@ -98,7 +98,7 @@ Draft ──publish──► PendingEscrow ──đủ tiền──► PendingAp
                                      (đã xong)                         (đang chấm / chờ khiếu nại)
 ```
 
-Các setting dùng trong ví dụ đều là giá trị mặc định: hệ số người làm = 2, hạn làm bài = 48 giờ, hạn khiếu nại = 3 ngày, phí nền tảng = 30%, tiền thưởng không bị treo (khả dụng ngay).
+Các setting dùng trong ví dụ đều là giá trị mặc định: hệ số người làm = 2, hạn làm bài = 48 giờ, hạn khiếu nại = 3 ngày, phí nền tảng = 30%, tiền thưởng vào thẳng số dư khả dụng (hệ thống không treo tiền — kiến trúc 3.52).
 
 ---
 
@@ -762,28 +762,23 @@ Với mỗi bài `rewarded: true`, ledger khoá ký quỹ của DA1 rồi kiểm
 
 | id | from_account | to_account | amount |
 |---|---|---|---|
-| #3 | escrow:project:DA1 | labeler:L1:pending | 20.000 |
+| #3 | escrow:project:DA1 | labeler:L1:available | 20.000 |
 | #4 | escrow:project:DA1 | platform:fee | 6.000 |
 
-**`holds`**: khoản tiền **treo** trước khi người làm rút được:
+Tiền vào **thẳng** ví khả dụng của An — rút được ngay, không có bước treo.
+
+**`earnings`**: ghi lại khoản thu này (cùng transaction với hai lần chuyển trên):
 
 | Cột | Giá trị | Ý nghĩa |
 |---|---|---|
-| id | H1 | |
+| id | E1 | |
 | kind | ProjectReward | Loại: thưởng dự án / tiền cổng vượt link / hoa hồng giới thiệu |
-| source_id | B1 | Bài làm sinh ra khoản này. Mỗi bài chỉ có một khoản |
-| labeler_id, project_id | L1, DA1 | |
+| source_id | B1 | Bài làm sinh ra khoản này. Mỗi bài chỉ có một khoản (UNIQUE) — event giao lại không trả hai lần |
+| labeler_id, project_id | L1, DA1 | Đếm số dòng `ProjectReward` của DA1 = số suất đã trả |
 | amount_vnd | 20.000 | |
-| held_at, release_at | 11:00:02, 11:00:02 | `release_at` = lúc treo + thời gian treo. Setting `ledger.reward_hold = 0` nên giải phóng ngay |
-| state | Held → **Released** | Hoặc `Withheld` nếu bị giữ lại vì gian lận |
+| earned_at | 11:00:02 | Dùng cho thống kê thu nhập theo ngày |
 
-**Giải phóng khoản treo** (`type = HoldRelease`, `reference = hold:H1`):
-
-| id | from_account | to_account | amount |
-|---|---|---|---|
-| #5 | labeler:L1:pending | labeler:L1:available | 20.000 |
-
-Bình được ghi y hệt: lần chuyển #6, #7 (thưởng), #8 (giải phóng) và khoản treo H2.
+Bình được ghi y hệt: lần chuyển #5, #6 và khoản thu E2.
 
 **`accounts` sau khi trả thưởng:**
 
@@ -795,7 +790,7 @@ Bình được ghi y hệt: lần chuyển #6, #7 (thưởng), #8 (giải phóng
 | labeler:L2:available | **20.000** | Bình rút được |
 | platform:fee | +12.000 | Nền tảng thu 2 × 6.000 |
 
-**ledger gửi:** `funds.held` và `hold.expired` cho mỗi người (notification nhận để báo tin).
+**ledger gửi:** `funds.earned` cho mỗi người (notification nhận để báo "Bạn vừa nhận tiền").
 
 ### 13c. notification-svc báo tin
 
@@ -898,11 +893,11 @@ project-svc ──[project.completed]──► ledger-svc, quality-svc, notifica
 
 **ledger-svc** kiểm: đã trả đủ 2 bài chưa? Đủ rồi. Vậy trả phần còn lại cho chị Lan.
 
-Lần chuyển #9 (`type = EscrowRelease`, `reference = release:DA1`, "Trả ký quỹ còn dư khi hoàn thành"):
+Lần chuyển #7 (`type = EscrowRelease`, `reference = release:DA1`, "Trả ký quỹ còn dư khi hoàn thành"):
 
 | id | from_account | to_account | amount |
 |---|---|---|---|
-| #9 | escrow:project:DA1 | business:NT1:available | 26.000 |
+| #7 | escrow:project:DA1 | business:NT1:available | 26.000 |
 
 `project_escrows`: `state` → **Closed**, `closed_at = 04/12 11:00:31`.
 
@@ -962,7 +957,7 @@ Kiểm tra: 448.000 + 20.000 + 20.000 + 12.000 = **500.000**. Không đồng nà
 | `project.collection_finished` | project | quality | Chấm bài |
 | `project.graded` | quality | project, ledger, notification | Ghi kết quả; trả thưởng; báo tin |
 | `project.grading_applied` | project | identity | Tính lại cấp độ |
-| `funds.held`, `hold.expired` | ledger | notification | Báo "có tiền", "rút được" |
+| `funds.earned` | ledger | notification, admin (đếm) | Báo "Bạn vừa nhận tiền" (đã vào ví khả dụng) |
 | `reputation.changed` | quality | identity | Tính lại cấp độ |
 | `project.completed` | project | ledger, quality, notification | Hoàn ký quỹ dư; đếm hạn lưu trữ; báo tin |
 
@@ -982,7 +977,7 @@ Kiểm tra: 448.000 + 20.000 + 20.000 + 12.000 = **500.000**. Không đồng nà
 | `annotations` | 10 (chỉ một lần, không bao giờ sửa) |
 | `pending_attempts` | 10 (thêm rồi xoá) |
 | `project_gradings`, `sample_majorities` | 12, 14 |
-| `holds` | 13b |
+| `earnings` | 13b |
 | `reputations` | 14a |
 | `labeler_stats` | 14b |
 | `sample_results` | 14c |

@@ -13,9 +13,6 @@ namespace Crowd.Ledger.Domain.Transfers
         /// <summary>Publish: nguoi thue → ky quy du an.</summary>
         EscrowReserve,
 
-        /// <summary>Het treo: labeler treo → labeler kha dung.</summary>
-        HoldRelease,
-
         /// <summary>Huy du an: ky quy con lai → nguoi thue.</summary>
         Refund,
 
@@ -31,14 +28,11 @@ namespace Crowd.Ledger.Domain.Transfers
         /// <summary>Cong bao that bai / admin tu choi: chuyen NGUOC lai — tra labeler toan bo.</summary>
         WithdrawalReversal,
 
-        /// <summary>Luot vuot link hop le: ky quy → sharer (treo) + nen tang.</summary>
+        /// <summary>Luot vuot link hop le: ky quy → sharer (kha dung) + nen tang.</summary>
         GateClickPayout,
 
-        /// <summary>Hoa hong gioi thieu: phi nen tang → nguoi gioi thieu (treo).</summary>
+        /// <summary>Hoa hong gioi thieu: phi nen tang → nguoi gioi thieu (kha dung).</summary>
         ReferralCommission,
-
-        /// <summary>Link vi pham: doanh thu dang treo → platform:withheld.</summary>
-        RevenueWithheld,
 
         /// <summary>Bai dat cua du an (docs 3.18): ky quy → labeler (thuong) + phi nen tang.</summary>
         RewardPayout,
@@ -119,8 +113,6 @@ namespace Crowd.Ledger.Domain.Transfers
                     return "Nạp tiền";
                 case TransferType.EscrowReserve:
                     return "Ký quỹ dự án";
-                case TransferType.HoldRelease:
-                    return "Hết thời gian treo";
                 case TransferType.Refund:
                     return "Hoàn ký quỹ dự án bị huỷ";
                 case TransferType.EscrowRelease:
@@ -135,8 +127,6 @@ namespace Crowd.Ledger.Domain.Transfers
                     return "Chi trả lượt vượt link";
                 case TransferType.ReferralCommission:
                     return "Hoa hồng giới thiệu";
-                case TransferType.RevenueWithheld:
-                    return "Giữ doanh thu của link vi phạm";
                 case TransferType.RewardPayout:
                     return "Thưởng bài đạt của dự án";
                 default:

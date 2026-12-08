@@ -203,7 +203,7 @@ Mô hình rút gọn link tại Việt Nam bị lạm dụng nhiều cho nội d
 - Blacklist domain do admin quản lý
 - Nút báo cáo link vi phạm ở trang vượt link
 - Hàng đợi kiểm duyệt thủ công cho link bị báo cáo nhiều
-- Tự động vô hiệu hóa link và giữ doanh thu khi xác nhận vi phạm
+- Tự động vô hiệu hóa link khi xác nhận vi phạm (tiền đã trả cho người chia sẻ không thu hồi — tiền vào ví ngay, không treo)
 
 ## 2.5. Gán nhãn cộng tác realtime
 
@@ -297,7 +297,7 @@ Tranh chấp              → tăng lên 5 người hoặc đẩy reviewer cấp
 | FM-01 | Duyệt xác minh doanh nghiệp, khóa / mở tài khoản                                       |
 | FM-02 | Duyệt dự án trước khi public                                                           |
 | FM-03 | Quản lý danh mục loại bài toán, template workspace                                     |
-| FM-04 | Cấu hình phí hoa hồng, đơn giá tối thiểu, ngưỡng rút tiền, thời gian treo ví           |
+| FM-04 | Cấu hình phí hoa hồng, đơn giá tối thiểu, ngưỡng rút tiền                              |
 | FM-05 | Duyệt lệnh nạp / rút, đối soát giao dịch                                               |
 | FM-06 | Xử lý tranh chấp giữa doanh nghiệp và labeler                                          |
 | FM-07 | Chống gian lận: làm quá nhanh, trùng IP/thiết bị, đa tài khoản; admin xem từng câu trả lời của bài bị nghi và thông tin người làm (cấp độ, uy tín…), xác nhận thì khoá tài khoản và/hoặc trừ uy tín |
@@ -318,7 +318,7 @@ Doanh nghiệp không rút được phần này. Tiền chỉ giải phóng cho 
 
 | Hạng mục          | Quy định                                                        |
 | ----------------- | --------------------------------------------------------------- |
-| Thời gian treo ví | 3–7 ngày trước khi labeler rút được                             |
+| Thời gian treo ví | Không treo: mọi khoản thu vào thẳng số dư khả dụng, rút được ngay |
 | Thuế TNCN         | Khấu trừ 10% với chi trả cá nhân từ 2 triệu đồng, xuất chứng từ |
 | Đối soát          | Tự động cuối ngày giữa ví nội bộ và cổng thanh toán             |
 | Hủy dự án         | Hoàn tiền theo tỉ lệ phần ngân sách chưa dùng                   |

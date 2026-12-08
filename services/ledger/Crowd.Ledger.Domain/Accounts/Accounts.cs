@@ -17,9 +17,6 @@ namespace Crowd.Ledger.Domain.Accounts
     {
         public const string PlatformFee = "platform:fee";
 
-        /// <summary>Doanh thu cong link bi giu lai vi link vi pham (VD-L-01), cho xu ly.</summary>
-        public const string PlatformWithheld = "platform:withheld";
-
         /// <summary>Tien rut DANG TREN DUONG toi ngan hang: da tru labeler, chua chac chuyen xong.</summary>
         public const string PayoutInFlight = "payout:in_flight";
 
@@ -33,12 +30,7 @@ namespace Crowd.Ledger.Domain.Accounts
             return "escrow:project:" + projectId;
         }
 
-        /// <summary>Thu lao da duyet nhung con TREO 3-7 ngay (dac ta 2.11).</summary>
-        public static string LabelerPending(Guid labelerId)
-        {
-            return "labeler:" + labelerId + ":pending";
-        }
-
+        /// <summary>Vi cua nguoi lam / nguoi chia se link: moi khoan thu vao thang day, rut duoc ngay (kien truc 3.52 — khong treo).</summary>
         public static string LabelerAvailable(Guid labelerId)
         {
             return "labeler:" + labelerId + ":available";

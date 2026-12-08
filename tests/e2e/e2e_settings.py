@@ -112,7 +112,6 @@ try:
     requests.patch(G + f"/projects/{pid}", headers=biz, json={"pricing": {"rewardVnd": 10000, "slots": 3, "passThresholdPercent": 75,
                                                                   "deadline": HAN_CHOT}}).raise_for_status()
     dat_va_cho("project.auto_approve", True)
-    dat_va_cho("ledger.reward_hold", 0, ("ledger",))
     requests.post(G + f"/projects/{pid}/publish", headers=biz).raise_for_status()
     st = cho(lambda: requests.get(G + f"/projects/{pid}", headers=biz).json()["status"] == "running", 25)
     kiem("ky quy xong → du an CHAY ngay, khong qua hang doi admin", st, requests.get(G + f"/projects/{pid}", headers=biz).json()["status"])
@@ -120,7 +119,7 @@ try:
          sql("project", f"select platform_fee_percent from projects where id='{pid}'"))
     for k in lab:
         cho(lambda: requests.post(G + f"/projects/{pid}/join", headers=lab[k]).status_code in (200, 201, 204, 409), 10)
-    # Hai bai (< 3) → chi xet cau vang; du an khong co cau vang → ca hai dat, nhan thuong NGAY (reward_hold = 0).
+    # Hai bai (< 3) → chi xet cau vang; du an khong co cau vang → ca hai dat, nhan thuong NGAY (khong treo — 3.52).
     truoc = {k: requests.get(G + "/ledger/me/balance", headers=lab[k]).json()["availableVnd"] for k in lab}
     for k in lab:
         b = None
@@ -138,11 +137,11 @@ try:
         requests.post(G + f"/tasks/attempts/{b['attemptId']}/submit", headers=lab[k], json={"answers": tra_loi}).raise_for_status()
     requests.post(G + f"/projects/{pid}/finish", headers=biz).raise_for_status()
     ok = cho(lambda: all(requests.get(G + "/ledger/me/balance", headers=lab[k]).json()["availableVnd"] == truoc[k] + 10000 for k in lab), 60)
-    kiem("2 bai dat → moi labeler +10.000 kha dung ngay (reward_hold = 0)", ok,
+    kiem("2 bai dat → moi labeler +10.000 kha dung ngay (khong treo)", ok,
          {k: requests.get(G + "/ledger/me/balance", headers=lab[k]).json() for k in lab})
-    kiem("ledger 2 khoan thuong bai dat, da giai phong",
-         sql("ledger", f"select count(*) from holds where project_id='{pid}' and kind='ProjectReward' and state='Released'") == "2",
-         sql("ledger", f"select kind, state from holds where project_id='{pid}'"))
+    kiem("ledger 2 khoan thu thuong bai dat",
+         sql("ledger", f"select count(*) from earnings where project_id='{pid}' and kind='ProjectReward'") == "2",
+         sql("ledger", f"select kind, amount_vnd from earnings where project_id='{pid}'"))
     kiem("phi chot 20% → nen tang thu 2 x 2.000",
          sql("ledger", f"select coalesce(sum(amount),0) from transfers where type='RewardPayout' "
                        f"and from_account='escrow:project:{pid}' and to_account='platform:fee'") == "4000",

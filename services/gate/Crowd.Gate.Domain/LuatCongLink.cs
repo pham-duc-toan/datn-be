@@ -22,7 +22,10 @@ namespace Crowd.Gate.Domain
         /// <summary>Dat nhung du an het ngan sach cong link — VD-L-03.</summary>
         HetNganSach,
 
-        /// <summary>Khong co du an nao phuc vu duoc (hoac cong link dang tat): chi dem nguoc roi mo link.</summary>
+        /// <summary>
+        /// Khong co du an nao phuc vu duoc. Cong link dang bat → HET LUOT: khong phat token, khong mo link dich
+        /// (kien truc 3.53). Cong link bi admin tat (gate.enabled = false) → chi dem nguoc roi mo link.
+        /// </summary>
         KhongCoCauHoi,
     }
 
@@ -32,34 +35,50 @@ namespace Crowd.Gate.Domain
     public static class LuatCongLink
     {
         /// <summary>
-        /// Du an chay duoc tren trang vuot link khong. Khach vang lai co ~10 giay va khong
-        /// duoc huan luyen (VD-L-08), nen chi nhan nhan RE va NHANH:
-        ///   - du lieu anh / van ban / cap (khong audio, video — nghe xem mat thoi gian);
-        ///   - moi cong cu la phan loai CHON MOT lop, hoac so sanh cap.
+        /// Du an chay duoc tren trang vuot link khong: MOI cong cu cua tap nhan phai thuoc setting
+        /// gate.allowed_tools — DUNG luat project-svc kiem luc publish (LabelingProject.CongCuKhongHopCongLink,
+        /// kien truc 3.53). Hai ben cung mot nguon nen du an nao publish duoc voi cong link thi gate deu phuc vu;
+        /// admin bo bot cong cu khoi setting thi du an dang chay voi cong cu do roi khoi cong o lan nap lai ke tiep.
         /// Tra ve ly do khong ho tro, null neu ho tro.
         /// </summary>
-        public static string? LyDoKhongHoTro(string modality, LabelSchema tapNhan)
+        public static string? LyDoKhongHoTro(LabelSchema tapNhan, IReadOnlyCollection<string> congCuChoPhep)
         {
             if (tapNhan == null)
             {
                 throw new ArgumentNullException(nameof(tapNhan));
             }
 
-            if (modality != Modalities.Image && modality != Modalities.Text && modality != Modalities.Pair)
+            if (congCuChoPhep == null)
             {
-                return "Loại dữ liệu " + modality + " không phù hợp trang vượt link (chỉ ảnh, văn bản, cặp).";
+                throw new ArgumentNullException(nameof(congCuChoPhep));
             }
 
             foreach (ToolDefinition t in tapNhan.Tools)
             {
-                bool phanLoaiMot = t.Kind == ToolKinds.Classification && !t.AllowMultiple;
-                if (!phanLoaiMot && t.Kind != ToolKinds.Pairwise)
+                if (!congCuChoPhep.Contains(t.Kind))
                 {
-                    return "Cong cu '" + t.Name + "' (" + t.Kind + ") qua kho cho khach vang lai.";
+                    return "Cong cu '" + t.Name + "' (" + t.Kind + ") khong nam trong gate.allowed_tools.";
                 }
             }
 
             return null;
+        }
+
+        /// <summary>Doc setting gate.allowed_tools ("classification,pairwise,...") thanh tap loai cong cu.</summary>
+        public static HashSet<string> DocCongCuChoPhep(string? giaTri)
+        {
+            HashSet<string> kq = new HashSet<string>(StringComparer.Ordinal);
+            if (string.IsNullOrWhiteSpace(giaTri))
+            {
+                return kq;
+            }
+
+            foreach (string s in giaTri.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                kq.Add(s);
+            }
+
+            return kq;
         }
 
         /// <summary>

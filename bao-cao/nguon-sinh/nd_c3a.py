@@ -196,7 +196,8 @@ KHOI = [
         "Use case *Xem thống kê doanh thu* cho phép xem lượt vượt, doanh thu theo ngày, link hàng đầu, nguồn truy cập.",
         "Use case *Mời giới thiệu* cho phép nhận hoa hồng trên thu nhập của người được mời.",
         "Use case *Mở link rút gọn* bao gồm *Giải bài gán nhãn ngắn* (câu thật xen câu vàng), việc giải bài bao gồm *Xác minh chống bot*.",
-        "Use case *Nhận link đích* chỉ thực hiện được khi khách trả lời đúng câu vàng.",
+        "Use case *Nhận link đích* chỉ thực hiện được khi khách trả lời đúng câu vàng; nếu câu vàng của bộ câu vừa bị loại thì "
+        "khách được mời tải bộ câu mới mà không bị tính trượt.",
         "Use case *Báo cáo link vi phạm* cho phép khách báo cáo link đích độc hại để quản trị viên kiểm duyệt.",
     )]], RONG),
 

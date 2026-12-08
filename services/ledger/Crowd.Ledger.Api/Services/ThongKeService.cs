@@ -8,8 +8,8 @@ using Crowd.Ledger.Api.Dtos;
 using Crowd.Ledger.Api.Exceptions;
 using Crowd.Ledger.Domain.Accounts;
 using Crowd.Ledger.Domain.Common;
+using Crowd.Ledger.Domain.Earnings;
 using Crowd.Ledger.Domain.Escrows;
-using Crowd.Ledger.Domain.Holds;
 using Crowd.Ledger.Domain.Transfers;
 using Crowd.Ledger.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -18,8 +18,8 @@ namespace Crowd.Ledger.Api.Services
 {
     /// <summary>
     /// Thong ke tien (chi doc):
-    ///   - thu nhap cua labeler / sharer theo ngay hoac theo du an (FL-11) — tu bang holds: moi khoan
-    ///     thu (nhan duoc duyet, lo vuot link, hoa hong) sinh dung mot khoan treo;
+    ///   - thu nhap cua labeler / sharer theo ngay hoac theo du an (FL-11) — tu bang earnings: moi khoan
+    ///     thu (thuong bai dat, lo vuot link, hoa hong) sinh dung mot dong;
     ///   - chi phi mot du an (FB-20) — tu cac dong so cai cua tai khoan ky quy du an, nen khop dung
     ///     voi doi soat.
     /// Ngay tinh theo gio Viet Nam (UTC+7).
@@ -50,8 +50,7 @@ namespace Crowd.Ledger.Api.Services
         }
 
         /// <summary>
-        /// Thu nhap trong [from, to] (ngay VN, mac dinh 30 ngay gan nhat). Khoan bi giu lai (link vi
-        /// pham) va bi hoan cho nguoi thue (thua tranh chap) khong tinh.
+        /// Thu nhap trong [from, to] (ngay VN, mac dinh 30 ngay gan nhat).
         /// </summary>
         public async Task<EarningsResponse> ThuNhapAsync(Caller caller, DateOnly? from, DateOnly? to, string? groupBy, CancellationToken ct)
         {
@@ -76,18 +75,18 @@ namespace Crowd.Ledger.Api.Services
 
             List<DongThuNhap> dong = nhom == "day"
                 ? await _db.Database.SqlQuery<DongThuNhap>($@"
-                    SELECT to_char(held_at AT TIME ZONE {MuiGio}, 'YYYY-MM-DD') AS ""Khoa"", kind AS ""Nguon"",
+                    SELECT to_char(earned_at AT TIME ZONE {MuiGio}, 'YYYY-MM-DD') AS ""Khoa"", kind AS ""Nguon"",
                            SUM(amount_vnd)::bigint AS ""Tong"", COUNT(*)::int AS ""SoKhoan""
-                    FROM holds
-                    WHERE labeler_id = {uid} AND state NOT IN ('Withheld', 'Refunded')
-                      AND held_at >= {batDau} AND held_at < {ketThuc}
+                    FROM earnings
+                    WHERE labeler_id = {uid}
+                      AND earned_at >= {batDau} AND earned_at < {ketThuc}
                     GROUP BY 1, 2").ToListAsync(ct)
                 : await _db.Database.SqlQuery<DongThuNhap>($@"
                     SELECT project_id::text AS ""Khoa"", kind AS ""Nguon"",
                            SUM(amount_vnd)::bigint AS ""Tong"", COUNT(*)::int AS ""SoKhoan""
-                    FROM holds
-                    WHERE labeler_id = {uid} AND state NOT IN ('Withheld', 'Refunded')
-                      AND held_at >= {batDau} AND held_at < {ketThuc}
+                    FROM earnings
+                    WHERE labeler_id = {uid}
+                      AND earned_at >= {batDau} AND earned_at < {ketThuc}
                     GROUP BY 1, 2").ToListAsync(ct);
 
             Dictionary<string, long> theoNguon = new Dictionary<string, long>(StringComparer.Ordinal)
@@ -140,9 +139,8 @@ namespace Crowd.Ledger.Api.Services
                 GROUP BY type").ToListAsync(ct);
 
             Dictionary<string, long> tong = theoLoai.ToDictionary(x => x.Loai, x => x.Tong, StringComparer.Ordinal);
-            List<FundsHold> treo = await _db.Holds.AsNoTracking()
-                .Where(h => h.ProjectId == projectId && h.Kind == HoldKind.ProjectReward)
-                .ToListAsync(ct);
+            int daTra = await _db.Earnings.AsNoTracking()
+                .CountAsync(h => h.ProjectId == projectId && h.Kind == EarningKind.ProjectReward, ct);
 
             return new ProjectCostResponse
             {
@@ -156,8 +154,7 @@ namespace Crowd.Ledger.Api.Services
                 Slots = escrow.Slots,
                 RewardPerAttemptVnd = escrow.RewardVnd,
                 PlatformFeePerAttemptVnd = escrow.PlatformFeeVnd,
-                PaidAttempts = treo.Count(h => h.Kind == HoldKind.ProjectReward),
-                HeldVnd = treo.Where(h => h.State == HoldState.Held).Sum(h => h.AmountVnd),
+                PaidAttempts = daTra,
             };
         }
 

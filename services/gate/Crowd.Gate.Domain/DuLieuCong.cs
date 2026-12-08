@@ -173,4 +173,23 @@ namespace Crowd.Gate.Domain
             return !ExpiresAt.HasValue || luc < ExpiresAt.Value;
         }
     }
+
+    /// <summary>
+    /// Ngan sach cong link cua mot du an — doc tu view v_gate_budgets cua ledger (kien truc 3.54).
+    ///   TranVnd   : tong so tien cong link duoc tieu trong CA DOI du an (khong tru phan da tieu). Gate so voi TONG DA
+    ///               PHAT cua chinh no trong Redis (gate:issued:{du an}), nen ledger xu ly tre bao lau cung khong sao.
+    ///   DaChiVnd  : ledger DA CHI that (gate_spent_vnd). Chi dung khi Redis mat trang bo dem: khoi tao lai tu so nay.
+    /// </summary>
+    public sealed class NganSachCong
+    {
+        public NganSachCong(long tranVnd, long daChiVnd)
+        {
+            TranVnd = tranVnd;
+            DaChiVnd = daChiVnd;
+        }
+
+        public long TranVnd { get; }
+
+        public long DaChiVnd { get; }
+    }
 }

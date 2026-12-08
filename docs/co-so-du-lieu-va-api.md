@@ -41,7 +41,7 @@ Tài liệu này **trích từ code** (model snapshot EF Core, migration SQL c�
 |---|---|---|---|
 | `v_settings` (`key`, `value`, `version`) | admin_db | `settings_reader` | mọi service, gateway, quality, media (bộ nhớ) |
 | `v_gate_projects`, `v_gate_samples` (kèm `question` = câu riêng của mẫu, 3.34 / 3.35), `v_gate_gold` | project_db | `gate_reader` | gate (bộ nhớ) |
-| `v_gate_budgets` (`project_id`, `remaining_vnd`) | ledger_db | `gate_reader` | gate (bộ nhớ) |
+| `v_gate_budgets` (`project_id`, `cap_vnd`, `spent_vnd`) — trần ngân sách cổng và số ledger đã chi (3.54; trước là `remaining_vnd`) | ledger_db | `gate_reader` | gate (bộ nhớ) |
 | `v_gate_links` | link_db | `gate_reader` | gate (bộ nhớ) |
 | `v_contacts` (`user_id`, `email`, `display_name`, `roles`) | identity_db | `notification_reader` | notification (lúc gửi email / thông báo toàn hệ thống) |
 | `v_reputations` (`labeler_id`, `reputation`) | quality_db | `identity_reader` | identity (tính cấp, tra cứu cho project) |
@@ -130,7 +130,7 @@ Bài làm, nhãn và mẫu có **cùng vòng đời với dự án** nên nằm 
 | `accounts` | `code` PK (vd `labeler:{id}:available`, `escrow:project:{id}`); `balance` (VND, số nguyên); `created_at` | Tài khoản sổ cái — **số dư hiện tại**. `balance` là bộ đệm (= Σ vào − Σ ra), nguồn sự thật là `transfers` |
 | `transfers` | `id` PK (bigint identity, thứ tự ghi); `type`; `reference` (sự việc gốc, vd `attempt:{id}`); `from_account`, `to_account`; `amount` (> 0, CHECK; nguồn ≠ đích, CHECK); `created_at`. UNIQUE `(type, reference, from_account, to_account)`; index `(from_account, id)`, `(to_account, id)`, `(created_at, id)` (job chép sang ClickHouse đọc theo trang, 3.48) | **Lịch sử** — mỗi hàng một lần chuyển tiền. Một sự việc = một hoặc vài hàng chung `(type, reference)`. Trigger chặn `UPDATE/DELETE/TRUNCATE`. Mô tả sinh từ `type`, không lưu (kiến trúc 3.47) |
 | `project_escrows` | `project_id` PK; `owner_id`; `state` (`Active, Closing, Closed`); `slots`; `reward_vnd`; `platform_fee_vnd`; `reserved_vnd`, `reserved_at`; `allow_link_gateway`; `gate_budget_vnd`, `gate_spent_vnd`, `gate_budget_sequence`; `expected_paid_attempts?`; `closing_is_cancel`; `closed_at?` | Ký quỹ theo dự án. `Closing` là trạng thái chờ trả nốt cho bài đạt rồi mới hoàn tiền dư. Tên dự án in hoá đơn hỏi project-svc qua gRPC `LedgerData` lúc xuất (không chép vào đây — 3.24) |
-| `holds` | `id` PK; `kind` (`GateClick, Referral, ProjectReward`); `state` (`Held, Released, Withheld`); `source_id` (id nguồn: bài làm với `ProjectReward`, ClickId với `GateClick` / `Referral` — UNIQUE cùng `kind`); `project_id`, `link_id?`, `labeler_id`; `amount_vnd`; `held_at`, `release_at?`, `released_at?` | Khoản tiền đang treo trước khi vào số dư khả dụng |
+| `earnings` | `id` PK; `kind` (`GateClick, Referral, ProjectReward`); `source_id` (id nguồn: bài làm với `ProjectReward`, ClickId với `GateClick` / `Referral` — UNIQUE cùng `kind`); `project_id`, `link_id?`, `labeler_id`; `amount_vnd`; `earned_at`. Index `(project_id, kind)` (đếm bài đã trả thưởng), `(labeler_id, earned_at)` (thống kê thu nhập) | Khoản thu đã vào **thẳng** ví khả dụng `labeler:{id}:available` — không treo, không trạng thái (kiến trúc 3.52). Dùng để chống trả trùng, đếm suất đã trả, xét điều kiện hoa hồng và thống kê thu nhập |
 | `withdrawals` | `id`; `labeler_id`; `amount_vnd` (người nhận nhận đủ — không khấu trừ thuế, 3.50); `bank_account`; `state` (`Requested, PendingApproval, Completed, Failed, Rejected`); `idempotency_key`; `reviewed_by?`, `reviewed_at?`; `failure_reason?`; `completed_at?` | Lệnh rút tiền |
 | `gate_clicks` | `click_id` PK; `link_id`, `project_id`, `sharer_id`; `sharer_amount_vnd`, `platform_amount_vnd`; `state`; `batch_id?`; `received_at`, `validated_at?`, `settled_at?` | Lượt vượt link đã được gate xác nhận, chờ trả cho sharer |
 | (không có bảng giới thiệu) | | Quan hệ giới thiệu đọc view `v_referrals` của link lúc chi hoa hồng (3.32). Đã bỏ `ledger.referrals` |
@@ -162,7 +162,7 @@ Bài làm, nhãn và mẫu có **cùng vòng đời với dự án** nên nằm 
 | Kho | Đối tượng | Ý nghĩa |
 |---|---|---|
 | ClickHouse | `click_events` (ReplacingMergeTree theo `click_id`, partition theo tháng, TTL 13 tháng): `click_id`, `event_time`, `kind`, `outcome`, `link_id`, `owner_id`, `campaign_id?`, `project_id?`, `label_count`, `revenue_vnd`, `ip_hash_day`, `referrer_host` | Mọi lượt truy cập. Truy vấn toàn là aggregate (thống kê sharer). `ReplacingMergeTree` làm bản giao trùng không đếm đôi |
-| Redis (`redis-gate`) | phiên vượt link, `jti` (chống dùng lại token), chống trùng IP, stream | Đường nóng, không chạm Postgres |
+| Redis (`redis-gate`, AOF `everysec`, `noeviction`) | `gate:session:{id}` phiên, `gate:jti:{jti}` token chưa dùng, `gate:ip:{link}:{ipNgày}` chống trùng IP, `gate:sample:{id}:n` số nhãn cổng của mẫu (trần cứng), `gate:issued:{dự án}` tổng tiền gate đã phát (chỉ tăng, dùng chung mọi pod), `gate:fail:*` / `gate:block:*` / `gate:linklock:*` chống trượt; stream `gate:events` (hai consumer group `outbox`, `clickhouse`) + `gate:events:dead` (mục lỗi để riêng) | Đường nóng, không chạm Postgres. Nộp bài = một script Lua nguyên tử (kiến trúc 3.54) |
 | Postgres | chỉ `outbox`, `processed_events` | Không còn bản sao (kiến trúc 3.32): dự án, mẫu, câu vàng, ngân sách, link đọc thẳng view `v_gate_*` của project / ledger / link vào bộ nhớ `GateCatalog` — warm-up trước khi mở cổng HTTP, đọc lại mỗi `gate.cache_refresh_interval`; mẫu + câu vàng mỗi dự án đọc một lần |
 
 ### 2.10 notification (`notification_db`)
@@ -261,7 +261,7 @@ Mọi API client đi qua **gateway** (`:8080`, ở demo là `:18080`). Gateway k
 
 **quality** — `GET /quality/projects/{p}/summary`, `GET /quality/projects/{p}/labelers`, `GET /quality/me`, `GET /quality/projects/{p}/attempts/{a}/review` (labeler / admin — kết quả từng câu, 3.45); admin `POST /quality/admin/projects/{p}/archive`, `GET /quality/admin/fraud-cases[/{id}]`, `POST .../fraud-cases/{id}/resolve`.
 
-**ledger** — `GET /ledger/me/balance|transactions|earnings`, `POST /ledger/withdrawals`, `GET /ledger/withdrawals/mine`, `GET /ledger/projects/{p}/cost`; hoá đơn `GET|POST /ledger/invoices`, `/preview`, `/{id}`, `/{id}/html` (bản XML cho cơ quan thuế đã bỏ, 3.50); admin `GET /ledger/admin/reconciliation` (đọc kết quả job đối soát: từng ngày đã khép, lần đối chiếu toàn bộ, tiền treo — 3.48), `POST /ledger/admin/reconciliation/run[?full=true]` (202), `/admin/withdrawals`, `POST .../withdrawals/{id}/approve|reject`, `GET /ledger/invoices/admin`.
+**ledger** — `GET /ledger/me/balance|transactions|earnings`, `POST /ledger/withdrawals`, `GET /ledger/withdrawals/mine`, `GET /ledger/projects/{p}/cost`; hoá đơn `GET|POST /ledger/invoices`, `/preview`, `/{id}`, `/{id}/html` (bản XML cho cơ quan thuế đã bỏ, 3.50); admin `GET /ledger/admin/reconciliation` (đọc kết quả job đối soát: từng ngày đã khép, lần đối chiếu toàn bộ, tiền nằm chờ quá lâu ở lệnh rút / ký quỹ — 3.48), `POST /ledger/admin/reconciliation/run[?full=true]` (202), `/admin/withdrawals`, `POST .../withdrawals/{id}/approve|reject`, `GET /ledger/invoices/admin`.
 
 **payment** — `GET /payments/deposits/providers`, `POST /payments/deposits` (+ `/manual`, `/{id}/transferred`, `/{id}/sync`), `GET /payments/deposits/{id}`; admin `GET /payments/admin/deposits`, `POST .../{id}/approve|reject`; chi tiền rút bằng tay `GET /payments/admin/payouts?status=requested|succeeded|failed&page&pageSize`, `POST /payments/admin/payouts/{id}/paid {bankTxnRef}`, `POST /payments/admin/payouts/{id}/fail {reason}` (409 `lenh_chi_da_chot` / `ma_giao_dich_trung`); đối soát nạp / rút `GET /payments/admin/reconciliation?days=30`, `POST /payments/admin/reconciliation/run[?day=yyyy-MM-dd]` (202; có `day` = đối soát lại ngày đã xong, 3.48); webhook `POST /payments/webhooks/momo|zalopay`, `GET /payments/webhooks/vnpay`.
 
@@ -336,10 +336,10 @@ Exchange `datn.events` (topic). Mỗi consumer có queue riêng, tên dạng `<s
 | `payout.requested` | ledger | payment | Lệnh chi sau khi duyệt rút |
 | `payout.completed`, `payout.failed` (v2, có `labelerId`, `netAmountVnd`) | payment | ledger, notification | Chi xong / lỗi (lỗi thì ledger chuyển ngược, trả tiền về ví) |
 | `withdrawal.review_requested`, `withdrawal.rejected` | ledger | notification | Rút tiền cần admin duyệt / bị từ chối |
-| `funds.held`, `hold.expired`, `refund.issued`, `escrow.released` | ledger | notification (một số) | Treo tiền, hết hạn treo, hoàn tiền, nhả ký quỹ |
+| `funds.earned`, `refund.issued`, `escrow.released` | ledger | notification, admin (đếm) | Khoản thu vào ví khả dụng (thưởng / vượt link / hoa hồng), hoàn tiền, nhả ký quỹ |
 | ~~`gate.budget_changed`~~ | — | — | **Đã bỏ (3.32)**: gate đọc view `v_gate_budgets` của ledger |
 | `gate.solved` | gate | project | Khách vượt link đã gán nhãn |
-| `click.validated` | gate | ledger | Lượt click hợp lệ → treo/trả tiền sharer |
+| `click.validated` | gate | ledger | Lượt click hợp lệ → trả tiền sharer vào ví khả dụng |
 | `link.activated`, `link.disabled` | link | ledger (`disabled`), admin ghi audit | Bật/tắt link. gate đọc link đang chạy qua view `v_gate_links` (3.32) |
 | `link.review_requested/dismissed` | link | (admin ghi audit) | Link nghi ngờ |
 | `referral.registered` | link | (admin ghi audit) | Quan hệ giới thiệu. ledger đọc view `v_referrals` lúc chi hoa hồng (3.32) |
@@ -475,7 +475,7 @@ Khách → POST /g/{code}/sessions: tạo phiên trong Redis (chống trùng IP 
 Khách gán một vài nhãn (câu thật + câu vàng) → POST /g/sessions/{id}/submit
 gate: kiểm câu vàng, ghi click_events vào ClickHouse
    ├ gate.solved ─► project (lưu annotations nguồn cổng link)
-   └ click.validated ─► ledger: treo tiền sharer (GateClick), trừ ngân sách cổng (gate đọc view v_gate_budgets, 3.32)
+   └ click.validated ─► ledger: trả sharer vào ví khả dụng (GateClick), trừ ngân sách cổng (gate đọc view v_gate_budgets, 3.32)
 Khách → GET /go/{code}: chuyển tới link đích
 Sharer → GET /gate/stats/me/*: thống kê từ ClickHouse
 Link vi phạm: link.disabled ─► gate dừng, ledger dừng trả

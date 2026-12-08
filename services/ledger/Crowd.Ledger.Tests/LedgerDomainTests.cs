@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using Crowd.Ledger.Domain.Accounts;
 using Crowd.Ledger.Domain.Common;
+using Crowd.Ledger.Domain.Earnings;
 using Crowd.Ledger.Domain.Escrows;
-using Crowd.Ledger.Domain.Holds;
+using Crowd.Ledger.Domain.GateClicks;
 using Crowd.Ledger.Domain.Transfers;
 using Crowd.Ledger.Domain.Withdrawals;
 
@@ -56,7 +57,8 @@ namespace Crowd.Ledger.Tests
                 Postings.NapTien(Guid.NewGuid(), DoanhNghiep, 1000000, "vnpay", Luc),
                 Postings.DatKyQuy(DuAn, DoanhNghiep, 520000, Luc),
                 Postings.ChiThuongBaiDat(Guid.NewGuid(), DuAn, Labeler, 200000, 60000, Luc),
-                Postings.GiaiPhongTreo(Guid.NewGuid(), Labeler, 200000, Luc),
+                Postings.ChiTraCongLink(Guid.NewGuid(), DuAn, Labeler, 2000, 600, Luc),
+                Postings.HoaHongGioiThieu(Guid.NewGuid(), Labeler, 200, Luc),
                 Postings.TraKyQuy(DuAn, DoanhNghiep, 260000, true, Luc),
                 Postings.YeuCauRut(Guid.NewGuid(), Labeler, 2000000, Luc),
                 Postings.HoanTatRut(Guid.NewGuid(), 2000000, "manual_transfer", Luc),
@@ -82,7 +84,7 @@ namespace Crowd.Ledger.Tests
             Assert.Equal("attempt:" + bai, p.Reference);
             Assert.Equal(2, p.Transfers.Count);
             Assert.Equal(-260000, ThayDoi(p, AccountCodes.ProjectEscrow(DuAn)));
-            Assert.Equal(200000, ThayDoi(p, AccountCodes.LabelerPending(Labeler)));
+            Assert.Equal(200000, ThayDoi(p, AccountCodes.LabelerAvailable(Labeler)));
             Assert.Equal(60000, ThayDoi(p, AccountCodes.PlatformFee));
         }
 
@@ -93,7 +95,23 @@ namespace Crowd.Ledger.Tests
 
             Transfer t = Assert.Single(p.Transfers);
             Assert.Equal(AccountCodes.ProjectEscrow(DuAn), t.FromAccount);
-            Assert.Equal(AccountCodes.LabelerPending(Labeler), t.ToAccount);
+            Assert.Equal(AccountCodes.LabelerAvailable(Labeler), t.ToAccount);
+        }
+
+        [Fact]
+        public void Tien_cong_link_va_hoa_hong_vao_thang_vi_kha_dung_kien_truc_3_52()
+        {
+            Posting click = Postings.ChiTraCongLink(Guid.NewGuid(), DuAn, Labeler, 2000, 600, Luc);
+            Assert.Equal(-2600, ThayDoi(click, AccountCodes.ProjectEscrow(DuAn)));
+            Assert.Equal(2000, ThayDoi(click, AccountCodes.LabelerAvailable(Labeler)));
+            Assert.Equal(600, ThayDoi(click, AccountCodes.PlatformFee));
+
+            Posting hoaHong = Postings.HoaHongGioiThieu(Guid.NewGuid(), Labeler, 200, Luc);
+            Assert.Equal(-200, ThayDoi(hoaHong, AccountCodes.PlatformFee));
+            Assert.Equal(200, ThayDoi(hoaHong, AccountCodes.LabelerAvailable(Labeler)));
+
+            // Khong con tai khoan "dang treo": moi lan chuyen chi cham vi kha dung, ky quy, phi nen tang.
+            Assert.All(click.Transfers.Concat(hoaHong.Transfers), t => Assert.DoesNotContain(":pending", t.ToAccount, StringComparison.Ordinal));
         }
 
         [Fact]
@@ -249,10 +267,14 @@ namespace Crowd.Ledger.Tests
             e.TieuChoCongLink(2600);
             Assert.Equal(9600, e.NganSachCongConLai());
 
+            // Tran (gate so voi tong da phat cua no — kien truc 3.54) KHONG doi khi ledger chi them.
+            Assert.Equal(12200, e.TranNganSachCong());
+
             // Ngan sach cong khai cao hon ky quy thuc (khong nen xay ra): van khong an vao phan labeler.
             ProjectEscrow thieu = ProjectEscrow.Tao(Guid.NewGuid(), Guid.NewGuid(), 20000, Luc);
             thieu.GhiDieuKhoan(3, 5000, 1000, true, 12200);
             Assert.Equal(2000, thieu.NganSachCongConLai());
+            Assert.Equal(2000, thieu.TranNganSachCong());
 
             ProjectEscrow khongBat = ProjectEscrow.Tao(Guid.NewGuid(), Guid.NewGuid(), 30200, Luc);
             khongBat.GhiDieuKhoan(3, 5000, 1000, false, 0);
@@ -270,34 +292,31 @@ namespace Crowd.Ledger.Tests
         }
     }
 
-    public sealed class HoldAndEscrowTests
+    public sealed class EarningAndEscrowTests
     {
         private static readonly DateTimeOffset Luc = new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero);
 
         [Fact]
-        public void Treo_3_ngay_moi_giai_phong()
+        public void Khoan_thu_ghi_dung_nguon_va_so_tien()
         {
             Guid baiLam = Guid.NewGuid();
-            FundsHold h = FundsHold.TaoChoBaiDat(baiLam, Guid.NewGuid(), Guid.NewGuid(), 200000, Luc, TimeSpan.FromDays(3));
-            Assert.Equal(HoldKind.ProjectReward, h.Kind);
-            Assert.Equal(baiLam, h.SourceId);
+            Earning e = Earning.ChoBaiDat(baiLam, Guid.NewGuid(), Guid.NewGuid(), 200000, Luc);
+            Assert.Equal(EarningKind.ProjectReward, e.Kind);
+            Assert.Equal(baiLam, e.SourceId);
+            Assert.Equal(Luc, e.EarnedAt);
+            Assert.Null(e.LinkId);
 
-            Assert.False(h.DenHan(Luc.AddDays(2)));
-            Assert.Throws<RuleViolationException>(() => h.GiaiPhong(Luc.AddDays(2)));
-
-            h.GiaiPhong(Luc.AddDays(3));
-            Assert.Equal(HoldState.Released, h.State);
-            Assert.Throws<RuleViolationException>(() => h.GiaiPhong(Luc.AddDays(4)));
+            Guid link = Guid.NewGuid();
+            Earning c = Earning.ChoCongLink(EarningKind.GateClick, Guid.NewGuid(), Guid.NewGuid(), link, Guid.NewGuid(), 2000, Luc);
+            Assert.Equal(link, c.LinkId);
         }
 
         [Fact]
-        public void Thuong_treo_0_thi_den_han_ngay()
+        public void Khoan_thu_phai_duong_va_cong_link_chi_GateClick_Referral()
         {
-            FundsHold h = FundsHold.TaoChoBaiDat(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000, Luc, TimeSpan.Zero);
-
-            Assert.True(h.DenHan(Luc));
+            Assert.Throws<InvalidValueException>(() => Earning.ChoBaiDat(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 0, Luc));
             Assert.Throws<ArgumentOutOfRangeException>(() =>
-                FundsHold.TaoChoBaiDat(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 50000, Luc, TimeSpan.FromSeconds(-1)));
+                Earning.ChoCongLink(EarningKind.ProjectReward, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1000, Luc));
         }
 
         [Fact]

@@ -60,9 +60,6 @@ namespace Crowd.Contracts.Link
         public required Guid OwnerId { get; init; }
 
         public required string Reason { get; init; }
-
-        /// <summary>true = vi pham da xac nhan: ledger GIU LAI doanh thu dang treo cua link (VD-L-01).</summary>
-        public required bool WithholdRevenue { get; init; }
     }
 
     /// <summary>

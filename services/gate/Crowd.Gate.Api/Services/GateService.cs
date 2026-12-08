@@ -36,20 +36,12 @@ namespace Crowd.Gate.Api.Services
         public Guid? UserId { get; init; }
     }
 
-    /// <summary>Mot muc trong Redis Stream gate:events — relay chuyen sang outbox + ClickHouse.</summary>
-    public sealed class MucSuKien
-    {
-        public DongClick Row { get; set; } = new DongClick();
-
-        public GateSolved? Solved { get; set; }
-
-        public ClickValidated? Click { get; set; }
-    }
-
     /// <summary>
     /// Trang vuot link (dac ta 2.4, docs 3.6). DUONG NONG: chi doc GateCatalog (bo nho) va
     /// Redis; ket qua (nhan, tien, thong ke) ghi vao Redis Stream va relay day di sau —
-    /// khong cho broker hay database trong request.
+    /// khong cho broker hay database trong request. Moi thay doi trang thai cua MOT lan nop dat
+    /// cau vang (xoa phien, tran nhan, trung IP, ngan sach, su kien, token) nam trong MOT script
+    /// Redis nguyen tu (kien truc 3.54).
     ///
     ///   GET  /g/{code}                    thong tin trang
     ///   POST /g/{code}/sessions           Turnstile + mat khau → bo k cau vang + m cau that
@@ -177,8 +169,35 @@ namespace Crowd.Gate.Api.Services
                 throw new GateException(403, "turnstile_that_bai", "Xác minh chống bot thất bại. Tải lại trang và thử lại.");
             }
 
-            PhienVuot p = await PhatPhienAsync(l, khach);
+            PhienVuot p = TaoPhien(l, khach);
+            bool batCong = _settings.DungSai(SettingKeys.GateEnabled);
+            if (batCong)
+            {
+                await ChonCauHoiAsync(p);
+            }
 
+            // Cong link dang bat ma khong du an nao phuc vu duoc (het ngan sach, mau du nhan, chi con du an cua chinh
+            // chu link...): HET LUOT — khong luu phien, khong bao gio mo link dich (kien truc 3.53). Van ghi luot xem
+            // de nguoi chia se thay trong thong ke ly do.
+            if (batCong && !p.ProjectId.HasValue)
+            {
+                await GhiXemAsync(p, l, khach, KetQuaLuot.KhongCoCauHoi);
+                throw HetLuot();
+            }
+
+            await _redis.LuuPhienAsync(p, _settings.ThoiGian(SettingKeys.GateSessionTtl));
+            await GhiXemAsync(p, l, khach, null);
+            return await TaoResponseAsync(p);
+        }
+
+        /// <summary>Khong du an nao phuc vu duoc: khach khong lay duoc link dich.</summary>
+        private static GateException HetLuot()
+        {
+            return new GateException(409, "het_luot", "Hiện đã hết lượt, vui lòng liên hệ admin.");
+        }
+
+        private async Task GhiXemAsync(PhienVuot p, LinkCong l, KhachVangLai khach, KetQuaLuot? kq)
+        {
             await GhiAsync(new MucSuKien
             {
                 Row = new DongClick
@@ -186,6 +205,7 @@ namespace Crowd.Gate.Api.Services
                     ClickId = p.SessionId,
                     At = p.CreatedAt,
                     Kind = "view",
+                    Outcome = kq.HasValue ? JsonNamingPolicy.CamelCase.ConvertName(kq.Value.ToString()) : string.Empty,
                     LinkId = l.LinkId,
                     OwnerId = l.OwnerId,
                     CampaignId = l.CampaignId,
@@ -194,11 +214,9 @@ namespace Crowd.Gate.Api.Services
                     ReferrerHost = khach.ReferrerHost,
                 },
             });
-
-            return await TaoResponseAsync(p);
         }
 
-        private async Task<PhienVuot> PhatPhienAsync(LinkCong l, KhachVangLai khach)
+        private PhienVuot TaoPhien(LinkCong l, KhachVangLai khach)
         {
             DateTimeOffset bayGio = _clock.GetUtcNow();
             PhienVuot p = new PhienVuot
@@ -215,18 +233,14 @@ namespace Crowd.Gate.Api.Services
                 ReferrerHost = khach.ReferrerHost,
             };
 
-            if (_settings.DungSai(SettingKeys.GateEnabled))
-            {
-                await ChonCauHoiAsync(p);
-            }
-
-            await _redis.LuuPhienAsync(p, _settings.ThoiGian(SettingKeys.GateSessionTtl));
             return p;
         }
 
         /// <summary>
         /// Chon du an (ngau nhien trong cac du an con ngan sach) va k cau vang + m cau that.
-        /// Mau da nhan du gate.max_labels_per_sample nhan cong link thi khong phat nua.
+        /// Mau da nhan du gate.max_labels_per_sample nhan cong link thi khong phat nua (loc MEM — tran
+        /// CUNG chot luc nop trong script). "Con ngan sach" = tran − tong da phat, ca hai doc cung MOT
+        /// lan MGET voi bo dem nhan (kien truc 3.54).
         /// Bo du an cua CHINH chu link (tai khoan vua nguoi thue vua labeler): khong ai duoc
         /// nhan tien vuot link tu ky quy minh nap — neu khong, tien nap (khong rut duoc) se
         /// thanh tien thu nhap (rut duoc) chi qua mot vong traffic.
@@ -247,7 +261,16 @@ namespace Crowd.Gate.Api.Services
                 // Lay du ung vien (gap bon) roi loc theo bo dem Redis — mot lan MGET. Boc ngau nhien k phan tu,
                 // KHONG xao ca danh sach: du an co hang tram nghin mau thi xao moi request la O(n log n) tren duong nong.
                 List<Guid> ungVien = BocNgauNhien(d.CauThat, soThat * 4);
-                long[] dem = await _redis.DemNhanMauAsync(ungVien);
+                DemPhatCau doc = await _redis.DocDaPhatVaDemMauAsync(d.DuAn.ProjectId, ungVien);
+
+                // Bo dem tien chua khoi tao (Redis vua mat du lieu, GateCatalog dang cho) hoac khong du tien mot luot.
+                long chiPhi = LuatCongLink.ChiPhiMotLuot(soThat, d.DuAn.UnitPriceVnd, d.DuAn.PlatformFeeVnd);
+                if (!doc.DaPhatVnd.HasValue || d.TranVnd - doc.DaPhatVnd.Value < chiPhi)
+                {
+                    continue;
+                }
+
+                long[] dem = doc.DemNhan;
                 List<Guid> that = new List<Guid>();
                 for (int i = 0; i < ungVien.Count && that.Count < soThat; i++)
                 {
@@ -383,71 +406,112 @@ namespace Crowd.Gate.Api.Services
             LinkCong l = LayLinkPhucVu(p.Code);
             DuAnPhucVu? d = p.ProjectId.HasValue ? _catalog.LayDuAn(p.ProjectId.Value) : null;
 
+            // Du an cua phien roi khoi cong giua luc phat cau va luc nop (bi huy / hoan thanh, admin bo cong cu khoi
+            // gate.allowed_tools): khong con dap an vang de cham → het luot, khong mo link dich (3.53).
+            if (p.ProjectId.HasValue && d == null)
+            {
+                if (await _redis.XoaPhienAsync(p.SessionId))
+                {
+                    await GhiNopAsync(p, l, KetQuaLuot.KhongCoCauHoi, 0, bayGio);
+                }
+
+                throw HetLuot();
+            }
+
             // Kiem dinh dang TRUOC khi xoa phien: nhan sai dinh dang thi sua va nop lai duoc.
             Dictionary<Guid, LabelPayload> traLoi = d == null ? new Dictionary<Guid, LabelPayload>() : DocTraLoi(p, d, body);
 
-            if (!await _redis.XoaPhienAsync(p.SessionId))
+            if (d != null)
             {
-                throw new GateException(409, "da_nop", "Bộ câu hỏi này vừa được nộp.");
-            }
+                // Chi cham cau vang CON DUNG DUOC (kien truc 3.54): cau vang bi loai sau luc phat cau khong con dap an
+                // trong bo nho — cham no la danh truot oan khach (khoa link, tang dem truot, co the chan IP).
+                List<Guid> vangConDung = p.GoldIds.Where(id => d.DapAnVang.ContainsKey(id)).ToList();
+                if (vangConDung.Count == 0)
+                {
+                    // Khong con cau vang nao de kiem: khong phat token (chua chung minh lam that), khong phat, cho lam bo moi.
+                    if (!await _redis.XoaPhienAsync(p.SessionId))
+                    {
+                        throw new GateException(409, "da_nop", "Bộ câu hỏi này vừa được nộp.");
+                    }
 
-            NguongKhop nguong = NguongKhopTuSetting.Doc(_settings);
-            if (d != null && !LuatCongLink.DatCauVang(p.GoldIds, traLoi, d.DapAnVang, d.TapNhan, nguong))
-            {
-                await GhiNopAsync(p, l, KetQuaLuot.TruotCauVang, 0, null, null, bayGio);
-                return await XuLyTruotAsync(l, khach, bayGio);
+                    throw new GateException(409, "cau_hoi_doi", "Bộ câu hỏi vừa thay đổi. Tải lại trang để nhận bộ câu hỏi mới.");
+                }
+
+                NguongKhop nguong = NguongKhopTuSetting.Doc(_settings);
+                if (!LuatCongLink.DatCauVang(vangConDung, traLoi, d.DapAnVang, d.TapNhan, nguong))
+                {
+                    // Xoa phien SAU khi cham (cham la tinh toan thuan): hai request nop cung luc thi mot request thang.
+                    if (!await _redis.XoaPhienAsync(p.SessionId))
+                    {
+                        throw new GateException(409, "da_nop", "Bộ câu hỏi này vừa được nộp.");
+                    }
+
+                    await GhiNopAsync(p, l, KetQuaLuot.TruotCauVang, 0, bayGio);
+                    return await XuLyTruotAsync(l, khach, bayGio);
+                }
             }
 
             // Chi tinh cau con trong bo nho: mau bi loai GIUA luc phat cau va luc nop (kien truc 3.50) khong luu nhan,
             // khong tinh tien.
             List<Guid> cauConHieuLuc = d == null ? new List<Guid>() : p.RealIds.Where(id => _catalog.LayMau(id) != null).ToList();
-            bool coCauHoi = cauConHieuLuc.Count > 0;
             bool laChu = khach.UserId.HasValue && khach.UserId.Value == l.OwnerId;
             bool cungIp = l.CreatorIpHash != null && string.Equals(l.CreatorIpHash, p.IpHash, StringComparison.Ordinal);
-            bool trungIp = false;
-            bool conTien = false;
-            TienLuot? tien = null;
 
-            if (coCauHoi && !laChu && !cungIp)
+            // Che do tinh tien — cung thu tu LuatCongLink.PhanLoai: khong cau → tu vuot → trung IP → het ngan sach.
+            CheDoNop cheDo = CheDoNop.TinhTienDuoc;
+            if (d == null)
             {
-                // Chi "giu cho" IP khi khong phai tu vuot: tu vuot khong duoc an mat luot cua khach that.
-                trungIp = !await _redis.GiuLuotIpAsync(l.LinkId, p.IpHashDay, _settings.ThoiGian(SettingKeys.GateIpDedupeWindow));
-                tien = LuatCongLink.TinhTien(cauConHieuLuc.Count, d!.DuAn.UnitPriceVnd, d.DuAn.PlatformFeeVnd);
-                conTien = _catalog.NganSachConLai(d.DuAn.ProjectId) >= tien.TongVnd;
+                cheDo = CheDoNop.KhongCoDuAn;
+            }
+            else if (laChu || cungIp)
+            {
+                // Tu vuot khong "giu cho" IP: khong duoc an mat luot cua khach that.
+                cheDo = CheDoNop.TuVuot;
             }
 
-            KetQuaLuot kq = LuatCongLink.PhanLoai(coCauHoi, laChu, cungIp, trungIp, conTien);
-
-            GateSolved? nhan = null;
-            if (coCauHoi)
+            MucSuKien nhap = new MucSuKien
             {
-                nhan = TaoNhan(p, d!, traLoi, bayGio);
-                await _redis.TangNhanMauAsync(cauConHieuLuc);
-            }
-
-            ClickValidated? click = null;
-            if (kq == KetQuaLuot.TinhTien)
-            {
-                click = new ClickValidated
-                {
-                    ClickId = Guid.CreateVersion7(),
-                    LinkId = l.LinkId,
-                    SharerId = l.OwnerId,
-                    ProjectId = d!.DuAn.ProjectId,
-                    LabelCount = cauConHieuLuc.Count,
-                    SharerAmountVnd = tien!.SharerVnd,
-                    PlatformAmountVnd = tien.NenTangVnd,
-                    ValidatedAt = bayGio,
-                };
-                _catalog.TruNganSach(d.DuAn.ProjectId, tien.TongVnd);
-            }
-
-            await GhiNopAsync(p, l, kq, cauConHieuLuc.Count, nhan, click, bayGio);
+                Row = TaoDongNop(p, l, string.Empty, 0, bayGio),
+                Solved = d == null || cauConHieuLuc.Count == 0 ? null : TaoNhan(p, d, traLoi, bayGio),
+                DonGiaVnd = d == null ? 0 : d.DuAn.UnitPriceVnd,
+                PhiMoiNhanVnd = d == null ? 0 : d.DuAn.PlatformFeeVnd,
+            };
 
             string jti = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
             TimeSpan ttl = _settings.ThoiGian(SettingKeys.GateTokenTtl);
             DateTimeOffset hetHan = bayGio + ttl;
-            await _redis.GhiJtiAsync(jti, ttl);
+
+            // MOT script nguyen tu: xoa phien, chot tran nhan moi mau, giu luot IP, tru ngan sach (tong da phat), ghi su
+            // kien + token. Redis sap o dau thi hoac co du, hoac khong co gi — khong con "IP da danh dau ma khong co su kien".
+            KetQuaNopRedis kq = await _redis.NopBaiAsync(new LenhNopBai
+            {
+                SessionId = p.SessionId,
+                CheDo = cheDo,
+                LinkId = l.LinkId,
+                IpHashNgay = p.IpHashDay,
+                ProjectId = d == null ? null : d.DuAn.ProjectId,
+                CauThat = cauConHieuLuc,
+                TranNhanMoiMau = _settings.SoNguyen(SettingKeys.GateMaxLabelsPerSample),
+                CuaSoIp = _settings.ThoiGian(SettingKeys.GateIpDedupeWindow),
+                TranNganSachVnd = d == null ? 0 : d.TranVnd,
+                ChiPhiMoiNhanVnd = d == null ? 0 : checked(d.DuAn.UnitPriceVnd + d.DuAn.PlatformFeeVnd),
+                Jti = jti,
+                HanToken = ttl,
+                SuKienJson = JsonSerializer.Serialize(nhap, CrowdJson.Options),
+            });
+
+            if (kq.TrangThai == "da_nop")
+            {
+                throw new GateException(409, "da_nop", "Bộ câu hỏi này vừa được nộp.");
+            }
+
+            if (kq.TrangThai == "chua_khoi_tao")
+            {
+                // Bo dem tien cua du an dang duoc khoi tao lai (Redis vua mat du lieu). Phien con nguyen: nop lai sau.
+                throw new GateException(503, "cong_tam_ngung", "Cổng link đang tạm bận. Vui lòng nộp lại sau ít phút.")
+                    .Voi("retryAfterSeconds", 30);
+            }
+
             string token = _token.Tao(jti, l.LinkId, hetHan);
 
             return new SubmitResponse
@@ -594,28 +658,33 @@ namespace Crowd.Gate.Api.Services
             return new GateSolved { SessionId = p.SessionId, LinkId = p.LinkId, ProjectId = d.DuAn.ProjectId, Labels = nhan, SolvedAt = luc };
         }
 
-        private async Task GhiNopAsync(PhienVuot p, LinkCong l, KetQuaLuot kq, int soNhan, GateSolved? nhan, ClickValidated? click, DateTimeOffset luc)
+        /// <summary>Luot nop KHONG qua script (truot cau vang, du an roi cong): muc hoan chinh, khong tien, khong nhan.</summary>
+        private async Task GhiNopAsync(PhienVuot p, LinkCong l, KetQuaLuot kq, int soNhan, DateTimeOffset luc)
         {
             await GhiAsync(new MucSuKien
             {
-                Row = new DongClick
-                {
-                    ClickId = click != null ? click.ClickId : Guid.CreateVersion7(),
-                    At = luc,
-                    Kind = "submit",
-                    Outcome = JsonNamingPolicy.CamelCase.ConvertName(kq.ToString()),
-                    LinkId = l.LinkId,
-                    OwnerId = l.OwnerId,
-                    CampaignId = l.CampaignId,
-                    ProjectId = p.ProjectId,
-                    LabelCount = soNhan,
-                    RevenueVnd = click != null ? click.SharerAmountVnd : 0,
-                    IpHashDay = p.IpHashDay,
-                    ReferrerHost = p.ReferrerHost,
-                },
-                Solved = nhan,
-                Click = click,
+                Row = TaoDongNop(p, l, SuKienCong.TenKetCuc(kq), soNhan, luc),
             });
+        }
+
+        /// <summary>Dong thong ke cua mot luot nop. ClickId = khoa idempotency o ledger neu luot duoc tinh tien.</summary>
+        private static DongClick TaoDongNop(PhienVuot p, LinkCong l, string ketCuc, int soNhan, DateTimeOffset luc)
+        {
+            return new DongClick
+            {
+                ClickId = Guid.CreateVersion7(),
+                At = luc,
+                Kind = "submit",
+                Outcome = ketCuc,
+                LinkId = l.LinkId,
+                OwnerId = l.OwnerId,
+                CampaignId = l.CampaignId,
+                ProjectId = p.ProjectId,
+                LabelCount = soNhan,
+                RevenueVnd = 0,
+                IpHashDay = p.IpHashDay,
+                ReferrerHost = p.ReferrerHost,
+            };
         }
 
         private async Task GhiAsync(MucSuKien m)

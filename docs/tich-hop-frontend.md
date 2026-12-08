@@ -262,10 +262,10 @@ Idempotency-Key: <uuid sinh ở client, giữ nguyên khi bấm lại>
 
 ```http
 GET /ledger/me/balance
-→ { "businessAvailableVnd": 950000, "escrowVnd": 931700, "pendingVnd": 0, "availableVnd": 0 }
+→ { "businessAvailableVnd": 950000, "escrowVnd": 931700, "availableVnd": 0 }
 ```
 
-`businessAvailableVnd` / `escrowVnd` là phần người thuê; `pendingVnd` / `availableVnd` là phần labeler (một tài khoản có thể có cả hai).
+`businessAvailableVnd` / `escrowVnd` là phần người thuê; `availableVnd` là phần labeler / người chia sẻ link (một tài khoản có thể có cả hai). Không còn số dư "đang treo": mọi khoản thu vào thẳng `availableVnd` (kiến trúc 3.52).
 
 Số tiền nạp phải nằm trong hạn mức admin đặt (mặc định 10.000 – 500.000.000đ); ngoài hạn mức → **400** `so_tien_nap_khong_hop_le`, thông báo có sẵn hạn mức hiện tại.
 
@@ -1122,10 +1122,10 @@ GET /quality/me     → { "reputation": 78, "agreementPercent": 92, "updatedAt":
 
 ### 5.7 Ví và rút tiền
 
-Doanh thu chia sẻ link của labeler vào **cùng ví** này: `pendingVnd` rồi `availableVnd`, như thù lao nhãn (mục 12).
+Doanh thu chia sẻ link của labeler vào **cùng ví** này, thẳng `availableVnd` (rút được ngay), như thưởng bài đạt (mục 12).
 
 ```http
-GET /ledger/me/balance        → { "pendingVnd": 20000, "availableVnd": 63000, ... }
+GET /ledger/me/balance        → { "availableVnd": 63000, ... }
 GET /ledger/me/transactions?page=1&pageSize=20
 → { "items": [ { "seq", "type": "annotationPayout", "reference", "description", "accountCode", "amountVnd": 20000, "at" } ], ... }
 
@@ -1137,7 +1137,7 @@ Idempotency-Key: <uuid, giữ nguyên khi bấm lại>
 GET /ledger/withdrawals/mine
 ```
 
-- `pendingVnd`: nhãn đã duyệt nhưng tiền còn **treo** (mặc định 3 ngày; dev 2 phút) để xử lý khiếu nại / gian lận. Hết hạn treo thì chuyển sang `availableVnd`.
+- Không treo tiền (kiến trúc 3.52): thưởng bài đạt, doanh thu cổng link và hoa hồng giới thiệu vào thẳng `availableVnd`. Đã bỏ trường `pendingVnd`.
 - Không khấu trừ thuế (thuế để ở hướng phát triển, kiến trúc 3.50): người rút nhận đủ `amountVnd`. Mức rút tối thiểu mặc định 50.000đ, admin đổi được — **đừng hard-code**, hiện nguyên thông báo của lỗi `duoi_muc_toi_thieu`.
 - `state`:
 
@@ -1164,7 +1164,7 @@ GET /ledger/me/earnings?from=2026-10-01&to=2026-10-31&groupBy=day|project
 
 - Ngày tính theo **giờ Việt Nam**. Mặc định 30 ngày gần nhất; tối đa 366 ngày (`khoang_ngay_khong_hop_le`).
 - `groupBy=project` thì `key` là `projectId`. Ngày không có thu nhập thì **không có** trong `items` — biểu đồ tự điền 0.
-- Tính mọi khoản thu kể cả đang treo; **không** tính khoản bị giữ lại (link vi phạm) và khoản đã hoàn cho người thuê do thua tranh chấp.
+- Tính mọi khoản thu (thưởng bài đạt, vượt link, hoa hồng) — tất cả đã vào ví khả dụng.
 
 ---
 
@@ -2166,7 +2166,7 @@ Các service trao đổi với nhau qua hàng đợi sự kiện, nên một s�
 | Admin duyệt dự án, labeler `join` | `POST /tasks/.../next` hết trả 403 | Gặp 403 `khong_phai_thanh_vien` / `du_an_chua_san_sang` / `du_an_khong_chay` ngay sau hành động đó thì thử lại 2–3 lần, cách 1 giây |
 | Nộp nhãn | Nhãn xuất hiện trong `GET /annotations/...` | Thường < 1 giây |
 | Mẫu đủ người gán | `consensusAgrees` trên nhãn; mẫu tranh chấp được mở lại cho thêm người | Vài giây (đi qua quality-svc) |
-| Duyệt nhãn | `GET /ledger/me/balance` của labeler tăng `pendingVnd` | Vài giây |
+| Bài đạt được thưởng / lượt vượt link hợp lệ | `GET /ledger/me/balance` tăng `availableVnd` | Vài giây (chế độ chi theo lô: tới khoảng một chu kỳ `ledger.gate_batch_interval`) |
 | Thanh toán nạp tiền | `deposits/{id}` → `succeeded`, rồi số dư tăng | Mỗi 2–3 giây |
 | Rút tiền | `withdrawals/mine` → `completed` / `failed` | Mỗi vài giây. Lệnh `pendingApproval` chờ người duyệt: không polling, hỏi lại khi mở trang |
 | Admin duyệt rút / nạp chuyển khoản | Số dư người dùng đổi | Vài giây |
@@ -2229,6 +2229,9 @@ Danh sách các `code` thường gặp để frontend dịch. Mã không có tro
 | `link_khong_ton_tai` | 404 | Trang vượt link: link không tồn tại / chưa duyệt xong / hết hạn / bị vô hiệu hoá |
 | `sai_mat_khau`, `turnstile_that_bai` | 403 | Trang vượt link: mật khẩu sai / xác minh chống bot thất bại |
 | `chua_het_dem_nguoc`, `da_nop` | 409 | Nộp trước khi hết đếm ngược / nộp trùng |
+| `cau_hoi_doi` | 409 | Trang vượt link (kiến trúc 3.54): câu vàng của bộ câu vừa bị loại, không còn gì để kiểm — phiên đã huỷ, **không tính trượt**. Tải lại trang để nhận bộ câu mới |
+| `cong_tam_ngung` | 503 | Trang vượt link (kiến trúc 3.54): cổng tạm ngừng vì dữ liệu chưa cập nhật được, hoặc bộ đếm tiền của dự án đang được khôi phục. Kèm `retryAfterSeconds` (header `Retry-After`). Ở `submit` thì phiên **vẫn còn**: nộp lại sau |
+| `het_luot` | 409 | Trang vượt link: không dự án nào phục vụ được (hết ngân sách, câu đủ nhãn, chỉ còn dự án của chính chủ link…). Không có phiên, không có link đích. `detail` = "Hiện đã hết lượt, vui lòng liên hệ admin." |
 | `thieu_cau_tra_loi`, `nhan_sai_dinh_dang`, `nhan_khong_hop_le` | 400 | Thiếu câu trả lời / nhãn sai (phiên vẫn còn, sửa rồi nộp lại) |
 | `phien_het_han`, `token_da_dung` | 410 | Bộ câu hết hạn / token mở link đã dùng: tải lại trang |
 | `token_khong_hop_le` | 403 | Token mở link sai hoặc hết hạn (3 phút) |
@@ -2427,11 +2430,12 @@ Luồng giao diện:
 1. Gọi `GET /g/{code}`. 404 `link_khong_ton_tai` → trang "link không tồn tại hoặc đã bị gỡ". `requiresPassword` → ô mật khẩu.
 2. Hiện **Cloudflare Turnstile** với `turnstileSiteKey` (thư viện `https://challenges.cloudflare.com/turnstile/v0/api.js`). Dev dùng khoá test, widget luôn đạt. Có token rồi mới gọi `POST /sessions`.
 3. Bắt đầu đếm ngược tới `answerableAt` (giờ server). Trong lúc đếm, hiện câu hỏi và banner. Nộp sớm → 409 `chua_het_dem_nguoc`, nên khoá nút cho tới khi hết giờ.
-4. Vẽ từng câu bằng **đúng quy ước workspace** (mục 6): `labelSchema` + `content` / `fileUrl` + `metadata`. Cổng chỉ dùng phân loại **chọn một** và so sánh cặp, giao diện nên là nút bấm lớn, làm một tay được. Câu vàng và câu thật **trộn lẫn**, không có cờ nào phân biệt — frontend không cần và không được đoán.
+4. Vẽ từng câu bằng **đúng quy ước workspace** (mục 6): `labelSchema` + `content` / `fileUrl` + `metadata`. Công cụ có thể là bất kỳ loại nào trong setting `gate.allowed_tools` (mặc định phân loại, so sánh cặp, nhập số, khung, điểm, đoạn văn bản), nên dùng chung component workspace của labeler. Câu vàng và câu thật **trộn lẫn**, không có cờ nào phân biệt — frontend không cần và không được đoán.
 5. Phải trả lời **mọi** câu. 400 (`thieu_cau_tra_loi`, `nhan_sai_dinh_dang`) → phiên còn nguyên, sửa rồi nộp lại.
 6. **Cảnh báo luôn hiện** (trang bắt đầu và phía trên câu hỏi): "trượt `maxFailsBeforeBlock` lần thì IP bị chặn `blockSeconds`". `passed: false` → **không làm lại link cũ** (link đó đã khoá với IP này): hiện "Trả lời chưa chính xác, đã trượt `failCount`/`failLimit`", rồi chuyển sang `nextLinkUrl` (tự động sau vài giây + nút bấm ngay; `nextLinkUrl` rỗng = chưa có link khác, báo khách quay lại sau). `blocked: true` → màn hình chặn IP tới `blockedUntil`, không còn câu hỏi. Lỗi khi tạo phiên / nộp: `403 ip_bi_chan` (kèm `retryAfterSeconds`, `blockedUntil`) và `403 link_da_truot` (link này đã trượt với IP của bạn) → hiện màn hình tương ứng chứ không phải dòng lỗi nhỏ.
 7. `passed: true` → nút **"Lấy link"** điều hướng trình duyệt tới `redirectUrl` (gateway trả 302 tới link đích). Token sống 3 phút và **dùng một lần**: mở lại → 410 `token_da_dung`, khi đó cho vượt lại.
-8. `questions: []` → không có câu hỏi (hết ngân sách, hoặc không có dự án phù hợp). Chỉ đếm ngược rồi nộp `{"answers":{}}` để lấy link.
+8. **Hết lượt** (kiến trúc 3.53): không dự án nào phục vụ được → `POST /sessions` trả **409 `het_luot`**, không có phiên và **không có link đích**. Hiện màn hình "Hiện đã hết lượt, vui lòng liên hệ admin." (lấy `detail`). Cùng lỗi đó ở `submit` nếu dự án của phiên rời cổng giữa chừng. Chỉ khi admin tắt hẳn cổng (`gate.enabled = false`) thì `questions: []`: đếm ngược rồi nộp `{"answers":{}}` để lấy link.
+8b. **Câu hỏi đổi / cổng tạm ngừng** (kiến trúc 3.54): `submit` trả **409 `cau_hoi_doi`** → hiện `detail` ("Bộ câu hỏi vừa thay đổi…") kèm nút tải lại trang (khách không bị tính trượt). **503 `cong_tam_ngung`** ở bất kỳ bước nào → màn hình "Cổng link đang tạm ngừng" và tự thử lại sau `retryAfterSeconds`; nếu lỗi ở `submit` thì giữ nguyên câu trả lời để nộp lại.
 9. Nút **"Báo cáo link vi phạm"** (không cần đăng nhập): `POST /links/r/{code}/report {"reason":"..."}` → 202. Mỗi IP chỉ tính một lần.
 
 Lượt vượt chỉ sinh tiền khi đạt câu vàng, không phải chính chủ link (đăng nhập hoặc cùng IP lúc tạo link), không trùng IP trong 24 giờ, và dự án còn ngân sách cổng. Frontend **không** hiển thị điều này cho khách; người chia sẻ xem ở `outcomes`.
@@ -2439,7 +2443,7 @@ Lượt vượt chỉ sinh tiền khi đạt câu vàng, không phải chính ch
 ### 12.3 Người thuê: bật cổng link cho dự án
 
 - Wizard: `PATCH /projects/{id} { "channels": { "allowProfessional": true, "allowLinkGateway": true, "allowCollaborative": false } }`.
-- Dự án chỉ lên cổng khi dữ liệu là **ảnh / văn bản / cặp**, mọi công cụ là **phân loại chọn một** hoặc **so sánh cặp**, và có câu vàng mục đích `qualityCheck`. Nên cảnh báo ở wizard nếu bật cổng mà không thoả.
+- Dự án chỉ lên cổng khi **mọi công cụ** thuộc setting `gate.allowed_tools` (publish bị chặn với `cong_cu_khong_hop_cong_link` nếu không thoả; gate dùng cùng setting — kiến trúc 3.53) và có câu vàng mục đích `qualityCheck`. Nên cảnh báo ở wizard nếu bật cổng mà không thoả.
 - Cổng **chỉ tiêu phần ngân sách vượt** mức ký quỹ tối thiểu (`estimatedCostVnd` ở `readiness`). Ví dụ tối thiểu 7.800đ, đặt 20.000đ → cổng được tiêu 12.200đ. Gợi ý ở bước giá: "Ngân sách cho cổng link = ngân sách − ký quỹ tối thiểu".
 - Mỗi nhãn từ cổng tốn ký quỹ `đơn giá + phí` (như nhãn chuyên nghiệp). Nhãn hiện ở màn hình duyệt với `source: "linkGateway"` (mục 4.10).
 
@@ -2447,15 +2451,15 @@ Lượt vượt chỉ sinh tiền khi đạt câu vàng, không phải chính ch
 
 ```http
 GET  /links/admin/review-queue?page=&pageSize=   → { "items": [ { "link": LinkResponse, "ownerId", "reportCount", "recentReasons": [...] } ], ... }
-POST /links/admin/{id}/disable  { "reason": "Lừa đảo", "withholdRevenue": true }   → link disabled; doanh thu đang treo bị giữ lại
+POST /links/admin/{id}/disable  { "reason": "Lừa đảo" }   → link disabled
 POST /links/admin/{id}/dismiss-reports                                            → bỏ khỏi hàng đợi
 GET  /links/admin/blocked-domains
 POST /links/admin/blocked-domains  { "domain": "casino.com", "reason": "Cờ bạc" } → { ..., "disabledLinkCount": 3 }
 DELETE /links/admin/blocked-domains/{domain}
 ```
 
-- `withholdRevenue` (mặc định `true`) giữ lại mọi khoản **đang treo** của link: doanh thu người chia sẻ và hoa hồng giới thiệu. Khoản đã hết thời gian treo thì không thu hồi được.
-- Chặn tên miền thì chặn cả tên miền con, và vô hiệu hoá ngay mọi link đang chạy tới đó (có giữ doanh thu).
+- Link ngừng phục vụ ngay. Tiền đã trả cho người chia sẻ **không thu hồi** — tiền vào ví khả dụng ngay lúc chi (kiến trúc 3.52). Đã bỏ trường `withholdRevenue`; gửi kèm thì bị bỏ qua.
+- Chặn tên miền thì chặn cả tên miền con, và vô hiệu hoá ngay mọi link đang chạy tới đó.
 
 ---
 
@@ -2520,7 +2524,7 @@ Cách làm khuyến nghị:
 | `du_an` | Dự án được duyệt, publish không được (thiếu tiền, bị từ chối), bị huỷ (có ký quỹ), hoàn ký quỹ | Người thuê | Bật (tắt được) |
 | `nhan_tu_choi` | Nhãn bị từ chối, khiếu nại bị bác | Labeler | Bật (tắt được) |
 | `nhan_duyet` | Nhãn được duyệt (chỉ kênh chuyên nghiệp — kênh cổng link không báo từng nhãn). **Gộp** theo dự án | Labeler | Tắt (bật được) |
-| `tien_kha_dung` | Tiền treo chuyển sang khả dụng (với sharer: mỗi lượt click / mỗi lô). **Gộp** | Labeler, sharer | Tắt (bật được) |
+| `tien_kha_dung` | Khoản thu vừa vào số dư khả dụng — thưởng bài đạt, doanh thu link (với sharer: mỗi lượt click / mỗi lô), hoa hồng. Tiêu đề "Bạn vừa nhận tiền". **Gộp** | Labeler, sharer | Tắt (bật được) |
 | `tranh_chap` | Người thuê mở tranh chấp nhãn của bạn / admin phân xử xong | Labeler, người thuê | **Bắt buộc** |
 | `he_thong` | Thông báo từ quản trị viên (mục 7.8) | Theo đối tượng admin chọn | Bật (tắt được); chỉ gửi khi admin chọn gửi email |
 | `cap_do` | Lên / xuống cấp, nhận huy hiệu (mục 15) | Labeler | Tắt (bật được) |
@@ -2903,7 +2907,7 @@ PATCH /projects/{id}
 | Kết quả, xuất file | như mục 4.11, nhưng chỉ gồm nhãn của **bài đạt** (và bài được chấp nhận khiếu nại) |
 | Nhãn của dự án | `GET /annotations/projects/{id}?status=accepted|excluded|submitted&attemptId=` — `status`: `submitted` (chờ chấm), `accepted` (vào kết quả), `excluded` (bài trượt) |
 | Chất lượng | `GET /quality/projects/{id}/summary` → `attemptsSubmitted`, `attemptsGraded`, `attemptsPassed`, `attemptsFailed`, `collectionReason`, `gradedAt`, `majorityUsed`, `samplesEvaluated`, `agreed`, `disputed`, `notApplicable`, `goldAnswers`, `goldAccuracyPercent`; `GET /quality/projects/{id}/labelers` → mỗi **bài**: `attemptId`, `labelCount` (đã trả lời) / `questionCount`, `agreementPercent`, `agreementSampleCount`, `matchedCount`, `passed`, `rewarded`, câu vàng, uy tín |
-| Chi phí | `GET /ledger/projects/{id}/cost` → `reservedVnd`, `balanceVnd`, `spentRewardsVnd`, `spentGateVnd`, `returnedVnd`, `slots`, `rewardPerAttemptVnd`, `platformFeePerAttemptVnd`, `paidAttempts`, `heldVnd`, `escrowState` (`active` / `closing` / `closed`) |
+| Chi phí | `GET /ledger/projects/{id}/cost` → `reservedVnd`, `balanceVnd`, `spentRewardsVnd`, `spentGateVnd`, `returnedVnd`, `slots`, `rewardPerAttemptVnd`, `platformFeePerAttemptVnd`, `paidAttempts`, `escrowState` (`active` / `closing` / `closed`) |
 
 `phase`: `open` (đang nhận bài) → `finished` (đóng thu bài, đang chấm) → `graded` (đã chấm, trong hạn khiếu nại) → `settled` (đã chốt). `finishReason`: `het_han`, `ket_thuc_som` (`du_suat` đã bỏ — 3.38).
 
@@ -2945,14 +2949,14 @@ GET  /quality/projects/{projectId}/attempts/{attemptId}/review   → kết quả
 
 `AttemptSummary` (danh sách / kết quả): các trường trên + `comparableCount`, `matchedCount`, `agreementPercent`, `goldTotal`, `goldCorrect` (chỉ hiện **sau khi chấm**), `passed`, `finalPassed` (sau khiếu nại), `gradedAt`, `appealState` (`none` / `open` / `accepted` / `rejected`), `appealMessage`, `appealNote`, `appealDeadline`, `canAppeal`.
 
-Tiền: bài đạt được trả `rewardVnd` vào **số dư khả dụng ngay khi chấm** (`ledger.reward_hold` = 0; admin đặt > 0 thì treo như doanh thu link). Thu nhập `GET /ledger/me/earnings` có nguồn mới `projectReward`.
+Tiền: bài đạt được trả `rewardVnd` vào **số dư khả dụng ngay khi chấm** (không treo — kiến trúc 3.52). Thu nhập `GET /ledger/me/earnings` có nguồn mới `projectReward`.
 
 ### 18.4 Admin
 
 - Khiếu nại bài làm: `GET /tasks/admin/appeals?state=open|accepted|rejected` → `AttemptSummary[]`; `POST /tasks/admin/attempts/{id}/appeal/resolve { "accept": true, "note": "..." }`. Để so bài với đa số: `GET /annotations/projects/{projectId}?attemptId={id}` (nhãn của bài) cạnh `GET /annotations/projects/{projectId}/results` (kết quả gộp).
 - (Hàng đợi duyệt chung đã bỏ ở 3.33.) Loại `appeal` từng là khiếu nại **bài làm** (`subjectId` = attemptId, `note` = "giống đa số A% / ngưỡng T%"); loại `dispute` đã bỏ.
-- Tổng quan `GET /admin/stats/overview`: `attemptsSubmitted`, `projectsGraded`, `projectsCompleted`, `labelerPayoutsVnd` (từ `funds.held`: thưởng + doanh thu link + hoa hồng), `appealsOpened`; `daily[]` có `attemptsSubmitted`, `projectsGraded`.
-- Setting mới: `project.pass_threshold_min` / `max` (x, y), `project.max_questions`, `project.min_slots` / `max_slots`, `project.min_reward_vnd`, `task.attempt_duration`, `task.attempt_max_bytes`, `task.appeal_window`, `ledger.reward_hold`.
+- Tổng quan `GET /admin/stats/overview`: `attemptsSubmitted`, `projectsGraded`, `projectsCompleted`, `labelerPayoutsVnd` (từ `funds.earned`: thưởng + doanh thu link + hoa hồng), `appealsOpened`; `daily[]` có `attemptsSubmitted`, `projectsGraded`.
+- Setting mới: `project.pass_threshold_min` / `max` (x, y), `project.max_questions`, `project.min_slots` / `max_slots`, `project.min_reward_vnd`, `task.attempt_duration`, `task.attempt_max_bytes`, `task.appeal_window` (`ledger.reward_hold` đã bỏ ở kiến trúc 3.52).
 - Thông báo mới: loại `ket_qua_bai` (bài đạt / chưa đạt / kết quả khiếu nại; link `/attempts/{attemptId}`), chủ dự án nhận "dự án đã chấm xong". Loại `nhan_duyet`, `nhan_tu_choi`, `tranh_chap` đã bỏ.
 
 

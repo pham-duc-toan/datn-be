@@ -32,8 +32,8 @@ namespace Crowd.Ledger.Api.Services
     ///                khoan co bien dong trong ngay vs so du cuoi ngay; va khong tai khoan nao am (tru tai khoan cong).
     ///   Toan bo   (moi ledger.reconcile_full_every): so du MOI tai khoan (ke ca tai khoan lau khong giao dich — bat
     ///             truong hop sua thang cot balance) + kiem lai vai ngay cu ngau nhien (bat lich su ngay cu bi sua).
-    ///   Tien treo (moi vong): lenh rut da duyet qua lau chua co ket qua, ky quy con tien cua du an da dong → viec cho
-    ///             admin; khoan treo qua han khong duoc giai phong → bao doi ky thuat.
+    ///   Tien treo (moi vong): tien nam lau o tai khoan trung gian — lenh rut da duyet qua lau chua co ket qua, ky quy
+    ///             con tien cua du an da dong → viec cho admin. (Khong con khoan treo thu nhap — kien truc 3.52.)
     ///
     /// Doc Postgres trong MOT transaction REPEATABLE READ READ ONLY cho moi phep so (so du + lich su sau nua dem cung
     /// mot anh chup). So lieu Postgres duoc day theo lo vao bang tam tren ClickHouse roi so bang SQL o do: so tai
@@ -522,15 +522,12 @@ namespace Crowd.Ledger.Api.Services
         {
             TimeSpan sauRut = _settings.ThoiGian(SettingKeys.LedgerStuckPayoutAfter);
             TimeSpan sauKyQuy = _settings.ThoiGian(SettingKeys.LedgerStuckEscrowAfter);
-            TimeSpan sauTreo = _settings.ThoiGian(SettingKeys.LedgerStuckHoldAfter);
 
             List<ManualActionRequired> viec = new List<ManualActionRequired>();
             long soRut = 0;
             long tienRut = 0;
             long soKyQuy = 0;
             long tienKyQuy = 0;
-            long soTreo = 0;
-            long tienTreo = 0;
 
             await using (NpgsqlConnection c = new NpgsqlConnection(_pg))
             {
@@ -605,21 +602,6 @@ namespace Crowd.Ledger.Api.Services
                         }
                     }
                 }
-
-                // 3. Khoan treo da den han ma chua giai phong (worker giai phong dung?) — loi ky thuat.
-                await using (NpgsqlCommand cmd = new NpgsqlCommand(
-                    "SELECT count(*), COALESCE(sum(amount_vnd), 0)::bigint FROM holds WHERE state = 'Held' AND release_at < @moc", c))
-                {
-                    cmd.Parameters.AddWithValue("moc", (bayGio - sauTreo).ToUniversalTime());
-                    await using (NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct))
-                    {
-                        if (await r.ReadAsync(ct))
-                        {
-                            soTreo = r.GetInt64(0);
-                            tienTreo = r.GetInt64(1);
-                        }
-                    }
-                }
             }
 
             List<ManualActionRequired> moi = viec.FindAll(v => !_viecDaPhat.Contains(v.ActionId));
@@ -633,15 +615,7 @@ namespace Crowd.Ledger.Api.Services
             }
 
             DateOnly homNay = NgayDoiSoat.CuaThoiDiem(bayGio);
-            HetLoi(homNay, "tien_treo_qua_han", soTreo);
-            if (soTreo > 0)
-            {
-                await BaoKyThuatAsync(homNay, "tien_treo_qua_han", (int)Math.Min(soTreo, int.MaxValue),
-                    soTreo + " khoản tiền treo (tổng " + ViecCanXuLyTay.Tien(tienTreo) + ") đã đến hạn trả vào ví quá " + SoGio(sauTreo)
-                    + " mà chưa được trả — worker giải phóng tiền treo có thể đã dừng.", ct);
-            }
-
-            long tong = soRut + soKyQuy + soTreo;
+            long tong = soRut + soKyQuy;
             List<string> phan = new List<string>();
             if (soRut > 0)
             {
@@ -653,18 +627,12 @@ namespace Crowd.Ledger.Api.Services
                 phan.Add(soKyQuy + " dự án đã đóng còn tiền ký quỹ (" + ViecCanXuLyTay.Tien(tienKyQuy) + ")");
             }
 
-            if (soTreo > 0)
-            {
-                phan.Add(soTreo + " khoản tiền công đến hạn nhưng chưa vào ví (" + ViecCanXuLyTay.Tien(tienTreo) + ")");
-            }
-
             await _kho.GhiKetQuaAsync(TaoDong(homNay, LoaiTienTreo, tong == 0 ? "khop" : "lech", 0, 0, tong,
                 tong == 0 ? "Không có tiền nằm treo quá hạn." : string.Join("; ", phan) + ".",
                 new Dictionary<string, object>
                 {
                     { "lenhRutTreo", soRut }, { "tienLenhRutTreo", tienRut },
                     { "kyQuyConTien", soKyQuy }, { "tienKyQuyConTien", tienKyQuy },
-                    { "khoanTreoQuaHan", soTreo }, { "tienKhoanTreoQuaHan", tienTreo },
                 }), ct);
         }
 

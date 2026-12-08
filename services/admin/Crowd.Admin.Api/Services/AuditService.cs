@@ -167,8 +167,8 @@ namespace Crowd.Admin.Api.Services
                 ProjectsGraded = So(loai, "project.graded"),
                 ProjectsCompleted = So(loai, "project.completed"),
                 DepositsVnd = Tien(loai, "deposit.confirmed"),
-                // funds.held: thuong bai dat + doanh thu chia se link + hoa hong gioi thieu.
-                LabelerPayoutsVnd = Tien(loai, "funds.held"),
+                // funds.earned: thuong bai dat + doanh thu chia se link + hoa hong gioi thieu (vao thang vi kha dung).
+                LabelerPayoutsVnd = Tien(loai, "funds.earned"),
                 WithdrawalsVnd = Tien(loai, "payout.requested"),
                 AppealsOpened = So(loai, "attempt.appeal_opened"),
                 AccountsBlocked = So(loai, "user.blocked"),

@@ -24,7 +24,7 @@ namespace Crowd.Ledger.Api.Services
     /// tinh thang tu SO CAI (khong co bang tong hop rieng de lech):
     ///   phi    = tong cac lan chuyen trong thang TU ky quy cac du an cua nguoi thue SANG platform:fee
     ///            (thuong bai dat, chi tra cong link);
-    ///   chi ho = tong cac lan chuyen tu cung cac ky quy do SANG labeler:*:pending (bang ke, ngoai tong).
+    ///   chi ho = tong cac lan chuyen tu cung cac ky quy do SANG labeler:*:available (bang ke, ngoai tong).
     /// Khong tinh thue (kien truc 3.50).
     ///
     /// Xuat: nguoi thue tu bam (POST /ledger/invoices) hoac worker dau thang. Idempotent: UNIQUE
@@ -315,14 +315,14 @@ namespace Crowd.Ledger.Api.Services
             DateTimeOffset tu = DauNgayVietNam(dauThang);
             DateTimeOffset den = DauNgayVietNam(dauThang.AddMonths(1));
             // Moi lan chuyen trong thang RA KHOI ky quy mot du an cua nguoi thue: sang platform:fee la
-            // phi, sang labeler:*:pending la chi ho. Moi luot (bai dat / luot link) mot reference.
+            // phi, sang labeler:*:available la chi ho. Moi luot (bai dat / luot link) mot reference.
             List<DongTongHop> dong = await _db.Database.SqlQuery<DongTongHop>($@"
                 WITH du_an AS (
                     SELECT project_id, 'escrow:project:' || project_id AS ma FROM project_escrows WHERE owner_id = {businessId}
                 )
                 SELECT d.project_id AS ""ProjectId"",
                        COALESCE(SUM(CASE WHEN t.to_account = 'platform:fee' THEN t.amount ELSE 0 END), 0)::bigint AS ""Phi"",
-                       COALESCE(SUM(CASE WHEN t.to_account LIKE 'labeler:%:pending' THEN t.amount ELSE 0 END), 0)::bigint AS ""ChiHo"",
+                       COALESCE(SUM(CASE WHEN t.to_account LIKE 'labeler:%:available' THEN t.amount ELSE 0 END), 0)::bigint AS ""ChiHo"",
                        COUNT(DISTINCT CASE WHEN t.to_account = 'platform:fee' THEN t.reference END)::bigint AS ""SoLuot""
                 FROM transfers t JOIN du_an d ON d.ma = t.from_account
                 WHERE t.created_at >= {tu} AND t.created_at < {den}

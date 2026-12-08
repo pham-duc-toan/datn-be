@@ -92,7 +92,7 @@ services:
     container_name: datn-redis-gate
     profiles: ["all", "p2"]
     # jti chong replay, dedupe IP 24h, cache cau vang
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory-policy", "noeviction"]
     ports: ["127.0.0.1:6381:6379"]
     volumes: [redis-gate-data:/data]
     healthcheck: { test: ["CMD","redis-cli","ping"], interval: 5s, timeout: 3s, retries: 20 }

@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 namespace Crowd.BuildingBlocks.Settings
 {
     /// <summary>
-    /// Cho mot chu ky worker lay tu setting (vd ledger.hold_release_interval), nhung theo
+    /// Cho mot chu ky worker lay tu setting (vd ledger.gate_batch_interval), nhung theo
     /// NHIP ngan va DOC LAI setting moi nhip.
     ///
     /// Mot Task.Delay(chu ky) duy nhat dung gia tri doc LUC BAT DAU cho: admin rut chu ky

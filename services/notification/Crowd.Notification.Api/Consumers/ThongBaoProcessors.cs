@@ -178,7 +178,7 @@ namespace Crowd.Notification.Api.Consumers
 
     /// <summary>
     /// project.graded: MOI labeler mot thong bao dat / chua dat, chu du an mot thong bao tong ket. Tien thuong
-    /// bao rieng qua hold.expired (ledger.reward_hold = 0 → giai phong ngay).
+    /// bao rieng qua funds.earned (vao thang vi kha dung — kien truc 3.52).
     /// </summary>
     public sealed class ProjectGradedProcessor : ThongBaoProcessor<ProjectGraded>
     {
@@ -255,14 +255,15 @@ namespace Crowd.Notification.Api.Consumers
         }
     }
 
-    public sealed class HoldExpiredProcessor : ThongBaoProcessor<HoldExpired>
+    /// <summary>funds.earned: khoan thu vua vao vi kha dung — GOP (sharer: moi luot click / moi lo mot khoan).</summary>
+    public sealed class FundsEarnedProcessor : ThongBaoProcessor<FundsEarned>
     {
-        public HoldExpiredProcessor(ThongBaoWriter writer, NotificationDbContext db)
+        public FundsEarnedProcessor(ThongBaoWriter writer, NotificationDbContext db)
             : base(writer, db)
         {
         }
 
-        protected override Task XuLyPayloadAsync(HoldExpired p, CancellationToken ct)
+        protected override Task XuLyPayloadAsync(FundsEarned p, CancellationToken ct)
         {
             return Writer.GhiGopAsync(p.LabelerId, LoaiThongBao.TienKhaDung, p.AmountVnd,
                 (tong, soLan) => NoiDungThongBao.TienKhaDung(tong, soLan), ct);

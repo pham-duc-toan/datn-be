@@ -18,12 +18,9 @@ namespace Crowd.Ledger.Api.Dtos
         /// <summary>Tong ky quy dang giu cua cac du an cua ban.</summary>
         public required long EscrowVnd { get; init; }
 
-        // ---- Labeler ----
+        // ---- Labeler / nguoi chia se link ----
 
-        /// <summary>Da duyet nhung con treo (cho doi soat).</summary>
-        public required long PendingVnd { get; init; }
-
-        /// <summary>Rut duoc ngay.</summary>
+        /// <summary>Rut duoc ngay — moi khoan thu vao thang day, khong treo (kien truc 3.52).</summary>
         public required long AvailableVnd { get; init; }
     }
 

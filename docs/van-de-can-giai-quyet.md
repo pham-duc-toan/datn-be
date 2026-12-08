@@ -90,13 +90,13 @@ Danh sách mọi rủi ro kỹ thuật, bảo mật, pháp lý và sản phẩm 
 
 | Mã | Vấn đề | Hậu quả | Hướng giải | Mức | Phase |
 |---|---|---|---|---|---|
-| L-01 | Link đích chứa mã độc / cờ bạc / phishing / vi phạm bản quyền | **Trách nhiệm pháp lý của nền tảng** — rủi ro lớn nhất của mô hình này ở Việt Nam | Quét Safe Browsing + VirusTotal khi tạo; blacklist domain; nút báo cáo; hàng đợi kiểm duyệt; tự vô hiệu hóa và giữ doanh thu khi xác nhận | CHẶN | P2 |
+| L-01 | Link đích chứa mã độc / cờ bạc / phishing / vi phạm bản quyền | **Trách nhiệm pháp lý của nền tảng** — rủi ro lớn nhất của mô hình này ở Việt Nam | Quét Safe Browsing + VirusTotal khi tạo; blacklist domain; nút báo cáo; hàng đợi kiểm duyệt; tự vô hiệu hóa khi xác nhận (từ kiến trúc 3.52 không còn giữ doanh thu — tiền vào ví ngay) | CHẶN | P2 |
 | L-02 | Replay token vượt link | Doanh thu giả không giới hạn | `jti` dùng một lần trong Redis, TTL 3 phút, gắn `linkId` + domain | CHẶN | P2 |
-| L-03 | Cạn escrow dự án giữa lúc traffic cao | Chi vượt ngân sách người thuê | Kiểm tra escrow **trước khi** phục vụ câu hỏi; cache trạng thái dự án; dừng phục vụ khi cạn | CAO | P2 |
+| L-03 | Cạn escrow dự án giữa lúc traffic cao | Chi vượt ngân sách người thuê | Kiểm tra escrow **trước khi** phục vụ câu hỏi; cache trạng thái dự án; dừng phục vụ khi cạn. **Đã làm** ([kiến trúc 3.54](kien-truc-backend.md#354-cổng-link-trạng-thái-chung-nằm-ở-redis-nộp-bài-là-một-script-nguyên-tử-relay-hai-nhóm-dữ-liệu-cũ-thì-tạm-ngừng-122026)): tổng tiền đã phát nằm ở Redis dùng chung mọi pod (`gate:issued`), trừ trong cùng script nguyên tử với lượt nộp; ledger vẫn là chốt cuối khi chi | CAO | P2 |
 | L-04 | Tự vượt link của chính mình (đăng xuất, ẩn danh, đổi IP) | Sharer rút tiền từ chính ngân sách nền tảng | Fingerprint thiết bị + tương quan thời gian (link vừa tạo đã có lượt vượt) + chặn `userId`/IP | CAO | P2 |
 | L-05 | Vòng lặp referral bằng tài khoản clone tự mời nhau | Mất 10% doanh thu vào hư không | Chỉ trả hoa hồng sau khi người được mời tạo doanh thu thật vượt ngưỡng; cụm hóa hai bên **Đã làm thêm** (link-svc): nhập mã từ IP người giới thiệu từng tạo link, hoặc ≥ `link.referral_max_per_ip` tài khoản cùng IP / 24 giờ, hoặc ≥ `link.referral_burst_per_hour` người / giờ → `referral.flagged`: vẫn ghi quan hệ nhưng chưa tính hoa hồng tới khi admin chấp nhận (hàng đợi duyệt chung). | CAO | P2 |
 | L-06 | Bot rẻ tiền tiêu tốn câu hỏi thật trước khi bị loại | Cạn tập câu thật, tốn tài nguyên | Turnstile đặt **trước** lớp gán nhãn — bot chết trước khi chạm task nào | CAO | P2 |
-| L-07 | Traffic giả: spike đột ngột, referrer giả, dải IP tập trung | Doanh thu ảo, mất tiền nền tảng | Phát hiện bất thường + giữ doanh thu chờ xác minh thủ công | CAO | P2 |
+| L-07 | Traffic giả: spike đột ngột, referrer giả, dải IP tập trung | Doanh thu ảo, mất tiền nền tảng | Phát hiện bất thường (chưa làm) + duyệt tay lệnh rút lớn (3.52: bỏ treo tiền, không còn giữ doanh thu) | CAO | P2 |
 | L-08 | Khách vãng lai không có danh tính, không truy trách nhiệm được | Không thể trừng phạt hành vi xấu | Chỉ dùng kênh này cho nhãn giá rẻ; mọi nhãn luôn qua sàng lọc câu vàng | TB | P2 |
 
 ---

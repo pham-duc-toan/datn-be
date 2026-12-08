@@ -105,7 +105,6 @@ try:
 
     # =================================================================================
     print("\n[3] Thong bao cho labeler: ket qua cham bai, tien kha dung, rut tien")
-    dat_va_cho("ledger.reward_hold", 0, ("ledger",))
     dat_va_cho("ledger.withdraw_min_vnd", 10000, ("ledger",))
     dat_va_cho("ledger.withdraw_auto_approve_max_vnd", 15000, ("ledger",))
     requests.post(G + f"/projects/{P}/join", headers=lab["h"]).raise_for_status()
@@ -123,8 +122,8 @@ try:
         return [x for x in tb(lab)["items"] if x["title"] == tieu_de]
 
     kiem("thuong vao so du kha dung ngay → thong bao 'Tien da kha dung' 80.000 d",
-         cho(lambda: any(x["body"].startswith("80.000 đ") for x in cung_loai("Tiền đã khả dụng")), 40), cung_loai("Tiền đã khả dụng"))
-    kiem("tien kha dung: mac dinh KHONG email", "Tiền đã khả dụng" not in thu_cua(lab["email"]), thu_cua(lab["email"]))
+         cho(lambda: any(x["body"].startswith("80.000 đ") for x in cung_loai("Bạn vừa nhận tiền")), 40), cung_loai("Bạn vừa nhận tiền"))
+    kiem("tien kha dung: mac dinh KHONG email", "Bạn vừa nhận tiền" not in thu_cua(lab["email"]), thu_cua(lab["email"]))
 
     def rut(so):
         return requests.post(G + "/ledger/withdrawals", headers=dict(lab["h"], **{"Idempotency-Key": uuid.uuid4().hex}),

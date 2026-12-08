@@ -129,6 +129,57 @@ namespace Crowd.Ledger.Infrastructure.Persistence.Migrations
                     b.ToTable("accounts", (string)null);
                 });
 
+            modelBuilder.Entity("Crowd.Ledger.Domain.Earnings.Earning", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<long>("AmountVnd")
+                        .HasColumnType("bigint")
+                        .HasColumnName("amount_vnd");
+
+                    b.Property<DateTimeOffset>("EarnedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("earned_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("LabelerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("labeler_id");
+
+                    b.Property<Guid?>("LinkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("link_id");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LabelerId", "EarnedAt")
+                        .HasDatabaseName("ix_earnings_thu_nhap");
+
+                    b.HasIndex("ProjectId", "Kind")
+                        .HasDatabaseName("ix_earnings_du_an");
+
+                    b.HasIndex("SourceId", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ux_earnings_source");
+
+                    b.ToTable("earnings", (string)null);
+                });
+
             modelBuilder.Entity("Crowd.Ledger.Domain.Escrows.ProjectEscrow", b =>
                 {
                     b.Property<Guid>("ProjectId")
@@ -197,77 +248,7 @@ namespace Crowd.Ledger.Infrastructure.Persistence.Migrations
                     b.ToTable("project_escrows", (string)null);
                 });
 
-            modelBuilder.Entity("Crowd.Ledger.Domain.Holds.FundsHold", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<long>("AmountVnd")
-                        .HasColumnType("bigint")
-                        .HasColumnName("amount_vnd");
-
-                    b.Property<DateTimeOffset>("HeldAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("held_at");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("kind");
-
-                    b.Property<Guid>("LabelerId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("labeler_id");
-
-                    b.Property<Guid?>("LinkId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("link_id");
-
-                    b.Property<Guid>("ProjectId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("project_id");
-
-                    b.Property<DateTimeOffset>("ReleaseAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("release_at");
-
-                    b.Property<DateTimeOffset?>("ReleasedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("released_at");
-
-                    b.Property<Guid>("SourceId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("source_id");
-
-                    b.Property<string>("State")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("state");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("LinkId")
-                        .HasDatabaseName("ix_holds_link_dang_treo")
-                        .HasFilter("link_id IS NOT NULL AND state = 'Held'");
-
-                    b.HasIndex("ReleaseAt")
-                        .HasDatabaseName("ix_holds_den_han")
-                        .HasFilter("state = 'Held'");
-
-                    b.HasIndex("LabelerId", "HeldAt")
-                        .HasDatabaseName("ix_holds_thu_nhap");
-
-                    b.HasIndex("SourceId", "Kind")
-                        .IsUnique()
-                        .HasDatabaseName("ux_holds_source");
-
-                    b.ToTable("holds", (string)null);
-                });
-
-            modelBuilder.Entity("Crowd.Ledger.Domain.Holds.GateClick", b =>
+            modelBuilder.Entity("Crowd.Ledger.Domain.GateClicks.GateClick", b =>
                 {
                     b.Property<Guid>("ClickId")
                         .HasColumnType("uuid")

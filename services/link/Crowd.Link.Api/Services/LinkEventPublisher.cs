@@ -61,7 +61,7 @@ namespace Crowd.Link.Api.Services
             });
         }
 
-        public void PhatVoHieu(ShortLink l, bool giuDoanhThu, Caller caller)
+        public void PhatVoHieu(ShortLink l, Caller caller)
         {
             if (l == null)
             {
@@ -73,7 +73,6 @@ namespace Crowd.Link.Api.Services
                 LinkId = l.Id,
                 OwnerId = l.OwnerId,
                 Reason = l.StatusReason ?? string.Empty,
-                WithholdRevenue = giuDoanhThu,
             });
         }
     }

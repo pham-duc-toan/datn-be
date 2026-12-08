@@ -12,7 +12,7 @@ MOI TRUONG CO LAP (khong dung du lieu dev):
   project.published — ledger tu ghi so, khong chen tay vao bang nao (tru setting).
 
 DO
-  - do tre moi luot: luc tien vao vi (holds.held_at / gate_clicks.settled_at) − luc gate xac nhan;
+  - do tre moi luot: luc tien vao vi (earnings.earned_at / gate_clicks.settled_at) − luc gate xac nhan;
   - thong luong: so luot chi xong / giay trong khoang tai;
   - do sau hang doi ledger-svc.click-validated (RabbitMQ management API) moi 0.5 giay;
   - so phien Postgres dang cho KHOA (pg_stat_activity.wait_event_type = 'Lock').
@@ -177,7 +177,7 @@ async def chay_che_do(mode: str, toc_do: list[int], giay_moi_muc: int, chu_ky_lo
 def _co_bang() -> bool:
     try:
         with psycopg.connect(PG, autocommit=True, connect_timeout=2) as c:
-            return mot(c, "SELECT count(*) FROM pg_tables WHERE tablename IN ('gate_clicks','holds','settings_replica')") == 3
+            return mot(c, "SELECT count(*) FROM pg_tables WHERE tablename IN ('gate_clicks','earnings','settings_replica')") == 3
     except psycopg.Error:
         return False
 
@@ -216,9 +216,9 @@ async def chay_muc(conn, phat, du_an, sharer, link, toc_do: int, giay: int, mode
             "sharerAmountVnd": 1400, "platformAmountVnd": 1200, "validatedAt": bay_gio()})
     t_phat = time.time() - t0
 
-    bang = "holds" if mode == "perClick" else "gate_clicks"
+    bang = "earnings" if mode == "perClick" else "gate_clicks"
     cot_id = "source_id" if mode == "perClick" else "click_id"
-    cot_luc = "held_at" if mode == "perClick" else "settled_at"
+    cot_luc = "earned_at" if mode == "perClick" else "settled_at"
     dieu_kien = "kind='GateClick'" if mode == "perClick" else "state='Paid'"
     def da_chi() -> int:
         return mot(conn, f"SELECT count(*) FROM {bang} WHERE {dieu_kien} AND {cot_id} = ANY(%s::uuid[])", ids)
@@ -234,10 +234,10 @@ async def chay_muc(conn, phat, du_an, sharer, link, toc_do: int, giay: int, mode
         f"JOIN (SELECT unnest(%s::uuid[]) AS id) x ON x.id = b.{cot_id}" if mode == "batched" else
         "SELECT 0", (ids,) if mode == "batched" else ()).fetchall()
     if mode == "perClick":
-        # holds khong luu validated_at: lay tu thoi diem phat (eventId = uuid7 theo thoi gian ≈ validatedAt).
+        # earnings khong luu validated_at: lay tu thoi diem phat (eventId = uuid7 theo thoi gian ≈ validatedAt).
         rows = conn.execute(
-            "SELECT EXTRACT(EPOCH FROM (h.held_at - to_timestamp(((('x' || substr(replace(h.source_id::text,'-',''),1,12))::bit(48)::bigint) / 1000.0)))) "
-            "FROM holds h JOIN (SELECT unnest(%s::uuid[]) AS id) x ON x.id = h.source_id", (ids,)).fetchall()
+            "SELECT EXTRACT(EPOCH FROM (h.earned_at - to_timestamp(((('x' || substr(replace(h.source_id::text,'-',''),1,12))::bit(48)::bigint) / 1000.0)))) "
+            "FROM earnings h JOIN (SELECT unnest(%s::uuid[]) AS id) x ON x.id = h.source_id", (ids,)).fetchall()
     tre = sorted(float(r[0]) for r in rows if r[0] is not None)
 
     def pct(p: float) -> float | None:

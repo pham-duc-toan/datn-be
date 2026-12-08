@@ -169,9 +169,13 @@ try:
     cho(lambda: sql("admin", "select count(*) from audit_events where occurred_at > now() - interval '1 hour'") not in ("", "0"), 20)
     loi = sql("admin", "update audit_events set producer = 'gia mao' where event_id = (select event_id from audit_events limit 1)")
     kiem("UPDATE audit_events bi chan", sql("admin", "select count(*) from audit_events where producer = 'gia mao'") == "0", loi)
-    truoc = sql("admin", "select count(*) from audit_events where occurred_at > now() - interval '1 hour'")
+    # Dem theo moc co dinh: cac service van ghi event moi trong luc test chay, dem "1 gio qua" hai lan
+    # se lech vi dong MOI chu khong phai vi DELETE lot qua.
+    moc = sql("admin", "select now()::text")
+    dem_truoc_moc = f"select count(*) from audit_events where occurred_at > '{moc}'::timestamptz - interval '1 hour' and received_at <= '{moc}'::timestamptz"
+    truoc = sql("admin", dem_truoc_moc)
     sql("admin", "delete from audit_events where occurred_at > now() - interval '1 hour'")
-    kiem("DELETE dong moi (chua qua han luu) bi chan", sql("admin", "select count(*) from audit_events where occurred_at > now() - interval '1 hour'") == truoc, truoc)
+    kiem("DELETE dong moi (chua qua han luu) bi chan", sql("admin", dem_truoc_moc) == truoc, truoc)
     eid = str(uuid.uuid4())
     sql("admin", f"insert into audit_events (event_id, event_type, producer, occurred_at, correlation_id, payload, received_at) "
                  f"values ('{eid}', 'e2e.cu', 'e2e', now() - interval '30 days', '{eid}', '{{}}', now())")

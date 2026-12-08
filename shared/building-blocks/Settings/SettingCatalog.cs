@@ -23,9 +23,6 @@ namespace Crowd.BuildingBlocks.Settings
         // ---- Doi soat voi cong thanh toan (kien truc 3.48) ----
         public const string PaymentGatewayReconcileInterval = "payment.gateway_reconcile_interval";
         public const string PaymentGatewayReconcileAfter = "payment.gateway_reconcile_after";
-        public const string LedgerHoldDuration = "ledger.hold_duration";
-        public const string LedgerHoldReleaseInterval = "ledger.hold_release_interval";
-        public const string LedgerHoldReleaseBatchSize = "ledger.hold_release_batch_size";
         public const string LedgerGatePayoutMode = "ledger.gate_payout_mode";
         public const string LedgerGateBatchInterval = "ledger.gate_batch_interval";
         public const string LedgerGateBatchSize = "ledger.gate_batch_size";
@@ -42,7 +39,6 @@ namespace Crowd.BuildingBlocks.Settings
         public const string LedgerReconcileSampleDays = "ledger.reconcile_sample_days";
         public const string LedgerStuckPayoutAfter = "ledger.stuck_payout_after";
         public const string LedgerStuckEscrowAfter = "ledger.stuck_escrow_after";
-        public const string LedgerStuckHoldAfter = "ledger.stuck_hold_after";
         public const string InvoiceSellerName = "invoice.seller_name";
         public const string InvoiceSellerAddress = "invoice.seller_address";
         public const string InvoiceSerialTemplate = "invoice.serial_template";
@@ -82,7 +78,6 @@ namespace Crowd.BuildingBlocks.Settings
         public const string TaskAttemptDuration = "task.attempt_duration";
         public const string TaskAttemptMaxBytes = "task.attempt_max_bytes";
         public const string TaskAppealWindow = "task.appeal_window";
-        public const string LedgerRewardHold = "ledger.reward_hold";
 
         // ---- Du lieu va file ----
         public const string DatasetZipMaxBytes = "dataset.zip_max_bytes";
@@ -212,6 +207,11 @@ namespace Crowd.BuildingBlocks.Settings
         public const string GateCacheRefreshInterval = "gate.cache_refresh_interval";
         public const string GateEventFlushInterval = "gate.event_flush_interval";
         public const string GateEventBatchSize = "gate.event_batch_size";
+        public const string GateEventClaimIdle = "gate.event_claim_idle";
+        public const string GateEventMaxDeliveries = "gate.event_max_deliveries";
+        public const string GateEventStreamMax = "gate.event_stream_max";
+        public const string GateCatalogMaxAge = "gate.catalog_max_age";
+        public const string GateBudgetReseedWait = "gate.budget_reseed_wait";
         public const string LinkCodeLength = "link.code_length";
         public const string LinkBulkMax = "link.bulk_max";
         public const string LinkReportReviewThreshold = "link.report_review_threshold";
@@ -299,7 +299,7 @@ namespace Crowd.BuildingBlocks.Settings
         /// </summary>
         public const string AuditLoaiTruMacDinh =
             "gate.solved,click.validated,settings.snapshot,settings.snapshot_requested,samples.ingested,"
-            + "attempt.submitted,reputation.changed,funds.held,hold.expired,gate.budget_changed";
+            + "attempt.submitted,reputation.changed,funds.earned,gate.budget_changed";
 
         /// <summary>Mac dinh tu 2026-10-13 toi truoc du an lam trung tam (3.18) — migration admin nang len mac dinh moi neu admin chua sua.</summary>
         public const string AuditLoaiTruMacDinh1013 =
@@ -381,14 +381,6 @@ namespace Crowd.BuildingBlocks.Settings
                 "Sau nửa đêm bao lâu mới đối soát lệnh nạp / rút của ngày hôm trước với sổ sách (chờ sổ cái ghi xong)."));
             ds.Add(Int(SettingKeys.PaymentDepositReconcileBatch, NhomKyThuat, 50, 1, 1000, "lệnh",
                 "Số lệnh nạp treo hỏi ngược cổng mỗi lần đối soát."));
-            ds.Add(Seconds(SettingKeys.LedgerRewardHold, NhomTien, 0, 0, 90 * Ngay,
-                "Tiền thưởng dự án của labeler đạt treo bao lâu trước khi rút được. 0 = khả dụng ngay khi dự án chấm xong."));
-            ds.Add(Seconds(SettingKeys.LedgerHoldDuration, NhomTien, 3 * Ngay, 0, 90 * Ngay,
-                "Tiền công vừa duyệt bị TREO bao lâu trước khi labeler rút được (để xử lý khiếu nại, gian lận)."));
-            ds.Add(Seconds(SettingKeys.LedgerHoldReleaseInterval, NhomKyThuat, 60, 5, 3600,
-                "Chu kỳ worker quét khoản treo đến hạn."));
-            ds.Add(Int(SettingKeys.LedgerHoldReleaseBatchSize, NhomKyThuat, 100, 1, 10000, "khoản",
-                "Số khoản treo đến hạn giải phóng mỗi lô."));
             ds.Add(Choice(SettingKeys.LedgerGatePayoutMode, NhomKyThuat, "perClick", CheDoChiCongLink,
                 "Chi tiền lượt vượt link: perClick = mỗi lượt một bút toán ngay (tiền vào ví sau vài giây, nghẽn khi tải cao); batched = gom theo dự án mỗi ledger.gate_batch_interval rồi viết một bút toán (VD-M-08)."));
             ds.Add(Seconds(SettingKeys.LedgerGateBatchInterval, NhomKyThuat, 60, 1, 3600,
@@ -431,8 +423,6 @@ namespace Crowd.BuildingBlocks.Settings
                 "Lệnh rút đã duyệt mà quá thời gian này chưa có kết quả chuyển khoản thì báo admin kiểm tra."));
             ds.Add(Seconds(SettingKeys.LedgerStuckEscrowAfter, NhomTien, 3 * Ngay, 60 * 60, 90 * Ngay,
                 "Dự án đã đóng quá thời gian này mà ký quỹ vẫn còn tiền thì báo admin kiểm tra."));
-            ds.Add(Seconds(SettingKeys.LedgerStuckHoldAfter, NhomKyThuat, 6 * 60 * 60, 15 * 60, 30 * Ngay,
-                "Khoản tiền treo đã đến hạn mà quá thời gian này chưa được trả vào ví thì báo đội kỹ thuật."));
             ds.Add(Long(SettingKeys.LedgerWithdrawAutoApproveMaxVnd, NhomDuyet, 2000000, 0, 1e13, "đồng",
                 "Ngưỡng tự duyệt rút tiền: lệnh lớn hơn số này luôn chờ admin duyệt."));
             ds.Add(Long(SettingKeys.PaymentManualTransferAutoApproveMaxVnd, NhomDuyet, 0, 0, 1e12, "đồng",
@@ -737,7 +727,7 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Bool(SettingKeys.GateEnabled, NhomCongLink, true,
                 "Tắt = trang vượt link chỉ chuyển thẳng tới đích, không phát câu hỏi, không trả tiền người chia sẻ link."));
             ds.Add(Many(SettingKeys.GateAllowedTools, NhomCongLink, "classification,pairwise,number,bbox,keypoint,span", 200, CongCuGanNhan,
-                "Loại công cụ khách vãng lai làm được ở trang vượt link (vài giây, không uy tín). Dự án bật cổng link mà có công cụ ngoài danh sách thì KHÔNG publish được."));
+                "Loại công cụ khách vãng lai làm được ở trang vượt link (vài giây, không uy tín). Dự án bật cổng link mà có công cụ ngoài danh sách thì KHÔNG publish được; dự án đang chạy có công cụ bị bỏ khỏi danh sách thì ngừng được phát qua trang vượt link."));
             ds.Add(Seconds(SettingKeys.GateCountdown, NhomCongLink, 8, 0, 120,
                 "Đếm ngược tối thiểu trước khi khách nộp bài (hệ thống kiểm tra thật, không bỏ qua được)."));
             ds.Add(Int(SettingKeys.GateGoldPerSession, NhomCongLink, 1, 1, 5, "câu",
@@ -759,11 +749,21 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Seconds(SettingKeys.GateBlockDuration, NhomCongLink, Ngay, 60, 30 * Ngay,
                 "Chặn IP bao lâu khi trượt quá số lần cho phép. Cũng là khoảng đếm số lần trượt và thời gian khoá một link với IP đã trượt link đó."));
             ds.Add(Seconds(SettingKeys.GateCacheRefreshInterval, NhomKyThuat, 5, 1, 3600,
-                "Cổng link đọc lại danh sách dự án, ngân sách và link đang chạy sau mỗi khoảng này. Tạm dừng dự án, hết ngân sách hay khoá link có hiệu lực trên cổng chậm nhất sau khoảng này."));
+                "Cổng link đọc lại danh sách dự án, ngân sách và link đang chạy sau mỗi khoảng này. Tạm dừng dự án, loại câu hỏi hay khoá link có hiệu lực trên cổng chậm nhất sau khoảng này (hết ngân sách thì có hiệu lực ngay)."));
             ds.Add(Seconds(SettingKeys.GateEventFlushInterval, NhomKyThuat, 1, 0.2, 60,
                 "Gate chuyển lượt vượt từ Redis Stream sang outbox + ClickHouse sau mỗi khoảng này."));
             ds.Add(Int(SettingKeys.GateEventBatchSize, NhomKyThuat, 200, 1, 5000, "lượt",
                 "Số lượt vượt gate chuyển mỗi lô."));
+            ds.Add(Seconds(SettingKeys.GateEventClaimIdle, NhomKyThuat, 60, 5, 3600,
+                "Một lô lượt vượt link đang ghi dở mà bị bỏ lại (máy chủ cổng link khởi động lại giữa chừng) quá khoảng này thì máy chủ khác nhận lại và ghi tiếp — không lượt nào bị bỏ sót."));
+            ds.Add(Int(SettingKeys.GateEventMaxDeliveries, NhomKyThuat, 10, 2, 1000, "lần",
+                "Một lượt vượt link ghi lỗi bấy nhiêu lần trong khi các lượt khác vẫn ghi được thì để riêng và tạo việc cần xử lý tay cho admin, không chặn các lượt sau."));
+            ds.Add(Int(SettingKeys.GateEventStreamMax, NhomKyThuat, 1000000, 10000, 100000000, "lượt",
+                "Số lượt vượt link tối đa được giữ chờ ghi vào kho thống kê khi kho thống kê gặp sự cố. Vượt mức này thì bỏ phần thống kê cũ nhất (tiền và nhãn không bị ảnh hưởng) để cổng link không phải ngừng."));
+            ds.Add(Seconds(SettingKeys.GateCatalogMaxAge, NhomKyThuat, 15, 3, 3600,
+                "Cổng link không đọc lại được dữ liệu dự án, ngân sách, link quá khoảng này (cơ sở dữ liệu nguồn gặp sự cố) thì tạm ngừng phục vụ, không dùng dữ liệu cũ (có thể phát câu đã bị loại hoặc mở link đã bị khoá)."));
+            ds.Add(Seconds(SettingKeys.GateBudgetReseedWait, NhomKyThuat, 60, 0, 3600,
+                "Chỉ dùng khi bộ đếm tiền đã phát của cổng link bị mất (sự cố máy chủ bộ nhớ đệm): cổng chờ khoảng này cho các lượt đang trên đường được trả xong rồi mới khôi phục bộ đếm từ sổ sách và phục vụ lại dự án."));
             ds.Add(Seconds(SettingKeys.RecoCacheRefreshInterval, NhomKyThuat, 30, 5, 3600,
                 "Bộ gợi ý đọc lại danh sách dự án đang nhận bài (thưởng, số suất, số bài đã nộp) sau mỗi khoảng này. Dự án mở hay đóng thì có hiệu lực ngay, không phải đợi."));
             ds.Add(Seconds(SettingKeys.RecoFeedSnapshotTtl, NhomKyThuat, 900, 60, 7200,

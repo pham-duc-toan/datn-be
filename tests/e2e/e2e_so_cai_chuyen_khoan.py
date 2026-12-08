@@ -50,12 +50,11 @@ try:
     dong = sql("ledger", f"select reference, to_account, amount from transfers where type = 'RewardPayout' and from_account = '{esc}' order by id")
     hang = [d.split("|") for d in dong.splitlines()]
     kiem("4 bai x 2 lan chuyen (labeler + phi), deu TU ky quy", len(hang) == 8, dong)
-    kiem("moi bai: 200.000 → labeler treo, 60.000 → platform:fee",
-         all(sorted((h[1].endswith(":pending"), int(h[2])) for h in hang if h[0] == r) == [(False, PHI), (True, THUONG)]
+    kiem("moi bai: 200.000 → labeler KHA DUNG (khong treo, 3.52), 60.000 → platform:fee",
+         all(sorted((h[1].endswith(":available"), int(h[2])) for h in hang if h[0] == r) == [(False, PHI), (True, THUONG)]
              for r in {h[0] for h in hang}), dong)
-    kiem("het treo (reward_hold = 0): labeler treo → kha dung, moi nguoi mot lan",
-         sql("ledger", "select count(*) from transfers where type = 'HoldRelease' and to_account in ("
-             + ",".join(f"'labeler:{u['id']}:available'" for u in labs) + ")") == "4")
+    kiem("khong con lan chuyen 'het treo' nao",
+         sql("ledger", "select count(*) from transfers where type = 'HoldRelease'") == "0")
     kiem("chi phi du an doc tu transfers: da tra 800.000 thuong",
          requests.get(G + f"/ledger/projects/{pid}/cost", headers=biz["h"]).json()["spentRewardsVnd"] == 4 * (THUONG + PHI),
          requests.get(G + f"/ledger/projects/{pid}/cost", headers=biz["h"]).json())
@@ -97,12 +96,10 @@ try:
     print("\n[4] Lich su vi: moi lan chuyen vao / ra, kem tai khoan doi ung va mo ta")
     gd = ds(requests.get(G + "/ledger/me/transactions?pageSize=50", headers=l2["h"]).json())
     thuong = [g for g in gd if g["type"] == "rewardPayout"]
-    kiem("dong thuong: +200.000 vao vi treo, doi ung la ky quy du an",
+    kiem("dong thuong: +200.000 vao vi kha dung, doi ung la ky quy du an",
          len(thuong) == 1 and thuong[0]["amountVnd"] == THUONG and thuong[0]["counterpartyAccount"] == esc
          and thuong[0]["description"] == "Thưởng bài đạt của dự án", thuong)
-    giai = [g for g in gd if g["type"] == "holdRelease"]
-    kiem("het treo: hai dong (−treo, +kha dung) cung seq", len(giai) == 2 and giai[0]["seq"] == giai[1]["seq"]
-         and sorted(g["amountVnd"] for g in giai) == [-THUONG, THUONG], giai)
+    kiem("dong thuong la lan chuyen vao vi kha dung", thuong and thuong[0]["accountCode"] == f"labeler:{l2['id']}:available", thuong)
     rut_ra = [g for g in gd if g["type"] == "withdrawalRequest"]
     kiem("xin rut: −50.000 sang payout:in_flight", len(rut_ra) == 1 and rut_ra[0]["amountVnd"] == -50000
          and rut_ra[0]["counterpartyAccount"] == "payout:in_flight", rut_ra)

@@ -1,6 +1,8 @@
 # E2E CONG LINK BO CAU DA LOAI (kien truc 3.50, cach A): cau bi loai SAU khi gate da nap du an vao bo nho thi gate bo
 # cau do o lan doc lai ke tiep (doc tang dan view v_gate_excluded), khong phat cho khach nua. Phien mo truoc luc loai
 # ma nop sau thi chi tinh tien cac cau con hieu luc; tien da tra truoc do khong dong toi.
+# Kien truc 3.54 (G1): CAU VANG bi loai cung roi khoi cong — khong phat nua, khong dung de cham; phien mo truoc luc loai ma
+# khong con cau vang nao de kiem thi 409 cau_hoi_doi (khong danh truot oan khach, khong mo link dich chua kiem).
 # Chay: python e2e_cong_bo_cau_loai.py   (stack demo: E2E_PROFILE=demo)
 import os, sys
 import requests
@@ -61,11 +63,22 @@ try:
             break
     kiem("truoc khi loai: gate van phat cau t1", mo_truoc is not None)
 
+    # Phien chua cau vang v1 — nop SAU khi v1 bi loai (muc [4]).
+    vang_truoc = None
+    for i in range(40):
+        r = phien(code, f"198.51.100.{120 + i}")
+        if r.status_code == 200 and ids["v1"] in cau_cua(r.json()):
+            vang_truoc = (r.json(), f"198.51.100.{120 + i}")
+            break
+    kiem("truoc khi loai: gate van phat cau vang v1", vang_truoc is not None)
+
     print("\n[2] Hai labeler bao cung cau t1 → project-svc tu loai; gate bo cau o lan doc lai ke tiep")
+    bai = []
     for ten in ("cong-loai-l1", "cong-loai-l2"):
         u = dang_ky(["labeler"], ten)
         tham_gia(u, pid)
         x = bat_dau(u, pid, 20)
+        bai.append((u, x))
         requests.post(G + f"/tasks/attempts/{x['attemptId']}/reports", headers=u["h"],
                       json={"sampleId": ids["t1"], "reason": "inappropriate"}).raise_for_status()
     kiem("cau t1 da loai (excluded_at), view v_gate_excluded co cau, v_gate_samples khong con",
@@ -97,6 +110,33 @@ try:
                                      f"where event_type = 'gate.solved' and envelope_json->'payload'->>'projectId' = '{pid}'") == str(so_that), 20),
              sql("gate", f"select envelope_json->'payload' from outbox where event_type = 'gate.solved' "
                          f"and envelope_json->'payload'->>'projectId' = '{pid}'"))
+
+    print("\n[4] Cau VANG v1 bi loai (3.54): gate khong phat, khong cham bang no; phien cu het cau vang → 409 cau_hoi_doi")
+    for u, x in bai:
+        r = requests.post(G + f"/tasks/attempts/{x['attemptId']}/reports", headers=u["h"],
+                          json={"sampleId": ids["v1"], "reason": "inappropriate"})
+        kiem("labeler bao loi cau vang v1", r.status_code in (200, 201), r.text)
+    kiem("cau v1 da loai, view v_gate_gold khong con v1 (loc excluded_at)",
+         sql("project", f"select excluded_at is not null from samples where id = '{ids['v1']}'") == "t"
+         and sql("project", f"select count(*) from v_gate_gold where sample_id = '{ids['v1']}'") == "0")
+    kiem("gate con 1 cau vang (bo v1 o lan doc tang dan)", cho(lambda: (cong(pid) or {}).get("goldItems") == 1, 30), cong(pid))
+    thay = set()
+    for i in range(10):
+        r = phien(code, f"198.51.100.{170 + i}")
+        if r.status_code == 200:
+            thay |= cau_cua(r.json())
+    kiem("10 phien moi: khong phien nao co cau vang v1", ids["v1"] not in thay and ids["v2"] in thay, thay)
+    if vang_truoc is not None:
+        s, ip = vang_truoc
+        tra = {}
+        for q in s["questions"]:
+            ten = next(k for k, v in CAU.items() if v == q["content"]["text"])
+            tra[q["sampleId"]] = {"nhan": {"labelIds": ["cho" if ten in ("t1", "t3", "v1") else "meo"]}}
+        n = requests.post(URL_GATE + f"/g/sessions/{s['sessionId']}/submit", headers={"X-Forwarded-For": ip}, json={"answers": tra})
+        kiem("nop phien co cau vang da loai → 409 cau_hoi_doi (khong tinh truot, khong mo link dich)",
+             n.status_code == 409 and n.json().get("code") == "cau_hoi_doi", n.text)
+        g = requests.post(URL_GATE + f"/g/{code}/sessions", headers={"X-Forwarded-For": ip}, json={"turnstileToken": TS})
+        kiem("khach do van mo phien moi tren CUNG link (link khong bi khoa vi truot oan)", g.status_code == 200, g.text)
 finally:
     # Don du an: gate chia khach NGAU NHIEN giua cac du an cong link con ngan sach — de lai du an nay thi bo e2e_p2
     # chay sau nhan nham cau cua no. Tam dung roi huy (hoan ky quy con lai).

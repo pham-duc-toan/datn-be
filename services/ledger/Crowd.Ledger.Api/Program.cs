@@ -63,7 +63,6 @@ builder.Services.AddEventConsumer<LedgerDbContext, ClickValidated, ClickValidate
 string docLink = cfg.GetConnectionString("LinkRead")
     ?? throw new InvalidOperationException("Thieu ConnectionStrings:LinkRead (role ledger_reader doc view cua link-svc).");
 builder.Services.AddSingleton(new NguonGioiThieu(docLink));
-builder.Services.AddEventConsumer<LedgerDbContext, LinkDisabled, LinkDisabledProcessor>(cfg, "ledger-svc.link-disabled");
 
 // ---- Nghiep vu ----
 builder.Services.AddScoped<LedgerWriter>();
@@ -109,7 +108,6 @@ builder.Services.AddSingleton<DoiSoatTrigger>();
 builder.Services.AddHostedService<ChepSoCaiWorker>();
 builder.Services.AddHostedService<DoiSoatSoCaiWorker>();
 builder.Services.AddScoped<ReconciliationService>();
-builder.Services.AddHostedService<HoldReleaseWorker>();
 builder.Services.AddScoped<LedgerSeeder>();
 
 // ---- HTTP ----

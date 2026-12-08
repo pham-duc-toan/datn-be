@@ -1,5 +1,5 @@
 # E2E P2 — cong link: link-svc (rut gon, kiem duyet, gioi thieu) + gate-svc (trang vuot link)
-# + ledger (tra sharer, ngan sach cong link, hoa hong, giu doanh thu) + annotation (nhan cong link).
+# + ledger (tra sharer vao vi kha dung, ngan sach cong link, hoa hong) + annotation (nhan cong link).
 import hashlib
 import json, os, subprocess, sys, time, uuid
 import requests
@@ -177,7 +177,7 @@ try:
         requests.post(G + f"/projects/{pid}/approve", headers=admin).raise_for_status()
     kiem("du an running", cho(lambda: requests.get(G + f"/projects/{pid}", headers=biz).json()["status"] == "running", 20))
     kiem("view ledger: ngan sach cong link 12.200 (ngan sach rieng)",
-         cho(lambda: sql("ledger", f"select remaining_vnd from v_gate_budgets where project_id='{pid}'") == "12200", 20),
+         cho(lambda: sql("ledger", f"select cap_vnd - spent_vnd from v_gate_budgets where project_id='{pid}'") == "12200", 20),
          sql("ledger", f"select * from v_gate_budgets where project_id='{pid}'"))
     kiem("gate nap du an vao bo nho tu view: 4 cau that + 2 cau vang, ngan sach 12.200",
          cho(lambda: (lambda p: p is not None and p["realSamples"] == len(mau) - 2 and p["goldItems"] == 2
@@ -289,11 +289,12 @@ try:
     g = requests.get(G + url.replace("?t=", "?t=x"), allow_redirects=False)
     kiem("token sai chu ky → 403", g.status_code == 403, g.status_code)
 
-    print("\n[4] Tien (phi mot dau, 3.51): ledger tra sharer 2 x 1000 = 2.000 (treo), nen tang 2 x 300, ky quy du an giam 2.600")
+    print("\n[4] Tien (phi mot dau 3.51, khong treo 3.52): ledger tra sharer 2 x 1000 = 2.000 vao vi kha dung, nen tang 2 x 300, ky quy du an giam 2.600")
     bal = lambda h: requests.get(G + "/ledger/me/balance", headers=h).json()
-    kiem("sharer pendingVnd = 2.000", cho(lambda: bal(sh)["pendingVnd"] == 2000, 20), bal(sh))
+    kiem("sharer availableVnd = 2.000 (rut duoc ngay, khong treo)", cho(lambda: bal(sh)["availableVnd"] == 2000, 20), bal(sh))
+    kiem("so du khong con truong pendingVnd", "pendingVnd" not in bal(sh), bal(sh))
     kiem("ngan sach cong link con 9.600 (view ledger va bo nho gate)",
-         cho(lambda: sql("ledger", f"select remaining_vnd from v_gate_budgets where project_id='{pid}'") == "9600"
+         cho(lambda: sql("ledger", f"select cap_vnd - spent_vnd from v_gate_budgets where project_id='{pid}'") == "9600"
              and ngan_sach(pid) == 9600, 20),
          (sql("ledger", f"select * from v_gate_budgets where project_id='{pid}'"), cong(pid)))
     kiem("annotation luu 2 nhan nguon linkGateway (khong co task / labeler)",
@@ -310,8 +311,9 @@ try:
     n, _ = vuot(code, "203.0.113.11", extra=sh)
     kiem("chu link dang nhap tu vuot (IP khac) → dat nhung khong tinh tien", n.status_code == 200 and n.json()["passed"], n.text)
     time.sleep(3)
-    kiem("van chi 1 luot duoc tra (pending 2.000)", bal(sh)["pendingVnd"] == 2000, bal(sh))
-    kiem("ledger: 1 khoan treo GateClick", sql("ledger", f"select count(*) from holds where project_id='{pid}' and kind='GateClick'") == "1")
+    kiem("van chi 1 luot duoc tra (kha dung 2.000)", bal(sh)["availableVnd"] == 2000, bal(sh))
+    kiem("ledger: 1 khoan thu GateClick", sql("ledger", f"select count(*) from earnings where project_id='{pid}' and kind='GateClick'") == "1")
+    kiem("ledger: khong co tai khoan dang treo nao", sql("ledger", "select count(*) from accounts where code like '%:pending' or code = 'platform:withheld'") == "0")
 
     print("\n[6] Gioi thieu: tai khoan moi nhap ma, kiem tien → nguoi gioi thieu huong 10% tu phan nen tang")
     ref = requests.get(G + "/links/referrals/me", headers=sh).json()
@@ -330,8 +332,8 @@ try:
     cho(lambda: requests.get(GATE + f"/g/{l2['code']}").status_code == 200, 15)
     n, _ = vuot(l2["code"], "203.0.113.20")
     kiem("khach vuot link cua nguoi duoc moi", n.status_code == 200 and n.json()["passed"], n.text)
-    kiem("nguoi duoc moi: pending 2.000", cho(lambda: bal(sh2)["pendingVnd"] == 2000, 20), bal(sh2))
-    kiem("nguoi gioi thieu: them 200 (10% x 2.000, lay tu phan nen tang 600) → pending 2.200", cho(lambda: bal(sh)["pendingVnd"] == 2200, 20), bal(sh))
+    kiem("nguoi duoc moi: kha dung 2.000", cho(lambda: bal(sh2)["availableVnd"] == 2000, 20), bal(sh2))
+    kiem("nguoi gioi thieu: them 200 (10% x 2.000, lay tu phan nen tang 600) → kha dung 2.200", cho(lambda: bal(sh)["availableVnd"] == 2200, 20), bal(sh))
 
     print("\n[7] Mat khau link (FS-06)")
     l3 = requests.post(G + "/links", headers=sh, json={"url": "https://example.com/bi-mat", "password": "mo-khoa-123"}).json()
@@ -340,16 +342,28 @@ try:
     kiem("sai mat khau → 403", phien(l3["code"], "203.0.113.30", password="sai").status_code == 403)
     kiem("dung mat khau → phat cau hoi", phien(l3["code"], "203.0.113.30", password="mo-khoa-123").status_code == 200)
 
+    print("\n[7b] Gate dung CUNG setting gate.allowed_tools voi project-svc (kien truc 3.53)")
+    kiem("du an phan loai dang tren cong", cong(pid) is not None, cong())
+    dat("gate.allowed_tools", "pairwise")
+    kiem("bo classification khoi gate.allowed_tools → du an roi khoi cong o lan nap lai", cho(lambda: cong(pid) is None, 20), cong())
+    r = phien(code, "203.0.113.35")
+    kiem("khong du an nao phuc vu duoc → 409 het_luot, khong co phien / link dich",
+         r.status_code == 409 and r.json().get("code") == "het_luot" and "sessionId" not in r.json(), r.text)
+    dat("gate.allowed_tools", "classification,pairwise,number,bbox,keypoint,span")
+    kiem("tra lai setting → du an len cong lai", cho(lambda: cong(pid) is not None, 20), cong())
+
     print("\n[8] Het ngan sach cong link: ledger khong chi vuot, gate ngung phat cau hoi")
     # Da tieu 2 luot (5.200) → con 7.000 → them 2 luot (5.200) → con 1.800 < 2.600.
     for ip in ("203.0.113.40", "203.0.113.41"):
         n, _ = vuot(code, ip)
-    kiem("ngan sach con 1.800", cho(lambda: sql("ledger", f"select remaining_vnd from v_gate_budgets where project_id='{pid}'") == "1800"
+    kiem("ngan sach con 1.800", cho(lambda: sql("ledger", f"select cap_vnd - spent_vnd from v_gate_budgets where project_id='{pid}'") == "1800"
                                     and ngan_sach(pid) == 1800, 20),
          (sql("ledger", f"select * from v_gate_budgets where project_id='{pid}'"), cong(pid)))
     time.sleep(1.5)
     r = phien(code, "203.0.113.42")
-    kiem("het ngan sach: bo cau RONG (chi dem nguoc, khong tien)", r.status_code == 200 and r.json()["questions"] == [], r.text)
+    kiem("het ngan sach: het luot — 409 het_luot, khong phat phien, khong mo link dich (3.53)",
+         r.status_code == 409 and r.json().get("code") == "het_luot"
+         and r.json().get("detail") == "Hiện đã hết lượt, vui lòng liên hệ admin.", r.text)
     esc = sql("ledger", f"select balance from accounts where code='escrow:project:{pid}'")
     kiem("ky quy con 40.800 = 39.000 danh cho labeler (3 suat) + 1.800 cong link chua tieu", esc == "40800", esc)
 
@@ -359,32 +373,33 @@ try:
     hom = d[-1] if d else {}
     kiem("theo ngay: 3 luot tinh tien cua sharer 1, doanh thu uoc tinh 6.000", hom.get("paidClicks") == 3 and hom.get("estimatedRevenueVnd") == 6000 and hom.get("views", 0) >= 6, d)
     o = {x["key"]: x for x in requests.get(G + "/gate/stats/me/outcomes", headers=sh).json()}
-    kiem("ket cuc: co trungIp, tuVuot, truotCauVang", all(k in o for k in ("tinhTien", "trungIp", "tuVuot", "truotCauVang")), list(o))
+    kiem("ket cuc: co trungIp, tuVuot, truotCauVang, khongCoCauHoi (luot het luot)",
+         all(k in o for k in ("tinhTien", "trungIp", "tuVuot", "truotCauVang", "khongCoCauHoi")), list(o))
     t = requests.get(G + "/gate/stats/me/top-links", headers=sh).json()
     kiem("top link dung link vua dung", t and t[0]["key"].replace("-", "") == lk["id"].replace("-", ""), t)
     kiem("nguoi thue xem thong ke link → 403", requests.get(G + "/gate/stats/me/daily", headers=biz).status_code == 403)
 
-    print("\n[10] Bao cao vi pham → kiem duyet → vo hieu hoa + giu doanh thu dang treo")
+    print("\n[10] Bao cao vi pham → kiem duyet → vo hieu hoa (phuong an A, 3.52: khong thu hoi tien da tra)")
     dat("link.report_review_threshold", 2)
     for ip in ("198.51.100.1", "198.51.100.1", "198.51.100.2"):
         requests.post(LINK + f"/links/r/{code}/report", headers=khach(ip), json={"reason": "trang lua dao"})
     q = requests.get(G + "/links/admin/review-queue", headers=admin).json()
     it = [x for x in q["items"] if x["link"]["code"] == code]
     kiem("2 IP khac nhau bao cao (IP trung khong dem) → vao hang doi", it and it[0]["reportCount"] == 2, q)
-    truoc = bal(sh)["pendingVnd"]
-    r = requests.post(G + f"/links/admin/{lk['id']}/disable", headers=admin, json={"reason": "Lua dao", "withholdRevenue": True})
+    truoc = bal(sh)["availableVnd"]
+    r = requests.post(G + f"/links/admin/{lk['id']}/disable", headers=admin, json={"reason": "Lua dao"})
     kiem("admin vo hieu hoa link", r.status_code == 200 and r.json()["status"] == "disabled", r.text)
     kiem("trang vuot link → 404", cho(lambda: requests.get(GATE + f"/g/{code}").status_code == 404, 15))
-    kiem("doanh thu treo cua link bi giu (sharer pending giam 6.000)", cho(lambda: bal(sh)["pendingVnd"] == truoc - 6000, 15), (truoc, bal(sh)))
-    kiem("platform:withheld = 6.000 + hoa hong cua link khong anh huong",
-         sql("ledger", "select balance from accounts where code='platform:withheld'") != "", sql("ledger", "select balance from accounts where code='platform:withheld'"))
+    time.sleep(3)
+    kiem("tien da tra cho sharer giu nguyen (khong thu hoi)", bal(sh)["availableVnd"] == truoc, (truoc, bal(sh)))
+    kiem("khong co tai khoan platform:withheld", sql("ledger", "select count(*) from accounts where code='platform:withheld'") == "0")
 
     print("\n[11] Nhan cong link: vao ket qua ngay (da qua cau vang), KHONG chi tien theo nhan; doi soat lanh")
     a = requests.get(G + f"/annotations/projects/{pid}?pageSize=50", headers=biz).json()["items"]
     gl = [x for x in a if x["source"] == "linkGateway"]
     kiem("annotation tra source=linkGateway, status accepted, khong labeler", gl and gl[0]["status"] == "accepted" and gl[0]["labelerId"] is None, gl[:1])
-    kiem("nhan cong link khong sinh khoan treo theo nhan / thuong bai",
-         sql("ledger", f"select count(*) from holds where project_id='{pid}' and kind in ('Annotation','ProjectReward')") == "0")
+    kiem("nhan cong link khong sinh khoan thu thuong bai",
+         sql("ledger", f"select count(*) from earnings where project_id='{pid}' and kind = 'ProjectReward'") == "0")
     rec = requests.get(G + "/ledger/admin/reconciliation", headers=admin).json()
     kiem("doi soat so cai healthy", rec.get("healthy") is True, rec)
     dlq = [l for l in subprocess.run(["docker", "exec", rabbit_container(), "rabbitmqctl", "list_queues", "name", "messages"],
@@ -420,17 +435,28 @@ try:
                       and p["goldItems"] == 2)(cong(pid2)), 30), cong(pid2))
     if DEMO:
         # Kien truc 3.32: DB cua project tat → gate KHONG doc lai duoc view, nhung van phuc vu tu bo nho (giu anh chup cu).
+        # 3.54: anh chup cu qua gate.catalog_max_age (mac dinh 15 giay) → cong TAM NGUNG (503), khong phuc vu du lieu cu.
         DBP = f"{TIEN_TO_CONTAINER}db-project"
         subprocess.run(["docker", "stop", DBP], check=True, capture_output=True)
         try:
             time.sleep(7)
-            kiem("DB project tat: gate van phuc vu tu bo nho, du an van con",
+            kiem("DB project tat 7 giay: gate van phuc vu tu bo nho, du an van con",
                  requests.get(GATE + "/g/khong-co-ma-nay").status_code == 404
                  and requests.get(GATE + "/health/ready").status_code == 200
                  and cong(pid2) is not None)
+            # Response 503 co bool() = False (requests: __bool__ = ok) → boc trong list de cho() nhan la "co ket qua".
+            tam_ngung = cho(lambda: (lambda r: [r] if r.status_code == 503 else None)(requests.get(GATE + "/g/khong-co-ma-nay")), 30)
+            tam_ngung = tam_ngung[0] if tam_ngung else None
+            kiem("DB project tat qua gate.catalog_max_age: /g → 503 cong_tam_ngung, /health/ready → 503 stale",
+                 tam_ngung is not None and tam_ngung.json().get("code") == "cong_tam_ngung"
+                 and requests.get(GATE + "/health/ready").status_code == 503 and cong()["stale"] is True,
+                 (tam_ngung.text if tam_ngung is not None else None, cong().get("stale")))
         finally:
             subprocess.run(["docker", "start", DBP], check=True, capture_output=True)
         cho(lambda: requests.get(G + f"/projects/{pid2}", headers=chu["h"]).status_code == 200, 90)
+        kiem("DB project bat lai: gate nap lai, het tam ngung",
+             cho(lambda: requests.get(GATE + "/health/ready").status_code == 200
+                 and requests.get(GATE + "/g/khong-co-ma-nay").status_code == 404, 60))
     cua_chu = set(mau2.values())
     lk_chu = requests.post(G + "/links", headers=chu["h"], json={"url": "https://example.com/cua-chu-du-an"}).json()
     lk_khac = requests.post(G + "/links", headers=sh2, json={"url": "https://example.com/cua-nguoi-khac"}).json()

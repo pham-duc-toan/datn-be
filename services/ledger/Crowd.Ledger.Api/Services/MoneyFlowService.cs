@@ -7,15 +7,15 @@ using Crowd.BuildingBlocks.Auth.Http;
 using Crowd.BuildingBlocks.Settings;
 using Crowd.Contracts.Gate;
 using Crowd.Contracts.Ledger;
-using Crowd.Contracts.Link;
 using Crowd.Contracts.Payment;
 using Crowd.Contracts.Project;
 using Crowd.Contracts.Quality;
 using Crowd.Contracts.Tasking;
 using Crowd.Ledger.Domain.Accounts;
 using Crowd.Ledger.Domain.Common;
+using Crowd.Ledger.Domain.Earnings;
 using Crowd.Ledger.Domain.Escrows;
-using Crowd.Ledger.Domain.Holds;
+using Crowd.Ledger.Domain.GateClicks;
 using Crowd.Ledger.Domain.Transfers;
 using Crowd.Ledger.Domain.Withdrawals;
 using Crowd.Ledger.Infrastructure.Persistence;
@@ -26,7 +26,8 @@ namespace Crowd.Ledger.Api.Services
 {
     /// <summary>
     /// MOI dong tien do event gay ra — docs 3.3 thanh code. Duoc goi tu consumer
-    /// (ben trong transaction cua IdempotencyGuard) va tu worker giai phong treo.
+    /// (ben trong transaction cua IdempotencyGuard) va tu worker gop lo cong link.
+    /// Kien truc 3.52: khong con treo tien — moi khoan thu vao thang so du kha dung.
     ///
     /// Moi ham: khoa DUNG hang can thiet (ky quy cua du an, tai khoan cua nguoi lien quan,
     /// lenh rut) → doc trang thai / so du neu can quyet dinh → ghi qua LedgerWriter → phat event
@@ -173,7 +174,7 @@ namespace Crowd.Ledger.Api.Services
         // =====================================================================
 
         /// <summary>
-        /// click.validated: ky quy → sharer TREO + nen tang, chi trong phan ngan sach cong link
+        /// click.validated: ky quy → sharer (kha dung) + nen tang, chi trong phan ngan sach cong link
         /// (khong an vao tien danh cho labeler). Het ngan sach thi KHONG chi — la ket qua nghiep
         /// vu binh thuong (gate phuc vu theo ban sao co do tre), khong nem loi: chi bao lai
         /// ngan sach de gate ngung phuc vu.
@@ -189,7 +190,7 @@ namespace Crowd.Ledger.Api.Services
             // Khoa ky quy du an: cac luot cua cung du an xep hang tren ngan sach cong link.
             ProjectEscrow? escrow = await _writer.KhoaKyQuyAsync(c.ProjectId, ct);
 
-            if (await _db.Holds.AnyAsync(h => h.SourceId == c.ClickId && h.Kind == HoldKind.GateClick, ct))
+            if (await _db.Earnings.AnyAsync(h => h.SourceId == c.ClickId && h.Kind == EarningKind.GateClick, ct))
             {
                 _logger.LogInformation("Luot {ClickId} da chi tu truoc — bo qua", c.ClickId);
                 return;
@@ -210,23 +211,13 @@ namespace Crowd.Ledger.Api.Services
             }
 
             DateTimeOffset bayGio = _clock.GetUtcNow();
-            TimeSpan treo = _settings.ThoiGian(SettingKeys.LedgerHoldDuration);
 
             await _writer.GhiAsync(Postings.ChiTraCongLink(c.ClickId, c.ProjectId, c.SharerId, c.SharerAmountVnd, c.PlatformAmountVnd, bayGio), ct);
             escrow.TieuChoCongLink(tong);
 
-            FundsHold hold = FundsHold.TaoChoCongLink(HoldKind.GateClick, c.ClickId, c.ProjectId, c.LinkId, c.SharerId, c.SharerAmountVnd, bayGio, treo);
-            _db.Holds.Add(hold);
-            _events.Phat(caller, new FundsHeld
-            {
-                HoldId = hold.Id,
-                AnnotationId = c.ClickId,
-                LabelerId = c.SharerId,
-                AmountVnd = c.SharerAmountVnd,
-                ReleaseAt = hold.ReleaseAt,
-            });
+            GhiKhoanThu(Earning.ChoCongLink(EarningKind.GateClick, c.ClickId, c.ProjectId, c.LinkId, c.SharerId, c.SharerAmountVnd, bayGio), caller);
 
-            await ChiHoaHongAsync(c.SharerId, c.SharerAmountVnd, c.PlatformAmountVnd, c.ClickId, c.ProjectId, c.LinkId, treo, bayGio, caller, ct);
+            await ChiHoaHongAsync(c.SharerId, c.SharerAmountVnd, c.PlatformAmountVnd, c.ClickId, c.ProjectId, c.LinkId, bayGio, caller, ct);
         }
 
         /// <summary>
@@ -236,7 +227,7 @@ namespace Crowd.Ledger.Api.Services
         private async Task XepHangCongLinkAsync(ClickValidated c, CancellationToken ct)
         {
             if (await _db.GateClicks.AnyAsync(x => x.ClickId == c.ClickId, ct)
-                || await _db.Holds.AnyAsync(h => h.SourceId == c.ClickId && h.Kind == HoldKind.GateClick, ct))
+                || await _db.Earnings.AnyAsync(h => h.SourceId == c.ClickId && h.Kind == EarningKind.GateClick, ct))
             {
                 return;
             }
@@ -247,7 +238,7 @@ namespace Crowd.Ledger.Api.Services
 
         /// <summary>
         /// Gop MOT lo luot cong link dang cho (VD-M-08). Moi du an: nhan luot theo thu tu toi het
-        /// ngan sach cong link, MOT posting cho ca lo, MOT khoan treo cho moi (sharer, link).
+        /// ngan sach cong link, MOT posting cho ca lo, MOT khoan thu cho moi (sharer, link).
         /// Goi trong transaction cua worker. Tra ve so luot da xu ly.
         /// </summary>
         public async Task<int> ChiTheoLoAsync(int toiDa, Caller caller, CancellationToken ct)
@@ -263,14 +254,13 @@ namespace Crowd.Ledger.Api.Services
 
             Guid batchId = Guid.CreateVersion7();
             DateTimeOffset bayGio = _clock.GetUtcNow();
-            TimeSpan treo = _settings.ThoiGian(SettingKeys.LedgerHoldDuration);
 
             // Khoa truoc moi tai khoan se cham, mot luot theo thu tu ma (tranh deadlock voi giao dich khac).
             List<string> taiKhoan = new List<string> { AccountCodes.PlatformFee };
             foreach (GateClick c in lo)
             {
                 taiKhoan.Add(AccountCodes.ProjectEscrow(c.ProjectId));
-                taiKhoan.Add(AccountCodes.LabelerPending(c.SharerId));
+                taiKhoan.Add(AccountCodes.LabelerAvailable(c.SharerId));
             }
 
             await _writer.KhoaTaiKhoanAsync(taiKhoan, ct);
@@ -319,18 +309,9 @@ namespace Crowd.Ledger.Api.Services
 
                 foreach (KeyValuePair<(Guid, Guid), long[]> sl in theoSharerLink)
                 {
-                    Guid khoaTreo = Guid.CreateVersion7();
-                    FundsHold h = FundsHold.TaoChoCongLink(HoldKind.GateClick, khoaTreo, theoDuAn.Key, sl.Key.Item2, sl.Key.Item1, sl.Value[0], bayGio, treo);
-                    _db.Holds.Add(h);
-                    _events.Phat(caller, new FundsHeld
-                    {
-                        HoldId = h.Id,
-                        AnnotationId = khoaTreo,
-                        LabelerId = sl.Key.Item1,
-                        AmountVnd = sl.Value[0],
-                        ReleaseAt = h.ReleaseAt,
-                    });
-                    await ChiHoaHongAsync(sl.Key.Item1, sl.Value[0], sl.Value[1], khoaTreo, theoDuAn.Key, sl.Key.Item2, treo, bayGio, caller, ct);
+                    Guid khoa = Guid.CreateVersion7();
+                    GhiKhoanThu(Earning.ChoCongLink(EarningKind.GateClick, khoa, theoDuAn.Key, sl.Key.Item2, sl.Key.Item1, sl.Value[0], bayGio), caller);
+                    await ChiHoaHongAsync(sl.Key.Item1, sl.Value[0], sl.Value[1], khoa, theoDuAn.Key, sl.Key.Item2, bayGio, caller, ct);
                 }
             }
 
@@ -344,7 +325,7 @@ namespace Crowd.Ledger.Api.Services
         /// </summary>
         private async Task ChiHoaHongAsync(
             Guid sharerId, long sharerAmount, long platformAmount, Guid nguon, Guid projectId, Guid linkId,
-            TimeSpan treo, DateTimeOffset bayGio, Caller caller, CancellationToken ct)
+            DateTimeOffset bayGio, Caller caller, CancellationToken ct)
         {
             int phanTram = _settings.SoNguyen(SettingKeys.LinkReferralPercent);
             if (phanTram <= 0)
@@ -362,10 +343,9 @@ namespace Crowd.Ledger.Api.Services
 
             Guid referrerId = nguoiGioiThieu.Value;
 
-            // Tong da kiem qua cong link (khoan dang treo + da giai phong, KHONG tinh khoan bi giu
-            // lai vi vi pham), CHUA gom luot nay (chua SaveChanges).
-            long daKiem = await _db.Holds
-                .Where(h => h.LabelerId == sharerId && h.Kind == HoldKind.GateClick && h.State != HoldState.Withheld)
+            // Tong da kiem qua cong link, CHUA gom luot nay (chua SaveChanges).
+            long daKiem = await _db.Earnings
+                .Where(h => h.LabelerId == sharerId && h.Kind == EarningKind.GateClick)
                 .SumAsync(h => h.AmountVnd, ct);
             if (daKiem + sharerAmount < _settings.SoLon(SettingKeys.LinkReferralMinEarningsVnd))
             {
@@ -379,49 +359,23 @@ namespace Crowd.Ledger.Api.Services
             }
 
             await _writer.GhiAsync(Postings.HoaHongGioiThieu(nguon, referrerId, hoaHong, bayGio), ct);
-            FundsHold h = FundsHold.TaoChoCongLink(HoldKind.Referral, nguon, projectId, linkId, referrerId, hoaHong, bayGio, treo);
-            _db.Holds.Add(h);
-            _events.Phat(caller, new FundsHeld
-            {
-                HoldId = h.Id,
-                AnnotationId = nguon,
-                LabelerId = referrerId,
-                AmountVnd = hoaHong,
-                ReleaseAt = h.ReleaseAt,
-            });
+            GhiKhoanThu(Earning.ChoCongLink(EarningKind.Referral, nguon, projectId, linkId, referrerId, hoaHong, bayGio), caller);
         }
 
-        /// <summary>
-        /// link.disabled vi vi pham (WithholdRevenue): moi khoan DANG TREO cua link (doanh thu
-        /// sharer va hoa hong gioi thieu) chuyen sang platform:withheld. Khoan da giai phong thi
-        /// khong thu hoi — chinh vi vay moi co thoi gian treo.
-        /// </summary>
-        public async Task GiuDoanhThuLinkAsync(LinkDisabled p, Caller caller, CancellationToken ct)
+        /// <summary>Ghi chi muc khoan thu + bao funds.earned (cung transaction voi lan chuyen tien vao vi kha dung).</summary>
+        private void GhiKhoanThu(Earning e, Caller caller)
         {
-            if (!p.WithholdRevenue)
+            _db.Earnings.Add(e);
+            _events.Phat(caller, new FundsEarned
             {
-                return;
-            }
-
-            // Khoa cac khoan dang treo cua link: HoldReleaseWorker (SKIP LOCKED) bo qua chung, khong
-            // giai phong mot khoan dang bi giu lai.
-            List<FundsHold> ds = await _db.Holds
-                .FromSqlRaw("SELECT * FROM holds WHERE link_id = {0} AND state = 'Held' ORDER BY id FOR UPDATE", p.LinkId)
-                .ToListAsync(ct);
-
-            DateTimeOffset bayGio = _clock.GetUtcNow();
-            long tong = 0;
-            foreach (FundsHold h in ds)
-            {
-                h.GiuLai(bayGio);
-                await _writer.GhiAsync(Postings.GiuDoanhThu(h.Id, h.LabelerId, h.AmountVnd, bayGio), ct);
-                tong = tong + h.AmountVnd;
-            }
-
-            if (ds.Count > 0)
-            {
-                _logger.LogWarning("Link {LinkId} vi pham: giu lai {So} khoan treo, {Tong}d", p.LinkId, ds.Count, tong);
-            }
+                EarningId = e.Id,
+                SourceId = e.SourceId,
+                Kind = char.ToLowerInvariant(e.Kind.ToString()[0]) + e.Kind.ToString().Substring(1),
+                LabelerId = e.LabelerId,
+                ProjectId = e.ProjectId,
+                AmountVnd = e.AmountVnd,
+                EarnedAt = e.EarnedAt,
+            });
         }
 
         // =====================================================================
@@ -430,8 +384,8 @@ namespace Crowd.Ledger.Api.Services
 
         /// <summary>
         /// project.graded: moi bai DUOC THUONG (Rewarded — n bai dat giong da so nhat, quality-svc chon) nhan thuong cua
-        /// mot suat — ky quy −(thuong + phi) → labeler +thuong (treo ledger.reward_hold), nen tang +phi; phat
-        /// funds.held. Bai truot, va bai dat nhung het suat, khong nhan gi.
+        /// mot suat — ky quy −(thuong + phi) → labeler +thuong (kha dung ngay), nen tang +phi; phat
+        /// funds.earned. Bai truot, va bai dat nhung het suat, khong nhan gi.
         ///
         /// Cac truong hop KHONG DUOC CHI (nem loi → thu lai → DLQ cho nguoi xem, VD-D-06 — khong bao gio
         /// nuot im lang vi day la tien cua nguoi lao dong):
@@ -447,7 +401,6 @@ namespace Crowd.Ledger.Api.Services
             List<string> taiKhoan = new List<string> { AccountCodes.ProjectEscrow(p.ProjectId), AccountCodes.PlatformFee };
             foreach (GradedAttempt a in p.Attempts.Where(x => x.Rewarded))
             {
-                taiKhoan.Add(AccountCodes.LabelerPending(a.LabelerId));
                 taiKhoan.Add(AccountCodes.LabelerAvailable(a.LabelerId));
             }
 
@@ -484,7 +437,6 @@ namespace Crowd.Ledger.Api.Services
                 {
                     AccountCodes.ProjectEscrow(p.ProjectId),
                     AccountCodes.PlatformFee,
-                    AccountCodes.LabelerPending(p.LabelerId),
                     AccountCodes.LabelerAvailable(p.LabelerId),
                 },
                 ct);
@@ -524,7 +476,7 @@ namespace Crowd.Ledger.Api.Services
         /// <summary>Tra thuong MOT bai. false = bai da duoc tra tu truoc (event giao lai, VD-M-02).</summary>
         private async Task<bool> ChiMotBaiAsync(ProjectEscrow escrow, Guid attemptId, Guid labelerId, int daTra, Caller caller, CancellationToken ct)
         {
-            if (await _db.Holds.AnyAsync(h => h.SourceId == attemptId && h.Kind == HoldKind.ProjectReward, ct))
+            if (await _db.Earnings.AnyAsync(h => h.SourceId == attemptId && h.Kind == EarningKind.ProjectReward, ct))
             {
                 _logger.LogInformation("Bai {AttemptId} da tra thuong tu truoc — bo qua (VD-M-02)", attemptId);
                 return false;
@@ -538,26 +490,7 @@ namespace Crowd.Ledger.Api.Services
 
             DateTimeOffset bayGio = _clock.GetUtcNow();
             await _writer.GhiAsync(Postings.ChiThuongBaiDat(attemptId, escrow.ProjectId, labelerId, escrow.RewardVnd, escrow.PlatformFeeVnd, bayGio), ct);
-
-            TimeSpan treo = _settings.ThoiGian(SettingKeys.LedgerRewardHold);
-            FundsHold hold = FundsHold.TaoChoBaiDat(attemptId, escrow.ProjectId, labelerId, escrow.RewardVnd, bayGio, treo);
-            _db.Holds.Add(hold);
-
-            _events.Phat(caller, new FundsHeld
-            {
-                HoldId = hold.Id,
-                AnnotationId = attemptId,
-                LabelerId = labelerId,
-                AmountVnd = escrow.RewardVnd,
-                ReleaseAt = hold.ReleaseAt,
-            });
-
-            // ledger.reward_hold = 0 (mac dinh): thuong vao so du kha dung NGAY.
-            if (treo <= TimeSpan.Zero)
-            {
-                await GiaiPhongTreoAsync(hold, caller, ct);
-            }
-
+            GhiKhoanThu(Earning.ChoBaiDat(attemptId, escrow.ProjectId, labelerId, escrow.RewardVnd, bayGio), caller);
             return true;
         }
 
@@ -570,21 +503,10 @@ namespace Crowd.Ledger.Api.Services
             }
         }
 
-        /// <summary>So bai cua du an da duoc tra thuong — moi bai mot khoan treo (SaveChanges chua chay: cong them so vua tao).</summary>
+        /// <summary>So bai cua du an da duoc tra thuong — moi bai mot khoan thu (SaveChanges chua chay: cong them so vua tao).</summary>
         private Task<int> DemBaiDaTraAsync(Guid projectId, CancellationToken ct)
         {
-            return _db.Holds.CountAsync(h => h.ProjectId == projectId && h.Kind == HoldKind.ProjectReward, ct);
-        }
-
-        /// <summary>Worker: giai phong MOT khoan treo den han. Goi trong transaction cua worker.</summary>
-        public async Task GiaiPhongTreoAsync(FundsHold h, Caller caller, CancellationToken ct)
-        {
-            DateTimeOffset bayGio = _clock.GetUtcNow();
-            h.GiaiPhong(bayGio);
-
-            await _writer.GhiAsync(Postings.GiaiPhongTreo(h.Id, h.LabelerId, h.AmountVnd, bayGio), ct);
-
-            _events.Phat(caller, new HoldExpired { HoldId = h.Id, LabelerId = h.LabelerId, AmountVnd = h.AmountVnd });
+            return _db.Earnings.CountAsync(h => h.ProjectId == projectId && h.Kind == EarningKind.ProjectReward, ct);
         }
 
         // =====================================================================

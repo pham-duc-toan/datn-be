@@ -105,19 +105,26 @@ namespace Crowd.Ledger.Domain.Escrows
         }
 
         /// <summary>
-        /// Ngan sach CONG LINK con lai = ngan sach cong link − da tieu, va KHONG BAO GIO an vao phan danh
-        /// cho labeler (VD-L-03).
+        /// TRAN ngan sach cong link: tong so tien cong link duoc tieu trong ca doi du an = min(ngan sach cong link,
+        /// ky quy − phan danh cho labeler) — KHONG BAO GIO an vao phan danh cho labeler (VD-L-03). Khong phu thuoc
+        /// so da tieu, nen gate so tran voi TONG DA PHAT cua chinh no (Redis) ma khong can doi ledger xu ly xong
+        /// (kien truc 3.54). View v_gate_budgets.cap_vnd TRUNG cong thuc nay.
         /// </summary>
-        public long NganSachCongConLai()
+        public long TranNganSachCong()
         {
             if (!AllowLinkGateway || State != EscrowState.Active || Slots <= 0)
             {
                 return 0;
             }
 
-            long theoNganSach = GateBudgetVnd - GateSpentVnd;
-            long theoKyQuy = ReservedVnd - DanhChoLabelerVnd() - GateSpentVnd;
-            return Math.Max(0, Math.Min(theoNganSach, theoKyQuy));
+            long theoKyQuy = ReservedVnd - DanhChoLabelerVnd();
+            return Math.Max(0, Math.Min(GateBudgetVnd, theoKyQuy));
+        }
+
+        /// <summary>Ngan sach CONG LINK con lai = tran − da tieu (ledger kiem lai bang so nay truoc moi lan chi).</summary>
+        public long NganSachCongConLai()
+        {
+            return Math.Max(0, TranNganSachCong() - GateSpentVnd);
         }
 
         public void TieuChoCongLink(long soTien)

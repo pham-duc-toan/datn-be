@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using Crowd.BuildingBlocks.Auth.Http;
 using Crowd.BuildingBlocks.Settings;
 using Crowd.Ledger.Api.Services;
-using Crowd.Ledger.Domain.Holds;
 using Crowd.Ledger.Infrastructure.Persistence;
 using Crowd.Seeding;
 using Microsoft.EntityFrameworkCore;
@@ -24,13 +23,12 @@ namespace Crowd.Ledger.Api.Seeding
     ///   project.published          → GhiDieuKhoanAsync   (so suat, thuong — chan tra vuot)
     ///   project.graded             → ChiThuongDuAnAsync  (du an Completed: tru ky quy, thuong bai dat)
     ///   project.completed          → TraKyQuyAsync       (hoan phan ky quy con lai)
-    ///   (worker giai phong treo)   → GiaiPhongTreoAsync  (treo het han → kha dung)
     ///
     /// Nho vay so cai seed van can bang, chuoi hash lien tuc, va
     /// GET /ledger/admin/reconciliation tra ve healthy = true.
     ///
-    /// MoneyFlowService duoc dung voi DONG HO LUI VE QUA KHU theo kich ban: chi
-    /// tra "luc 4 ngay truoc" thi khoan treo het han tu lau → giai phong ngay,
+    /// MoneyFlowService duoc dung voi DONG HO LUI VE QUA KHU theo kich ban: thuong
+    /// ghi dung ngay cham cua kich ban. Tien vao thang vi kha dung (kien truc 3.52),
     /// labeler rut duoc luon.
     /// </summary>
     public sealed class LedgerSeeder
@@ -168,26 +166,12 @@ namespace Crowd.Ledger.Api.Seeding
                     await LuuAsync(ct);
                 }
 
-                // ---- 5. Giai phong cac khoan treo da het han (viec cua HoldReleaseWorker) ----
-                int soGiaiPhong = 0;
-                List<FundsHold> treo = await _db.Holds.Where(h => h.State == HoldState.Held).ToListAsync(ct);
-                foreach (FundsHold h in treo)
-                {
-                    if (h.DenHan(bayGio))
-                    {
-                        await DongTienLuc(bayGio).GiaiPhongTreoAsync(h, heThong, ct);
-                        await LuuAsync(ct);
-                        soGiaiPhong = soGiaiPhong + 1;
-                    }
-                }
-
                 await tx.CommitAsync(ct);
 
                 _logger.LogInformation(
-                    "Seed ledger: {SoKyQuy} ky quy, {SoChi} lan chi tra, {SoGiaiPhong} khoan treo da giai phong",
+                    "Seed ledger: {SoKyQuy} ky quy, {SoChi} lan chi tra",
                     daKyQuy.Count,
-                    soChi,
-                    soGiaiPhong);
+                    soChi);
             }
         }
 

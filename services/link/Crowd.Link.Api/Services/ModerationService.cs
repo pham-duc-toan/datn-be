@@ -20,7 +20,7 @@ namespace Crowd.Link.Api.Services
     /// <summary>
     /// Kiem duyet link dich (VD-L-01): quet luc tao, bao cao tu trang vuot link,
     /// hang doi kiem duyet cho admin, ten mien bi chan. Vi pham da xac nhan thi vo
-    /// hieu hoa VA giu doanh thu dang treo (ledger nghe link.disabled).
+    /// hieu hoa ngay (tien da tra khong thu hoi — kien truc 3.52).
     /// </summary>
     public sealed class ModerationService
     {
@@ -237,7 +237,10 @@ namespace Crowd.Link.Api.Services
             return new PagedResponse<ReviewLinkResponse> { Items = items, Page = page, PageSize = pageSize, Total = tong };
         }
 
-        /// <summary>Vo hieu hoa vi vi pham. giuDoanhThu mac dinh true: ledger giu lai doanh thu dang treo cua link.</summary>
+        /// <summary>
+        /// Vo hieu hoa vi vi pham: link ngung phuc vu ngay. Tien da tra cho nguoi chia se KHONG thu hoi — tien vao vi kha dung
+        /// ngay tu luc chi (kien truc 3.52, khong con treo); chot chan con lai la duyet lenh rut lon.
+        /// </summary>
         public async Task<LinkResponse> VoHieuHoaAsync(Guid id, DisableLinkRequest? body, Caller caller, CancellationToken ct)
         {
             string ly = body == null || body.Reason == null ? string.Empty : body.Reason.Trim();
@@ -245,8 +248,6 @@ namespace Crowd.Link.Api.Services
             {
                 throw new LinkException(400, "thieu_ly_do", "Vô hiệu hoá link phải ghi lý do.");
             }
-
-            bool giu = body == null || body.WithholdRevenue == null || body.WithholdRevenue.Value;
 
             ShortLink? l = await _db.Links.FirstOrDefaultAsync(x => x.Id == id, ct);
             if (l == null)
@@ -259,7 +260,7 @@ namespace Crowd.Link.Api.Services
                 throw new LinkException(409, "link_da_ngung", "Link đã ngừng phục vụ từ trước.");
             }
 
-            _events.PhatVoHieu(l, giu, caller);
+            _events.PhatVoHieu(l, caller);
             await _db.SaveChangesAsync(ct);
             return _links.TaoResponse(l);
         }
@@ -286,7 +287,7 @@ namespace Crowd.Link.Api.Services
 
         /// <summary>
         /// Chan ten mien: link dang chay / cho quet tro toi ten mien do (va ten mien con)
-        /// bi vo hieu hoa NGAY, giu doanh thu — tro toi ten mien bi chan la vi pham.
+        /// bi vo hieu hoa NGAY — tro toi ten mien bi chan la vi pham.
         /// </summary>
         public async Task<BlockedDomainResponse> ChanTenMienAsync(BlockDomainRequest body, Caller caller, CancellationToken ct)
         {
@@ -313,7 +314,7 @@ namespace Crowd.Link.Api.Services
                 l.VoHieuHoa("Ten mien " + tenMien + " bi chan: " + ly, bayGio);
                 if (dangPhucVu)
                 {
-                    _events.PhatVoHieu(l, true, caller);
+                    _events.PhatVoHieu(l, caller);
                 }
             }
 

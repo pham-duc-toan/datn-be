@@ -146,9 +146,6 @@ namespace Crowd.Link.Api.Dtos
     public sealed class DisableLinkRequest
     {
         public string? Reason { get; init; }
-
-        /// <summary>Vi pham da xac nhan: giu lai doanh thu dang treo cua link (mac dinh true).</summary>
-        public bool? WithholdRevenue { get; init; }
     }
 
     public sealed class ReviewLinkResponse

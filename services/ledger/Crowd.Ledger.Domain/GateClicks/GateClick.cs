@@ -1,6 +1,6 @@
 using System;
 
-namespace Crowd.Ledger.Domain.Holds
+namespace Crowd.Ledger.Domain.GateClicks
 {
     public enum GateClickState
     {

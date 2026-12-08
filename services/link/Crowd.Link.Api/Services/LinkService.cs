@@ -282,14 +282,14 @@ namespace Crowd.Link.Api.Services
             return TaoResponse(l);
         }
 
-        /// <summary>Chu link xoa: ngung phuc vu, KHONG giu doanh thu (khong phai vi pham).</summary>
+        /// <summary>Chu link xoa: ngung phuc vu.</summary>
         public async Task XoaAsync(Guid id, Caller caller, CancellationToken ct)
         {
             ShortLink l = await LayCuaToiAsync(id, caller.LayUserId(), ct);
             bool dangPhucVu = l.Status == LinkStatus.Active;
             if (l.VoHieuHoa("Chu link xoa", _clock.GetUtcNow()) && dangPhucVu)
             {
-                _events.PhatVoHieu(l, false, caller);
+                _events.PhatVoHieu(l, caller);
             }
 
             await _db.SaveChangesAsync(ct);

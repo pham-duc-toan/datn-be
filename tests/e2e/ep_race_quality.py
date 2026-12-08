@@ -50,10 +50,10 @@ cham = L.sql("quality", f"select count(*) from project_gradings where project_id
 L.cho(lambda: L.sql("project", f"select count(*) from attempts where project_id in ({ds}) and graded_at is not null") == str(3 * N), 60)
 bai_cham = L.sql("project", f"select count(*) from attempts where project_id in ({ds}) and graded_at is not null")
 phat = L.sql("quality", f"select count(*) from outbox where event_type = 'project.graded' and envelope_json->'payload'->>'projectId' in ({ds})")
-tra = L.cho(lambda: L.sql("ledger", f"select count(*) from holds where kind = 'ProjectReward' and project_id in ({ds})") == str(3 * N), 60)
+tra = L.cho(lambda: L.sql("ledger", f"select count(*) from earnings where kind = 'ProjectReward' and project_id in ({ds})") == str(3 * N), 60)
 print(f"du an da cham: {cham}/{N}, bai cham: {bai_cham}/{3 * N}, project.graded phat: {phat}/{N}")
 L.kiem(f"ep race: {N} du an, 3 bai nop dong thoi → du an nao cung duoc cham DUNG MOT lan",
        ok is not None and bai_cham == str(3 * N) and phat == str(N), (cham, bai_cham, phat))
 L.kiem("ledger tra thuong dung 3 bai moi du an (khong tra hai lan)", tra is not None,
-       L.sql("ledger", f"select count(*) from holds where kind = 'ProjectReward' and project_id in ({ds})"))
+       L.sql("ledger", f"select count(*) from earnings where kind = 'ProjectReward' and project_id in ({ds})"))
 print(f"\nKET QUA: {L.KQ['pass']} pass, {L.KQ['fail']} fail")

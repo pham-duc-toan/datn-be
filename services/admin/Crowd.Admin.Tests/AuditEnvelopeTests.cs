@@ -115,7 +115,7 @@ namespace Crowd.Admin.Tests
 
             // Bai nop mang ca de (lon, tan suat cao) — chi dem.
             Assert.Contains("attempt.submitted", loaiTru);
-            Assert.Contains("funds.held", loaiTru);
+            Assert.Contains("funds.earned", loaiTru);
             Assert.DoesNotContain("project.graded", loaiTru);
             Assert.DoesNotContain("attempt.appeal_resolved", loaiTru);
             Assert.DoesNotContain("user.blocked", loaiTru);

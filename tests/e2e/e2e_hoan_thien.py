@@ -51,8 +51,6 @@ def dang_nhap(email, pw):
 
 
 try:
-    dat_va_cho("ledger.hold_release_interval", 5, ("ledger",))
-    dat_va_cho("ledger.hold_duration", 3600, ("ledger",))
     biz = dang_ky(["business"], "biz")
     nap(biz, 3_000_000)
 
@@ -266,7 +264,7 @@ try:
     kiem("khoang > 366 ngay → 400", requests.get(G + "/ledger/me/earnings?from=2024-01-01&to=2026-01-01", headers=l1["h"]).status_code == 400)
     cp = requests.get(G + f"/ledger/projects/{P1}/cost", headers=biz["h"]).json()
     kiem("chi phi du an: 3 suat x thuong, da tra 3 bai dat", cp["slots"] == 3 and cp["rewardPerAttemptVnd"] == THUONG
-         and cp["paidAttempts"] == 3 and cp["heldVnd"] == 0
+         and cp["paidAttempts"] == 3 and "heldVnd" not in cp
          and cp["spentRewardsVnd"] == 3 * (THUONG + cp["platformFeePerAttemptVnd"]) and cp["reservedVnd"] == cp["spentRewardsVnd"], cp)
     kiem("nguoi thue khac xem chi phi → 404", requests.get(G + f"/ledger/projects/{P1}/cost", headers=biz2["h"]).status_code == 404)
     dat_va_cho("annotation.imbalance_min_labels", 2, ("project",))

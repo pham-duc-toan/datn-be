@@ -70,14 +70,14 @@ entity project_escrows {
   expected_paid_attempts : int
   closed_at : timestamptz
 }
-entity holds {
+entity earnings {
   * id : uuid <<PK>>
   --
-  kind, state : varchar
+  kind : varchar
   source_id : uuid
   project_id, labeler_id : uuid
   amount_vnd : bigint
-  held_at, release_at : timestamptz
+  earned_at : timestamptz
 }
 entity withdrawals {
   * id : uuid <<PK>>
@@ -104,7 +104,7 @@ entity invoices {
   items : jsonb
 }
 accounts ||-right-o{ transfers
-project_escrows ||-down-o{ holds
+project_escrows ||-down-o{ earnings
 accounts -[hidden]down- project_escrows
 transfers -[hidden]down- withdrawals
 withdrawals -[hidden]down- gate_clicks

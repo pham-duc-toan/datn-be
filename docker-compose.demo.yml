@@ -106,7 +106,7 @@ services:
   redis-gate:
     image: redis:7-alpine
     container_name: datn-demo-redis-gate
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory-policy", "noeviction"]
     volumes: [redis-gate-data:/data]
     healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 20 }
 
@@ -459,6 +459,10 @@ services:
       Gate__Redis: redis-gate:6379
       Gate__ClickHouse: Host=ch-gate;Port=8123;Username=gate_user;Password=${DB_GATE_PASSWORD:?chay python deploy/tao_env.py};Database=gate_db
       ForwardedHeaders__TrustedNetworks__0: 10.88.0.0/24
+      # Cloudflare Turnstile (mien phi, kien truc 3.53). De trong .env = khoa TEST cua Cloudflare (moi token deu dat) —
+      # dung cho dev / E2E. Len that: tao widget tren dash.cloudflare.com → Turnstile roi dien hai khoa vao .env.
+      Gate__Turnstile__SiteKey: ${TURNSTILE_SITE_KEY:-1x00000000000000000000AA}
+      Gate__Turnstile__SecretKey: ${TURNSTILE_SECRET_KEY:-1x0000000000000000000000000000000AA}
       # Du lieu cong link: doc THANG view cua project / ledger / link bang role gate_reader (chi SELECT view) — 3.32.
       ConnectionStrings__ProjectRead: Host=db-project;Port=5432;Database=project_db;Username=gate_reader;Password=${DB_READER_GATE_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=3
       ConnectionStrings__LedgerRead: Host=db-ledger;Port=5432;Database=ledger_db;Username=gate_reader;Password=${DB_READER_GATE_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=3
