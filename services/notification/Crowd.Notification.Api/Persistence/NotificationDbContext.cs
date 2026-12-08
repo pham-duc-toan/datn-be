@@ -29,7 +29,8 @@ namespace Crowd.Notification.Api.Persistence
 
         public DbSet<NgonNguNguoiDung> NgonNgus => Set<NgonNguNguoiDung>();
 
-        public DbSet<VeRealtime> VeRealtimes => Set<VeRealtime>();
+        /// <summary>Con tro "da doc thong bao phat chung toi luc nao" cua tung nguoi (kien truc 3.55).</summary>
+        public DbSet<ConTroDaDoc> ConTroDaDocs => Set<ConTroDaDoc>();
 
         public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
 
@@ -63,6 +64,7 @@ namespace Crowd.Notification.Api.Persistence
                 b.Property(x => x.EmailError).HasColumnName("email_error").HasMaxLength(500);
                 b.Property(x => x.MergedCount).HasColumnName("merged_count").HasDefaultValue(1).IsRequired();
                 b.Property(x => x.AmountVnd).HasColumnName("amount_vnd");
+                b.Property(x => x.EmailCursor).HasColumnName("email_cursor");
 
                 // Danh sach cua nguoi dung (moi nhat truoc) + dem chua doc.
                 b.HasIndex(x => new { x.UserId, x.CreatedAt }).HasDatabaseName("ix_notifications_user");
@@ -80,13 +82,15 @@ namespace Crowd.Notification.Api.Persistence
                 b.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
             });
 
-            modelBuilder.Entity<VeRealtime>(b =>
+            // Ve WebSocket ky HMAC, khong luu (kien truc 3.55) — bang realtime_tickets da bo.
+            modelBuilder.Entity<ConTroDaDoc>(b =>
             {
-                b.ToTable("realtime_tickets");
-                b.HasKey(x => x.TokenHash);
-                b.Property(x => x.TokenHash).HasColumnName("token_hash").HasMaxLength(64);
-                b.Property(x => x.UserId).HasColumnName("user_id").IsRequired();
-                b.Property(x => x.ExpiresAt).HasColumnName("expires_at").IsRequired();
+                b.ToTable("broadcast_cursors");
+                b.HasKey(x => x.UserId);
+                b.Property(x => x.UserId).HasColumnName("user_id").ValueGeneratedNever();
+                b.Property(x => x.ReadUpto).HasColumnName("read_upto").IsRequired();
+                // RetentionWorker xoa con tro cu hon han giu (khong con thong bao phat chung nao truoc moc do).
+                b.HasIndex(x => x.ReadUpto).HasDatabaseName("ix_broadcast_cursors_read_upto");
             });
 
             // Han giu thong bao (RetentionWorker) quet theo thoi gian tao.

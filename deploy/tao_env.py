@@ -24,6 +24,8 @@ KHOA_DEV = {
     "MEDIA_WATERMARK_KEY": "TUmrnIsOHHdHl7BEEngcDqPfPQW6v956RTfgOEOlILo=",
     # identity-svc: ma hoa bi mat 2FA, bam co khoa so giay to (IdentityData:Key).
     "IDENTITY_DATA_KEY": "q5Ec0b2l2b0mW3Yw2kOQ7mR6x8H1sZ9vT4nJ3cP0aUo=",
+    # notification-svc: khoa HMAC ky ve mo WebSocket thong bao (Realtime:TicketKey, kien truc 3.55).
+    "NOTIFICATION_TICKET_KEY": "6SP5NA8iMHdUlc/VNtGBpJpAFM6wovZXoX6WSS/kqyE=",
 }
 
 
@@ -51,7 +53,7 @@ def gia_tri(ten: str, dev: bool) -> str:
 
 def danh_sach_bien() -> list[str]:
     return ["RABBIT_PASSWORD", "MINIO_PASSWORD", "INTERNAL_API_KEY", "MEDIA_GRANT_KEY", "MEDIA_WATERMARK_KEY",
-            "IDENTITY_DATA_KEY",
+            "IDENTITY_DATA_KEY", "NOTIFICATION_TICKET_KEY",
             # ClickHouse database reco (kien truc 3.39): user ghi cua reco-svc + user CHI DOC cho ml-svc huan luyen.
             "CH_RECO_PASSWORD", "CH_ML_READER_PASSWORD",
             # ClickHouse database ledger (kien truc 3.48): ban sao lich su chuyen tien cho job doi soat.

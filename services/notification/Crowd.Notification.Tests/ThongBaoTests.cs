@@ -319,15 +319,5 @@ namespace Crowd.Notification.Tests
             Assert.False(RealtimeListener.TachNoiDung("rac", out a, out b));
             Assert.False(RealtimeListener.TachNoiDung(string.Empty, out a, out b));
         }
-
-        [Fact]
-        public void Ve_realtime_chi_luu_bam()
-        {
-            string token = VeRealtime.TaoToken();
-            Assert.True(token.Length >= 40);
-            Assert.DoesNotContain("+", token, StringComparison.Ordinal);
-            Assert.Equal(64, VeRealtime.Bam(token).Length);
-            Assert.NotEqual(VeRealtime.Bam(token), VeRealtime.Bam(VeRealtime.TaoToken()));
-        }
     }
 }

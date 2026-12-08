@@ -12,8 +12,10 @@ namespace Crowd.Notification.Api.Workers
 {
     /// <summary>
     /// Han giu thong bao: xoa thong bao / email giao dich cu hon notification.retention_days — tru dong con
-    /// email CHO GUI (Pending) — va ve realtime het han. Theo lo de khong khoa bang lau. Thong bao chi la ban
-    /// tin; su that (tien, trang thai) nam o service chu, khong mat gi khi xoa.
+    /// email CHO GUI (Pending, ke ca dot email phat chung chua xong). Theo lo de khong khoa bang lau. Thong bao chi la
+    /// ban tin; su that (tien, trang thai) nam o service chu, khong mat gi khi xoa.
+    /// Con tro da doc phat chung (broadcast_cursors) cu hon moc cung xoa: truoc moc khong con thong bao phat chung nao,
+    /// con tro do khong con tac dung — bang chi giu nguoi doc gan day.
     /// </summary>
     public sealed class RetentionWorker : BackgroundService
     {
@@ -113,7 +115,15 @@ namespace Crowd.Notification.Api.Workers
                 }
                 while (lan == Lo);
 
-                await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM realtime_tickets WHERE expires_at < {bayGio}", ct);
+                do
+                {
+                    lan = await db.Database.ExecuteSqlInterpolatedAsync($@"
+                        DELETE FROM broadcast_cursors WHERE user_id IN (
+                            SELECT user_id FROM broadcast_cursors WHERE read_upto < {moc}
+                            LIMIT {Lo} FOR UPDATE SKIP LOCKED)", ct);
+                    tong += lan;
+                }
+                while (lan == Lo);
             }
 
             return tong;

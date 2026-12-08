@@ -65,7 +65,7 @@
   [
    "Kiểm thử đơn vị .NET (xUnit)",
    "15 project kiểm thử: quy tắc miền của các dịch vụ C#, thư viện dùng chung, hợp đồng sự kiện, dữ liệu mẫu",
-   "668/668 ca đạt"
+   "681/681 ca đạt"
   ],
   [
    "Kiểm thử đơn vị Python (pytest)",

@@ -84,14 +84,20 @@ namespace Crowd.Notification.Api.Services
             return d;
         }
 
-        /// <summary>Nguoi nhan thong bao toan he thong: vaiTro null = moi nguoi; khac = ai co vai tro do.</summary>
-        public async Task<List<Guid>> NguoiNhanAsync(string? vaiTro, CancellationToken ct)
+        /// <summary>
+        /// Mot trang nguoi nhan cua dot email phat chung (kien truc 3.55): duyet v_contacts theo user_id TANG DAN, bat dau
+        /// sau <paramref name="sau"/> (keyset — dung chi muc khoa chinh cua users, khong OFFSET, khong doc ca bang).
+        /// vaiTro null = moi nguoi.
+        /// </summary>
+        public async Task<List<LienHe>> TrangNguoiNhanAsync(string? vaiTro, Guid sau, int soLuong, CancellationToken ct)
         {
-            List<Guid> ds = new List<Guid>();
+            List<LienHe> ds = new List<LienHe>();
             await using (NpgsqlCommand cmd = _identity.CreateCommand(vaiTro == null
-                ? "SELECT user_id FROM v_contacts"
-                : "SELECT user_id FROM v_contacts WHERE $1 = ANY(roles)"))
+                ? "SELECT user_id, email, display_name FROM v_contacts WHERE user_id > $1 ORDER BY user_id LIMIT $2"
+                : "SELECT user_id, email, display_name FROM v_contacts WHERE user_id > $1 AND $3 = ANY(roles) ORDER BY user_id LIMIT $2"))
             {
+                cmd.Parameters.Add(new NpgsqlParameter { Value = sau });
+                cmd.Parameters.Add(new NpgsqlParameter { Value = soLuong });
                 if (vaiTro != null)
                 {
                     cmd.Parameters.Add(new NpgsqlParameter { Value = vaiTro });
@@ -101,7 +107,7 @@ namespace Crowd.Notification.Api.Services
                 {
                     while (await r.ReadAsync(ct))
                     {
-                        ds.Add(r.GetGuid(0));
+                        ds.Add(new LienHe(r.GetGuid(0), r.GetString(1), r.GetString(2)));
                     }
                 }
             }

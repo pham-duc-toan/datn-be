@@ -105,6 +105,24 @@ namespace Crowd.Notification.Api.Persistence.Migrations
                     b.ToTable("outbox", (string)null);
                 });
 
+            modelBuilder.Entity("Crowd.Notification.Api.Entities.ConTroDaDoc", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("ReadUpto")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_upto");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("ReadUpto")
+                        .HasDatabaseName("ix_broadcast_cursors_read_upto");
+
+                    b.ToTable("broadcast_cursors", (string)null);
+                });
+
             modelBuilder.Entity("Crowd.Notification.Api.Entities.EmailGiaoDich", b =>
                 {
                     b.Property<Guid>("Id")
@@ -220,6 +238,10 @@ namespace Crowd.Notification.Api.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("email_attempts");
 
+                    b.Property<Guid?>("EmailCursor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("email_cursor");
+
                     b.Property<string>("EmailError")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -307,26 +329,6 @@ namespace Crowd.Notification.Api.Persistence.Migrations
                     b.HasKey("UserId", "Type");
 
                     b.ToTable("email_preferences", (string)null);
-                });
-
-            modelBuilder.Entity("Crowd.Notification.Api.Entities.VeRealtime", b =>
-                {
-                    b.Property<string>("TokenHash")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("token_hash");
-
-                    b.Property<DateTimeOffset>("ExpiresAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("expires_at");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
-                    b.HasKey("TokenHash");
-
-                    b.ToTable("realtime_tickets", (string)null);
                 });
 #pragma warning restore 612, 618
         }

@@ -22,6 +22,11 @@ namespace Crowd.Notification.Api.Workers
     ///
     /// Gioi han: SMTP thanh cong nhung commit loi → lan sau gui LAI (at-least-once). Chap nhan:
     /// trung mot email it hai hon mat email (rut tien, khoa tai khoan).
+    ///
+    /// Thong bao PHAT CHUNG (kien truc 3.55) la mot DOT gui, khong phai mot email: dong phat chung giu con tro
+    /// (email_cursor); moi lo doc mot trang nguoi nhan tu v_contacts theo user_id tang dan, bo qua ai tat email loai
+    /// nay, gui, ghi con tro, roi hen lo sau theo notification.broadcast_email_per_minute. Ai gui loi thi chuyen sang
+    /// hang email giao dich (tu thu lai gian dan). Email ca nhan / giao dich luon duoc gui truoc, khong bi gioi han nay.
     /// </summary>
     public sealed class EmailWorker : BackgroundService
     {
@@ -94,6 +99,16 @@ namespace Crowd.Notification.Api.Workers
                             so = await MotLoAsync(stoppingToken);
                         }
                         while (so >= _settings.SoNguyen(SettingKeys.NotificationEmailBatchSize));
+
+                        // Dot email phat chung: lam tiep trong vong nay khi lo sau da toi han (toc do cao).
+                        bool tiep;
+                        int soLo = 0;
+                        do
+                        {
+                            tiep = await MotLoPhatChungAsync(stoppingToken);
+                            soLo++;
+                        }
+                        while (tiep && soLo < SoLoPhatChungToiDaMoiVong);
                     }
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -116,6 +131,9 @@ namespace Crowd.Notification.Api.Workers
             }
         }
 
+        /// <summary>Chan tren so lo phat chung trong mot vong — de vong sau con kiem lai setting / email ca nhan moi.</summary>
+        private const int SoLoPhatChungToiDaMoiVong = 200;
+
         private async Task<int> MotLoAsync(CancellationToken ct)
         {
             using (IServiceScope scope = _scopeFactory.CreateScope())
@@ -125,11 +143,12 @@ namespace Crowd.Notification.Api.Workers
                 try
                 {
                     DateTimeOffset bayGio = _clock.GetUtcNow();
+                    // Dong phat chung (user_id = ma danh rieng) di duong rieng: MotLoPhatChungAsync.
                     List<ThongBao> lo = await db.ThongBaos
                         .FromSqlRaw(
                             "SELECT * FROM notifications WHERE email_state = 'Pending' AND email_next_at <= {0} " +
-                            "ORDER BY email_next_at LIMIT {1} FOR UPDATE SKIP LOCKED",
-                            bayGio, _settings.SoNguyen(SettingKeys.NotificationEmailBatchSize))
+                            "AND user_id <> ALL({2}) ORDER BY email_next_at LIMIT {1} FOR UPDATE SKIP LOCKED",
+                            bayGio, _settings.SoNguyen(SettingKeys.NotificationEmailBatchSize), PhatChung.MoiMa)
                         .ToListAsync(ct);
 
                     if (lo.Count > 0)
@@ -205,6 +224,118 @@ namespace Crowd.Notification.Api.Workers
             }
         }
 
+        /// <summary>
+        /// Mot lo cua MOT dot email phat chung. Tra true neu lo nay day trang va lo sau da toi han ngay (goi tiep).
+        /// Khoa dong phat chung FOR UPDATE SKIP LOCKED: hai instance khong gui trung mot trang.
+        /// </summary>
+        private async Task<bool> MotLoPhatChungAsync(CancellationToken ct)
+        {
+            using (IServiceScope scope = _scopeFactory.CreateScope())
+            {
+                NotificationDbContext db = scope.ServiceProvider.GetRequiredService<NotificationDbContext>();
+                var tx = await db.Database.BeginTransactionAsync(ct);
+                try
+                {
+                    DateTimeOffset bayGio = _clock.GetUtcNow();
+                    List<ThongBao> ds = await db.ThongBaos
+                        .FromSqlRaw(
+                            "SELECT * FROM notifications WHERE email_state = 'Pending' AND user_id = ANY({0}) AND email_next_at <= {1} " +
+                            "ORDER BY email_next_at LIMIT 1 FOR UPDATE SKIP LOCKED",
+                            PhatChung.MoiMa, bayGio)
+                        .ToListAsync(ct);
+                    if (ds.Count == 0)
+                    {
+                        await tx.CommitAsync(ct);
+                        return false;
+                    }
+
+                    ThongBao t = ds[0];
+                    int moiPhut = _settings.SoNguyen(SettingKeys.NotificationBroadcastEmailPerMinute);
+                    int coLo = Math.Min(_settings.SoNguyen(SettingKeys.NotificationEmailBatchSize), moiPhut);
+                    List<LienHe> trang = await _lienHe.TrangNguoiNhanAsync(PhatChung.VaiTro(t.UserId), t.EmailCursor ?? Guid.Empty, coLo, ct);
+
+                    int daGui = 0;
+                    if (trang.Count > 0)
+                    {
+                        daGui = await GuiTrangPhatChungAsync(db, t, trang, ct);
+                    }
+
+                    bool het = trang.Count < coLo;
+                    DateTimeOffset loSau = _clock.GetUtcNow() + PhatChung.ChoSauLo(daGui, moiPhut);
+                    if (het)
+                    {
+                        t.XongPhatChung(_clock.GetUtcNow());
+                        _logger.LogInformation("Email thong bao phat chung {Id}: da duyet het nguoi nhan", t.Id);
+                    }
+                    else
+                    {
+                        t.GuiPhatChungTiep(trang[trang.Count - 1].UserId, loSau);
+                    }
+
+                    await db.SaveChangesAsync(ct);
+                    await tx.CommitAsync(ct);
+                    return !het && loSau <= _clock.GetUtcNow();
+                }
+                finally
+                {
+                    await tx.DisposeAsync();
+                }
+            }
+        }
+
+        /// <summary>Gui mot trang nguoi nhan; bo qua ai tat email loai nay. Tra so email DA THU gui (tinh vao toc do).</summary>
+        private async Task<int> GuiTrangPhatChungAsync(NotificationDbContext db, ThongBao t, List<LienHe> trang, CancellationToken ct)
+        {
+            List<Guid> ids = trang.Select(x => x.UserId).ToList();
+            Dictionary<Guid, bool> tuyChon = await db.TuyChonEmails.AsNoTracking()
+                .Where(x => x.Type == t.Type && ids.Contains(x.UserId))
+                .ToDictionaryAsync(x => x.UserId, x => x.EmailEnabled, ct);
+            LoaiThongBao loai = LoaiThongBao.Tim(t.Type) ?? LoaiThongBao.Tim(LoaiThongBao.HeThong)!;
+            string tu = _settings.Chuoi(SettingKeys.NotificationEmailFrom);
+            int toiDa = _settings.SoNguyen(SettingKeys.NotificationEmailMaxAttempts);
+
+            int daGui = 0;
+            foreach (LienHe lh in trang)
+            {
+                bool rieng;
+                bool? chon = tuyChon.TryGetValue(lh.UserId, out rieng) ? rieng : null;
+                if (!loai.GuiEmail(chon))
+                {
+                    continue;
+                }
+
+                daGui++;
+                string noiDung = NoiDungEmail(lh.DisplayName, t.Body);
+                try
+                {
+                    await _email.GuiAsync(tu, lh.Email, lh.DisplayName, t.Title, noiDung, ct);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    // Khong giu ca dot vi mot nguoi: chuyen email cua nguoi nay sang hang email giao dich (tu thu lai
+                    // gian dan, qua notification.email_max_attempts thi bo) — chi nguoi loi moi co dong rieng.
+                    DateTimeOffset luc = _clock.GetUtcNow();
+                    EmailGiaoDich e = EmailGiaoDich.Tao(lh.UserId, lh.Email, lh.DisplayName, t.Title, noiDung, luc);
+                    e.GuiLoi(ex.GetType().Name + ": " + ex.Message, toiDa, luc);
+                    db.EmailGiaoDichs.Add(e);
+                    _logger.LogWarning("Gui email phat chung {Id} toi {User} loi, chuyen sang hang thu lai: {Loi}", t.Id, lh.UserId, ex.Message);
+                }
+            }
+
+            return daGui;
+        }
+
+        /// <summary>Than email cua thong bao (ca nhan va phat chung dung chung).</summary>
+        public static string NoiDungEmail(string ten, string body)
+        {
+            return "Xin chào " + ten + ",\n\n" + body + "\n\n— Crowd Label\n"
+                   + "(Bạn có thể tắt email cho loại thông báo này trong phần cài đặt.)";
+        }
+
         private async Task GuiMotAsync(ThongBao t, Dictionary<Guid, LienHe> lienHe, string tu, int toiDa, CancellationToken ct)
         {
             LienHe? lh;
@@ -216,8 +347,7 @@ namespace Crowd.Notification.Api.Workers
 
             try
             {
-                string noiDung = "Xin chào " + lh.DisplayName + ",\n\n" + t.Body + "\n\n— Crowd Label\n"
-                                 + "(Bạn có thể tắt email cho loại thông báo này trong phần cài đặt.)";
+                string noiDung = NoiDungEmail(lh.DisplayName, t.Body);
                 await _email.GuiAsync(tu, lh.Email, lh.DisplayName, t.Title, noiDung, ct);
                 t.DaGuiEmail(_clock.GetUtcNow());
             }

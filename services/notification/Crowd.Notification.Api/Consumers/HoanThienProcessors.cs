@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Crowd.Contracts.Admin;
 using Crowd.Contracts.Identity;
 using Crowd.Contracts.Project;
+using Crowd.Notification.Api.Entities;
 using Crowd.Notification.Api.Persistence;
 using Crowd.Notification.Api.Services;
 using Microsoft.EntityFrameworkCore;
@@ -124,30 +125,26 @@ namespace Crowd.Notification.Api.Consumers
     }
 
     /// <summary>
-    /// system.announcement (admin) → mot thong bao cho moi nguoi dung thuoc doi tuong (theo vai tro trong
-    /// ban sao lien he). Email chi khi admin chon gui email va tuy chon cua tung nguoi cho phep.
+    /// system.announcement (admin) → MOT dong phat chung cho ca doi tuong (kien truc 3.55, user_id = ma danh rieng cua
+    /// all / labeler / business). Email chi khi admin chon gui email; tuy chon cua tung nguoi xet luc EmailWorker gui.
+    /// Doi tuong la (event sai hop dong) → nem loi: message vao DLQ, khong nuot im.
     /// </summary>
     public sealed class SystemAnnouncementProcessor : ThongBaoProcessor<SystemAnnouncement>
     {
-        private readonly NguonLienHe _lienHe;
-
-        public SystemAnnouncementProcessor(ThongBaoWriter writer, NotificationDbContext db, NguonLienHe lienHe)
+        public SystemAnnouncementProcessor(ThongBaoWriter writer, NotificationDbContext db)
             : base(writer, db)
         {
-            if (lienHe == null)
-            {
-                throw new ArgumentNullException(nameof(lienHe));
-            }
-
-            _lienHe = lienHe;
         }
 
-        protected override async Task XuLyPayloadAsync(SystemAnnouncement p, CancellationToken ct)
+        protected override Task XuLyPayloadAsync(SystemAnnouncement p, CancellationToken ct)
         {
-            // Nguoi nhan doc thang view v_contacts cua identity (3.32) — vai tro luon moi nhat.
-            List<Guid> nguoiNhan = await _lienHe.NguoiNhanAsync(p.Audience == "all" ? null : p.Audience, ct);
+            Guid? ma = PhatChung.TheoDoiTuong(p.Audience);
+            if (!ma.HasValue)
+            {
+                throw new InvalidOperationException("system.announcement: doi tuong khong hop le '" + p.Audience + "'.");
+            }
 
-            await Writer.GhiHangLoatAsync(nguoiNhan, LoaiThongBao.HeThong, NoiDungThongBao.ThongBaoHeThong(p.Title, p.Body), p.SendEmail, ct);
+            return Writer.GhiPhatChungAsync(ma.Value, LoaiThongBao.HeThong, NoiDungThongBao.ThongBaoHeThong(p.Title, p.Body), p.SendEmail, ct);
         }
     }
 }

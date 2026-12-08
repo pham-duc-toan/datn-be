@@ -562,7 +562,7 @@ admin  PUT /admin/settings/{key} {value, reason}
 | K7 | Biết gửi cho ai | **Bản sao** địa chỉ (`user.registered`), chủ dự án (`project.publish_requested`), chủ lệnh rút (`payout.requested`) | Event tiền / dự án không mang email hay chủ sở hữu; notification không gọi ngược service khác |
 | K8 | Tuỳ chọn email | Theo **loại**; 3 loại **bắt buộc** (KYB, tài khoản, rút tiền — ảnh hưởng tài khoản hoặc tiền đã rời ví) không tắt được | Loại bán nhiều (`nhan_duyet`, `tien_kha_dung`) mặc định tắt email |
 | K9 | Loại bán nhiều | **Gộp**: sự kiện mới cộng dồn vào dòng cùng loại (và cùng đường dẫn) còn chưa đọc, chưa gửi email, sự kiện gần nhất trong 24 giờ; khoá dòng `FOR UPDATE` | Với sharer, **mỗi lượt click** sinh một khoản thu → không gộp thì nghìn thông báo / ngày. Khoá dòng: hai instance không cộng mất nhau; `EmailWorker` đang gửi dòng đó thì consumer chờ, Postgres kiểm lại điều kiện → dòng đã gửi không còn khớp → mở dòng mới |
-| K10 | Đẩy hay hỏi | **Đẩy** thông báo mới qua WebSocket (vé dùng một lần, `pg_notify` sau commit — mục 3.17); frontend vẫn hỏi `unread-count` thưa làm dự phòng | Ban đầu chỉ hỏi mỗi 30 giây (truy vấn rẻ nhờ index một phần `read_at IS NULL`); đợt 10/2026 thêm WebSocket. Chưa có push lên thiết bị (Firebase / Web Push) |
+| K10 | Đẩy hay hỏi | **Đẩy** thông báo mới qua WebSocket (vé ký HMAC không lưu — mục 3.55, `pg_notify` sau commit — mục 3.17); frontend vẫn hỏi `unread-count` thưa làm dự phòng | Ban đầu chỉ hỏi mỗi 30 giây (truy vấn rẻ nhờ index một phần `read_at IS NULL`); đợt 10/2026 thêm WebSocket. Chưa có push lên thiết bị (Firebase / Web Push) |
 
 ### 3.12. Tài khoản, tranh chấp, chống gian lận, audit, bảo mật phiên
 
@@ -873,7 +873,7 @@ Trước bản này chỉ có hai đường: dự án **công khai** thì labele
 
 **Audit chỉ-ghi-thêm ở mức CSDL (P-03).** Trigger trên `audit_events` chặn `UPDATE` / `TRUNCATE` và chỉ cho `DELETE` dòng cũ hơn 7 ngày (cận dưới của `admin.audit_retention_days`) — kể cả tài khoản của chính admin-svc không xoá được dấu vết mới. Cảnh báo DLQ (D-06 / D-12): chỉ lỗi kỹ thuật mới vào DLQ (3.29); `DlqMonitorWorker` đếm → email đội kỹ thuật + thẻ "Tình trạng hệ thống" bằng lời cho admin; chi tiết lỗi dev tra ở Kibana.
 
-**Thông báo realtime và ngôn ngữ (FC-06, FC-08) — notification.** WebSocket qua gateway, xác thực bằng **vé dùng một lần** (trình duyệt không gửi được header khi mở WebSocket; vé lưu băm trong DB để instance cấp vé và instance nhận kết nối khác nhau vẫn chạy). Nhiều instance không cần Redis: `ThongBaoWriter` gọi `pg_notify` **trong transaction của consumer** — Postgres chỉ phát khi commit, nên không đẩy thông báo bị rollback; mỗi instance `LISTEN` và chỉ đẩy cho kết nối của mình. Vé sai → mở rồi đóng ngay với mã 4401 (từ chối lúc bắt tay thì Ocelot đổi thành 500). Ngôn ngữ chọn **lúc ghi**: mỗi nội dung có bản Việt + Anh, thông báo và email cùng một ngôn ngữ.
+**Thông báo realtime và ngôn ngữ (FC-06, FC-08) — notification.** WebSocket qua gateway, xác thực bằng **vé** (trình duyệt không gửi được header khi mở WebSocket). ~~Vé dùng một lần, lưu băm trong DB~~ — **từ mục 3.55 vé ký HMAC, không lưu**: instance nào cũng kiểm được bằng khoá chung, đổi lại vé dùng lại được trong 30 giây. Nhiều instance không cần Redis: `ThongBaoWriter` gọi `pg_notify` **trong transaction của consumer** — Postgres chỉ phát khi commit, nên không đẩy thông báo bị rollback; mỗi instance `LISTEN` và chỉ đẩy cho kết nối của mình. Vé sai → mở rồi đóng ngay với mã 4401 (từ chối lúc bắt tay thì Ocelot đổi thành 500). Ngôn ngữ chọn **lúc ghi**: mỗi nội dung có bản Việt + Anh, thông báo và email cùng một ngôn ngữ.
 
 **Chống lạm dụng giới thiệu — link.** Không chặn người dùng (NAT, wifi chung báo nhầm): dấu hiệu nghi ngờ chỉ **hoãn** `referral.registered` — ledger chưa tính hoa hồng tới khi admin chấp nhận.
 
@@ -2293,6 +2293,39 @@ Người dùng đề xuất: đưa catalog lên Redis để các pod đồng b�
 - E2E [e2e_p2.py](../tests/e2e/e2e_p2.py): ngân sách đọc `cap_vnd − spent_vnd`; [12] (stack demo) tắt DB project 7 giây vẫn phục vụ; quá `gate.catalog_max_age` → `/g` 503 `cong_tam_ngung`, `/health/ready` 503, `/internal/catalog` `stale = true`; bật lại → phục vụ tiếp. 85/85 pass.
 - Thử tay trên stack demo: dừng gate, thêm một mục và giao cho consumer giả `pod-chet` ở cả hai nhóm → sau ~60 giây gate `XAUTOCLAIM`, ghi ClickHouse, danh sách chờ về 0; mục JSON hỏng → mỗi nhóm một bản trong `gate:events:dead`, admin có việc "Một lượt vượt link chưa ghi được nhãn hoặc tiền".
 - Khởi động gate mới trên dữ liệu cũ (chưa có `gate:issued`): dự án đã chi 10.400đ bị tạm ngừng phát câu, chờ rồi khởi tạo bằng số ledger đã chi.
+
+### 3.55. Thông báo toàn hệ thống lưu một lần; vé WebSocket ký, không lưu; giới hạn tốc độ email hàng loạt (12/2026)
+
+**Vấn đề.**
+
+| # | Chỗ cũ | Hậu quả ở quy mô thật (1 triệu người dùng) |
+|---|---|---|
+| N1 | `system.announcement` chép ra **mỗi người nhận một dòng** `notifications` (`GhiHangLoatAsync`) | Mỗi thông báo toàn hệ thống thành 1 triệu dòng cùng nội dung; 10 thông báo ≈ 10 lần bảng user |
+| N2 | Cả việc chép nằm trong **một transaction** của consumer: đọc 1 triệu người nhận, 1 triệu insert, 1 triệu `pg_notify` | Transaction kéo dài nhiều phút, phình WAL; lỗi giữa chừng → rollback toàn bộ → giao lại → chạy lại từ đầu → rơi vào DLQ: **không ai nhận được** |
+| N3 | Có email thì thêm 1 triệu dòng `Pending`, `EmailWorker` gửi dồn hết tốc lực | Nhà cung cấp email chặn / đánh dấu spam vì gửi dồn |
+| N4 | Vé WebSocket lưu trong bảng `realtime_tickets` (insert khi phát, `DELETE … RETURNING` khi dùng) | Mỗi lần mở WebSocket là một lượt ghi + một lượt xoá trên DB chung với thông báo; sau mỗi lần deploy hàng trăm nghìn người nối lại cùng lúc → hàng nghìn lượt ghi / giây + dòng chết chờ vacuum |
+
+**Quyết định.**
+
+1. **Thông báo phát chung dùng lại bảng `notifications`, `user_id` mang mã dành riêng.** `00000000-0000-0000-0000-000000000001` = mọi người, `…0002` = mọi labeler, `…0003` = mọi người thuê (hằng số `PhatChung` trong code). Không bao giờ trùng user thật vì id user là UUID v7 (bắt đầu bằng mốc thời gian). Consumer `system.announcement` ghi **một** dòng + **một** `pg_notify`, transaction vài mili giây. `audience` lạ → lỗi → DLQ (event sai hợp đồng), không nuốt im.
+2. **Đọc thì ghép.** `GET /notifications/me` và `unread-count` lấy `user_id = tôi OR user_id = ANY(<mã phát chung khớp vai trò trong JWT>)` — chỉ mục `(user_id, created_at)` sẵn có dùng được cho cả hai. Người đăng ký sau vẫn thấy thông báo phát chung còn trong hạn giữ (`notification.retention_days`).
+3. **Đã đọc của dòng phát chung = con trỏ của từng người.** Bảng nhỏ `broadcast_cursors (user_id PK, read_upto)`: dòng phát chung có `created_at <= read_upto` là đã đọc; chưa có con trỏ = chưa đọc cái nào. `POST /{id}/read` với dòng phát chung đẩy con trỏ tới `created_at` của dòng đó; `read-all` đẩy tới bây giờ. Upsert `GREATEST` nên hai tab cùng đọc không làm con trỏ lùi. Dòng phát chung **không bao giờ** có `read_at` (dùng chung cho mọi người). Tối đa một dòng mỗi người, chỉ khi người đó đã đọc; `RetentionWorker` xoá con trỏ cũ hơn hạn giữ (trước mốc đó không còn thông báo phát chung nào).
+4. **Realtime theo vai trò.** Vé mang vai trò của JWT; mỗi kết nối nhớ vai trò. Listener thấy mã phát chung → đẩy tới mọi kết nối **trên instance đó** có vai trò khớp (một `NOTIFY` cho cả đối tượng, như pub/sub theo kênh). Mỗi kết nối có khoá gửi riêng (WebSocket không cho hai lệnh gửi cùng lúc — trước đây hai thông báo đến cùng lúc cho một người có thể làm lỗi kết nối).
+5. **Email phát chung là một đợt có con trỏ, có giới hạn tốc độ.** Dòng phát chung `email_state = Pending` đại diện cho cả đợt; cột mới `email_cursor` giữ `user_id` người nhận cuối đã xử lý. Mỗi lô `EmailWorker` (khoá dòng `FOR UPDATE SKIP LOCKED`) đọc một trang `v_contacts` theo `user_id` tăng dần (keyset, `WHERE user_id > con trỏ … LIMIT`, không OFFSET), bỏ qua ai tắt email loại `he_thong`, gửi, ghi con trỏ, hẹn lô sau `= số email đã gửi × 60 / notification.broadcast_email_per_minute` giây. Trang ngắn hơn cỡ lô → hết người nhận → `Sent`. Gửi lỗi cho một người → email đó chuyển sang `transactional_emails` (tự thử lại giãn dần) — chỉ người lỗi mới có dòng riêng. Email cá nhân / giao dịch luôn gửi trước, không bị giới hạn này.
+6. **Vé WebSocket ký HMAC, không lưu.** `vé = base64url({u, r, e}) + "." + base64url(HMAC-SHA256(khoá, "crowd.realtime-ticket.v1." + phần đầu))`. Pod nào cũng kiểm được (khoá chung `Realtime:TicketKey`, ≥ 32 byte, `.env` `NOTIFICATION_TICKET_KEY`, thiếu thì dừng khởi động); sửa `u` thì chữ ký sai; so sánh thời gian hằng. Bỏ bảng `realtime_tickets` và phần dọn vé.
+
+**Đánh đổi.**
+- **Vé dùng lại được trong thời hạn** (`notification.realtime_ticket_ttl`, mặc định 30 giây): ai lấy được vé trong 30 giây đó mở được WebSocket nghe thông báo của người kia. Vé chỉ mở được WebSocket thông báo, không gọi được API nào khác. Giảm rủi ro: gateway / proxy không ghi query string vào log. Muốn dùng một lần thì phải có chỗ lưu dùng chung (Postgres như cũ, hoặc Redis riêng) — không chọn.
+- Đọc một thông báo phát chung mới hơn thì các thông báo phát chung **cũ hơn** cũng tính là đã đọc (con trỏ chỉ một mốc). Admin chỉ gửi vài thông báo, chấp nhận.
+- Vai trò lấy từ JWT / vé lúc xin: người vừa đổi vai trò thấy thông báo phát chung của vai trò mới sau khi làm mới token / nối lại WebSocket.
+- Email phát chung at-least-once như email thường: gửi xong một lô mà commit lỗi → lô đó gửi lại.
+- Dòng `he_thong` cũ (mỗi người một bản, tạo trước 3.55) giữ nguyên tới hết hạn giữ.
+- Setting mới: `notification.broadcast_email_per_minute` (600 email/phút, nhóm Thông báo) — catalog **211 khoá**.
+
+**Kiểm chứng.**
+- Unit notification (`PhatChungTests`, `VeRealtimeTests`, `RealtimeHubTests`): mã dành riêng theo đối tượng, không trùng UUID v7; vai trò → mã phát chung; một dòng phát chung không đánh dấu `read_at` được; đợt email ghi con trỏ / xong; tốc độ (50 email ở 600/phút → chờ 5 giây); con trỏ chỉ đẩy lên; vé đúng / hết hạn / sửa thân giữ chữ ký cũ / khoá khác / rác → từ chối, không ném; khoá thiếu / ngắn / sai base64 → dừng khởi động; hub đẩy phát chung chỉ tới kết nối khớp vai trò, kết nối đã đóng bị bỏ.
+- E2E [e2e_thong_bao_realtime.py](../tests/e2e/e2e_thong_bao_realtime.py) (stack demo) 42/42: vé dùng lại trong hạn mở được; sửa thân vé sang người khác → 4401; vé quá hạn 5 giây → 4401; không còn `realtime_tickets`. Admin gửi cho labeler → labeler nhận qua WebSocket ngay, người thuê không nhận khung nào; bảng `notifications` **đúng một dòng** `user_id = …0002`; labeler thấy chưa đọc, đếm chưa đọc +1; người thuê không thấy, đánh dấu đọc → 404; đọc → `readAt` có, đếm −1, một dòng `broadcast_cursors`, dòng phát chung không đổi; labeler đăng ký **sau** vẫn thấy; `read-all` về 0; đợt email `Sent`, labeler nhận email, labeler tắt email loại này và người thuê không nhận. Đặt 1 email/phút → sau lô đầu đợt vẫn `Pending`, lô sau hẹn ~1 phút; bỏ giới hạn → xong. Con trỏ cũ hơn hạn giữ bị xoá.
+- E2E [e2e_hoan_thien.py](../tests/e2e/e2e_hoan_thien.py) [9] (thông báo cho mọi labeler + email, người thuê không nhận) 125/125.
 
 ## 4. Dữ liệu chéo — ba luật cứng
 

@@ -169,11 +169,11 @@ Bài làm, nhãn và mẫu có **cùng vòng đời với dự án** nên nằm 
 
 | Bảng | Cột chính | Ý nghĩa |
 |---|---|---|
-| `notifications` | `id`; `user_id`; `type`; `title`, `body`, `link?`; `amount_vnd?`; `merged_count` (gộp thông báo cùng loại); `read_at?`; `email_state`, `email_attempts`, `email_next_at?`, `email_sent_at?`, `email_error?` | Thông báo trong ứng dụng, kèm trạng thái gửi email |
+| `notifications` | `id`; `user_id`; `type`; `title`, `body`, `link?`; `amount_vnd?`; `merged_count` (gộp thông báo cùng loại); `read_at?`; `email_state`, `email_attempts`, `email_next_at?`, `email_sent_at?`, `email_error?`; `email_cursor?` | Thông báo trong ứng dụng, kèm trạng thái gửi email. **Thông báo toàn hệ thống** (kiến trúc 3.55) là **một** dòng, `user_id` = mã dành riêng `00000000-0000-0000-0000-000000000001` (mọi người) / `…0002` (labeler) / `…0003` (người thuê); đọc thì ghép theo vai trò trong JWT; `read_at` luôn trống (đã đọc tính từ `broadcast_cursors`); `email_cursor` = người nhận cuối của đợt email (duyệt `v_contacts` theo `user_id`) |
 | `email_preferences` | `(user_id, type)` PK; `email_enabled` | Tuỳ chọn nhận email theo loại |
 | `language_preferences` | `user_id` PK; `language` | Ngôn ngữ thông báo |
 | `transactional_emails` | `id`; `user_id?`; `to_email`, `display_name`; `subject`, `body`; `state`; `attempts`; `next_at?`, `sent_at?`, `error?` | Email giao dịch (xác thực, đặt lại mật khẩu) có thử lại |
-| `realtime_tickets` | `token_hash` PK; `user_id`; `expires_at` | Vé dùng một lần để mở WebSocket (trình duyệt không gửi được header Authorization) |
+| `broadcast_cursors` | `user_id` PK; `read_upto` | Con trỏ "đã đọc thông báo toàn hệ thống tới lúc nào" của từng người (3.55): tối đa một dòng mỗi người, chỉ khi đã đọc; xoá khi cũ hơn hạn giữ. Bảng `realtime_tickets` đã bỏ: vé WebSocket ký HMAC, không lưu |
 | (không có bảng liên lạc) | | Địa chỉ liên lạc (email, tên, vai trò) đọc view `v_contacts` của identity lúc gửi (3.32) — luôn là giá trị mới nhất. Người nhận của từng event (chủ dự án, người rút) đi **trong payload** (`ownerId`, `labelerId`) |
 
 ### 2.11 admin (`admin_db`)

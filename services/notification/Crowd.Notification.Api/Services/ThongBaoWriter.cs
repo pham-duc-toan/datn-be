@@ -73,43 +73,22 @@ namespace Crowd.Notification.Api.Services
         public const string KenhRealtime = "thong_bao_moi";
 
         /// <summary>
-        /// Mot thong bao cho NHIEU nguoi (thong bao toan he thong, FM-09). Email chi khi
-        /// <paramref name="choPhepEmail"/> (admin chon) VA tuy chon cua tung nguoi cho phep — tuy chon doc
-        /// mot lan cho ca danh sach. Tra ve so thong bao da tao.
+        /// Thong bao toan he thong (FM-09, kien truc 3.55): MOT dong cho ca doi tuong (user_id = ma phat chung) va MOT
+        /// pg_notify — khong chep ra tung nguoi, nen 1 trieu nguoi dung van chi la mot lenh insert trong transaction cua
+        /// consumer. Doc danh sach thi ghep vao theo vai tro; email (neu admin chon) do EmailWorker gui theo lo, co gioi
+        /// han toc do, xet tuy chon tat email cua tung nguoi luc gui.
         /// </summary>
-        public async Task<int> GhiHangLoatAsync(IReadOnlyList<Guid> userIds, string loai, NoiDung noiDung, bool choPhepEmail, CancellationToken ct)
+        public Task GhiPhatChungAsync(Guid ma, string loai, NoiDung noiDung, bool guiEmail, CancellationToken ct)
         {
-            if (userIds == null)
-            {
-                throw new ArgumentNullException(nameof(userIds));
-            }
-
             if (noiDung == null)
             {
                 throw new ArgumentNullException(nameof(noiDung));
             }
 
-            LoaiThongBao l = TimLoai(loai);
-            Dictionary<Guid, bool> tuyChon = await _db.TuyChonEmails.AsNoTracking()
-                .Where(x => x.Type == loai && userIds.Contains(x.UserId))
-                .ToDictionaryAsync(x => x.UserId, x => x.EmailEnabled, ct);
-            Dictionary<Guid, string> ngonNgu = await _db.NgonNgus.AsNoTracking()
-                .Where(x => userIds.Contains(x.UserId))
-                .ToDictionaryAsync(x => x.UserId, x => x.Language, ct);
-            DateTimeOffset bayGio = _clock.GetUtcNow();
-
-            foreach (Guid u in userIds)
-            {
-                bool rieng;
-                bool? chon = tuyChon.TryGetValue(u, out rieng) ? rieng : null;
-                string? nn;
-                ngonNgu.TryGetValue(u, out nn);
-                ThongBao t = ThongBao.Tao(u, loai, noiDung.TheoNgonNgu(nn), choPhepEmail && l.GuiEmail(chon), bayGio);
-                _db.ThongBaos.Add(t);
-                await BaoRealtimeAsync(u, t.Id, ct);
-            }
-
-            return userIds.Count;
+            TimLoai(loai);
+            ThongBao t = ThongBao.TaoPhatChung(ma, loai, noiDung, guiEmail, _clock.GetUtcNow());
+            _db.ThongBaos.Add(t);
+            return BaoRealtimeAsync(ma, t.Id, ct);
         }
 
         /// <summary>Email giao dich (xac thuc email, dat lai mat khau) — khong thanh thong bao trong ung dung.</summary>

@@ -1820,7 +1820,7 @@
     "max": 86400,
     "unit": "giây",
     "effect": "newOperations",
-    "description": "Chu kỳ job xoá thông báo quá hạn giữ và vé realtime hết hạn."
+    "description": "Chu kỳ job xoá thông báo quá hạn giữ."
   },
   {
     "key": "notification.realtime_ticket_ttl",
@@ -1832,7 +1832,7 @@
     "max": 300,
     "unit": "giây",
     "effect": "newOperations",
-    "description": "Vé mở WebSocket thông báo realtime sống bao lâu (dùng một lần)."
+    "description": "Vé mở kết nối nhận thông báo tức thời sống bao lâu. Trong thời hạn này vé dùng lại được, nên để ngắn."
   },
   {
     "key": "notification.email_max_attempts",
@@ -1845,6 +1845,18 @@
     "unit": "lần",
     "effect": "newOperations",
     "description": "Gửi email lỗi bao nhiêu lần thì bỏ (thông báo trong ứng dụng vẫn còn)."
+  },
+  {
+    "key": "notification.broadcast_email_per_minute",
+    "name": "Tốc độ gửi email thông báo hệ thống",
+    "group": "Thông báo",
+    "type": "int",
+    "default": 600,
+    "min": 1,
+    "max": 1000000,
+    "unit": "email/phút",
+    "effect": "newOperations",
+    "description": "Thông báo hệ thống có gửi email: gửi tối đa bấy nhiêu email mỗi phút, để nhà cung cấp email không chặn vì gửi dồn. Email riêng của từng người (rút tiền, bảo mật…) không bị giới hạn này."
   },
   {
     "key": "outbox.poll_interval",

@@ -796,6 +796,7 @@ package "notification_db" {
     merged_count : int
     read_at : timestamptz
     email_state : varchar
+    email_cursor : uuid
   }
   entity email_preferences {
     * user_id : uuid <<PK>>
@@ -810,11 +811,10 @@ package "notification_db" {
     state : varchar
     attempts : int
   }
-  entity realtime_tickets {
-    * token_hash : varchar <<PK>>
+  entity broadcast_cursors {
+    * user_id : uuid <<PK>>
     --
-    user_id : uuid
-    expires_at : timestamptz
+    read_upto : timestamptz
   }
 }
 package "admin_db" {

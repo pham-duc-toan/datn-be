@@ -163,6 +163,7 @@ namespace Crowd.BuildingBlocks.Settings
             { "notification.cleanup_interval", "Chu kỳ dọn thông báo" },
             { "notification.realtime_ticket_ttl", "Hạn vé WebSocket" },
             { "notification.email_max_attempts", "Số lần gửi lại email lỗi" },
+            { "notification.broadcast_email_per_minute", "Tốc độ gửi email thông báo hệ thống" },
             { "outbox.poll_interval", "Outbox nghỉ khi rảnh" },
             { "outbox.batch_size", "Số event mỗi lô outbox" },
             { "outbox.publish_timeout", "Chờ broker xác nhận" },

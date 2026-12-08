@@ -86,7 +86,9 @@ builder.Services.Configure<SmtpOptions>(cfg.GetSection(SmtpOptions.SectionName))
 builder.Services.AddSingleton<IGuiEmail, SmtpGuiEmail>();
 builder.Services.AddHostedService<EmailWorker>();
 
-// Realtime (WebSocket + LISTEN/NOTIFY), han giu thong bao.
+// Realtime (WebSocket + LISTEN/NOTIFY), han giu thong bao. Ve WebSocket ky HMAC, khong luu (3.55):
+// thieu / sai khoa Realtime:TicketKey → dung khoi dong.
+builder.Services.AddSingleton(VeRealtime.TuCauHinh(cfg));
 builder.Services.AddSingleton<RealtimeHub>();
 builder.Services.AddHostedService<RealtimeListener>();
 builder.Services.AddHostedService<RetentionWorker>();

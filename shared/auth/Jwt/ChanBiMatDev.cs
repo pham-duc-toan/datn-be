@@ -23,6 +23,7 @@ namespace Crowd.BuildingBlocks.Auth.Jwt
             "pgZwtqPVxGvu3oA5esvFaUio+ltJ2sSfgOWqYQNHwyU=",
             "TUmrnIsOHHdHl7BEEngcDqPfPQW6v956RTfgOEOlILo=",
             "q5Ec0b2l2b0mW3Yw2kOQ7mR6x8H1sZ9vT4nJ3cP0aUo=",
+            "6SP5NA8iMHdUlc/VNtGBpJpAFM6wovZXoX6WSS/kqyE=",
             "demo_internal_key",
         };
 

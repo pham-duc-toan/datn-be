@@ -2145,13 +2145,14 @@ Số liệu lấy từ bảng đếm theo ngày (mọi sự kiện đều đư�
 
 ```http
 POST /admin/announcements   { "title": "Bảo trì 22h", "body": "Hệ thống bảo trì 22h–23h tối nay.", "audience": "all", "sendEmail": false }
-→ 200 { "id", "title", "body", "audience", "sendEmail", "createdBy", "createdAt" }
+→ 201 { "id", "title", "body", "audience", "sendEmail", "createdBy", "createdAt" }
 → 400 tieu_de_khong_hop_le | noi_dung_khong_hop_le | doi_tuong_khong_hop_le
 GET  /admin/announcements?limit=20      (mới nhất trước)
 ```
 
 - `audience`: `all` / `business` / `labeler`. Người nhận thấy thông báo loại `he_thong` (mục 14) sau vài giây.
 - `sendEmail: true` thì gửi thêm email cho người **không tắt** email loại `he_thong`. Dùng tiết kiệm.
+- Kiến trúc 3.55: thông báo lưu **một lần** cho cả đối tượng; người dùng thấy nó trong `GET /notifications/me` như thông báo thường (cùng `id` cho mọi người), đánh dấu đã đọc bằng `POST /notifications/me/{id}/read` như cũ. Người đăng ký sau vẫn thấy thông báo còn trong hạn giữ. Email gửi dần theo `notification.broadcast_email_per_minute` (mặc định 600 email/phút), nên với nhiều người nhận, email cuối có thể tới sau vài phút / vài giờ.
 
 ---
 
@@ -2802,11 +2803,11 @@ Link xem của labeler / reviewer / khách cổng link với mẫu **âm thanh**
 ### 17.9 Thông báo realtime và ngôn ngữ (FC-06, FC-08) — **(đổi)** mục 14
 
 ```http
-POST /notifications/me/realtime-ticket        → { ticket, expiresAt }   (vé dùng MỘT lần, sống 30 giây)
+POST /notifications/me/realtime-ticket        → { ticket, expiresAt }   (vé ký, sống 30 giây — kiến trúc 3.55)
 GET  ws://<gateway>/notifications/realtime?ticket=…
 ```
 
-Khung đầu `{ "kind": "connected" }`; mỗi thông báo mới là một khung `{ "kind": "notification", "notification": { id, type, title, body, link, createdAt } }`. Vé sai / hết hạn / đã dùng: kết nối mở rồi **đóng ngay với mã 4401** — xin vé mới. Mất kết nối: xin vé mới rồi mở lại, và tải lại `unread-count` (thông báo trong lúc rớt vẫn nằm trong danh sách). Giữ polling `unread-count` thưa (vd 5 phút) làm dự phòng.
+Khung đầu `{ "kind": "connected" }`; mỗi thông báo mới là một khung `{ "kind": "notification", "notification": { id, type, title, body, link, createdAt } }`. Vé sai / hết hạn: kết nối mở rồi **đóng ngay với mã 4401** — xin vé mới. Mỗi lần mở kết nối nên xin vé mới (vé dùng lại được trong hạn nhưng đừng giữ lâu). Thông báo toàn hệ thống cũng đến qua khung `notification` như thông báo thường. Mất kết nối: xin vé mới rồi mở lại, và tải lại `unread-count` (thông báo trong lúc rớt vẫn nằm trong danh sách). Giữ polling `unread-count` thưa (vd 5 phút) làm dự phòng.
 
 ```http
 GET /notifications/me/language          → { "language": "vi" }

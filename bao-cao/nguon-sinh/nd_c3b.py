@@ -11,7 +11,9 @@ KHOI = [
     ("lbi", "- API Gateway:"),
     ("b", "Mọi yêu cầu từ client gửi tới API Gateway bằng REST/JSON kèm access token; gateway kiểm tra chữ ký JWT bằng khoá công khai "
           "lấy từ identity-svc, giới hạn tần suất bằng bộ đếm trong Redis, chặn token phát trước mốc thu hồi phiên rồi chuyển tiếp."),
-    ("b", "Thông báo thời gian thực đi qua WebSocket; trình duyệt xin một vé dùng một lần rồi mở kết nối tới notification-svc qua gateway."),
+    ("b", "Thông báo thời gian thực đi qua WebSocket; trình duyệt xin một vé có chữ ký (sống 30 giây, máy chủ không phải lưu) rồi mở "
+          "kết nối tới notification-svc qua gateway. Thông báo toàn hệ thống được lưu một lần cho cả nhóm người nhận và đẩy tới mọi kết "
+          "nối có vai trò phù hợp; email của nó gửi dần theo giới hạn số email mỗi phút."),
     ("lbi", "- Identity Service:"),
     ("b", "Kết nối PostgreSQL riêng; công bố JWKS; phát các sự kiện người dùng (đăng ký, xác thực email, khoá, thu hồi phiên, xác minh danh tính)."),
     ("b", "Cung cấp gRPC IdentityData để project-svc tra cứu hồ sơ người gán nhãn khi mời, khi vào dự án và khi bắt đầu bài làm."),
@@ -154,7 +156,8 @@ KHOI = [
           "Gate service lưu lượt click trong ClickHouse; Redis của gate (bật ghi nhật ký AOF mỗi giây) giữ phiên vượt link, token "
           "dùng một lần, chống trùng IP, số nhãn của mỗi mẫu, tổng tiền đã phát của mỗi dự án và stream sự kiện; PostgreSQL của gate "
           "chỉ giữ outbox {H:csdl_link_gate}. Notification "
-          "service lưu thông báo, tuỳ chọn email, email giao dịch và vé WebSocket; Admin service lưu cài đặt và lịch sử thay đổi, nhật "
+          "service lưu thông báo (thông báo toàn hệ thống chỉ là một dòng cho cả nhóm người nhận), mốc đã đọc thông báo toàn hệ thống "
+          "của từng người, tuỳ chọn email và email giao dịch; Admin service lưu cài đặt và lịch sử thay đổi, nhật "
           "ký sự kiện, việc cần làm tay và mẫu bài toán {H:csdl_notification_admin}."),
     ("img", "h3_17_csdl_link_gate.png", 6.2, "csdl_link_gate", "Biểu đồ cơ sở dữ liệu cho Link service và Gate service"),
     ("img", "h3_18_csdl_notification_admin.png", 6.2, "csdl_notification_admin", "Biểu đồ cơ sở dữ liệu cho Notification service và Admin service"),

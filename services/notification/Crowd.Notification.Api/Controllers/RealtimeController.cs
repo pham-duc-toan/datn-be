@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net.WebSockets;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Crowd.BuildingBlocks.Auth.Jwt;
@@ -16,7 +19,7 @@ namespace Crowd.Notification.Api.Controllers
 {
     /// <summary>
     /// Day thong bao realtime qua WebSocket (FC-06) + ngon ngu thong bao (FC-08).
-    ///   POST /notifications/me/realtime-ticket   (JWT) → { ticket, expiresAt }
+    ///   POST /notifications/me/realtime-ticket   (JWT) → { ticket, expiresAt }   (ve ky HMAC, khong luu — 3.55)
     ///   GET  ws://.../notifications/realtime?ticket=...  → moi thong bao moi la mot khung JSON
     ///        { "kind": "notification", "notification": { id, type, title, body, link, createdAt } }
     ///   GET / PUT /notifications/me/language { "language": "vi" | "en" }
@@ -27,11 +30,17 @@ namespace Crowd.Notification.Api.Controllers
     {
         private readonly NotificationDbContext _db;
         private readonly RealtimeHub _hub;
+        private readonly VeRealtime _ve;
         private readonly ISettings _settings;
         private readonly TimeProvider _clock;
 
-        public RealtimeController(NotificationDbContext db, RealtimeHub hub, ISettings settings, TimeProvider clock)
+        public RealtimeController(NotificationDbContext db, RealtimeHub hub, VeRealtime ve, ISettings settings, TimeProvider clock)
         {
+            if (ve == null)
+            {
+                throw new ArgumentNullException(nameof(ve));
+            }
+
             if (db == null)
             {
                 throw new ArgumentNullException(nameof(db));
@@ -54,23 +63,27 @@ namespace Crowd.Notification.Api.Controllers
 
             _db = db;
             _hub = hub;
+            _ve = ve;
             _settings = settings;
             _clock = clock;
         }
 
+        /// <summary>
+        /// Ky ve (khong ghi DB): userId + vai tro trong JWT + han notification.realtime_ticket_ttl. Vai tro de WebSocket
+        /// nhan dung thong bao phat chung cua doi tuong minh (labeler / business).
+        /// </summary>
         [HttpPost("notifications/me/realtime-ticket")]
         [Authorize]
-        public async Task<IActionResult> XinVe(CancellationToken ct)
+        public IActionResult XinVe()
         {
-            string token = VeRealtime.TaoToken();
             DateTimeOffset het = _clock.GetUtcNow() + _settings.ThoiGian(SettingKeys.NotificationRealtimeTicketTtl);
-            _db.VeRealtimes.Add(VeRealtime.Tao(VeRealtime.Bam(token), CrowdClaims.GetUserId(User), het));
-            await _db.SaveChangesAsync(ct);
-            return Ok(new RealtimeTicketResponse { Ticket = token, ExpiresAt = het });
+            List<string> vaiTro = User.FindAll(CrowdClaims.Role).Select(c => c.Value).ToList();
+            string ve = _ve.Ky(CrowdClaims.GetUserId(User), vaiTro, het);
+            return Ok(new RealtimeTicketResponse { Ticket = ve, ExpiresAt = het });
         }
 
         /// <summary>
-        /// Mo WebSocket bang ve (dung mot lan). Khong phai yeu cau WebSocket → 400. Ve sai / het han / da dung →
+        /// Mo WebSocket bang ve ky. Khong phai yeu cau WebSocket → 400. Ve sai chu ky / sai dinh dang / het han →
         /// NHAN ket noi roi dong ngay voi ma 4401 "ve_khong_hop_le": tu choi bang HTTP 401 luc bat tay thi
         /// proxy WebSocket (Ocelot) doi thanh 500, client khong phan biet duoc voi loi he thong.
         /// </summary>
@@ -84,64 +97,52 @@ namespace Crowd.Notification.Api.Controllers
                 return;
             }
 
-            Guid? userId = await DoiVeAsync(ticket, ct);
+            NoiDungVe? ve = _ve.Doc(ticket, _clock.GetUtcNow());
             using (WebSocket ws = await HttpContext.WebSockets.AcceptWebSocketAsync())
             {
-                if (!userId.HasValue)
+                if (ve == null)
                 {
                     await ws.CloseAsync(MaVeKhongHopLe, "ve_khong_hop_le", CancellationToken.None);
                     return;
                 }
 
-                Guid id = _hub.Them(userId.Value, ws);
-                try
+                Guid userId = ve.UserId;
+                using (KetNoiRealtime kn = new KetNoiRealtime(ws, ve.VaiTro.ToArray()))
                 {
-                    // Chao: frontend biet da ket noi, tai lai so chua doc mot lan.
-                    await _hub.GuiAsync(userId.Value, "{\"kind\":\"connected\"}", ct);
-                    byte[] dem = new byte[1024];
-                    while (ws.State == WebSocketState.Open && !ct.IsCancellationRequested)
+                    Guid id = _hub.Them(userId, kn);
+                    try
                     {
-                        // Client khong can gui gi; doc de nhan khung dong / ping.
-                        WebSocketReceiveResult r = await ws.ReceiveAsync(new ArraySegment<byte>(dem), ct);
-                        if (r.MessageType == WebSocketMessageType.Close)
+                        // Chao (chi ket noi vua mo): frontend biet da ket noi, tai lai so chua doc mot lan.
+                        await kn.GuiAsync(Encoding.UTF8.GetBytes("{\"kind\":\"connected\"}"), ct);
+                        byte[] dem = new byte[1024];
+                        while (ws.State == WebSocketState.Open && !ct.IsCancellationRequested)
                         {
-                            await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "bye", CancellationToken.None);
+                            // Client khong can gui gi; doc de nhan khung dong / ping.
+                            WebSocketReceiveResult r = await ws.ReceiveAsync(new ArraySegment<byte>(dem), ct);
+                            if (r.MessageType == WebSocketMessageType.Close)
+                            {
+                                await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "bye", CancellationToken.None);
+                            }
                         }
                     }
-                }
-                catch (WebSocketException)
-                {
-                    // client rot ket noi
-                }
-                catch (OperationCanceledException)
-                {
-                    // dang tat service / request bi huy
-                }
-                finally
-                {
-                    _hub.Bo(userId.Value, id);
+                    catch (WebSocketException)
+                    {
+                        // client rot ket noi
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        // dang tat service / request bi huy
+                    }
+                    finally
+                    {
+                        _hub.Bo(userId, id);
+                    }
                 }
             }
         }
 
         /// <summary>Ma dong WebSocket (khoang 4000-4999 danh cho ung dung) khi ve khong hop le.</summary>
         public const WebSocketCloseStatus MaVeKhongHopLe = (WebSocketCloseStatus)4401;
-
-        /// <summary>Doi ve lay userId — xoa ngay khi doi (DELETE ... RETURNING): hai ket noi cung ve chi mot thang.</summary>
-        private async Task<Guid?> DoiVeAsync(string? ticket, CancellationToken ct)
-        {
-            if (string.IsNullOrWhiteSpace(ticket) || ticket.Length > 100)
-            {
-                return null;
-            }
-
-            string bam = VeRealtime.Bam(ticket);
-            DateTimeOffset bayGio = _clock.GetUtcNow();
-            System.Collections.Generic.List<Guid> ra = await _db.Database
-                .SqlQuery<Guid>($"DELETE FROM realtime_tickets WHERE token_hash = {bam} AND expires_at > {bayGio} RETURNING user_id AS \"Value\"")
-                .ToListAsync(ct);
-            return ra.Count == 1 ? ra[0] : null;
-        }
 
         // ---- ngon ngu (FC-08) ----
 

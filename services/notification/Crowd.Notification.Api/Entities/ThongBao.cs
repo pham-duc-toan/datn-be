@@ -3,8 +3,9 @@ using System;
 namespace Crowd.Notification.Api.Entities
 {
     /// <summary>
-    /// Mot thong bao gui MOT nguoi dung (FC-06). Luon co trong ung dung; email gui kem tuy loai +
-    /// tuy chon cua nguoi dung, do EmailWorker gui sau (khong chan consumer).
+    /// Mot thong bao gui MOT nguoi dung (FC-06) — hoac, voi thong bao toan he thong, MOT dong cho ca doi tuong
+    /// (user_id = ma danh rieng, xem PhatChung). Luon co trong ung dung; email gui kem tuy loai + tuy chon cua
+    /// nguoi dung, do EmailWorker gui sau (khong chan consumer).
     /// </summary>
     public sealed class ThongBao
     {
@@ -49,6 +50,18 @@ namespace Crowd.Notification.Api.Entities
         /// <summary>Tong tien cua cac su kien da gop; null voi loai khong gop.</summary>
         public long? AmountVnd { get; private set; }
 
+        /// <summary>
+        /// Chi dong PHAT CHUNG (kien truc 3.55): user_id cua nguoi nhan cuoi cung da xu ly trong dot gui email (duyet
+        /// v_contacts theo user_id tang dan). Job chet giua chung thi chay tiep tu day. Dong ca nhan: luon null.
+        /// </summary>
+        public Guid? EmailCursor { get; private set; }
+
+        /// <summary>Dong phat chung (user_id = ma danh rieng, khong phai nguoi that).</summary>
+        public bool LaPhatChung
+        {
+            get { return PhatChung.La(UserId); }
+        }
+
         public static ThongBao Tao(Guid userId, string loai, NoiDung noiDung, bool guiEmail, DateTimeOffset luc)
         {
             if (noiDung == null)
@@ -68,6 +81,48 @@ namespace Crowd.Notification.Api.Entities
             t.EmailNextAt = guiEmail ? luc : null;
             t.MergedCount = 1;
             return t;
+        }
+
+        /// <summary>
+        /// MOT dong cho ca doi tuong (kien truc 3.55). guiEmail = admin chon gui email: dong o trang thai Pending cho ca
+        /// dot gui; tuy chon tat email cua tung nguoi xet luc gui (EmailWorker), khong luu dong rieng cho ai.
+        /// </summary>
+        public static ThongBao TaoPhatChung(Guid ma, string loai, NoiDung noiDung, bool guiEmail, DateTimeOffset luc)
+        {
+            if (!PhatChung.La(ma))
+            {
+                throw new ArgumentException("Khong phai ma phat chung: " + ma, nameof(ma));
+            }
+
+            return Tao(ma, loai, noiDung, guiEmail, luc);
+        }
+
+        /// <summary>
+        /// Dot gui email phat chung xong mot lo: ghi con tro (nguoi cuoi cua lo) va hen lo sau (gioi han toc do).
+        /// </summary>
+        public void GuiPhatChungTiep(Guid conTro, DateTimeOffset loSau)
+        {
+            if (!LaPhatChung || EmailState != EmailState.Pending)
+            {
+                throw new InvalidOperationException("Chi dong phat chung dang gui email moi ghi con tro.");
+            }
+
+            EmailCursor = conTro;
+            EmailNextAt = loSau;
+        }
+
+        /// <summary>Da duyet het nguoi nhan: dot gui email phat chung xong.</summary>
+        public void XongPhatChung(DateTimeOffset luc)
+        {
+            if (!LaPhatChung)
+            {
+                throw new InvalidOperationException("Chi dong phat chung.");
+            }
+
+            EmailState = EmailState.Sent;
+            EmailSentAt = luc;
+            EmailNextAt = null;
+            EmailError = null;
         }
 
         /// <summary>Thong bao loai gop: ghi them so tien cua su kien dau tien.</summary>
@@ -102,9 +157,17 @@ namespace Crowd.Notification.Api.Entities
             CreatedAt = luc;
         }
 
-        /// <summary>Da doc (idempotent). Tra ve true neu vua doi trang thai.</summary>
+        /// <summary>
+        /// Da doc (idempotent). Tra ve true neu vua doi trang thai. Dong phat chung dung chung cho moi nguoi nen KHONG
+        /// danh dau tren dong — doc thi day con tro cua nguoi do (ConTroDaDoc).
+        /// </summary>
         public bool DanhDauDaDoc(DateTimeOffset luc)
         {
+            if (LaPhatChung)
+            {
+                throw new InvalidOperationException("Dong phat chung: danh dau da doc bang con tro cua tung nguoi.");
+            }
+
             if (ReadAt.HasValue)
             {
                 return false;

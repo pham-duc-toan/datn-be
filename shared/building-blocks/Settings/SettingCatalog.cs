@@ -190,6 +190,7 @@ namespace Crowd.BuildingBlocks.Settings
         public const string NotificationRetentionDays = "notification.retention_days";
         public const string NotificationCleanupInterval = "notification.cleanup_interval";
         public const string NotificationRealtimeTicketTtl = "notification.realtime_ticket_ttl";
+        public const string NotificationBroadcastEmailPerMinute = "notification.broadcast_email_per_minute";
 
         // ---- Cong link (P2) ----
         public const string GateEnabled = "gate.enabled";
@@ -684,11 +685,13 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Int(SettingKeys.NotificationRetentionDays, NhomThongBao, 180, 7, 3650, "ngày",
                 "Giữ thông báo / email giao dịch bao nhiêu ngày (dòng còn email chờ gửi không bị xoá)."));
             ds.Add(Seconds(SettingKeys.NotificationCleanupInterval, NhomKyThuat, 3600, 60, 86400,
-                "Chu kỳ job xoá thông báo quá hạn giữ và vé realtime hết hạn."));
+                "Chu kỳ job xoá thông báo quá hạn giữ."));
             ds.Add(Seconds(SettingKeys.NotificationRealtimeTicketTtl, NhomKyThuat, 30, 5, 300,
-                "Vé mở WebSocket thông báo realtime sống bao lâu (dùng một lần)."));
+                "Vé mở kết nối nhận thông báo tức thời sống bao lâu. Trong thời hạn này vé dùng lại được, nên để ngắn."));
             ds.Add(Int(SettingKeys.NotificationEmailMaxAttempts, NhomKyThuat, 5, 1, 50, "lần",
                 "Gửi email lỗi bao nhiêu lần thì bỏ (thông báo trong ứng dụng vẫn còn)."));
+            ds.Add(Int(SettingKeys.NotificationBroadcastEmailPerMinute, NhomThongBao, 600, 1, 1000000, "email/phút",
+                "Thông báo hệ thống có gửi email: gửi tối đa bấy nhiêu email mỗi phút, để nhà cung cấp email không chặn vì gửi dồn. Email riêng của từng người (rút tiền, bảo mật…) không bị giới hạn này."));
 
             // ================= KY THUAT =================
             ds.Add(Seconds(SettingKeys.OutboxPollInterval, NhomKyThuat, 0.5, 0.05, 60,

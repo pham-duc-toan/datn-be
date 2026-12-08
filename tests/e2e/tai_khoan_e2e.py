@@ -22,6 +22,8 @@ HAN_MUC_E2E = {
     "gateway.rate_limit_per_minute": 1000000,
     "gateway.rate_limit_auth_per_minute": 1000000,
     "gateway.rate_limit_money_per_minute": 1000000,
+    # Thong bao he thong gui email cho moi labeler (hang tram tren stack demo): khong cho gioi han toc do (3.55).
+    "notification.broadcast_email_per_minute": 1000000,
 }
 
 

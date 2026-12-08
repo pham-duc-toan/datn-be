@@ -191,7 +191,7 @@ bang **viec can xu ly tay** (`manual_actions`) tu `manual_action.required` / `.r
 
 | Event | Consumer | Muc dich |
 |---|---|---|
-| `system.announcement` | notification | FM-09: thong bao toan he thong theo doi tuong (`all` / `labeler` / `business`), tuy chon gui email |
+| `system.announcement` | notification | FM-09: thong bao toan he thong theo doi tuong (`all` / `labeler` / `business`), tuy chon gui email. Kien truc 3.55: notification ghi MOT dong phat chung (`user_id` = ma danh rieng cua doi tuong), email gui theo dot co gioi han toc do; `audience` la → DLQ |
 | `manual_action.required` | admin | Kien truc 3.29 (loai 2): EventConsumer dung chung phat thay handler nem `CanXuLyTayException` — `{actionId, kind, title, description, projectId?, userId?, amountVnd?, sourceEventType, sourceEventId}`; admin dua vao hang doi duyet kind `manual`. Producer = service cua consumer. **gate-svc** cung phat (kien truc 3.54): luot vuot link co nhan / tien ma relay de rieng sang `gate:events:dead` — kind `luot_vuot_link_khong_ghi_duoc`, `actionId` co dinh theo id muc stream, `sourceEventType = gate.events` |
 | `manual_action.resolved` | admin (audit) | Admin bam "Da xu ly" (`POST /admin/manual-actions/{id}/resolve`) — `{actionId, note}`, actor = admin |
 | `ops.dlq_alert` | notification | VD-D-06 / D-12, kien truc 3.29 (loai 3): DLQ vuot `ops.dlq_alert_threshold` (admin-svc doc RabbitMQ management API) — email toi `ops.alert_email` (doi ky thuat). Nay DLQ chi con loi ky thuat |

@@ -18,27 +18,93 @@ using Npgsql;
 
 namespace Crowd.Notification.Api.Services
 {
+    /// <summary>Mot WebSocket dang mo: kem vai tro (tu ve) va khoa gui — WebSocket khong cho hai lenh gui cung luc.</summary>
+    public sealed class KetNoiRealtime : IDisposable
+    {
+        private readonly SemaphoreSlim _khoaGui = new SemaphoreSlim(1, 1);
+
+        public KetNoiRealtime(WebSocket ws, IReadOnlyCollection<string> vaiTro)
+        {
+            if (ws == null)
+            {
+                throw new ArgumentNullException(nameof(ws));
+            }
+
+            if (vaiTro == null)
+            {
+                throw new ArgumentNullException(nameof(vaiTro));
+            }
+
+            Ws = ws;
+            VaiTro = vaiTro;
+        }
+
+        public WebSocket Ws { get; }
+
+        public IReadOnlyCollection<string> VaiTro { get; }
+
+        public void Dispose()
+        {
+            _khoaGui.Dispose();
+        }
+
+        /// <summary>Gui mot khung text; false = ket noi hong (nen bo).</summary>
+        public async Task<bool> GuiAsync(byte[] du, CancellationToken ct)
+        {
+            try
+            {
+                await _khoaGui.WaitAsync(ct);
+            }
+            catch (ObjectDisposedException)
+            {
+                // Ket noi vua dong (controller da huy) trong luc dang day thong bao phat chung.
+                return false;
+            }
+
+            try
+            {
+                if (Ws.State != WebSocketState.Open)
+                {
+                    return false;
+                }
+
+                await Ws.SendAsync(new ArraySegment<byte>(du), WebSocketMessageType.Text, true, ct);
+                return true;
+            }
+            catch (WebSocketException)
+            {
+                return false;
+            }
+            finally
+            {
+                _khoaGui.Release();
+            }
+        }
+    }
+
     /// <summary>
     /// Cac WebSocket dang mo tren INSTANCE nay, theo nguoi dung. Mot nguoi nhieu tab = nhieu ket noi.
+    /// Thong bao ca nhan: gui toi moi ket noi cua nguoi nhan. Thong bao phat chung (kien truc 3.55): gui toi moi ket
+    /// noi tren instance nay co vai tro khop doi tuong.
     /// </summary>
     public sealed class RealtimeHub
     {
-        private readonly ConcurrentDictionary<Guid, ConcurrentDictionary<Guid, WebSocket>> _ketNoi =
-            new ConcurrentDictionary<Guid, ConcurrentDictionary<Guid, WebSocket>>();
+        private readonly ConcurrentDictionary<Guid, ConcurrentDictionary<Guid, KetNoiRealtime>> _ketNoi =
+            new ConcurrentDictionary<Guid, ConcurrentDictionary<Guid, KetNoiRealtime>>();
 
-        public Guid Them(Guid userId, WebSocket ws)
+        public Guid Them(Guid userId, KetNoiRealtime kn)
         {
             Guid id = Guid.NewGuid();
-            _ketNoi.GetOrAdd(userId, _ => new ConcurrentDictionary<Guid, WebSocket>())[id] = ws;
+            _ketNoi.GetOrAdd(userId, _ => new ConcurrentDictionary<Guid, KetNoiRealtime>())[id] = kn;
             return id;
         }
 
         public void Bo(Guid userId, Guid id)
         {
-            ConcurrentDictionary<Guid, WebSocket>? ds;
+            ConcurrentDictionary<Guid, KetNoiRealtime>? ds;
             if (_ketNoi.TryGetValue(userId, out ds))
             {
-                WebSocket? bo;
+                KetNoiRealtime? bo;
                 ds.TryRemove(id, out bo);
                 if (ds.IsEmpty)
                 {
@@ -49,8 +115,13 @@ namespace Crowd.Notification.Api.Services
 
         public bool CoKetNoi(Guid userId)
         {
-            ConcurrentDictionary<Guid, WebSocket>? ds;
+            ConcurrentDictionary<Guid, KetNoiRealtime>? ds;
             return _ketNoi.TryGetValue(userId, out ds) && !ds.IsEmpty;
+        }
+
+        public bool Rong
+        {
+            get { return _ketNoi.IsEmpty; }
         }
 
         public int SoKetNoi
@@ -58,7 +129,7 @@ namespace Crowd.Notification.Api.Services
             get
             {
                 int n = 0;
-                foreach (KeyValuePair<Guid, ConcurrentDictionary<Guid, WebSocket>> k in _ketNoi)
+                foreach (KeyValuePair<Guid, ConcurrentDictionary<Guid, KetNoiRealtime>> k in _ketNoi)
                 {
                     n += k.Value.Count;
                 }
@@ -70,39 +141,57 @@ namespace Crowd.Notification.Api.Services
         /// <summary>Gui mot khung text toi moi ket noi cua nguoi nay; ket noi hong thi bo.</summary>
         public async Task GuiAsync(Guid userId, string json, CancellationToken ct)
         {
-            ConcurrentDictionary<Guid, WebSocket>? ds;
+            ConcurrentDictionary<Guid, KetNoiRealtime>? ds;
             if (!_ketNoi.TryGetValue(userId, out ds))
             {
                 return;
             }
 
             byte[] du = Encoding.UTF8.GetBytes(json);
-            foreach (KeyValuePair<Guid, WebSocket> k in ds)
+            foreach (KeyValuePair<Guid, KetNoiRealtime> k in ds)
             {
-                try
-                {
-                    if (k.Value.State == WebSocketState.Open)
-                    {
-                        await k.Value.SendAsync(new ArraySegment<byte>(du), WebSocketMessageType.Text, true, ct);
-                    }
-                    else
-                    {
-                        Bo(userId, k.Key);
-                    }
-                }
-                catch (WebSocketException)
+                if (!await k.Value.GuiAsync(du, ct))
                 {
                     Bo(userId, k.Key);
                 }
             }
+        }
+
+        /// <summary>Thong bao phat chung: gui toi moi ket noi tren instance nay co vai tro khop ma doi tuong. Tra so ket noi da gui.</summary>
+        public async Task<int> GuiPhatChungAsync(Guid ma, string json, CancellationToken ct)
+        {
+            byte[] du = Encoding.UTF8.GetBytes(json);
+            int so = 0;
+            foreach (KeyValuePair<Guid, ConcurrentDictionary<Guid, KetNoiRealtime>> nguoi in _ketNoi)
+            {
+                foreach (KeyValuePair<Guid, KetNoiRealtime> k in nguoi.Value)
+                {
+                    if (!PhatChung.Khop(ma, k.Value.VaiTro))
+                    {
+                        continue;
+                    }
+
+                    if (await k.Value.GuiAsync(du, ct))
+                    {
+                        so++;
+                    }
+                    else
+                    {
+                        Bo(nguoi.Key, k.Key);
+                    }
+                }
+            }
+
+            return so;
         }
     }
 
     /// <summary>
     /// LISTEN thong_bao_moi (ThongBaoWriter pg_notify khi ghi thong bao, phat luc COMMIT): moi instance nhan
     /// MOI thong bao moi, chi day toi WebSocket nguoi nhan neu nguoi do dang ket noi vao CHINH instance nay.
-    /// Nhieu instance sau load balancer khong can Redis / sticky session. Mat ket noi DB thi noi lai; thong
-    /// bao trong luc mat van nam trong DB (frontend tai lai danh sach khi WebSocket mo lai).
+    /// Ma nguoi nhan la ma PHAT CHUNG (3.55) → day toi moi ket noi tren instance nay khop vai tro (mot NOTIFY
+    /// cho ca doi tuong). Nhieu instance sau load balancer khong can Redis / sticky session. Mat ket noi DB thi
+    /// noi lai; thong bao trong luc mat van nam trong DB (frontend tai lai danh sach khi WebSocket mo lai).
     /// </summary>
     public sealed class RealtimeListener : BackgroundService
     {
@@ -186,7 +275,12 @@ namespace Crowd.Notification.Api.Services
         {
             Guid userId;
             Guid thongBaoId;
-            if (!TachNoiDung(e.Payload, out userId, out thongBaoId) || !_hub.CoKetNoi(userId))
+            if (!TachNoiDung(e.Payload, out userId, out thongBaoId))
+            {
+                return;
+            }
+
+            if (PhatChung.La(userId) ? _hub.Rong : !_hub.CoKetNoi(userId))
             {
                 return;
             }
@@ -236,7 +330,15 @@ namespace Crowd.Notification.Api.Services
                     ReadAt = t.ReadAt,
                 };
                 string json = JsonSerializer.Serialize(new RealtimeMessage { Kind = "notification", Notification = r }, Json);
-                await _hub.GuiAsync(userId, json, CancellationToken.None);
+                if (PhatChung.La(userId))
+                {
+                    int so = await _hub.GuiPhatChungAsync(userId, json, CancellationToken.None);
+                    _logger.LogInformation("Realtime: thong bao phat chung {Id} day toi {So} ket noi", thongBaoId, so);
+                }
+                else
+                {
+                    await _hub.GuiAsync(userId, json, CancellationToken.None);
+                }
             }
             catch (Exception ex)
             {

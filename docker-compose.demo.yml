@@ -309,6 +309,8 @@ services:
       ConnectionStrings__NotificationDb: Host=db-notification;Port=5432;Database=notification_db;Username=notification_user;Password=${DB_NOTIFICATION_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=10
       # Dia chi lien lac: doc thang view v_contacts cua identity bang role notification_reader (kien truc 3.32).
       ConnectionStrings__IdentityRead: Host=db-identity;Port=5432;Database=identity_db;Username=notification_reader;Password=${DB_READER_NOTIFICATION_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=3
+      # Khoa HMAC ky ve mo WebSocket thong bao (kien truc 3.55: ve ky, khong luu DB).
+      Realtime__TicketKey: ${NOTIFICATION_TICKET_KEY:?chay python deploy/tao_env.py}
       # Email thong bao gui qua Mailpit (xem tai http://localhost:18025).
       Smtp__Host: mailpit
       Smtp__Port: "1025"
