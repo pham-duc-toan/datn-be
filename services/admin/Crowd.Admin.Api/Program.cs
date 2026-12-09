@@ -6,12 +6,14 @@ using Crowd.Admin.Api.Exceptions;
 using Crowd.Admin.Api.Persistence;
 using Crowd.Admin.Api.Services;
 using Crowd.Admin.Api.Workers;
+using Crowd.BuildingBlocks.Auth.Internal;
 using Crowd.BuildingBlocks.Auth.Jwt;
 using Crowd.BuildingBlocks.Persistence.Consumers;
 using Crowd.BuildingBlocks.Persistence.Outbox;
 using Crowd.BuildingBlocks.Persistence.ReadAccess;
 using Crowd.BuildingBlocks.Settings;
 using Crowd.Contracts.Admin;
+using Crowd.Contracts.Grpc.Stats;
 using Crowd.Seeding;
 using Crowd.Settings;
 using Microsoft.AspNetCore.Builder;
@@ -39,16 +41,37 @@ builder.Services.AddOutbox<AdminDbContext>(builder.Configuration);
 
 builder.Services.AddScoped<SettingService>();
 
-// Nhat ky audit (moi event tren bus), thong ke, thong bao toan he thong (FP-06, FM-09).
-builder.Services.Configure<EventConsumerOptions>(builder.Configuration.GetSection(EventConsumerOptions.SectionName));
-builder.Services.AddScoped<AuditService>();
+// Thong bao toan he thong (FM-09).
 builder.Services.AddScoped<AnnouncementService>();
-builder.Services.AddHostedService<AuditConsumer>();
-builder.Services.AddHostedService<AuditRetentionWorker>();
+
+// Database ClickHouse "admin" (kien truc 3.57): bang do ch-init tao, admin_ch chi SELECT + INSERT (chi them).
+builder.Services.Configure<AdminClickHouseOptions>(builder.Configuration.GetSection(AdminClickHouseOptions.SectionName));
+
+// Lich su request (kien truc 3.56, mot bang 3.57): service day ban ghi vao Kafka; admin doc topic theo lo, ghi vao
+// admin.request_log (giu 30 ngay bang TTL cua bang), cho tra cuu.
+builder.Services.Configure<RequestLogConsumerOptions>(builder.Configuration.GetSection(RequestLogConsumerOptions.SectionName));
+builder.Services.AddSingleton<LichSuRequestStore>();
+builder.Services.AddHostedService<LichSuRequestWorker>();
+
+// Thong ke ngay (kien truc 3.57): job 00:00 (va nut "Tong hop ngay") hoi bon service chu du lieu qua gRPC StatsSource
+// cac ngay DA QUA, ghi mot dong moi ngay vao admin.thong_ke_ngay; trang tong quan chi doc bang do.
+builder.Services.AddCrowdInternalApi(builder.Configuration);
+InternalApiOptions noiBo = new InternalApiOptions();
+builder.Configuration.GetSection(InternalApiOptions.Section).Bind(noiBo);
+ThemNguonThongKe(builder.Services, TongHopThongKeService.NguonTaiKhoan, noiBo.IdentityGrpcUrl);
+ThemNguonThongKe(builder.Services, TongHopThongKeService.NguonDuAn, noiBo.ProjectGrpcUrl);
+ThemNguonThongKe(builder.Services, TongHopThongKeService.NguonTien, noiBo.LedgerGrpcUrl);
+ThemNguonThongKe(builder.Services, TongHopThongKeService.NguonGianLan, noiBo.QualityGrpcUrl);
+builder.Services.AddSingleton<ThongKeNgayStore>();
+builder.Services.AddScoped<TongHopThongKeService>();
+builder.Services.AddScoped<TongQuanService>();
+builder.Services.AddHostedService<TongHopThongKeWorker>();
 
 // Viec can xu ly tay (kien truc 3.29; hang doi duyet chung da bo o 3.33), mau bai toan (FM-03).
 // Loi ky thuat (message vao DLQ): DlqMonitorWorker dem → the "Tinh trang he thong" + email doi ky thuat; chi tiet o Kibana.
 builder.Services.AddScoped<ViecTayService>();
+builder.Services.AddEventConsumer<AdminDbContext, ManualActionRequired, ManualActionRequiredProcessor>(
+    builder.Configuration, ManualActionRequiredProcessor.TenQueue);
 builder.Services.AddScoped<MauBaiToanService>();
 builder.Services.AddScoped<TheChuDeService>();
 builder.Services.AddSingleton<TrangThaiDlq>();
@@ -80,6 +103,11 @@ using (IServiceScope scope = app.Services.CreateScope())
 
     app.Logger.LogInformation("Setting: khoi tao {Moi} khoa moi, {Tong} khoa trong danh muc", moi, SettingCatalog.TatCa.Count);
 
+    // Queue cua nhat ky audit da bo (3.56) gan routing key "#" — khong xoa thi gom mai moi event.
+    await DonHangDoiCu.ChayAsync(
+        app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<RabbitMqOptions>>().Value,
+        app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DonHangDoiCu"), CancellationToken.None);
+
     // Danh muc the chu de mac dinh (linh vuc / ngon ngu) — du lieu tham chieu, moi moi truong.
     int soThe = await scope.ServiceProvider.GetRequiredService<TheChuDeService>().SeedAsync(CancellationToken.None);
     app.Logger.LogInformation("Danh muc the: them {So}", soThe);
@@ -98,3 +126,18 @@ app.UseAuthorization();
 app.MapControllers();
 
 await app.RunAsync();
+
+// Mot client gRPC StatsSource dat ten theo nguon. Chua co dia chi (chay le ngoai compose) → khong dang ky: job tong hop
+// bao nguon do "chua tra loi" va khong ghi ngay nao (mot ngay chi ghi khi du bon nguon).
+static void ThemNguonThongKe(IServiceCollection services, string ten, string diaChi)
+{
+    if (string.IsNullOrWhiteSpace(diaChi))
+    {
+        return;
+    }
+
+    services.AddGrpcClient<StatsSource.StatsSourceClient>(ten, o =>
+    {
+        o.Address = new Uri(diaChi);
+    });
+}

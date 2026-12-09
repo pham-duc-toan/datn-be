@@ -199,6 +199,13 @@ def xac_minh_danh_tinh(u):
 
 admin = hdr(login_raw("admin@crowd.local").json()["accessToken"])
 GOC.update(mo_rong_gioi_han(admin))  # cac bo goi tra GOC luc ket thuc → han muc ve nhu cu
+ADMIN_ID = requests.get(G + "/me", headers=admin).json()["userId"]
+
+
+def lich_su(**loc):
+    """Lich su request (kien truc 3.56): GET /admin/requests, moi nhat truoc. Chua tra loi duoc (vd ClickHouse dung) → []."""
+    r = requests.get(G + "/admin/requests", headers=admin, params={k: v for k, v in loc.items() if v is not None})
+    return r.json()["items"] if r.status_code == 200 else []
 
 
 def nap_chuyen_khoan(biz, so, khoa=None):

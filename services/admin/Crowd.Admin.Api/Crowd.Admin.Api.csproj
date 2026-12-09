@@ -10,7 +10,21 @@
     <ProjectReference Include="..\..\..\shared\labeling\Crowd.Labeling.csproj" />
   </ItemGroup>
 
+  <!-- Thong ke ngay (kien truc 3.57): job tong hop hoi so lieu identity / project / ledger / quality qua gRPC StatsSource. -->
   <ItemGroup>
+    <Protobuf Include="..\..\..\contracts\grpc\stats\v1\stats_source.proto" ProtoRoot="..\..\..\contracts\grpc" GrpcServices="Client" Link="Grpc\stats_source.proto" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Database ClickHouse "admin" (kien truc 3.57): lich su request + thong ke ngay; doc topic Kafka request-log. -->
+    <PackageReference Include="ClickHouse.Client" />
+    <PackageReference Include="Confluent.Kafka" />
+    <PackageReference Include="Google.Protobuf" />
+    <PackageReference Include="Grpc.Net.ClientFactory" />
+    <PackageReference Include="Grpc.Tools">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>

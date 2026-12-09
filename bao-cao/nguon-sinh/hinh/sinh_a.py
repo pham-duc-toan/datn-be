@@ -396,7 +396,7 @@ rectangle "Module Quản trị hệ thống" {
   usecase "Quản lý cài đặt hệ thống" as A7
   usecase "Quản lý mẫu bài toán và thẻ" as A8
   usecase "Xử lý việc cần làm tay" as A9
-  usecase "Xem nhật ký, thống kê" as A10
+  usecase "Xem lịch sử request, thống kê" as A10
   usecase "Gửi thông báo toàn hệ thống" as A11
   usecase "Kiểm duyệt link, tên miền cấm" as A12
   usecase "Giải mã watermark tìm nguồn rò rỉ" as A13
@@ -476,6 +476,7 @@ rectangle "Dịch vụ nghiệp vụ (mỗi dịch vụ một CSDL riêng)" as S
   LI -[hidden]down- RE
 }
 queue "RabbitMQ — exchange datn.events" as MQ
+queue "Kafka — topic request-log\n(lịch sử request)" as KF
 rectangle "Lưu trữ" as ST {
   database "PostgreSQL" as PG
   database "Redis" as RD
@@ -492,6 +493,10 @@ GW .right.> RGW
 GW -down-> SVC
 SVC <-down-> MQ
 MQ -[hidden]down- ST
+MQ -[hidden]right- KF
+GW .down.> KF
+SVC .down.> KF
+KF .down.> CH
 SVC -down-> ST
 SVC <-right-> CTT
 SVC .left.> ELK : log JSON

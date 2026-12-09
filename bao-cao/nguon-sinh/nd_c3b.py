@@ -41,9 +41,13 @@ KHOI = [
           "ClickHouse; ClickHouse sập không làm chậm phần nhãn và tiền. Mục bị bỏ dở khi instance chết được nhóm nhận lại sau 60 giây; "
           "mục lỗi mãi được để riêng và báo quản trị viên."),
     ("lbi", "- Các dịch vụ còn lại:"),
-    ("b", "notification-svc lắng nghe hầu hết sự kiện nghiệp vụ để tạo thông báo và email; admin-svc ghi nhật ký mọi sự kiện, quản lý "
-          "cài đặt mà các dịch vụ khác đọc qua view; reco-svc đọc view dự án của project-svc để dựng feed; media-svc phát file mẫu có "
-          "watermark lấy từ MinIO."),
+    ("b", "notification-svc lắng nghe hầu hết sự kiện nghiệp vụ để tạo thông báo và email; admin-svc giữ lịch sử request (gateway "
+          "và các lời gọi ra dịch vụ bên ngoài ghi vào Kafka, admin-svc đọc theo lô rồi ghi vào một bảng ClickHouse gồm các cột để "
+          "lọc và hai cột JSON request, response giữ nguyên văn; nội dung dạng file chỉ lưu mã băm SHA-256 và kích thước; giữ 30 "
+          "ngày), quản lý cài đặt mà các dịch vụ khác đọc qua view, và tổng hợp số liệu thống kê: mỗi 00:00 một job hỏi identity, "
+          "project, ledger, quality qua gRPC số liệu của các ngày đã qua còn thiếu (tiền chỉ tính ngày đã khép đối soát) rồi ghi mỗi "
+          "ngày một dòng vào bảng ClickHouse chỉ thêm; trang tổng quan chỉ đọc bảng này và có nút tổng hợp ngay; reco-svc đọc view "
+          "dự án của project-svc để dựng feed; media-svc phát file mẫu có watermark lấy từ MinIO."),
     ("p", "Các sự kiện chính của luồng nghiệp vụ được tổng hợp trong {B:bang_su_kien}."),
     ("tbl", "bang_su_kien", "Các sự kiện chính trao đổi qua RabbitMQ", ["Sự kiện", "Phát", "Nhận", "Ý nghĩa"], [
         ["project.publish_requested", "project", "ledger", "Xin giữ ký quỹ khi người thuê đăng dự án"],
@@ -157,8 +161,9 @@ KHOI = [
           "dùng một lần, chống trùng IP, số nhãn của mỗi mẫu, tổng tiền đã phát của mỗi dự án và stream sự kiện; PostgreSQL của gate "
           "chỉ giữ outbox {H:csdl_link_gate}. Notification "
           "service lưu thông báo (thông báo toàn hệ thống chỉ là một dòng cho cả nhóm người nhận), mốc đã đọc thông báo toàn hệ thống "
-          "của từng người, tuỳ chọn email và email giao dịch; Admin service lưu cài đặt và lịch sử thay đổi, nhật "
-          "ký sự kiện, việc cần làm tay và mẫu bài toán {H:csdl_notification_admin}."),
+          "của từng người, tuỳ chọn email và email giao dịch; Admin service lưu cài đặt và lịch sử thay đổi, việc cần làm "
+          "tay và mẫu bài toán trong PostgreSQL, còn lịch sử request và thống kê ngày nằm ở ClickHouse, chỉ được thêm "
+          "{H:csdl_notification_admin}."),
     ("img", "h3_17_csdl_link_gate.png", 6.2, "csdl_link_gate", "Biểu đồ cơ sở dữ liệu cho Link service và Gate service"),
     ("img", "h3_18_csdl_notification_admin.png", 6.2, "csdl_notification_admin", "Biểu đồ cơ sở dữ liệu cho Notification service và Admin service"),
 

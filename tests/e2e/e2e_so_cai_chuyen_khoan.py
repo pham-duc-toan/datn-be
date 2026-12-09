@@ -14,6 +14,9 @@ THUONG = 200000
 PHI = 60000  # fee.platform_percent = 30
 
 
+CHUA_CHI = []  # lenh rut bo nay tao ma chua chi (chi o cuoi)
+
+
 def rut(u, so, key=None):
     return requests.post(G + "/ledger/withdrawals", headers=dict(u["h"], **{"Idempotency-Key": key or uuid.uuid4().hex}),
                          json={"amountVnd": so, "bankAccount": "VCB-0123456789"})
@@ -62,10 +65,12 @@ try:
     print("\n[3] Rut tien SONG SONG (khoa tung vi, khong khoa toan cuc)")
     l1, l2, l3, l4 = labs
     kq = song_song([lambda u=u: rut(u, 100000) for u in (l3, l4)])
+    CHUA_CHI.extend(r.json().get("id") for r in kq if r.status_code == 200)
     kiem("2 nguoi khac nhau rut cung luc → ca 2 thanh cong", all(r.status_code == 200 for r in kq), [r.text[:120] for r in kq])
     kiem("moi nguoi con 100.000", vi(l3)["availableVnd"] == 100000 and vi(l4)["availableVnd"] == 100000, (vi(l3), vi(l4)))
 
     kq = song_song([lambda: rut(l1, 60000) for _ in range(6)])
+    CHUA_CHI.extend(r.json().get("id") for r in kq if r.status_code == 200)
     ma = sorted(r.status_code for r in kq)
     kiem("1 nguoi bam rut 6 lan x 60.000 cung luc (co 200.000) → dung 3 lenh, 3 lan 409", ma == [200, 200, 200, 409, 409, 409],
          [(r.status_code, r.text[:80]) for r in kq])
@@ -132,6 +137,13 @@ try:
     kiem("tong so du moi tai khoan = 0 (moi lan chuyen tru mot ben, cong mot ben)", sql("ledger", "select sum(balance) from accounts") == "0",
          sql("ledger", "select sum(balance) from accounts"))
 finally:
+    # Lenh rut chi xong khi admin bam "da chuyen" (chi tay). De lai thi qua 24 gio thanh "rut tien treo" va lam
+    # e2e_doi_soat (chay sau) bao lech — chi het cac lenh bo nay tao.
+    for w in CHUA_CHI:
+        try:
+            chi_tien_rut(w)
+        except AssertionError as ex:
+            print("   khong chi duoc lenh rut", w, ex)
     print(f"\n== KET QUA: {KQ['pass']} PASS, {KQ['fail']} FAIL")
     for l in KQ["loi"]:
         print("   FAIL:", l)

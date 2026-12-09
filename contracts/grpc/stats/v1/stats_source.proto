@@ -1,0 +1,57 @@
+// So lieu thong ke ngay cho trang tong quan admin (kien truc 3.57). MOI service chu du lieu phuc vu CUNG hai RPC nay
+// tren cong gRPC noi bo cua minh (metadata x-internal-key):
+//   identity  9101   new_users, identities_verified, accounts_blocked
+//   project   9102   projects_published, projects_graded, projects_completed, attempts_submitted, appeals_opened
+//   ledger    9105   deposits_vnd, labeler_payouts_vnd, withdrawals_vnd   (ban sao so cai tren ClickHouse)
+//   quality   9201   fraud_cases_confirmed
+//
+// Admin KHONG hoi moi lan mo trang: job tong hop (00:00 gio Viet Nam, hoac nut "Tong hop ngay") hoi cac NGAY DA QUA
+// chua tong hop, ghi MOT dong moi ngay vao bang ClickHouse admin.thong_ke_ngay (chi them, khong sua / xoa). Trang tong
+// quan chi doc bang do. Mot ngay chi duoc ghi khi DU bon nguon tra loi cho ngay do.
+//
+// Ngay = ngay theo gio Viet Nam (Asia/Ho_Chi_Minh), dang "yyyy-MM-dd". GetDailyStats chi tra cac (chi so, ngay) KHAC 0.
+//
+// C# sinh luc build (Grpc.Tools): identity / project / ledger GrpcServices="Server", admin GrpcServices="Client".
+// Python (quality): python sinh_grpc.py → app/grpc_gen/stats/v1.
+
+syntax = "proto3";
+
+package crowd.stats.v1;
+
+option csharp_namespace = "Crowd.Contracts.Grpc.Stats";
+
+service StatsSource {
+  // So lieu theo ngay trong [from_date, to_date] (ca hai dau, toi da 366 ngay). Ngay chua chot duoc (sau ready_through
+  // cua GetCoverage) → FAILED_PRECONDITION.
+  rpc GetDailyStats(DailyStatsRequest) returns (DailyStatsResponse);
+
+  // Pham vi du lieu cua nguon: ngay som nhat co du lieu (lan tong hop dau tien bat dau tu day) va ngay cuoi cung nguon
+  // tra duoc so CHOT (ledger: ngay da khep doi soat; nguon khac: hom qua).
+  rpc GetCoverage(CoverageRequest) returns (CoverageResponse);
+}
+
+message DailyStatsRequest {
+  string from_date = 1;
+  string to_date = 2;
+}
+
+message DailyMetric {
+  // Ma chi so on dinh (vd "new_users", "deposits_vnd").
+  string metric = 1;
+  string date = 2;
+  int64 value = 3;
+}
+
+message DailyStatsResponse {
+  repeated DailyMetric metrics = 1;
+}
+
+message CoverageRequest {
+}
+
+message CoverageResponse {
+  // Ngay som nhat co du lieu; rong = nguon chua co du lieu nao.
+  string first_date = 1;
+  // Ngay cuoi cung tra duoc so chot (khong bao gio la hom nay).
+  string ready_through = 2;
+}

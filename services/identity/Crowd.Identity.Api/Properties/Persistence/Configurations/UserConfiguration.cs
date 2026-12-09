@@ -43,6 +43,11 @@ namespace Crowd.Identity.Api.Persistence.Configurations
 
             builder.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
             builder.Property(x => x.BlockedAt).HasColumnName("blocked_at");
+
+            // Tong quan admin (kien truc 3.56, gRPC StatsSource): dem nguoi dang ky / bi khoa theo ngay — quet khoang index.
+            builder.HasIndex(x => x.CreatedAt).HasDatabaseName("ix_users_tao");
+            builder.HasIndex(x => x.BlockedAt).HasFilter("blocked_at IS NOT NULL").HasDatabaseName("ix_users_bi_khoa");
+
             builder.Property(x => x.BlockedReason).HasColumnName("blocked_reason").HasMaxLength(1000);
             builder.Property(x => x.EmailVerifiedAt).HasColumnName("email_verified_at");
             builder.Property(x => x.Bio).HasColumnName("bio").HasMaxLength(500);

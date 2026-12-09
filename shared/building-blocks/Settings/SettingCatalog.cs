@@ -168,9 +168,9 @@ namespace Crowd.BuildingBlocks.Settings
         public const string IdentityLevelRecalcInterval = "identity.level_recalc_interval";
         public const string IdentityStatsCacheTtl = "identity.stats_cache_ttl";
 
-        // ---- Admin: nhat ky audit (FP-06 / VD-S-10), thong ke (FM-09) ----
-        public const string AdminAuditExcludedTypes = "admin.audit_excluded_types";
-        public const string AdminAuditRetentionDays = "admin.audit_retention_days";
+        // ---- Admin: tong hop thong ke ngay (FM-09, kien truc 3.57) ----
+        public const string AdminStatsRetryInterval = "admin.stats_retry_interval";
+        public const string AdminStatsBatchDays = "admin.stats_batch_days";
 
 
         // ---- Bao ve du lieu: media-svc (FP-02, FP-03) ----
@@ -292,6 +292,9 @@ namespace Crowd.BuildingBlocks.Settings
         };
         private const string NhomKyThuat = "Kỹ thuật";
         private const string NhomBaoVeDuLieu = "Bảo vệ dữ liệu";
+
+        // Ba hang so AuditLoaiTru* duoi day CHI con cho migration cu cua admin (ThongKeNgayAudit, AuditLoaiTruBaiLam) bien
+        // dich duoc — nhat ky audit da bo o kien truc 3.56 (thay bang lich su request tren ClickHouse).
 
         /// <summary>
         /// Event tan suat cao (moi nhan / moi luot vuot link / moi lan dong bo mot event): khong luu chi tiet
@@ -657,11 +660,10 @@ namespace Crowd.BuildingBlocks.Settings
                 "Bảng xếp hạng và số câu được chấp nhận (đọc qua gRPC từ project-svc) được giữ trong bộ nhớ của identity bấy lâu. 0 = luôn hỏi lại."));
 
             // ================= ADMIN =================
-            // Danh sach loai event nam o Crowd.Contracts (building-blocks khong tham chieu) — admin-svc dien luc hien thi.
-            ds.Add(Many(SettingKeys.AdminAuditExcludedTypes, NhomKyThuat, AuditLoaiTruMacDinh, 1000, null,
-                "Loại event KHÔNG lưu chi tiết vào nhật ký audit (tần suất cao, do hệ thống / luồng gán nhãn sinh ra — vẫn được ĐẾM cho báo cáo tổng quan)."));
-            ds.Add(Int(SettingKeys.AdminAuditRetentionDays, NhomKyThuat, 365, 7, 3650, "ngày",
-                "Giữ nhật ký audit bao nhiêu ngày."));
+            ds.Add(Seconds(SettingKeys.AdminStatsRetryInterval, NhomKyThuat, 10 * 60, 60, 24 * 3600,
+                "Thống kê được tổng hợp lúc 00:00 mỗi ngày cho các ngày đã qua. Nếu lúc đó còn ngày chưa có đủ số liệu (ví dụ phần tiền chưa chốt sổ xong) thì thử lại sau khoảng này, tới khi đủ."));
+            ds.Add(Int(SettingKeys.AdminStatsBatchDays, NhomKyThuat, 31, 1, 366, "ngày",
+                "Mỗi lượt tổng hợp hỏi số liệu của tối đa bấy nhiêu ngày một lần (lần đầu tổng hợp từ ngày sớm nhất có dữ liệu sẽ chia thành nhiều lượt)."));
             ds.Add(Bool(SettingKeys.MediaWatermarkEnabled, NhomBaoVeDuLieu, true,
                 "Ảnh / video phát cho người làm, người duyệt và khách cổng link mang chữ mờ ở góc dưới bên phải: “nguồn: <mã người xem> - <địa chỉ trang>”. Âm thanh mang dấu chìm (không nghe thấy) chứa mã người xem ở đoạn đầu và đoạn cuối — để truy ra ai làm lộ dữ liệu."));
 

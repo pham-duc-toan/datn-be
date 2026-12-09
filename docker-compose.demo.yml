@@ -35,6 +35,8 @@ x-dotnet-env: &dotnet-env
   # Log: MOT dong JSON moi ban ghi ra stdout → Filebeat gom vao Elasticsearch (dev tra o Kibana).
   # Setting dong (kien truc 3.32): doc thang view v_settings cua admin_db bang role settings_reader (chi SELECT view).
   ConnectionStrings__SettingsRead: Host=db-admin;Port=5432;Database=admin_db;Username=settings_reader;Password=${DB_READER_SETTINGS_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=3
+  # Lich su request (kien truc 3.56): gateway (chieu vao) + service goi ben thu ba (chieu ra) day ban ghi vao Kafka.
+  RequestLog__KafkaBootstrap: kafka:9092
   Logging__Console__FormatterName: json
   Logging__Console__FormatterOptions__TimestampFormat: "yyyy-MM-ddTHH:mm:ss.fffZ"
   Logging__Console__FormatterOptions__UseUtcTimestamp: "true"
@@ -129,6 +131,52 @@ services:
     volumes: [ch-gate-data:/var/lib/clickhouse]
     healthcheck: { test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:8123/ping"], interval: 10s, timeout: 5s, retries: 30 }
 
+  # Hang doi BEN VUNG cua lich su request (kien truc 3.56): service → Kafka → ClickHouse (bang Kafka engine doc).
+  # ClickHouse sap thi ban ghi nam o day (giu 7 ngay) cho toi khi doc lai. KRaft mot node (khong ZooKeeper).
+  kafka:
+    image: apache/kafka:3.8.0
+    container_name: datn-demo-kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Topic tao boi kafka-init (dung cau hinh); khong tu tao topic sai ten.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      # Mot ban ghi toi da 64 MiB (body request nguyen van + ban sao phan hoi — RequestLogOptions.MaxMessageBytes).
+      KAFKA_MESSAGE_MAX_BYTES: 67108864
+      KAFKA_REPLICA_FETCH_MAX_BYTES: 67108864
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+      CLUSTER_ID: 5L6g3nShT-eMCtK--X86sw
+    volumes: [kafka-data:/var/lib/kafka/data]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+
+  # Topic request-log: 3 partition (khoa = correlation_id), giu 7 ngay — admin-svc / ClickHouse sap vai ngay van doc lai duoc.
+  # Chay lai moi lan up (--if-not-exists + alter cau hinh).
+  kafka-init:
+    image: apache/kafka:3.8.0
+    container_name: datn-demo-kafka-init
+    depends_on: { kafka: { condition: service_healthy } }
+    entrypoint: >
+      /bin/sh -c "
+      /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic request-log
+      --partitions 3 --replication-factor 1 &&
+      /opt/kafka/bin/kafka-configs.sh --bootstrap-server kafka:9092 --alter --entity-type topics --entity-name request-log
+      --add-config max.message.bytes=67108864,retention.ms=604800000
+      "
+
   # Goi y du an (kien truc 3.39): Redis RIENG cua reco-svc. Moi khoa deu dung lai duoc tu nguon goc (reco_db, view
   # project, ClickHouse) nen het bo nho thi xoa bot khoa it dung (allkeys-lru), khong can appendonly.
   redis-reco:
@@ -139,17 +187,22 @@ services:
 
   # Database ClickHouse "reco" DO reco-svc SO HUU, dung chung server ch-gate (muc 9 ke hoach): user reco_user chi co
   # quyen tren reco.*, ml_reader chi SELECT reco.* (ml-svc huan luyen). Chay lai moi lan up (IF NOT EXISTS + ALTER).
+  # Database "admin" (kien truc 3.57): bang tao tu infra/clickhouse/admin.sql; admin_ch CHI SELECT + INSERT (chi them,
+  # khong sua / xoa — ClickHouse khong co trigger nen chan bang quyen). REVOKE ALL truoc de quyen luon dung y het.
   ch-init:
     image: clickhouse/clickhouse-server:24.8-alpine
     container_name: datn-demo-ch-init
     depends_on: { ch-gate: { condition: service_healthy } }
+    volumes: ["./infra/clickhouse:/init:ro"]
     environment:
       CH_ADMIN_PASSWORD: ${DB_GATE_PASSWORD:?chay python deploy/tao_env.py}
       CH_RECO_PASSWORD: ${CH_RECO_PASSWORD:?chay python deploy/tao_env.py}
       CH_ML_READER_PASSWORD: ${CH_ML_READER_PASSWORD:?chay python deploy/tao_env.py}
       CH_LEDGER_PASSWORD: ${CH_LEDGER_PASSWORD:?chay python deploy/tao_env.py}
+      CH_REQUEST_LOG_PASSWORD: ${CH_REQUEST_LOG_PASSWORD:?chay python deploy/tao_env.py}
     entrypoint: >
       /bin/sh -c "
+      clickhouse-client --host ch-gate --user gate_user --password $${CH_ADMIN_PASSWORD} --multiquery --queries-file /init/admin.sql &&
       clickhouse-client --host ch-gate --user gate_user --password $${CH_ADMIN_PASSWORD} --multiquery --query \"
       CREATE DATABASE IF NOT EXISTS reco;
       CREATE USER IF NOT EXISTS reco_user IDENTIFIED WITH sha256_password BY '$${CH_RECO_PASSWORD}';
@@ -162,6 +215,11 @@ services:
       CREATE USER IF NOT EXISTS ledger_ch IDENTIFIED WITH sha256_password BY '$${CH_LEDGER_PASSWORD}';
       ALTER USER ledger_ch IDENTIFIED WITH sha256_password BY '$${CH_LEDGER_PASSWORD}';
       GRANT ALL ON ledger.* TO ledger_ch;
+      CREATE USER IF NOT EXISTS admin_ch IDENTIFIED WITH sha256_password BY '$${CH_REQUEST_LOG_PASSWORD}';
+      ALTER USER admin_ch IDENTIFIED WITH sha256_password BY '$${CH_REQUEST_LOG_PASSWORD}';
+      REVOKE ALL ON *.* FROM admin_ch;
+      GRANT SELECT, INSERT ON admin.request_log TO admin_ch;
+      GRANT SELECT, INSERT ON admin.thong_ke_ngay TO admin_ch;
       \"
       "
 
@@ -253,9 +311,18 @@ services:
     depends_on:
       rabbitmq: { condition: service_healthy }
       db-admin: { condition: service_healthy }
+      # Lich su request + thong ke ngay (3.57): bang ClickHouse database admin do ch-init tao; admin doc topic Kafka.
+      ch-init: { condition: service_completed_successfully }
+      kafka-init: { condition: service_completed_successfully }
     environment:
       <<: *dotnet-env
       ASPNETCORE_URLS: http://+:8111
+      AdminClickHouse__ConnectionString: Host=ch-gate;Port=8123;Username=admin_ch;Password=${CH_REQUEST_LOG_PASSWORD:?chay python deploy/tao_env.py};Database=admin
+      # Thong ke ngay (3.57): job 00:00 hoi so lieu cac ngay da qua cua tung service qua gRPC, ghi vao admin.thong_ke_ngay.
+      InternalApi__IdentityGrpcUrl: http://identity:9101
+      InternalApi__ProjectGrpcUrl: http://project:9102
+      InternalApi__LedgerGrpcUrl: http://ledger:9105
+      InternalApi__QualityGrpcUrl: http://quality:9201
       ConnectionStrings__AdminDb: Host=db-admin;Port=5432;Database=admin_db;Username=admin_user;Password=${DB_ADMIN_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=10
       # Role chi doc view v_settings cho moi service khac (3.32): admin bat LOGIN + dat mat khau luc khoi dong.
       ReadAccess__Readers__settings_reader: ${DB_READER_SETTINGS_PASSWORD:?chay python deploy/tao_env.py}
@@ -360,7 +427,9 @@ services:
       ch-init: { condition: service_completed_successfully }
     environment:
       <<: *dotnet-env
-      ASPNETCORE_URLS: http://+:8105
+      # Hai cong: 8105 REST, 9105 gRPC noi bo (so lieu tien cho tong quan admin — 3.56).
+      Kestrel__Endpoints__Http__Url: http://+:8105
+      Kestrel__Endpoints__Grpc__Url: http://+:9105
       Ledger__ClickHouse: Host=ch-gate;Port=8123;Username=ledger_ch;Password=${CH_LEDGER_PASSWORD:?chay python deploy/tao_env.py};Database=ledger
       InternalApi__IdentityUrl: http://identity:8101
       # Ten du an in len hoa don VAT: hoi project-svc qua gRPC luc xuat (3.24).
@@ -581,6 +650,7 @@ services:
       db-admin: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
       redis-gateway: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
     ports: ["18080:8080"]
     environment:
       <<: *dotnet-env
@@ -654,6 +724,7 @@ services:
 
 volumes:
   esdata:
+  kafka-data:
   rabbitdata:
   miniodata:
   redis-gate-data:

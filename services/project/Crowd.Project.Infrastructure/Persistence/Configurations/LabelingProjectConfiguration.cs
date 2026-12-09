@@ -112,6 +112,10 @@ namespace Crowd.Project.Infrastructure.Persistence.Configurations
 
             // Trang duyet du an cua labeler: loc Running + Public.
             builder.HasIndex(x => new { x.Status, x.Visibility }).HasDatabaseName("ix_projects_status_visibility");
+
+            // Tong quan admin (kien truc 3.56, gRPC StatsSource): dem du an publish / hoan thanh theo ngay.
+            builder.HasIndex(x => x.PublishedAt).HasFilter("published_at IS NOT NULL").HasDatabaseName("ix_projects_publish");
+            builder.HasIndex(x => x.ClosedAt).HasFilter("status = 'Completed'").HasDatabaseName("ix_projects_hoan_thanh");
         }
     }
 }

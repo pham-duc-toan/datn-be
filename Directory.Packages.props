@@ -10,6 +10,7 @@
     <!-- Them bang `dotnet add package`, KHONG sua tay. -->
     <PackageVersion Include="AWSSDK.S3" Version="4.0.103.4" />
     <PackageVersion Include="ClickHouse.Client" Version="7.14.0" />
+    <PackageVersion Include="Confluent.Kafka" Version="2.15.0" />
     <PackageVersion Include="Google.Protobuf" Version="3.31.1" />
     <PackageVersion Include="Grpc.AspNetCore" Version="2.80.0" />
     <PackageVersion Include="Grpc.Core.Api" Version="2.80.0" />

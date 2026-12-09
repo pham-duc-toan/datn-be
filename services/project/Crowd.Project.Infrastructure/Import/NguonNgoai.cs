@@ -54,7 +54,8 @@ namespace Crowd.Project.Infrastructure.Import
         private readonly string _prefix;
         private readonly bool _http;
 
-        public NguonS3(ThongSoS3 s, IReadOnlyCollection<string> hostChoPhep)
+        /// <param name="bocHandler">Boc handler HTTP cua AWSSDK (vd ghi lich su request — kien truc 3.56); null = khong boc.</param>
+        public NguonS3(ThongSoS3 s, IReadOnlyCollection<string> hostChoPhep, Func<HttpMessageHandler, HttpMessageHandler>? bocHandler)
         {
             if (s == null)
             {
@@ -79,7 +80,7 @@ namespace Crowd.Project.Infrastructure.Import
 
             cfg.RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED;
             cfg.ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED;
-            cfg.HttpClientFactory = new HttpClientChanSsrf(hostChoPhep);
+            cfg.HttpClientFactory = new HttpClientChanSsrf(hostChoPhep, bocHandler);
             cfg.MaxErrorRetry = 1;
             cfg.Timeout = TimeSpan.FromSeconds(60);
 
@@ -244,15 +245,18 @@ namespace Crowd.Project.Infrastructure.Import
         private sealed class HttpClientChanSsrf : HttpClientFactory
         {
             private readonly IReadOnlyCollection<string> _hostChoPhep;
+            private readonly Func<HttpMessageHandler, HttpMessageHandler>? _boc;
 
-            public HttpClientChanSsrf(IReadOnlyCollection<string> hostChoPhep)
+            public HttpClientChanSsrf(IReadOnlyCollection<string> hostChoPhep, Func<HttpMessageHandler, HttpMessageHandler>? boc)
             {
                 _hostChoPhep = hostChoPhep;
+                _boc = boc;
             }
 
             public override HttpClient CreateHttpClient(IClientConfig clientConfig)
             {
-                return new HttpClient(ChanSsrf.TaoHandler(_hostChoPhep), true);
+                HttpMessageHandler h = ChanSsrf.TaoHandler(_hostChoPhep);
+                return new HttpClient(_boc == null ? h : _boc(h), true);
             }
         }
     }

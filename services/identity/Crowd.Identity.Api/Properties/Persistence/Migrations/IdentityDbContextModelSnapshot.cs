@@ -403,6 +403,13 @@ namespace Crowd.Identity.Api.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BlockedAt")
+                        .HasDatabaseName("ix_users_bi_khoa")
+                        .HasFilter("blocked_at IS NOT NULL");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_users_tao");
+
                     b.HasIndex("Email")
                         .IsUnique()
                         .HasDatabaseName("ux_users_email");
@@ -484,6 +491,10 @@ namespace Crowd.Identity.Api.Persistence.Migrations
                     b.HasIndex("IdNumberHash")
                         .IsUnique()
                         .HasDatabaseName("ux_identity_verifications_giay_to")
+                        .HasFilter("status = 'Verified'");
+
+                    b.HasIndex("ReviewedAt")
+                        .HasDatabaseName("ix_identity_verifications_da_duyet")
                         .HasFilter("status = 'Verified'");
 
                     b.HasIndex("Status", "SubmittedAt")

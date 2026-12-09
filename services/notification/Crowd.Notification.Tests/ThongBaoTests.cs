@@ -199,17 +199,17 @@ namespace Crowd.Notification.Tests
         private static readonly DateTimeOffset T = new DateTimeOffset(2026, 10, 12, 8, 0, 0, TimeSpan.Zero);
 
         [Fact]
-        public void Gui_xong_thi_xoa_noi_dung_chua_link()
+        public void Gui_xong_van_giu_noi_dung_lam_bang_chung()
         {
             EmailGiaoDich e = EmailGiaoDich.Tao(Guid.NewGuid(), "a@b.com", "A", "Xac thuc", "link bi mat", T);
             e.DaGui(T);
 
             Assert.Equal(EmailState.Sent, e.State);
-            Assert.Equal(string.Empty, e.Body);
+            Assert.Equal("link bi mat", e.Body);
         }
 
         [Fact]
-        public void Loi_qua_so_lan_thi_bo_va_xoa_noi_dung()
+        public void Loi_qua_so_lan_thi_bo_nhung_giu_noi_dung()
         {
             EmailGiaoDich e = EmailGiaoDich.Tao(Guid.NewGuid(), "a@b.com", "A", "Xac thuc", "link bi mat", T);
             e.GuiLoi("SMTP", 2, T);
@@ -218,7 +218,7 @@ namespace Crowd.Notification.Tests
 
             e.GuiLoi("SMTP", 2, T);
             Assert.Equal(EmailState.Failed, e.State);
-            Assert.Equal(string.Empty, e.Body);
+            Assert.Equal("link bi mat", e.Body);
         }
 
         [Fact]

@@ -21,6 +21,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Crowd.BuildingBlocks.RequestLog;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 ConfigurationManager cfg = builder.Configuration;
@@ -46,6 +47,8 @@ builder.Services.Configure<PrivacyOptions>(cfg.GetSection(PrivacyOptions.Section
 builder.Services.Configure<UrlSafetyOptions>(cfg.GetSection(UrlSafetyOptions.SectionName));
 
 // Quet link dich: co khoa Google thi goi Safe Browsing that, khong thi bo kiem dev.
+// Lich su request (kien truc 3.56): loi goi toi ben thu ba → ban ghi day du (header, body) vao Kafka.
+builder.Services.AddRequestLog(builder.Configuration);
 UrlSafetyOptions quet = new UrlSafetyOptions();
 cfg.GetSection(UrlSafetyOptions.SectionName).Bind(quet);
 if (string.IsNullOrWhiteSpace(quet.GoogleApiKey))
@@ -57,7 +60,7 @@ else
     builder.Services.AddHttpClient<IUrlSafetyChecker, GoogleSafeBrowsingChecker>(c =>
     {
         c.Timeout = TimeSpan.FromSeconds(10);
-    });
+    }).AddRequestLogHandler("link");
 }
 
 builder.Services.AddScoped<LinkEventPublisher>();

@@ -39,6 +39,9 @@ namespace Crowd.BuildingBlocks.Auth.Internal
         /// <summary>quality-svc gRPC (HTTP/2, cong 9201): project-svc nho gop nhan cho ket qua giao nguoi thue.</summary>
         public string QualityGrpcUrl { get; set; } = string.Empty;
 
+        /// <summary>ledger-svc gRPC (HTTP/2, cong 9105): admin hoi so lieu tien cho trang tong quan (kien truc 3.56).</summary>
+        public string LedgerGrpcUrl { get; set; } = string.Empty;
+
         /// <summary>Het gio moi loi goi noi bo.</summary>
         public int TimeoutSeconds { get; set; } = 10;
     }

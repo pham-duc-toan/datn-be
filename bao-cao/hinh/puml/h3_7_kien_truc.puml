@@ -71,6 +71,7 @@ rectangle "Dịch vụ nghiệp vụ (mỗi dịch vụ một CSDL riêng)" as S
   LI -[hidden]down- RE
 }
 queue "RabbitMQ — exchange datn.events" as MQ
+queue "Kafka — topic request-log\n(lịch sử request)" as KF
 rectangle "Lưu trữ" as ST {
   database "PostgreSQL" as PG
   database "Redis" as RD
@@ -87,6 +88,10 @@ GW .right.> RGW
 GW -down-> SVC
 SVC <-down-> MQ
 MQ -[hidden]down- ST
+MQ -[hidden]right- KF
+GW .down.> KF
+SVC .down.> KF
+KF .down.> CH
 SVC -down-> ST
 SVC <-right-> CTT
 SVC .left.> ELK : log JSON

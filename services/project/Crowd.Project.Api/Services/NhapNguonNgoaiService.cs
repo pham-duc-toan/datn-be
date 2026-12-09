@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using Crowd.BuildingBlocks.RequestLog;
 using Crowd.BuildingBlocks.Settings;
 using Crowd.BuildingBlocks.Storage;
 using Crowd.Labeling;
@@ -13,6 +14,7 @@ using Crowd.Project.Domain.Common;
 using Crowd.Project.Domain.Datasets;
 using Crowd.Project.Domain.Projects;
 using Crowd.Project.Infrastructure.Import;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -60,14 +62,28 @@ namespace Crowd.Project.Api.Services
         private readonly NhapNgoaiOptions _options;
         private readonly ISettings _settings;
         private readonly ILogger<NhapNguonNgoaiService> _logger;
+        private readonly IGhiRequest _ghi;
+        private readonly IHttpContextAccessor _httpContext;
 
         public NhapNguonNgoaiService(
             IObjectStorage storage,
             IHttpClientFactory http,
             IOptions<NhapNgoaiOptions> options,
             ISettings settings,
-            ILogger<NhapNguonNgoaiService> logger)
+            ILogger<NhapNguonNgoaiService> logger,
+            IGhiRequest ghi,
+            IHttpContextAccessor httpContext)
         {
+            if (ghi == null)
+            {
+                throw new ArgumentNullException(nameof(ghi));
+            }
+
+            if (httpContext == null)
+            {
+                throw new ArgumentNullException(nameof(httpContext));
+            }
+
             if (storage == null)
             {
                 throw new ArgumentNullException(nameof(storage));
@@ -98,6 +114,16 @@ namespace Crowd.Project.Api.Services
             _options = options.Value;
             _settings = settings;
             _logger = logger;
+            _ghi = ghi;
+            _httpContext = httpContext;
+        }
+
+        /// <summary>Loi goi AWSSDK toi S3 ngoai (liet ke bucket) cung vao lich su request (kien truc 3.56).</summary>
+        private GhiRequestRaHandler BocGhiLichSu(HttpMessageHandler trong)
+        {
+            GhiRequestRaHandler g = new GhiRequestRaHandler(_ghi, "project", _httpContext, _logger);
+            g.InnerHandler = trong;
+            return g;
         }
 
         public const string TenHttpClient = "nhap-nguon-ngoai";
@@ -167,7 +193,7 @@ namespace Crowd.Project.Api.Services
                         Prefix = s3.Prefix ?? string.Empty,
                         AccessKey = s3.AccessKey.Trim(),
                         SecretKey = s3.SecretKey,
-                    }, _options.AllowedPrivateHosts))
+                    }, _options.AllowedPrivateHosts, BocGhiLichSu))
                     {
                         List<MucNguon> ds = await nguonS3.LietKeAsync(toiDa + 1, ct);
                         foreach (MucNguon m in ds.Take(toiDa))

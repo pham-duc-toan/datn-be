@@ -14,6 +14,7 @@
        chap nhan / bang xep hang. Proto dung chung o contracts/grpc. -->
   <ItemGroup>
     <Protobuf Include="..\..\..\contracts\grpc\identity\v1\identity_data.proto" ProtoRoot="..\..\..\contracts\grpc" GrpcServices="Server" Link="Grpc\identity_data.proto" />
+    <Protobuf Include="..\..\..\contracts\grpc\stats\v1\stats_source.proto" ProtoRoot="..\..\..\contracts\grpc" GrpcServices="Server" Link="Grpc\stats_source.proto" />
     <Protobuf Include="..\..\..\contracts\grpc\project\v1\labeler_stats.proto" ProtoRoot="..\..\..\contracts\grpc" GrpcServices="Client" Link="Grpc\labeler_stats.proto" />
   </ItemGroup>
 

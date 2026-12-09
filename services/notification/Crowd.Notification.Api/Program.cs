@@ -20,6 +20,7 @@ using Crowd.Seeding;
 using Crowd.Settings;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
+using Crowd.BuildingBlocks.RequestLog;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -83,6 +84,8 @@ builder.Services.AddEventConsumer<NotificationDbContext, OpsReconciliationAlert,
 
 // ---- Gui email ----
 builder.Services.Configure<SmtpOptions>(cfg.GetSection(SmtpOptions.SectionName));
+// Lich su request (kien truc 3.56): moi thu gui qua SMTP → ban ghi chieu "ra" (nguyen noi dung) vao Kafka.
+builder.Services.AddRequestLog(builder.Configuration);
 builder.Services.AddSingleton<IGuiEmail, SmtpGuiEmail>();
 builder.Services.AddHostedService<EmailWorker>();
 

@@ -103,6 +103,14 @@ KHOI = [
     ("b", "Queue và Binding: hàng đợi lưu thông điệp cho tới khi được tiêu thụ; binding nối exchange với hàng đợi theo khoá định tuyến."),
     ("b", "Consumer: thành phần nhận và xử lý thông điệp, xác nhận sau khi giao dịch xử lý đã commit."),
     ("img", "h2_4_rabbitmq.png", 6.3, "rabbitmq", "Định tuyến sự kiện qua exchange datn.events của RabbitMQ"),
+    ("lbi", "- Giới thiệu Apache Kafka:"),
+    ("p", "Apache Kafka [34] là nền tảng lưu và truyền dòng sự kiện phân tán. Khác với RabbitMQ (thông điệp bị xoá khỏi hàng đợi khi "
+          "consumer đã xác nhận), Kafka ghi thông điệp nối đuôi vào log trên đĩa, chia thành nhiều phân vùng (partition) và giữ trong "
+          "một khoảng thời gian cấu hình; mỗi nhóm consumer tự ghi nhớ vị trí đã đọc (offset), nên consumer dừng rồi chạy lại vẫn đọc "
+          "tiếp đúng chỗ. Hệ thống dùng Kafka cho một việc có khối lượng rất lớn là lịch sử request: gateway và các dịch vụ gọi ra bên "
+          "ngoài ghi mỗi lần trao đổi vào topic request-log mà không chờ; admin-svc đọc topic theo lô và chỉ xác nhận offset sau khi "
+          "đã ghi vào ClickHouse, nên ClickHouse tạm dừng thì bản ghi nằm lại ở Kafka chứ không mất. Sự kiện nghiệp vụ cần định "
+          "tuyến tới từng dịch vụ vẫn đi qua RabbitMQ."),
 
     ("h2", "2.2. Ngôn ngữ và framework sử dụng xây dựng Frontend"),
     ("h3", "2.2.1. Giới thiệu về HTML, CSS và Tailwind CSS"),
@@ -218,7 +226,10 @@ KHOI = [
     ("p", "ClickHouse [25] là hệ quản trị cơ sở dữ liệu hướng cột, tối ưu cho truy vấn phân tích trên lượng dữ liệu lớn. Bảng lượt "
           "click của cổng vượt link chỉ ghi thêm hàng triệu dòng mỗi ngày và mọi truy vấn đều là thống kê theo thời gian, nên hệ thống "
           "lưu ở ClickHouse (bảng ReplacingMergeTree phân vùng theo tháng) thay vì PostgreSQL; hành vi người dùng trên chợ dự án dùng "
-          "để học mô hình gợi ý cũng được lưu ở đây."),
+          "để học mô hình gợi ý cũng được lưu ở đây. Lịch sử request (mọi request người dùng gửi vào và mọi lần hệ thống gọi dịch vụ "
+          "bên ngoài, giữ nguyên nội dung làm bằng chứng) và bảng thống kê theo ngày đã chốt cũng nằm ở đây. Hai bảng này chỉ được thêm: "
+          "ClickHouse không có trigger, nên tài khoản của ứng dụng chỉ được cấp quyền đọc và thêm dòng, mọi lệnh sửa, xoá đều bị từ "
+          "chối; lịch sử request tự hết hạn sau 30 ngày nhờ TTL của bảng, ClickHouse bỏ nguyên phần dữ liệu quá hạn chứ không xoá từng dòng."),
     ("h3", "2.4.4. MinIO"),
     ("p", "MinIO [26] là hệ thống lưu trữ đối tượng mã nguồn mở tương thích giao diện Amazon S3. Hệ thống lưu file mẫu (ảnh, âm thanh, "
           "video), file kết quả xuất, ảnh giấy tờ xác minh danh tính, ảnh đại diện và file mô hình học máy trong các bucket riêng. "
@@ -228,7 +239,7 @@ KHOI = [
     ("h3", "2.5.1. Docker và Docker Compose"),
     ("p", "Docker [27] đóng gói ứng dụng cùng toàn bộ phụ thuộc thành image chạy được ở mọi môi trường; Docker Compose mô tả và khởi "
           "động một hệ thống nhiều container bằng một file cấu hình. Toàn bộ nền tảng – mười ba dịch vụ ứng dụng cùng PostgreSQL, "
-          "Redis, ClickHouse, RabbitMQ, MinIO, Mailpit và bộ ELK – được dựng bằng một lệnh docker compose. Một Dockerfile chung build "
+          "Redis, ClickHouse, RabbitMQ, Kafka, MinIO, Mailpit và bộ ELK – được dựng bằng một lệnh docker compose. Một Dockerfile chung build "
           "mọi dịch vụ .NET trong một bước, các dịch vụ Python có Dockerfile riêng."),
     ("h3", "2.5.2. GitHub Actions"),
     ("p", "GitHub Actions [28] là dịch vụ tích hợp liên tục (CI) của GitHub. Mỗi lần đẩy mã, pipeline của đồ án build và chạy toàn bộ "
@@ -276,7 +287,7 @@ KHOI = [
     ("p", "Chương 2 đã trình bày các cơ sở lý thuyết và công nghệ để xây dựng nền tảng gán nhãn dữ liệu cộng đồng theo kiến trúc "
           "microservice. Đầu tiên là kiến trúc microservice cùng các thành phần và mẫu thiết kế được áp dụng: API Gateway, cơ sở dữ "
           "liệu riêng cho từng dịch vụ, Transactional Outbox, Idempotent Consumer, Saga và khám phá dịch vụ; các phương thức giao tiếp "
-          "đồng bộ (REST, gRPC) và bất đồng bộ qua RabbitMQ."),
+          "đồng bộ (REST, gRPC) và bất đồng bộ qua RabbitMQ và Kafka."),
     ("p", "Tiếp theo, chương đã giới thiệu các công nghệ frontend (HTML, CSS, Tailwind CSS, TypeScript, React, Next.js, shadcn/ui, Konva) "
           "và backend (C#, .NET 10, ASP.NET Core, Entity Framework Core, Ocelot, JWT, Python, FastAPI cùng các thư viện học máy). So với "
           "một hệ thống thông thường, đồ án sử dụng thêm nhiều loại kho dữ liệu theo đúng đặc điểm truy cập (PostgreSQL, Redis, "

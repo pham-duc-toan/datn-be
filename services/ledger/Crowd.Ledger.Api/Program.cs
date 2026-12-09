@@ -88,6 +88,13 @@ builder.Services.AddGrpcClient<LedgerData.LedgerDataClient>(o =>
 {
     o.Address = new Uri(noiBo.ProjectGrpcUrl);
 });
+
+// Phuc vu gRPC (cong 9105, HTTP/2 — Kestrel:Endpoints:Grpc): so lieu tien cho trang tong quan admin (kien truc 3.56).
+builder.Services.AddSingleton<InternalKeyInterceptor>();
+builder.Services.AddGrpc(options =>
+{
+    options.Interceptors.Add<InternalKeyInterceptor>();
+});
 builder.Services.AddScoped<TenDuAnClient>();
 builder.Services.AddScoped<InvoiceService>();
 builder.Services.AddHostedService<InvoiceWorker>();
@@ -145,5 +152,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapGrpcService<Crowd.Ledger.Api.Grpc.StatsSourceService>();
 
 await app.RunAsync();

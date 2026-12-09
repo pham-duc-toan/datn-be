@@ -47,6 +47,9 @@ namespace Crowd.Project.Infrastructure.Persistence.Configurations
             builder.HasIndex(x => x.AppealDeadline)
                 .HasFilter("graded_at IS NOT NULL AND settled_at IS NULL")
                 .HasDatabaseName("ix_project_collections_cho_chot");
+
+            // Tong quan admin (3.56): dem du an da cham theo ngay.
+            builder.HasIndex(x => x.GradedAt).HasFilter("graded_at IS NOT NULL").HasDatabaseName("ix_project_collections_da_cham");
         }
     }
 
@@ -128,7 +131,12 @@ namespace Crowd.Project.Infrastructure.Persistence.Configurations
             builder.HasIndex(x => x.ExpiresAt).HasFilter("state = 'InProgress'").HasDatabaseName("ix_attempts_het_han");
 
             // Hang doi khieu nai cua admin.
-            builder.HasIndex(x => x.AppealedAt).HasFilter("appeal_state = 'Open'").HasDatabaseName("ix_attempts_khieu_nai_mo");
+            builder.HasIndex(x => x.AppealedAt, "ix_attempts_khieu_nai_mo").HasFilter("appeal_state = 'Open'");
+
+            // Tong quan admin (3.56): dem bai nop / khieu nai theo ngay — quet khoang index, khong quet bang.
+            builder.HasIndex(x => x.SubmittedAt).HasFilter("submitted_at IS NOT NULL").HasDatabaseName("ix_attempts_nop");
+            // Cung cot appealed_at voi ix_attempts_khieu_nai_mo nhung khac dieu kien loc → dat ten rieng (EF gop index trung cot).
+            builder.HasIndex(x => x.AppealedAt, "ix_attempts_khieu_nai").HasFilter("appealed_at IS NOT NULL");
 
             // Chong gian lan (quality-svc hoi qua gRPC FindSharedSubmitters, 3.22): ai nop bai tu cung IP / thiet
             // bi trong mot khoang thoi gian — truoc la bang fraud_submissions chep lai o quality.

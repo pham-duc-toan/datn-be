@@ -13,12 +13,12 @@
   [
    "tong_the",
    "Luồng tổng thể nhiều vai trò; kiểm tra nhãn theo từng công cụ trên mọi loại dữ liệu",
-   157
+   166
   ],
   [
    "p2_cong_link_perClick",
    "Cổng vượt link: rút gọn, giải câu vàng, chống trùng IP, chi trả theo lượt",
-   77
+   85
   ],
   [
    "modality",
@@ -33,7 +33,7 @@
   [
    "cong_thanh_toan",
    "Nạp tiền qua cổng thanh toán thử nghiệm, webhook có chữ ký, chống ghi trùng",
-   32
+   17
   ],
   [
    "hoa_don",
@@ -48,7 +48,7 @@
   [
    "hang_doi_duyet",
    "Duyệt xác minh danh tính, duyệt dự án, duyệt rút tiền",
-   40
+   38
   ],
   [
    "grpc_phu_thuoc",
@@ -59,28 +59,33 @@
    "goi_y",
    "Feed chợ dự án cá nhân hoá, thích dự án, phạt mềm dự án đã lướt qua",
    71
+  ],
+  [
+   "lich_su_request",
+   "Lịch sử request giữ nguyên nội dung hai chiều, chỉ thêm, không mất khi ClickHouse hoặc Kafka tạm dừng; thống kê ngày đã chốt khớp dịch vụ chủ",
+   71
   ]
  ],
  "tong_hop": [
   [
    "Kiểm thử đơn vị .NET (xUnit)",
-   "15 project kiểm thử: quy tắc miền của các dịch vụ C#, thư viện dùng chung, hợp đồng sự kiện, dữ liệu mẫu",
-   "681/681 ca đạt"
+   "16 project kiểm thử: quy tắc miền của các dịch vụ C#, thư viện dùng chung, hợp đồng sự kiện, dữ liệu mẫu, ghi lịch sử request",
+   "729/729 ca đạt"
   ],
   [
    "Kiểm thử đơn vị Python (pytest)",
    "quality-svc, ml-svc, media-svc",
-   "259 ca đạt, 1 ca bỏ qua (cần tải mô hình nhúng thật)"
+   "265 ca đạt, 1 ca bỏ qua (cần tải mô hình nhúng thật)"
   ],
   [
    "Kiểm thử đầu-cuối (E2E)",
-   "35 bộ kịch bản qua API Gateway trên hệ thống Docker Compose",
-   "1.570 kiểm tra đạt, 0 không đạt"
+   "39 bộ kịch bản qua API Gateway trên hệ thống Docker Compose",
+   "1.761 kiểm tra đạt, 0 không đạt"
   ],
   [
    "Kiểm chứng hình thức",
    "Đặc tả TLA+ dòng tiền khi đóng dự án, 10 bất biến, kiểm bằng TLC",
-   "Mô hình đúng: không vi phạm bất biến nào (293.889 trạng thái phân biệt); 5/5 biến thể lỗi bị phát hiện"
+   "Mô hình đúng: không vi phạm bất biến nào (250.543 trạng thái phân biệt); 5/5 biến thể lỗi bị phát hiện"
   ]
  ],
  "bo": [
@@ -101,17 +106,22 @@
   ],
   [
    "tong_the",
-   157,
+   166,
    0
   ],
   [
    "settings",
-   41,
+   55,
    0
   ],
   [
    "p2_cong_link_perClick",
-   77,
+   85,
+   0
+  ],
+  [
+   "cong_bo_cau_loai",
+   16,
    0
   ],
   [
@@ -135,13 +145,13 @@
    0
   ],
   [
-   "kyb_thong_bao",
-   66,
+   "xac_minh_thong_bao",
+   57,
    0
   ],
   [
    "hoan_thien",
-   125,
+   124,
    0
   ],
   [
@@ -151,7 +161,7 @@
   ],
   [
    "luu_tru",
-   57,
+   56,
    0
   ],
   [
@@ -171,7 +181,7 @@
   ],
   [
    "cong_thanh_toan",
-   32,
+   17,
    0
   ],
   [
@@ -226,12 +236,12 @@
   ],
   [
    "hang_doi_duyet",
-   40,
+   38,
    0
   ],
   [
    "thong_bao_realtime",
-   15,
+   42,
    0
   ],
   [
@@ -255,8 +265,23 @@
    0
   ],
   [
+   "so_cai_chuyen_khoan",
+   30,
+   0
+  ],
+  [
+   "doi_soat",
+   36,
+   0
+  ],
+  [
+   "lich_su_request",
+   71,
+   0
+  ],
+  [
    "p2_cong_link_batched",
-   77,
+   85,
    0
   ]
  ]

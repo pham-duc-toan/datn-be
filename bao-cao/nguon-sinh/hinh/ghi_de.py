@@ -365,6 +365,7 @@ package "notification_db" as NDB {
     * id : uuid <<PK>>
     --
     to_email, subject : varchar
+    body : varchar
     state : varchar
   }
   entity broadcast_cursors {
@@ -387,13 +388,6 @@ package "admin_db" as ADB {
     old_value, new_value : jsonb
     reason : varchar
   }
-  entity audit_events {
-    * event_id : uuid <<PK>>
-    --
-    event_type, producer : varchar
-    actor_id : uuid
-    payload : jsonb
-  }
   entity manual_actions {
     * action_id : uuid <<PK>>
     --
@@ -407,8 +401,29 @@ package "admin_db" as ADB {
     label_schema : jsonb
   }
 }
+package "ClickHouse admin" as CHR {
+  entity request_log {
+    * id : UUID
+    --
+    time : DateTime64
+    direction : String
+    user_id, correlation_id : String
+    status : Int32
+    request : JSON
+    response : JSON
+  }
+  entity thong_ke_ngay {
+    * ngay : Date
+    --
+    12 chỉ số : Int64
+    tong_hop_luc : DateTime64
+    tong_hop_boi : String
+    lan_tong_hop : UUID
+  }
+}
 settings ||--o{ setting_history
 NDB -[hidden]down- ADB
+NDB -[hidden]right- CHR
 """
 
 for ten, noi in H.items():

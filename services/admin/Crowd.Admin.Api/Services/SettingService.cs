@@ -331,7 +331,7 @@ namespace Crowd.Admin.Api.Services
                 Max = d.Max,
                 Effect = d.EffectName,
                 Description = d.Description,
-                Choices = d.Choices == null && d.Key == SettingKeys.AdminAuditExcludedTypes ? LoaiEventHeThong.TatCa : d.Choices,
+                Choices = d.Choices,
                 Multiple = d.ChonNhieu,
                 DefaultValue = d.DefaultValue.DeepClone(),
                 Value = s == null ? d.DefaultValue.DeepClone() : JsonNode.Parse(s.ValueJson),

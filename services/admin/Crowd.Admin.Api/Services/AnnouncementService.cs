@@ -15,7 +15,7 @@ namespace Crowd.Admin.Api.Services
 {
     /// <summary>
     /// Thong bao toan he thong (FM-09): admin soan, admin-svc luu va phat system.announcement qua
-    /// outbox (cung transaction); notification-svc tao thong bao cho tung nguoi dung thuoc doi tuong.
+    /// outbox (cung transaction); notification-svc ghi MOT dong phat chung cho ca doi tuong (kien truc 3.55).
     /// </summary>
     public sealed class AnnouncementService
     {

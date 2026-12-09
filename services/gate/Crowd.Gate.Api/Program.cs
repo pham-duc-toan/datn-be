@@ -23,6 +23,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Crowd.BuildingBlocks.RequestLog;
 using StackExchange.Redis;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
@@ -79,10 +80,12 @@ builder.Services.AddMediaLinks(cfg);
 
 builder.Services.AddSingleton<GateCatalog>();
 builder.Services.AddSingleton<GateTokenService>();
+// Lich su request (kien truc 3.56): loi goi toi ben thu ba → ban ghi day du (header, body) vao Kafka.
+builder.Services.AddRequestLog(builder.Configuration);
 builder.Services.AddHttpClient<TurnstileVerifier>(c =>
 {
     c.Timeout = TimeSpan.FromSeconds(5);
-});
+}).AddRequestLogHandler("gate");
 builder.Services.AddScoped<GateService>();
 builder.Services.AddScoped<GateEventPublisher>();
 // Warm-up: hosted service chay truoc khi Kestrel mo cong — nap xong bo nho moi nhan request (xem them chot 503 duoi).

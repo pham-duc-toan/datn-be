@@ -1678,29 +1678,28 @@
     "description": "Bảng xếp hạng và số câu được chấp nhận (đọc qua gRPC từ project-svc) được giữ trong bộ nhớ của identity bấy lâu. 0 = luôn hỏi lại."
   },
   {
-    "key": "admin.audit_excluded_types",
-    "name": "Event không ghi nhật ký",
+    "key": "admin.stats_retry_interval",
+    "name": "Thử lại tổng hợp thống kê sau",
     "group": "Kỹ thuật",
-    "type": "text",
-    "default": "gate.solved,click.validated,settings.snapshot,settings.snapshot_requested,samples.ingested,attempt.submitted,reputation.changed,funds.earned,gate.budget_changed",
-    "min": null,
-    "max": 1000,
-    "unit": "ký tự",
+    "type": "durationSeconds",
+    "default": 600,
+    "min": 60,
+    "max": 86400,
+    "unit": "giây",
     "effect": "newOperations",
-    "description": "Loại event KHÔNG lưu chi tiết vào nhật ký audit (tần suất cao, do hệ thống / luồng gán nhãn sinh ra — vẫn được ĐẾM cho báo cáo tổng quan).",
-    "multiple": true
+    "description": "Thống kê được tổng hợp lúc 00:00 mỗi ngày cho các ngày đã qua. Nếu lúc đó còn ngày chưa có đủ số liệu (ví dụ phần tiền chưa chốt sổ xong) thì thử lại sau khoảng này, tới khi đủ."
   },
   {
-    "key": "admin.audit_retention_days",
-    "name": "Giữ nhật ký audit",
+    "key": "admin.stats_batch_days",
+    "name": "Số ngày mỗi lượt tổng hợp thống kê",
     "group": "Kỹ thuật",
     "type": "int",
-    "default": 365,
-    "min": 7,
-    "max": 3650,
+    "default": 31,
+    "min": 1,
+    "max": 366,
     "unit": "ngày",
     "effect": "newOperations",
-    "description": "Giữ nhật ký audit bao nhiêu ngày."
+    "description": "Mỗi lượt tổng hợp hỏi số liệu của tối đa bấy nhiêu ngày một lần (lần đầu tổng hợp từ ngày sớm nhất có dữ liệu sẽ chia thành nhiều lượt)."
   },
   {
     "key": "media.watermark_enabled",

@@ -35,6 +35,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Crowd.BuildingBlocks.RequestLog;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
@@ -116,8 +117,11 @@ builder.Services.AddScoped<SampleIngestor>();
 builder.Services.Configure<NhapNgoaiOptions>(builder.Configuration.GetSection(NhapNgoaiOptions.SectionName));
 NhapNgoaiOptions nhapNgoai = new NhapNgoaiOptions();
 builder.Configuration.GetSection(NhapNgoaiOptions.SectionName).Bind(nhapNgoai);
+// Lich su request (kien truc 3.56): loi goi toi ben thu ba → ban ghi day du (header, body) vao Kafka.
+builder.Services.AddRequestLog(builder.Configuration);
 builder.Services.AddHttpClient(NhapNguonNgoaiService.TenHttpClient)
-    .ConfigurePrimaryHttpMessageHandler(() => ChanSsrf.TaoHandler(nhapNgoai.AllowedPrivateHosts));
+    .ConfigurePrimaryHttpMessageHandler(() => ChanSsrf.TaoHandler(nhapNgoai.AllowedPrivateHosts))
+    .AddRequestLogHandler("project");
 builder.Services.AddScoped<NhapNguonNgoaiService>();
 builder.Services.AddHostedService<SampleIngestWorker>();
 builder.Services.AddScoped<GoldSetService>();
@@ -225,5 +229,7 @@ app.MapControllers();
 app.MapGrpcService<QualityDataService>();
 app.MapGrpcService<LabelerStatsService>();
 app.MapGrpcService<LedgerDataService>();
+// So lieu tong quan cho admin (kien truc 3.56).
+app.MapGrpcService<StatsSourceService>();
 
 await app.RunAsync();

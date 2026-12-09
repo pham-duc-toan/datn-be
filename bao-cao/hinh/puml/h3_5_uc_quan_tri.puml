@@ -51,7 +51,7 @@ rectangle "Module Quản trị hệ thống" {
   usecase "Quản lý cài đặt hệ thống" as A7
   usecase "Quản lý mẫu bài toán và thẻ" as A8
   usecase "Xử lý việc cần làm tay" as A9
-  usecase "Xem nhật ký, thống kê" as A10
+  usecase "Xem lịch sử request, thống kê" as A10
   usecase "Gửi thông báo toàn hệ thống" as A11
   usecase "Kiểm duyệt link, tên miền cấm" as A12
   usecase "Giải mã watermark tìm nguồn rò rỉ" as A13

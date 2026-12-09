@@ -1,7 +1,7 @@
 # E2E VAN HANH ADMIN:
 #   duyet tung loai don o API cua service chu (xac minh danh tinh, du an, khieu nai, link bi bao cao, gioi thieu) — hang doi duyet
 #   chung da bo (kien truc 3.33); mau bai toan (FM-03);
-#   nhat ky audit chi ghi them o muc CSDL (P-03); log loi di Elasticsearch (khong con man hinh DLQ).
+#   lan admin xem giay to nhay cam nam trong lich su request (3.56); log loi di Elasticsearch (khong con man hinh DLQ).
 # Chay: python e2e_hang_doi_duyet.py   (stack demo: E2E_PROFILE=demo)
 import json, os, sys, time, uuid
 import requests
@@ -44,10 +44,12 @@ try:
     d = ho_so_xac_minh("submitted", biz["id"])
     kiem("gui CCCD → co trong danh sach cho duyet cua identity (ho ten)", d and d["verification"]["fullName"] == "Le Van Hang Doi", d)
     kiem("nguoi khong phai admin → 403", requests.get(G + "/users/admin/identity-verifications", headers=biz["h"]).status_code == 403)
-    ct = requests.get(G + f"/users/admin/identity-verifications/{biz['id']}", headers=admin).json()
-    kiem("S-07: admin lay link xem anh CCCD → nhat ky audit ghi lan xem (ai xem, giay to cua ai)",
-         cho(lambda: sql("admin", "select count(*) from audit_events where event_type = 'sensitive_document.viewed' "
-                                  f"and payload->>'subjectUserId' = '{biz['id']}' and actor_role = 'admin'") == "1", 20), ct.get("frontUrl"))
+    r_ct = requests.get(G + f"/users/admin/identity-verifications/{biz['id']}", headers=admin)
+    ct = r_ct.json()
+    kiem("S-07: admin lay link xem anh CCCD → lich su request giu lan xem (ai xem, giay to cua ai)",
+         cho(lambda: any(x["userId"] == ADMIN_ID and x["status"] == 200 and x["method"] == "GET"
+                         and f"/identity-verifications/{biz['id']}" in x["url"]
+                         for x in lich_su(direction="in", correlationId=r_ct.headers.get("X-Correlation-Id"))), 30), ct.get("frontUrl"))
     requests.post(G + f"/users/admin/identity-verifications/{biz['id']}/approve", headers=admin).raise_for_status()
     kiem("admin duyet → roi danh sach cho duyet, sang verified",
          ho_so_xac_minh("submitted", biz["id"]) is None and ho_so_xac_minh("verified", biz["id"]) is not None)
@@ -165,24 +167,10 @@ try:
     kiem("admin van thay mau da tat", any(m["id"] == mid and not m["active"] for m in requests.get(G + "/admin/templates", headers=admin).json()))
 
     # =================================================================================
-    print("\n[6] Nhat ky audit chi ghi them o muc CSDL (P-03)")
-    cho(lambda: sql("admin", "select count(*) from audit_events where occurred_at > now() - interval '1 hour'") not in ("", "0"), 20)
-    loi = sql("admin", "update audit_events set producer = 'gia mao' where event_id = (select event_id from audit_events limit 1)")
-    kiem("UPDATE audit_events bi chan", sql("admin", "select count(*) from audit_events where producer = 'gia mao'") == "0", loi)
-    # Dem theo moc co dinh: cac service van ghi event moi trong luc test chay, dem "1 gio qua" hai lan
-    # se lech vi dong MOI chu khong phai vi DELETE lot qua.
-    moc = sql("admin", "select now()::text")
-    dem_truoc_moc = f"select count(*) from audit_events where occurred_at > '{moc}'::timestamptz - interval '1 hour' and received_at <= '{moc}'::timestamptz"
-    truoc = sql("admin", dem_truoc_moc)
-    sql("admin", "delete from audit_events where occurred_at > now() - interval '1 hour'")
-    kiem("DELETE dong moi (chua qua han luu) bi chan", sql("admin", dem_truoc_moc) == truoc, truoc)
-    eid = str(uuid.uuid4())
-    sql("admin", f"insert into audit_events (event_id, event_type, producer, occurred_at, correlation_id, payload, received_at) "
-                 f"values ('{eid}', 'e2e.cu', 'e2e', now() - interval '30 days', '{eid}', '{{}}', now())")
-    sql("admin", f"delete from audit_events where event_id = '{eid}'")
-    kiem("DELETE dong qua han (nhu job don nhat ky) van duoc", sql("admin", f"select count(*) from audit_events where event_id = '{eid}'") == "0")
-    sql("admin", "truncate audit_events")
-    kiem("TRUNCATE bi chan", sql("admin", "select count(*) from audit_events") not in ("", "0"))
+    print("\n[6] Nhat ky audit da bo (3.56) — thay bang lich su request tren ClickHouse (xem e2e_lich_su_request.py)")
+    kiem("bang audit_events / stats_daily / audit_counted khong con",
+         sql("admin", "select count(*) from pg_tables where tablename in ('audit_events', 'stats_daily', 'audit_counted')") == "0")
+    kiem("GET /admin/audit khong con", requests.get(G + "/admin/audit", headers=admin).status_code == 404)
 
     # =================================================================================
     print("\n[7] Loi he thong: khong co man hinh DLQ tho; chi the 'Tinh trang he thong' bang loi (3.29 — xem e2e_ba_loai_loi.py)")

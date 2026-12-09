@@ -24,6 +24,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Crowd.BuildingBlocks.RequestLog;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 ConfigurationManager cfg = builder.Configuration;
@@ -47,11 +48,13 @@ builder.Services.AddEventConsumer<PaymentDbContext, PayoutRequested, PayoutReque
 // (PayoutService) — chua co hop dong chi ho voi cong.
 builder.Services.Configure<VnPayOptions>(cfg.GetSection(VnPayOptions.SectionName));
 builder.Services.Configure<MoMoOptions>(cfg.GetSection(MoMoOptions.SectionName));
+// Lich su request (kien truc 3.56): loi goi toi ben thu ba → ban ghi day du (header, body) vao Kafka.
+builder.Services.AddRequestLog(builder.Configuration);
 VnPayOptions vnpay = new VnPayOptions();
 cfg.GetSection(VnPayOptions.SectionName).Bind(vnpay);
 if (vnpay.DuCauHinh)
 {
-    builder.Services.AddHttpClient<VnPayProvider>(c => c.Timeout = TimeSpan.FromSeconds(15));
+    builder.Services.AddHttpClient<VnPayProvider>(c => c.Timeout = TimeSpan.FromSeconds(15)).AddRequestLogHandler("payment");
     builder.Services.AddTransient<ICongNap>(sp => sp.GetRequiredService<VnPayProvider>());
 }
 
@@ -59,7 +62,7 @@ MoMoOptions momo = new MoMoOptions();
 cfg.GetSection(MoMoOptions.SectionName).Bind(momo);
 if (momo.DuCauHinh)
 {
-    builder.Services.AddHttpClient<MoMoProvider>(c => c.Timeout = TimeSpan.FromSeconds(15));
+    builder.Services.AddHttpClient<MoMoProvider>(c => c.Timeout = TimeSpan.FromSeconds(15)).AddRequestLogHandler("payment");
     builder.Services.AddTransient<ICongNap>(sp => sp.GetRequiredService<MoMoProvider>());
 }
 
@@ -72,7 +75,7 @@ if (zalopay.DuCauHinh)
     {
         c.Timeout = TimeSpan.FromSeconds(15);
         c.DefaultRequestHeaders.UserAgent.ParseAdd("Crowd.Payment/1.0");
-    });
+    }).AddRequestLogHandler("payment");
     builder.Services.AddTransient<ICongNap>(sp => sp.GetRequiredService<ZaloPayProvider>());
 }
 

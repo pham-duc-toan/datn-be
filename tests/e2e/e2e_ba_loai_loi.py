@@ -94,8 +94,6 @@ try:
     kiem("khong vao DLQ, khong thu lai", dlq("project-svc.escrow-reserved") == 0 and es_dem(e3, "Warning") <= 1 and es_dem(e3, "Error") == 0)
     kiem("danh sach mac dinh (dang cho) co viec nay", any(x["actionId"] == v.get("actionId") for x in
          requests.get(G + "/admin/manual-actions", headers=admin).json()["items"]))
-    au = requests.get(G + "/admin/audit", headers=admin, params={"eventType": "manual_action.required", "pageSize": 50}).json()["items"]
-    kiem("nhat ky co su kien 'phat sinh viec can xu ly tay' tro ve event goc", any(a["payload"].get("sourceEventId") == e3 for a in au))
 
     gui_lai("project-svc.escrow-reserved", env3)
     time.sleep(6)
@@ -104,14 +102,17 @@ try:
     r = requests.post(G + f"/admin/manual-actions/{v.get('actionId')}/resolve", headers=admin, json={"note": ""})
     kiem("danh dau xong ma khong ghi chu → 400", r.status_code == 400, r.text)
     r = requests.post(G + f"/admin/manual-actions/{v.get('actionId')}/resolve", headers=admin, json={"note": "Đã kiểm tra ví, đã hoàn tiền"})
+    ma_xu_ly = r.headers.get("X-Correlation-Id")
     kiem("danh dau da xu ly → 204", r.status_code == 204, r.text)
     v2 = tim_viec(TIEN_KY_QUY)[0]
     kiem("muc chuyen 'resolved', giu mo ta + ghi chu xu ly", v2["status"] == "resolved" and v2["note"] == "Đã kiểm tra ví, đã hoàn tiền"
          and v2["detail"] == v["detail"] and v2["resolvedAt"], v2)
     r = requests.post(G + f"/admin/manual-actions/{v.get('actionId')}/resolve", headers=admin, json={"note": "lan hai"})
     kiem("danh dau lan hai → 409", r.status_code == 409, r.text)
-    kiem("nhat ky ghi admin xu ly xong", cho(lambda: any(a["payload"].get("actionId") == v.get("actionId") and a["actorRole"] == "admin"
-         for a in requests.get(G + "/admin/audit", headers=admin, params={"eventType": "manual_action.resolved"}).json()["items"]), 20))
+    kiem("ghi nguoi xu ly = admin", v2.get("resolvedBy") == ADMIN_ID, v2)
+    kiem("lich su request giu lan admin bam 'da xu ly' (ai, ket qua) — 3.56", cho(lambda: any(
+        x["userId"] == ADMIN_ID and x["status"] == 204 and x["method"] == "POST" and f"/admin/manual-actions/{v.get('actionId')}/resolve" in x["url"]
+        for x in lich_su(direction="in", correlationId=ma_xu_ly)), 30))
 
     # Ledger: tien luot vuot link cho du an khong co ky quy.
     che_do = requests.get(G + "/admin/settings/ledger.gate_payout_mode", headers=admin).json()["value"]

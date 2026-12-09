@@ -62,6 +62,9 @@ namespace Crowd.Identity.Api.Persistence.Configurations
 
             builder.HasIndex(x => new { x.Status, x.SubmittedAt }).HasDatabaseName("ix_identity_verifications_hang_doi");
 
+            // Tong quan admin (3.56): dem ho so duoc duyet theo ngay duyet.
+            builder.HasIndex(x => x.ReviewedAt).HasFilter("status = 'Verified'").HasDatabaseName("ix_identity_verifications_da_duyet");
+
             // VD-T-04: MOT giay to chi gan voi MOT tai khoan da xac minh. Chan o tang database (partial
             // UNIQUE) — hai admin duyet hai ho so cung giay to cung luc thi mot ben bi tu choi.
             builder.HasIndex(x => x.IdNumberHash)

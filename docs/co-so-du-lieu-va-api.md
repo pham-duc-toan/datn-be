@@ -11,17 +11,17 @@ Tài liệu này **trích từ code** (model snapshot EF Core, migration SQL c�
 | gateway | 8080 | C# (Ocelot) | `redis-gateway` | Không có DB nghiệp vụ |
 | identity | 8101 | C# | Postgres `db-identity` | Phát JWKS |
 | project | 8102 (REST), 9102 (gRPC nội bộ) | C# | Postgres `db-project` | Gồm cả làm bài (`/tasks/*`) và nhãn (`/annotations/*`) — trước là task-svc :8103 và annotation-svc :8104 |
-| ledger | 8105 | C# | Postgres `db-ledger` + database **ClickHouse** `ledger` (trên `ch-gate`, user `ledger_ch`) | Chủ duy nhất của số dư. ClickHouse chỉ giữ bản sao lịch sử cho job đối soát (3.48), không nằm trên đường chuyển tiền |
+| ledger | 8105 (REST), 9105 (gRPC nội bộ) | C# | Postgres `db-ledger` + database **ClickHouse** `ledger` (trên `ch-gate`, user `ledger_ch`) | Chủ duy nhất của số dư. ClickHouse chỉ giữ bản sao lịch sử cho job đối soát (3.48) và số liệu tiền của trang tổng quan (3.56), không nằm trên đường chuyển tiền |
 | payment | 8106 | C# | Postgres `db-payment` | |
 | link | 8107 | C# | Postgres `db-link` | |
 | gate | 8108 | C# | **ClickHouse** `ch-gate` + Redis `redis-gate` + Postgres `db-gate` | Đường nóng: Redis + ClickHouse |
 | media | 8109 | Python (FastAPI) | **không có DB** | Bộ đệm file trong volume `media-cache` |
 | notification | 8110 | C# | Postgres `db-notification` | |
-| admin | 8111 | C# | Postgres `db-admin` | Chủ của setting |
+| admin | 8111 | C# | Postgres `db-admin` + database **ClickHouse** `admin` (trên `ch-gate`, user `admin_ch` chỉ SELECT + INSERT) | Chủ của setting. ClickHouse giữ lịch sử request 30 ngày (admin đọc Kafka topic `request-log`, ghi lô) và thống kê ngày đã chốt — cả hai chỉ thêm (3.57) |
 | quality | 8201 | Python (FastAPI) | Postgres `db-quality` | Migration SQL tay `001` (gộp). Đọc đề bài / bài nộp / nhãn của project qua **gRPC** (`project:9102`) |
 | ml | 8202 | Python (FastAPI) | Postgres `db-ml` + **pgvector** | Chỉ 1 bảng. Mỗi đêm học mô hình gợi ý: đọc ClickHouse `reco` (user chỉ đọc `ml_reader`), ghi file mô hình lên MinIO `ml-models/reco/` |
 | reco | 8112 | C# | Postgres `db-reco` + Redis `redis-reco` + database **ClickHouse** `reco` (trên `ch-gate`, user `reco_user`) | Feed chợ dự án cá nhân hoá (3.39). Dự án đọc view `v_reco_*` của project (role `reco_reader`) vào RAM |
-| (hạ tầng) | | | RabbitMQ, MinIO (bucket `datasets, media, exports, identity-docs, avatars, ml-models`), Mailpit | File kết quả xuất nằm trong `datasets` dưới `{projectId}/exports/` (không dùng bucket `exports`) để mọi đường dọn theo thư mục dự án áp luôn — 3.41 |
+| (hạ tầng) | | | RabbitMQ, **Kafka** (topic `request-log`, chỉ cho lịch sử request — 3.56), MinIO (bucket `datasets, media, exports, identity-docs, avatars, ml-models`), Mailpit | File kết quả xuất nằm trong `datasets` dưới `{projectId}/exports/` (không dùng bucket `exports`) để mọi đường dọn theo thư mục dự án áp luôn — 3.41 |
 
 `web-bff` có thư mục mã nguồn nhưng **không** nằm trong compose demo và `ocelot.json` không trỏ tới nó.
 
@@ -172,7 +172,7 @@ Bài làm, nhãn và mẫu có **cùng vòng đời với dự án** nên nằm 
 | `notifications` | `id`; `user_id`; `type`; `title`, `body`, `link?`; `amount_vnd?`; `merged_count` (gộp thông báo cùng loại); `read_at?`; `email_state`, `email_attempts`, `email_next_at?`, `email_sent_at?`, `email_error?`; `email_cursor?` | Thông báo trong ứng dụng, kèm trạng thái gửi email. **Thông báo toàn hệ thống** (kiến trúc 3.55) là **một** dòng, `user_id` = mã dành riêng `00000000-0000-0000-0000-000000000001` (mọi người) / `…0002` (labeler) / `…0003` (người thuê); đọc thì ghép theo vai trò trong JWT; `read_at` luôn trống (đã đọc tính từ `broadcast_cursors`); `email_cursor` = người nhận cuối của đợt email (duyệt `v_contacts` theo `user_id`) |
 | `email_preferences` | `(user_id, type)` PK; `email_enabled` | Tuỳ chọn nhận email theo loại |
 | `language_preferences` | `user_id` PK; `language` | Ngôn ngữ thông báo |
-| `transactional_emails` | `id`; `user_id?`; `to_email`, `display_name`; `subject`, `body`; `state`; `attempts`; `next_at?`, `sent_at?`, `error?` | Email giao dịch (xác thực, đặt lại mật khẩu) có thử lại |
+| `transactional_emails` | `id`; `user_id?`; `to_email`, `display_name`; `subject`, `body`; `state`; `attempts`; `next_at?`, `sent_at?`, `error?` | Email giao dịch (xác thực, đặt lại mật khẩu) có thử lại. `body` **giữ nguyên sau khi gửi** — bằng chứng nội dung đã gửi (3.56); mỗi lần gửi còn một bản ghi lịch sử request chiều "ra" |
 | `broadcast_cursors` | `user_id` PK; `read_upto` | Con trỏ "đã đọc thông báo toàn hệ thống tới lúc nào" của từng người (3.55): tối đa một dòng mỗi người, chỉ khi đã đọc; xoá khi cũ hơn hạn giữ. Bảng `realtime_tickets` đã bỏ: vé WebSocket ký HMAC, không lưu |
 | (không có bảng liên lạc) | | Địa chỉ liên lạc (email, tên, vai trò) đọc view `v_contacts` của identity lúc gửi (3.32) — luôn là giá trị mới nhất. Người nhận của từng event (chủ dự án, người rút) đi **trong payload** (`ownerId`, `labelerId`) |
 
@@ -183,12 +183,13 @@ Bài làm, nhãn và mẫu có **cùng vòng đời với dự án** nên nằm 
 | `settings` | `key` PK; `value` jsonb; `version`; `updated_by`, `updated_at` | Setting hệ thống. Đổi thì `version` tăng và phát `setting.changed` |
 | `setting_history` | `id`; `key`; `old_value?`, `new_value`; `version`; `changed_by`, `changed_at`; `reason?` | Lịch sử đổi setting |
 | `manual_actions` | `action_id` PK; `kind`; `title`, `detail`; `project_id?`, `user_id?`, `amount_vnd?`; `status` (`pending`, `resolved`); `note?`; `opened_at`, `resolved_at?`, `resolved_by?` | **Việc cần xử lý tay** (kiến trúc 3.29) dựng từ `manual_action.required` — dữ liệu riêng của admin. Hàng đợi duyệt chung `approval_requests` đã bỏ (3.33): mỗi loại đơn duyệt ở trang riêng, đọc API của service chủ |
-| `audit_events` | `event_id` PK; `event_type`; `producer`; `actor_id?`, `actor_role?`; `correlation_id`, `causation_id?`; `occurred_at`, `received_at`; `payload` jsonb | Nhật ký chỉ-ghi-thêm của mọi event |
-| `audit_counted` | `event_id` PK; `seen_at` | Đánh dấu event đã đưa vào thống kê |
-| `stats_daily` | `(day, event_type)` PK; `count`; `amount_vnd`; `fee_vnd` | Thống kê theo ngày cho `GET /admin/stats/overview` |
 | `announcements` | `id`; `title`, `body`; `audience`; `send_email`; `created_by`, `created_at` | Thông báo toàn hệ thống |
 | `workspace_templates` | `id`; `code`, `name`, `description`; `modality`; `label_schema` jsonb (kèm câu hỏi chung); `suggested_redundancy?`, `suggested_unit_price_vnd?`; `active`; `version`; `updated_by`, `updated_at` | Mẫu bài toán dựng sẵn để người thuê tạo dự án nhanh |
 | `tags` | `id`; `code`, `name`; `kind` (lĩnh vực hoặc ngôn ngữ); `hidden`; `merged_into?` | Danh mục thẻ. Gộp thẻ thì phát `tag.merged` |
+| ClickHouse `admin.request_log` | `id` (UUID v7); `time`; `direction` (`in` client → hệ thống, `out` hệ thống → bên thứ ba); `user_id`; `correlation_id`; `status` (0 = không có trả lời); **`request`** JSON `{protocol, from, to, service, client_ip, method, url, headers: [[tên, giá trị]…], content_type, body}`; **`response`** JSON `{status, duration_ms, error, headers, content_type, body}`; `body = {kind: none / text / file / text_large, size, sha256, text?}` | **Lịch sử request** (3.56, một bảng 3.57): giữ nguyên header (thứ tự, header lặp) + nội dung (không che) làm bằng chứng; file chỉ SHA-256 + kích thước. MergeTree, partition theo ngày giờ VN, `ORDER BY (time, id)`, bloom filter `id` / `correlation_id` / `user_id`, `CHECK isValidJSON`. TTL 30 ngày (`ttl_only_drop_parts`). Admin đọc Kafka, ghi lô có token chống trùng; message hỏng → log Error kèm message gốc. Chỉ thêm (`admin_ch` không có quyền sửa / xoá) |
+| ClickHouse `admin.thong_ke_ngay` | `ngay` (Date, giờ VN); `new_users`, `identities_verified`, `accounts_blocked`, `projects_published`, `projects_graded`, `projects_completed`, `attempts_submitted`, `appeals_opened`, `deposits_vnd`, `withdrawals_vnd`, `labeler_payouts_vnd`, `fraud_cases_confirmed` (Int64); `tong_hop_luc`; `tong_hop_boi` (`job` / mã admin); `lan_tong_hop` (UUID) | **Thống kê ngày đã chốt** (3.57): mỗi ngày đã qua một dòng, đủ bốn nguồn (identity, project, ledger — ngày đã khép đối soát, quality) qua gRPC `StatsSource`. Job 00:00 + nút "Tổng hợp ngay" thêm các ngày còn thiếu; không sửa, không xoá; đọc `LIMIT 1 BY ngay` |
+
+Bảng `audit_events`, `audit_counted`, `stats_daily` **đã bỏ** (3.56); trang tổng quan đọc `admin.thong_ke_ngay` (3.57). Database ClickHouse cũ `request_log` (3.56) không còn dùng — `ch-init` không tự xoá, người vận hành xoá tay.
 
 ### 2.14 reco (Postgres `reco_db` + Redis `redis-reco` + ClickHouse database `reco`) — kiến trúc 3.39
 
@@ -271,7 +272,7 @@ Mọi API client đi qua **gateway** (`:8080`, ở demo là `:18080`). Gateway k
 
 **notification** — `GET /notifications/me`, `/unread-count`, `POST /{id}/read`, `/read-all`, `GET|PUT /preferences`, `GET|PUT /language`, `POST /notifications/me/realtime-ticket`, `GET /notifications/realtime` (WebSocket).
 
-**admin** — setting `GET|PUT /admin/settings[/{key}]`, `/{key}/history`; thẻ `GET|POST|PUT /admin/tags`, `/hide|show|merge`, `GET /tags`; mẫu `GET|POST|PUT /admin/templates`, `/activate|deactivate`, `GET /templates[/{id}]`; việc cần xử lý tay `GET /admin/manual-actions`, `POST /admin/manual-actions/{id}/resolve` (hàng đợi duyệt chung đã bỏ — 3.33); vận hành `GET /admin/audit`, `/admin/stats/overview`, `GET /admin/system-health` (tình trạng hệ thống — số lỗi kỹ thuật trong DLQ), thông báo `POST|GET /admin/announcements`.
+**admin** — setting `GET|PUT /admin/settings[/{key}]`, `/{key}/history`; thẻ `GET|POST|PUT /admin/tags`, `/hide|show|merge`, `GET /tags`; mẫu `GET|POST|PUT /admin/templates`, `/activate|deactivate`, `GET /templates[/{id}]`; việc cần xử lý tay `GET /admin/manual-actions`, `POST /admin/manual-actions/{id}/resolve` (hàng đợi duyệt chung đã bỏ — 3.33); vận hành `GET /admin/requests` (lịch sử request: lọc `direction`, `service`, `method`, `status` = `2xx|4xx|5xx|0`, `userId`, `correlationId`, `path`, `from`, `to`; con trỏ `before`, trả `items` + `nextCursor`), `GET /admin/requests/{id}` (header + nội dung hai chiều), `GET /admin/stats/overview?from&to` (tổng quan; `unavailable` liệt kê nguồn chưa trả lời, chỉ số của nguồn đó `null`), `GET /admin/system-health` (tình trạng hệ thống — số lỗi kỹ thuật trong DLQ), thông báo `POST|GET /admin/announcements`.
 
 **reco** — `GET /projects/feed?cursor=&pageSize=&order=` (`for_you` mặc định = feed cá nhân hoá; `newest` = tab Mới nhất cùng dạng thẻ; `liked` = dự án đã thích, sắp hết hạn trước; không có số người làm), `PUT|DELETE /reco/likes/{projectId}` (thích / bỏ thích, 3.40), nội bộ `POST /reco/internal/remind-liked` (chạy ngay một vòng nhắc), `POST /reco/events` (lượt hiện / mở / không quan tâm theo lô, ≤ 100). Nội bộ (`X-Internal-Key`): `GET /reco/internal/catalog`, `POST /reco/internal/refresh`.
 
@@ -296,7 +297,8 @@ Mọi API client đi qua **gateway** (`:8080`, ở demo là `:18080`). Gateway k
 | quality | project | **gRPC** `QualityData` (`project:9102`, HTTP/2, metadata `x-internal-key`): `GetProject`, `ListSubmittedAttempts`, `StreamLabels` (stream), `FindSharedSubmitters`, `GetLabelerSubmissionStats` | Đọc đề bài, bài nộp, nhãn lúc chấm / áp dụng chấm (kết quả từng bài để cập nhật uy tín) / xét gian lận — thay các bảng bản sao (3.22). Chỉ worker và lần chấm gọi, không phải đường nóng; project-svc lỗi thì việc nằm trong hàng chờ, vòng sau làm tiếp. Báo cáo chất lượng gọi lúc chủ dự án mở (lỗi → 503) |
 | gate | project, ledger, link | **đọc view** `v_gate_*` (role `gate_reader`) | Nạp bộ nhớ cổng link lúc khởi động (warm-up) và mỗi `gate.cache_refresh_interval` (3.32, thay gRPC `GateData`) |
 | quality | ml | `POST /internal/embeddings` | Nhúng câu trả lời mở để chấm theo nghĩa. Lỗi thì worker thử lại vòng sau, không làm hỏng việc chấm |
-| gate, link | (ngoài) | Turnstile, kiểm URL | Chống bot và kiểm link đích |
+| admin | identity, project, ledger, quality | **gRPC** `StatsSource.GetCoverage` + `GetDailyStats` (`identity:9101`, `project:9102`, `ledger:9105`, `quality:9201`, cùng khoá) | Job 00:00 / nút "Tổng hợp ngay" (việc nền, không trên đường request): mỗi service đếm trên chỉ mục của mình các ngày **đã chốt** (`ready_through`; hỏi quá → `FAILED_PRECONDITION`), admin ghi vào `admin.thong_ke_ngay` (3.57) |
+| gate, link | (ngoài) | Turnstile, kiểm URL | Chống bot và kiểm link đích. Mỗi lần gọi ra ngoài (cả cổng thanh toán, nhập nguồn ngoài, SMTP) là một bản ghi lịch sử request chiều "ra" (3.56) |
 | payment | (ngoài) | MoMo, VNPay | Cổng thanh toán thật hoặc giả lập |
 
 ### 4.2 Event qua RabbitMQ
@@ -305,7 +307,7 @@ Exchange `datn.events` (topic). Mỗi consumer có queue riêng, tên dạng `<s
 
 | Event | Phát | Nhận | Ý nghĩa |
 |---|---|---|---|
-| `user.registered` | identity | (admin ghi audit) | Đăng ký mới. notification không nghe nữa — đọc view `v_contacts` (3.32) |
+| `user.registered` | identity | — | Đăng ký mới. notification không nghe nữa — đọc view `v_contacts` (3.32) |
 | `user.email_verification_requested`, `user.password_reset_requested` | identity | notification | Gửi email xác thực / đặt lại mật khẩu |
 | `user.email_verified` | identity | project | Cho phép tạo/ publish dự án |
 | `user.blocked` | identity | notification, project | Khoá: project huỷ bài đang làm (mở bài mới thì project hỏi identity qua gRPC — 3.24; ledger hỏi identity lúc rút) |
@@ -321,15 +323,15 @@ Exchange `datn.events` (topic). Mỗi consumer có queue riêng, tên dạng `<s
 | `samples.ingested` v2 | project | media | Video vừa nạp xong: cắt sẵn HLS từng đoạn mẫu, phần giữa in chữ `watermarkText` (chỉ phát cho video; gate không nghe — đọc view `v_gate_samples`, 3.32; 3.37) |
 | `video.prepared` | media | project | Video đã cắt HLS xong, cho phép publish/duyệt |
 | ~~`export.requested`~~ | — | — | **Đã bỏ (3.46)**: tạo file kết quả là dòng `jobs` kind `export`, bộ chạy việc nền của project-svc làm |
-| `member.added/blocked/unblocked/removed` | project | notification (`added`), admin (audit) | Thông báo / nhật ký (phần làm bài đọc thẳng `project_members`) |
+| `member.added/blocked/unblocked/removed` | project | notification (`added`) | Thông báo / nhật ký (phần làm bài đọc thẳng `project_members`) |
 | `join_request.submitted/decided`, `project.invitation_created` | project | notification | Xin vào / lời mời |
-| `project.paused`, `project.resumed` | project | (admin ghi audit) | Tạm dừng / tiếp tục. gate đọc trạng thái qua view (3.32) |
+| `project.paused`, `project.resumed` | project | — | Tạm dừng / tiếp tục. gate đọc trạng thái qua view (3.32) |
 | `attempt.submitted` (v2) | project | quality | Nộp cả bài (nhãn đã ghi cùng transaction). v2 chỉ là **tín hiệu** — không mang câu trả lời; quality xếp bài vào hàng chờ, đọc nhãn qua gRPC |
 | `project.collection_finished` | project | quality | Đóng thu bài → quality ghi yêu cầu chấm, đọc bài + nhãn qua gRPC (mọi bài đã commit trước event này) |
 | `project.graded` (v2, có `ownerId`) | quality | project, ledger, notification | Kết quả chấm từng bài, ledger trả thưởng bài đạt (identity nghe `project.grading_applied` thay vì event này) |
 | `reputation.changed` | quality | identity | Tín hiệu uy tín đổi: identity xếp labeler vào hàng tính lại cấp (điểm đọc view `v_reputations`, 3.32) |
 | `fraud.case_confirmed` | quality | identity | Khoá/hạ uy tín do gian lận |
-| `attempt.appeal_opened` | project | (admin ghi audit) | Khiếu nại cả bài |
+| `attempt.appeal_opened` | project | — | Khiếu nại cả bài |
 | `attempt.appeal_resolved` | project | identity, ledger, notification | Admin phân xử, ledger trả thưởng nếu thắng (nhãn được nhận vào kết quả ngay trong project) |
 | `project.completed`, `project.cancelled` | project | quality, ledger, notification | Đóng dự án, ledger hoàn ký quỹ còn dư |
 | `deposit.confirmed` | payment | ledger, notification | Nạp tiền thành công → cộng ví người thuê |
@@ -340,20 +342,20 @@ Exchange `datn.events` (topic). Mỗi consumer có queue riêng, tên dạng `<s
 | ~~`gate.budget_changed`~~ | — | — | **Đã bỏ (3.32)**: gate đọc view `v_gate_budgets` của ledger |
 | `gate.solved` | gate | project | Khách vượt link đã gán nhãn |
 | `click.validated` | gate | ledger | Lượt click hợp lệ → trả tiền sharer vào ví khả dụng |
-| `link.activated`, `link.disabled` | link | ledger (`disabled`), admin ghi audit | Bật/tắt link. gate đọc link đang chạy qua view `v_gate_links` (3.32) |
-| `link.review_requested/dismissed` | link | (admin ghi audit) | Link nghi ngờ |
-| `referral.registered` | link | (admin ghi audit) | Quan hệ giới thiệu. ledger đọc view `v_referrals` lúc chi hoa hồng (3.32) |
-| `referral.flagged/rejected` | link | (admin ghi audit) | Giới thiệu nghi gian lận |
-| `setting.changed` | admin | (admin ghi audit) | Admin đổi setting. Không ai đồng bộ theo event nữa — mọi service đọc view `v_settings` (3.32) |
+| `link.activated`, `link.disabled` | link | ledger (`disabled`) | Bật/tắt link. gate đọc link đang chạy qua view `v_gate_links` (3.32) |
+| `link.review_requested/dismissed` | link | — | Link nghi ngờ |
+| `referral.registered` | link | — | Quan hệ giới thiệu. ledger đọc view `v_referrals` lúc chi hoa hồng (3.32) |
+| `referral.flagged/rejected` | link | — | Giới thiệu nghi gian lận |
+| `setting.changed` | admin | — | Admin đổi setting. Không ai đồng bộ theo event nữa — mọi service đọc view `v_settings` (3.32) |
 | ~~`settings.snapshot`, `settings.snapshot_requested`~~ | — | — | **Đã bỏ (3.32)** |
 | `tag.merged` | admin | project, identity | Gộp thẻ |
 | `system.announcement` | admin | notification | Thông báo toàn hệ thống |
 | `manual_action.required` | mọi service (EventConsumer dùng chung) | admin | Việc cần xử lý tay (3.29) → bảng `manual_actions`, trang `/admin/viec-tay` (3.33) |
-| `manual_action.resolved` | admin | admin (audit) | Admin đánh dấu đã xử lý việc tay |
+| `manual_action.resolved` | admin | — | Admin đánh dấu đã xử lý việc tay (admin đã đóng việc trước khi phát, không nghe lại — 3.56) |
 | `ops.dlq_alert` | admin | notification | Lỗi kỹ thuật trong DLQ vượt ngưỡng → email đội kỹ thuật (3.29) |
-| `sensitive_document.viewed` | identity | (admin ghi audit) | Admin xem giấy tờ nhạy cảm |
+| `sensitive_document.viewed` | identity | — | Admin xem giấy tờ nhạy cảm |
 
-**Lưu ý:** cột "Nhận" của `setting.changed` chỉ liệt kê quality vì các service C# đăng ký consumer setting bằng cơ chế dùng chung (`shared/settings`) mà quét tự động không bắt được. Thực tế mọi service đều nhận. `admin` còn có `AuditConsumer` bind routing key `#` (mọi event) để ghi `audit_events`, `stats_daily` và dựng `approval_requests`.
+**Lưu ý:** từ 3.32 không service nào đồng bộ setting theo event (đọc view `v_settings`). Từ 3.56 admin không còn consumer bind `#` (nhật ký audit đã bỏ) — chỉ nghe `manual_action.required`; event có cột "Nhận" là — vẫn phát để service sau này cần thì bind.
 
 ### 4.3 Bảo đảm của kênh event
 
@@ -369,7 +371,7 @@ Exchange `datn.events` (topic). Mỗi consumer có queue riêng, tên dạng `<s
 ### 5.1 Đăng ký và đăng nhập
 ```
 Client → POST /auth/register ──► identity: tạo users, account_tokens, ghi outbox
-         identity ──user.registered──► (admin audit); notification đọc view v_contacts lúc gửi (3.32)
+         identity ──user.registered──► (không ai nghe); notification đọc view v_contacts lúc gửi (3.32)
          identity ──user.email_verification_requested──► notification: gửi email
 Client → POST /auth/verify-email ──► identity: users.email_verified_at; ──user.email_verified──► project
 Client → POST /auth/login ──► (2FA? POST /auth/2fa/verify) ──► trả access JWT 15 phút + refresh token
@@ -407,7 +409,7 @@ Quá 72 giờ không duyệt → project.cancelled → ledger hoàn ký quỹ
 GET /projects/market (hoặc /projects/recommended) → chọn dự án
 Điều kiện: cấp độ, uy tín, xác minh danh tính, NDA (POST .../consent), test đầu vào, vào theo chế độ:
    công khai: POST .../join         mã mời: POST /projects/join-by-code       cần duyệt: POST .../join-requests
-   project ghi project_members (phát member.added cho notification / audit)
+   project ghi project_members (phát member.added cho notification)
 POST /tasks/projects/{p}/attempt: project đọc projects + project_collections + project_members, hỏi identity qua gRPC
    (khoá / cấp / uy tín — cùng hàm điều kiện với lúc vào dự án; identity lỗi → 503),
    khoá project_collections, kiểm còn suất → tạo attempts (hạn 48h, question_order = mẫu chưa loại + câu vàng)
@@ -495,5 +497,5 @@ Video mới nạp: media nghe samples.ingested → cắt HLS từng đoạn mẫ
 ```
 admin → PUT /admin/settings/{key}: ghi settings + setting_history, version+1, phát setting.changed
 mọi service (kiến trúc 3.32): warm-up đọc view v_settings của admin_db (role settings_reader) vào bộ nhớ trước khi nhận việc,
-  đọc lại mỗi settings.reload_interval — không bản sao, không event đồng bộ (setting.changed chỉ còn để audit)
+  đọc lại mỗi settings.reload_interval — không bản sao, không event đồng bộ (setting.changed không còn service nào nghe — 3.56)
 ```

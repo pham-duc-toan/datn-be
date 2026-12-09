@@ -64,6 +64,7 @@
     <Project Path="shared/contracts/Crowd.Contracts.csproj" />
     <Project Path="shared/labeling/Crowd.Labeling.csproj" />
     <Project Path="shared/persistence/Crowd.BuildingBlocks.Persistence.csproj" />
+    <Project Path="shared/request-log/Crowd.BuildingBlocks.RequestLog.csproj" />
     <Project Path="shared/seeding/Crowd.Seeding.csproj" />
     <Project Path="shared/settings/Crowd.Settings.csproj" />
     <Project Path="shared/storage/Crowd.BuildingBlocks.Storage.csproj" />
@@ -73,6 +74,7 @@
     <Project Path="shared/test/contracts-tests/Crowd.Contracts.Tests.csproj" />
     <Project Path="shared/test/labeling-tests/Crowd.Labeling.Tests.csproj" />
     <Project Path="shared/test/persistence-tests/Crowd.BuildingBlocks.Persistence.Tests.csproj" />
+    <Project Path="shared/test/request-log-tests/Crowd.BuildingBlocks.RequestLog.Tests.csproj" />
     <Project Path="shared/test/seeding-tests/Crowd.Seeding.Tests.csproj" />
   </Folder>
 </Solution>

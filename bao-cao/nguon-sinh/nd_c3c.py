@@ -88,6 +88,10 @@ KHOI = [
     ("d", "Quản trị viên thay đổi các tham số vận hành (phí nền tảng, ngưỡng đạt, thời hạn, chu kỳ worker) ngay lúc hệ thống đang chạy; "
           "mỗi thay đổi được ghi lịch sử kèm lý do:"),
     ("img", "ss22_admin_cai_dat.png", 6.3, "ss_admin_cai_dat", "Giao diện Cài đặt hệ thống"),
+    ("d", "Mọi request người dùng gửi vào hệ thống và mọi lần hệ thống gọi dịch vụ bên ngoài (cổng thanh toán, kiểm tra link, gửi "
+          "email) được giữ nguyên nội dung trong 30 ngày; quản trị viên lọc theo người dùng, thời gian, kết quả và mở từng dòng để xem "
+          "dữ liệu gửi đi, nhận về làm bằng chứng khi tra soát:"),
+    ("img", "ss23_admin_lich_su_request.png", 6.3, "ss_admin_lich_su_request", "Giao diện Lịch sử request"),
 
     ("h3", "3.4.6. Kiểm thử hệ thống"),
     ("p", "Hệ thống được kiểm thử ở ba mức. Kiểm thử đơn vị kiểm tra các quy tắc nghiệp vụ không cần cơ sở dữ liệu (máy trạng thái dự án, "
@@ -194,5 +198,6 @@ KHOI = [
         "(https://www.robots.ox.ac.uk/~vgg/data/pets/); VinAI, VLSP 2020 ASR 100h "
         "(https://huggingface.co/datasets/doof-ferb/vlsp2020_vinai_100h); Vietnamese newspaper titles sentimental labeled; "
         "Vietnamese electronics product reviews; Intel, orca_dpo_pairs (https://huggingface.co/datasets/Intel/orca_dpo_pairs).",
+        "Apache Kafka Documentation. https://kafka.apache.org/documentation/",
     ]),
 ]

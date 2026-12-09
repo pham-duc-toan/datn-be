@@ -17,6 +17,11 @@ ANH_PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000
                         "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")
 
 
+def bo_daily(tk):
+    """Tong quan bo danh sach tung ngay (in log gon)."""
+    return {k: v for k, v in tk.items() if k != "daily"}
+
+
 def code(r):
     try:
         return r.json().get("code")
@@ -402,23 +407,23 @@ try:
     kiem("mo khoa → ledger het chan rut tien (con loi khac)", cho(lambda: code(rut(lf2, 50000)) != "tai_khoan_bi_khoa", 20), r.text)
 
     # =================================================================================
-    print("\n[9] Audit (FP-06), thong ke, thong bao toan he thong (FM-09)")
-    nan_nhan = dang_ky(["labeler"], "audit")
-    r = requests.post(G + f"/users/admin/{nan_nhan['id']}/block", headers=admin, json={"reason": "Thu audit"})
+    print("\n[9] Lich su request (FP-06, 3.56), thong ke, thong bao toan he thong (FM-09)")
+    nan_nhan = dang_ky(["labeler"], "lsrq")
+    r = requests.post(G + f"/users/admin/{nan_nhan['id']}/block", headers=admin, json={"reason": f"Thu lich su request {TAG}"})
     corr = r.headers.get("X-Correlation-Id")
-    loai = cho(lambda: (lambda s: s if {"user.blocked", "user.sessions_revoked"} <= s else None)(
-        {x["eventType"] for x in requests.get(G + "/admin/audit", headers=admin, params={"correlationId": corr}).json()["items"]}), 20)
-    kiem("audit theo correlationId: user.blocked + user.sessions_revoked", loai is not None, corr)
-    adm_id = requests.get(G + "/me", headers=admin).json()["userId"]
-    j = requests.get(G + "/admin/audit", headers=admin, params={"correlationId": corr}).json()["items"]
-    kiem("audit ghi nguoi lam = admin", any(x["eventType"] == "user.blocked" and x["actorId"] == adm_id and x["actorRole"] == "admin" for x in j), j)
-    j = requests.get(G + "/admin/audit", headers=admin, params={"eventType": "project.", "pageSize": 100}).json()
-    kiem("loc tien to 'project.' (published / graded / completed)",
-         {"project.published", "project.graded"} <= {x["eventType"] for x in j["items"]}, j["total"])
-    kiem("labeler xem audit → 403", requests.get(G + "/admin/audit", headers=l1["h"]).status_code == 403)
+    adm_id = ADMIN_ID
+    j = cho(lambda: lich_su(correlationId=corr) or None, 30)
+    kiem("lich su request theo correlationId: lan admin khoa tai khoan (ai lam, dia chi, ket qua)",
+         j is not None and any(x["method"] == "POST" and f"/users/admin/{nan_nhan['id']}/block" in x["url"]
+                               and x["userId"] == adm_id and x["status"] == r.status_code for x in j), j)
+    ct = requests.get(G + f"/admin/requests/{j[0]['id']}", headers=admin).json() if j else {}
+    gui_len = ((ct.get("request") or {}).get("body") or {}).get("text") or ""
+    kiem("giu nguyen noi dung gui len (ly do khoa)", f"Thu lich su request {TAG}" in gui_len, gui_len[:200])
+    kiem("labeler xem lich su request → 403", requests.get(G + "/admin/requests", headers=l1["h"]).status_code == 403)
     tk = requests.get(G + "/admin/stats/overview", headers=admin).json()
-    kiem("thong ke: dang ky, du an da cham, tien tra labeler, 30 ngay",
-         tk["newUsers"] > 0 and tk["projectsGraded"] > 0 and tk["labelerPayoutsVnd"] >= 3 * THUONG and len(tk["daily"]) == 30, tk)
+    kiem("thong ke doc bang da tong hop (3.57): mac dinh 30 ngay ket thuc o ngay tong hop moi nhat, khong tinh hom nay",
+         tk.get("aggregatedThrough") and tk["to"] == tk["aggregatedThrough"] and tk["aggregatedThrough"] <= tk["latestDay"]
+         and len(tk["daily"]) == tk["daysWithData"] and all(d["date"] <= tk["aggregatedThrough"] for d in tk["daily"]), bo_daily(tk))
     kiem("from > to → 400", requests.get(G + "/admin/stats/overview?from=2026-10-10&to=2026-10-01", headers=admin).status_code == 400)
     r = requests.post(G + "/admin/announcements", headers=admin, json={"title": "x", "body": "y", "audience": "nguoi_ngoai_hanh_tinh"})
     kiem("doi tuong la → 400", r.status_code == 400 and code(r) == "doi_tuong_khong_hop_le", r.text)

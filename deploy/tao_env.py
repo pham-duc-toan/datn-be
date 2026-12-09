@@ -57,7 +57,9 @@ def danh_sach_bien() -> list[str]:
             # ClickHouse database reco (kien truc 3.39): user ghi cua reco-svc + user CHI DOC cho ml-svc huan luyen.
             "CH_RECO_PASSWORD", "CH_ML_READER_PASSWORD",
             # ClickHouse database ledger (kien truc 3.48): ban sao lich su chuyen tien cho job doi soat.
-            "CH_LEDGER_PASSWORD"] + \
+            "CH_LEDGER_PASSWORD",
+            # ClickHouse database admin (kien truc 3.57): lich su request + thong ke ngay, admin-svc so huu.
+            "CH_REQUEST_LOG_PASSWORD"] + \
         [f"DB_{d.upper()}_PASSWORD" for d in DB] +         [f"DB_READER_{r.upper()}_PASSWORD" for r in READER]
 
 

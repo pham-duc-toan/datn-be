@@ -27,6 +27,7 @@ MO_TA = {
     "goi_y": "Feed chợ dự án cá nhân hoá, thích dự án, phạt mềm dự án đã lướt qua",
     "p2_cong_link_perClick": "Cổng vượt link: rút gọn, giải câu vàng, chống trùng IP, chi trả theo lượt",
     "cau_tra_loi_mo": "Chấm câu trả lời mở theo nghĩa bằng vector nhúng, dự phòng so chữ khi ml-svc tắt",
+    "lich_su_request": "Lịch sử request giữ nguyên nội dung hai chiều, chỉ thêm, không mất khi ClickHouse hoặc Kafka tạm dừng; thống kê ngày đã chốt khớp dịch vụ chủ",
 }
 e2e = []
 for ten, so, loi in bo:

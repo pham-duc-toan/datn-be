@@ -64,3 +64,33 @@ async def test_server_kiem_khoa_noi_bo():
             assert hong.value.code() == grpc.StatusCode.INVALID_ARGUMENT
     finally:
         await server.stop(0)
+
+
+# ---------------------------------------------------------------- StatsSource (kien truc 3.56)
+
+def test_doc_khoang_theo_gio_viet_nam():
+    from datetime import date, datetime, timezone
+    a, b, tu, den = grpc_server.doc_khoang("2026-12-01", "2026-12-07")
+    assert (a, b) == (date(2026, 12, 1), date(2026, 12, 7))
+    # 00:00 ngay 01/12 gio VN = 17:00 ngay 30/11 UTC; moc sau = 00:00 ngay 08/12 gio VN.
+    assert tu == datetime(2026, 11, 30, 17, 0, tzinfo=timezone.utc)
+    assert den == datetime(2026, 12, 7, 17, 0, tzinfo=timezone.utc)
+
+
+@pytest.mark.parametrize("tu,den", [("2026-12-07", "2026-12-01"), ("2025-01-01", "2026-12-31"), ("01/12/2026", "2026-12-07")])
+def test_doc_khoang_sai_thi_value_error(tu, den):
+    with pytest.raises(ValueError):
+        grpc_server.doc_khoang(tu, den)
+
+
+def test_hom_qua_theo_gio_viet_nam():
+    """Job tong hop cua admin (3.57) chi hoi ngay da qua: 17:30 UTC 08/12 = 00:30 gio VN 09/12 → hom qua 08/12."""
+    from datetime import date, datetime, timezone
+    assert grpc_server.hom_qua(datetime(2026, 12, 8, 17, 30, tzinfo=timezone.utc)) == date(2026, 12, 8)
+    assert grpc_server.hom_qua(datetime(2026, 12, 8, 16, 59, tzinfo=timezone.utc)) == date(2026, 12, 7)
+
+
+def test_ket_qua_thong_ke_bo_dong_bang_0():
+    from datetime import date
+    ra = grpc_server.ket_qua_thong_ke("fraud_cases_confirmed", [(date(2026, 12, 1), 3), (date(2026, 12, 2), 0)])
+    assert [(m.metric, m.date, m.value) for m in ra.metrics] == [("fraud_cases_confirmed", "2026-12-01", 3)]

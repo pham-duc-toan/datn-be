@@ -54,7 +54,7 @@ KHOI = [
     ("li", "- Thông báo và quản trị:"),
     ("b", "Thông báo trong ứng dụng theo thời gian thực và qua email, người dùng tuỳ chọn loại thông báo nhận email và ngôn ngữ."),
     ("b", "Quản trị viên duyệt xác minh danh tính, dự án, lệnh rút tiền, nạp chuyển khoản, khiếu nại, link vi "
-          "phạm; khoá, mở tài khoản; quản lý cài đặt hệ thống, mẫu bài toán, thẻ; xem nhật ký, thống kê; gửi thông báo toàn hệ thống."),
+          "phạm; khoá, mở tài khoản; quản lý cài đặt hệ thống, mẫu bài toán, thẻ; xem lịch sử request, thống kê; gửi thông báo toàn hệ thống."),
 
     ("h3", "3.1.2. Yêu cầu phi chức năng"),
     ("li", "- Hiệu năng:"),
@@ -99,7 +99,7 @@ KHOI = [
     ("d", "Quản trị viên:"),
     ("b", "Được thực hiện các chức năng như thành viên."),
     ("b", "Duyệt các loại hồ sơ, dự án, giao dịch và khiếu nại; quản lý người dùng; quản lý cài đặt và danh mục của hệ thống; theo "
-          "dõi nhật ký, thống kê."),
+          "dõi lịch sử request, thống kê."),
 
     ("h2", "3.2. Phân tích hệ thống"),
     ("h3", "3.2.1. Biểu đồ use case"),
@@ -186,7 +186,7 @@ KHOI = [
         "Use case *Quản lý cài đặt hệ thống* cho phép đổi phí nền tảng, ngưỡng, thời hạn, chu kỳ worker; mọi thay đổi được ghi lịch sử.",
         "Use case *Quản lý mẫu bài toán và thẻ* cho phép quản lý các mẫu tập nhãn dựng sẵn và danh mục lĩnh vực, ngôn ngữ.",
         "Use case *Xử lý việc cần làm tay* cho phép xử lý các tình huống nghiệp vụ hệ thống không tự giải quyết được.",
-        "Use case *Xem nhật ký, thống kê*, *Gửi thông báo toàn hệ thống*, *Kiểm duyệt link* và *Giải mã watermark* hỗ trợ vận hành và truy vết.",
+        "Use case *Xem lịch sử request, thống kê*, *Gửi thông báo toàn hệ thống*, *Kiểm duyệt link* và *Giải mã watermark* hỗ trợ vận hành và truy vết.",
     )]], RONG),
     ("lbi", "- Module Cổng vượt link"),
     ("img", "h3_6_uc_cong_link.png", 6.0, "uc_cong_link", "Biểu đồ use case chi tiết module Cổng vượt link"),
@@ -222,7 +222,7 @@ KHOI = [
     ("lb", "- Quality Service (quality-svc, Python):"),
     ("b", "Chấm bài theo đa số và câu vàng, uy tín, phát hiện gian lận, gộp nhãn cho kết quả và file xuất."),
     ("lb", "- Các dịch vụ hỗ trợ:"),
-    ("b", "notification-svc: thông báo trong ứng dụng (WebSocket) và email. admin-svc: cài đặt hệ thống, mẫu bài toán, thẻ, nhật ký, thống kê, việc cần làm tay."),
+    ("b", "notification-svc: thông báo trong ứng dụng (WebSocket) và email. admin-svc: cài đặt hệ thống, mẫu bài toán, thẻ, lịch sử request, thống kê tổng quan, việc cần làm tay."),
     ("b", "reco-svc: feed chợ dự án cá nhân hoá. ml-svc (Python): nhúng câu, học mô hình gợi ý. media-svc (Python): phát file mẫu có watermark, cắt video HLS."),
     ("tbl", "bang_dich_vu", "Tổng hợp các dịch vụ của hệ thống", ["Dịch vụ", "Ngôn ngữ", "Kho dữ liệu", "Vai trò chính"], [
         ["gateway", "C#", "Redis", "Cửa vào, xác thực, giới hạn tần suất"],
@@ -233,7 +233,7 @@ KHOI = [
         ["link-svc", "C#", "PostgreSQL", "Link rút gọn, giới thiệu"],
         ["gate-svc", "C#", "ClickHouse, Redis, PostgreSQL", "Trang vượt link"],
         ["notification-svc", "C#", "PostgreSQL", "Thông báo, email"],
-        ["admin-svc", "C#", "PostgreSQL", "Cài đặt, nhật ký, thống kê"],
+        ["admin-svc", "C#", "PostgreSQL, ClickHouse", "Cài đặt, lịch sử request, thống kê"],
         ["reco-svc", "C#", "PostgreSQL, Redis, ClickHouse", "Gợi ý chợ dự án"],
         ["quality-svc", "Python", "PostgreSQL", "Chấm bài, chất lượng, gian lận"],
         ["ml-svc", "Python", "PostgreSQL (pgvector), MinIO", "Nhúng câu, mô hình gợi ý"],

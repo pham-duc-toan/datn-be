@@ -66,89 +66,6 @@ namespace Crowd.Admin.Api.Persistence.Migrations
                     b.ToTable("announcements", (string)null);
                 });
 
-            modelBuilder.Entity("Crowd.Admin.Api.Entities.AuditDaDem", b =>
-                {
-                    b.Property<Guid>("EventId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("event_id");
-
-                    b.Property<DateTimeOffset>("SeenAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("seen_at");
-
-                    b.HasKey("EventId");
-
-                    b.HasIndex("SeenAt")
-                        .HasDatabaseName("ix_audit_counted_thoi_diem");
-
-                    b.ToTable("audit_counted", (string)null);
-                });
-
-            modelBuilder.Entity("Crowd.Admin.Api.Entities.AuditEvent", b =>
-                {
-                    b.Property<Guid>("EventId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("event_id");
-
-                    b.Property<Guid?>("ActorId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("actor_id");
-
-                    b.Property<string>("ActorRole")
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("actor_role");
-
-                    b.Property<Guid?>("CausationId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("causation_id");
-
-                    b.Property<Guid>("CorrelationId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("correlation_id");
-
-                    b.Property<string>("EventType")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("event_type");
-
-                    b.Property<DateTimeOffset>("OccurredAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("occurred_at");
-
-                    b.Property<string>("PayloadJson")
-                        .IsRequired()
-                        .HasColumnType("jsonb")
-                        .HasColumnName("payload");
-
-                    b.Property<string>("Producer")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
-                        .HasColumnName("producer");
-
-                    b.Property<DateTimeOffset>("ReceivedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("received_at");
-
-                    b.HasKey("EventId");
-
-                    b.HasIndex("CorrelationId")
-                        .HasDatabaseName("ix_audit_correlation");
-
-                    b.HasIndex("OccurredAt")
-                        .HasDatabaseName("ix_audit_thoi_gian");
-
-                    b.HasIndex("ActorId", "OccurredAt")
-                        .HasDatabaseName("ix_audit_nguoi_lam");
-
-                    b.HasIndex("EventType", "OccurredAt")
-                        .HasDatabaseName("ix_audit_loai");
-
-                    b.ToTable("audit_events", (string)null);
-                });
-
             modelBuilder.Entity("Crowd.Admin.Api.Entities.MauBaiToan", b =>
                 {
                     b.Property<Guid>("Id")
@@ -356,34 +273,6 @@ namespace Crowd.Admin.Api.Persistence.Migrations
                         .HasDatabaseName("ux_tags_kind_code");
 
                     b.ToTable("tags", (string)null);
-                });
-
-            modelBuilder.Entity("Crowd.Admin.Api.Entities.ThongKeNgay", b =>
-                {
-                    b.Property<DateOnly>("Day")
-                        .HasColumnType("date")
-                        .HasColumnName("day");
-
-                    b.Property<string>("EventType")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("event_type");
-
-                    b.Property<long>("AmountVnd")
-                        .HasColumnType("bigint")
-                        .HasColumnName("amount_vnd");
-
-                    b.Property<long>("Count")
-                        .HasColumnType("bigint")
-                        .HasColumnName("count");
-
-                    b.Property<long>("FeeVnd")
-                        .HasColumnType("bigint")
-                        .HasColumnName("fee_vnd");
-
-                    b.HasKey("Day", "EventType");
-
-                    b.ToTable("stats_daily", (string)null);
                 });
 
             modelBuilder.Entity("Crowd.Admin.Api.Entities.ViecTay", b =>

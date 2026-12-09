@@ -11,7 +11,7 @@ namespace Crowd.Admin.Tests
         {
             string json = "[{\"name\":\"ledger-svc.annotation-approved\",\"messages\":0},"
                 + "{\"name\":\"ledger-svc.annotation-approved.dlq\",\"messages\":3},"
-                + "{\"name\":\"admin-svc.audit.dlq\",\"messages\":0},"
+                + "{\"name\":\"admin-svc.manual-action-required.dlq\",\"messages\":0},"
                 + "{\"name\":\"quality-svc.x.dlq\"}]";
             List<KeyValuePair<string, long>> ds = DlqMonitorWorker.DocDlq(json);
             Assert.Equal(3, ds.Count);

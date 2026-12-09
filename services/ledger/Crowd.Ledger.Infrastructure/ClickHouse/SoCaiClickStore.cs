@@ -10,6 +10,16 @@ using ClickHouse.Client.Utility;
 
 namespace Crowd.Ledger.Infrastructure.ClickHouse
 {
+    /// <summary>Tong tien cua mot chi so trong mot ngay (tong quan admin — kien truc 3.56).</summary>
+    public sealed class TienTheoNgay
+    {
+        public string ChiSo { get; set; } = string.Empty;
+
+        public DateOnly Ngay { get; set; }
+
+        public long Tien { get; set; }
+    }
+
     /// <summary>Mot lan chuyen chep sang kho doi soat.</summary>
     public sealed class DongChuyen
     {
@@ -290,6 +300,52 @@ FROM (
     ORDER BY account
 )";
             return SoAsync(sql, ThamSo(lan, ngay, null), ct);
+        }
+
+        /// <summary>
+        /// Tong tien theo ngay cho trang tong quan admin (kien truc 3.56, gRPC StatsSource): doc BAN SAO (ngay theo gio Viet
+        /// Nam, khoa sap xep (ngay, id) → chi doc cac partition / khoang ngay can) — khong cham Postgres cua so cai.
+        ///   deposits_vnd          Deposit (cong → nguoi thue)
+        ///   labeler_payouts_vnd   RewardPayout + GateClickPayout + ReferralCommission, CHI phan vao vi nguoi lam
+        ///                         (to_account "labeler:..."), khong tinh phi nen tang
+        ///   withdrawals_vnd       WithdrawalRequest (nguoi lam xin rut)
+        /// Ban sao tre toi da mot chu ky chep (ChepSoCaiWorker).
+        /// </summary>
+        public async Task<List<TienTheoNgay>> TienTheoNgayAsync(DateOnly tu, DateOnly den, CancellationToken ct)
+        {
+            const string sql = @"SELECT multiIf(type = 'Deposit', 'deposits_vnd', type = 'WithdrawalRequest', 'withdrawals_vnd', 'labeler_payouts_vnd') AS m,
+       ngay, sum(amount) AS tien
+FROM transfers FINAL
+WHERE ngay >= {tu:Date} AND ngay <= {den:Date}
+  AND (type IN ('Deposit', 'WithdrawalRequest')
+       OR (type IN ('RewardPayout', 'GateClickPayout', 'ReferralCommission') AND startsWith(to_account, 'labeler:')))
+GROUP BY m, ngay";
+            Dictionary<string, object> p = new Dictionary<string, object>();
+            p.Add("tu", NgaySql(tu));
+            p.Add("den", NgaySql(den));
+            List<TienTheoNgay> kq = new List<TienTheoNgay>();
+            using (ClickHouseConnection c = new ClickHouseConnection(_chuoiKetNoi))
+            {
+                await c.OpenAsync(ct);
+                using (ClickHouseCommand cmd = c.CreateCommand())
+                {
+                    cmd.CommandText = sql;
+                    GanThamSo(cmd, p);
+                    using (DbDataReader r = await cmd.ExecuteReaderAsync(ct))
+                    {
+                        while (await r.ReadAsync(ct))
+                        {
+                            TienTheoNgay d = new TienTheoNgay();
+                            d.ChiSo = r.GetString(0);
+                            d.Ngay = DateOnly.FromDateTime(Convert.ToDateTime(r.GetValue(1), CultureInfo.InvariantCulture));
+                            d.Tien = Convert.ToInt64(r.GetValue(2), CultureInfo.InvariantCulture);
+                            kq.Add(d);
+                        }
+                    }
+                }
+            }
+
+            return kq;
         }
 
         /// <summary>So dong va tong tien cua ngay trong ban sao (de ghi vao ket qua).</summary>

@@ -6,7 +6,7 @@ namespace Crowd.Notification.Api.Entities
     /// Email GIAO DICH (xac thuc email, dat lai mat khau): chi gui email, KHONG thanh thong bao trong ung
     /// dung (link chua ma mot lan — hien trong ung dung la vo nghia va lo ma). Dia chi lay thang tu event
     /// (tai khoan vua dang ky co the chua co trong bang lien he).
-    /// Gui xong thi XOA noi dung (link con han trong DB la mot ban sao ma khong can thiet).
+    /// Noi dung GIU NGUYEN sau khi gui hay bo (kien truc 3.56): bang chung de tra lai da gui gi cho ai.
     /// </summary>
     public sealed class EmailGiaoDich
     {
@@ -64,10 +64,9 @@ namespace Crowd.Notification.Api.Entities
             NextAt = null;
             Error = null;
             Attempts = Attempts + 1;
-            Body = string.Empty;
         }
 
-        /// <summary>Loi SMTP: hen gui lai (cung backoff voi thong bao), qua so lan thi bo va xoa noi dung.</summary>
+        /// <summary>Loi SMTP: hen gui lai (cung backoff voi thong bao), qua so lan thi bo (giu noi dung).</summary>
         public void GuiLoi(string loi, int soLanToiDa, DateTimeOffset luc)
         {
             Attempts = Attempts + 1;
@@ -76,7 +75,6 @@ namespace Crowd.Notification.Api.Entities
             {
                 State = EmailState.Failed;
                 NextAt = null;
-                Body = string.Empty;
             }
             else
             {

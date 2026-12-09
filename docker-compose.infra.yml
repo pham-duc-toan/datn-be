@@ -2,7 +2,8 @@
 #  Ha tang: moi service mot datastore RIENG, chon theo access pattern.
 #
 #     14 x PostgreSQL   nghiep vu quan he / JSONB / vector
-#      1 x ClickHouse   gate-svc: click_events, workload OLAP that su
+#      1 x ClickHouse   gate-svc: click_events, workload OLAP that su (+ reco, ledger, admin)
+#      1 x Kafka        hang doi ben vung cua lich su request (kien truc 3.56)
 #      4 x Redis        gateway, task, gate, collab - KHONG dung chung
 #      1 x RabbitMQ     event bus (dung chung la dung muc dich)
 #      1 x MinIO        object storage, moi service mot bucket + key rieng
@@ -131,6 +132,52 @@ services:
       interval: 10s
       timeout: 5s
       retries: 20
+
+  # ================= KAFKA - lich su request (kien truc 3.56) =================
+  # Hai listener: service chay tren may goi localhost:9092; ClickHouse (trong Docker) doc qua kafka:29092.
+  kafka:
+    image: apache/kafka:3.8.0
+    container_name: datn-kafka
+    profiles: ["all", "p2"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: HOST://:9092,DOCKER://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: HOST://localhost:9092,DOCKER://kafka:29092
+      KAFKA_INTER_BROKER_LISTENER_NAME: DOCKER
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,HOST:PLAINTEXT,DOCKER:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_MESSAGE_MAX_BYTES: 67108864
+      KAFKA_REPLICA_FETCH_MAX_BYTES: 67108864
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+      CLUSTER_ID: 5L6g3nShT-eMCtK--X86sw
+    ports: ["127.0.0.1:9092:9092"]
+    volumes: [kafka-data:/var/lib/kafka/data]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:29092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+
+  kafka-init:
+    image: apache/kafka:3.8.0
+    container_name: datn-kafka-init
+    profiles: ["all", "p2"]
+    depends_on: { kafka: { condition: service_healthy } }
+    entrypoint: >
+      /bin/sh -c "
+      /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists --topic request-log
+      --partitions 3 --replication-factor 1 &&
+      /opt/kafka/bin/kafka-configs.sh --bootstrap-server kafka:29092 --alter --entity-type topics --entity-name request-log
+      --add-config max.message.bytes=67108864,retention.ms=604800000
+      "
 
   # ================= POSTGRES rieng tung service =================
 
@@ -403,8 +450,11 @@ services:
     container_name: datn-ch-init
     profiles: ["all", "p7"]
     depends_on: { ch-gate: { condition: service_healthy } }
+    # Database "admin" (kien truc 3.57): bang tu infra/clickhouse/admin.sql, admin_ch chi SELECT + INSERT.
+    volumes: ["./infra/clickhouse:/init:ro"]
     entrypoint: >
       /bin/sh -c "
+      clickhouse-client --host ch-gate --user gate_user --password dev_gate_pw --multiquery --queries-file /init/admin.sql &&
       clickhouse-client --host ch-gate --user gate_user --password dev_gate_pw --multiquery --query \"
       CREATE DATABASE IF NOT EXISTS reco;
       CREATE USER IF NOT EXISTS reco_user IDENTIFIED WITH sha256_password BY 'dev_ch_reco_pw';
@@ -414,10 +464,15 @@ services:
       CREATE DATABASE IF NOT EXISTS ledger;
       CREATE USER IF NOT EXISTS ledger_ch IDENTIFIED WITH sha256_password BY 'dev_ch_ledger_pw';
       GRANT ALL ON ledger.* TO ledger_ch;
+      CREATE USER IF NOT EXISTS admin_ch IDENTIFIED WITH sha256_password BY 'dev_ch_request_log_pw';
+      REVOKE ALL ON *.* FROM admin_ch;
+      GRANT SELECT, INSERT ON admin.request_log TO admin_ch;
+      GRANT SELECT, INSERT ON admin.thong_ke_ngay TO admin_ch;
       \"
       "
 
 volumes:
+  kafka-data:
   rabbitdata:
   miniodata:
   ch-gate-data:

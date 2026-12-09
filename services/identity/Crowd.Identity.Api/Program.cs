@@ -187,6 +187,8 @@ namespace Crowd.Identity.Api
 
             app.MapControllers();
             app.MapGrpcService<IdentityDataService>();
+            // So lieu tong quan cho admin (kien truc 3.56).
+            app.MapGrpcService<StatsSourceService>();
 
             await app.RunAsync();
         }

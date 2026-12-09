@@ -163,6 +163,9 @@ try:
     ws_l = ws_san_sang(u)
     ws_b = ws_san_sang(biz)
     chua_doc_truoc = chua_doc(u)
+    # Thong bao phat chung CU HON con trong han giu (bo khac da gui) — nguoi moi dang ky cung thay la chua doc. Doc mot
+    # thong bao phat chung moi hon thi con tro vuot qua chung luon (3.55: con tro chi mot moc).
+    phat_chung_cu = sum(1 for x in ds_tb(u) if x["readAt"] is None and x["type"] == "he_thong")
     tieu_de = f"Bao tri phat chung {TAG}"
     r = requests.post(G + "/admin/announcements", headers=admin,
                       json={"title": tieu_de, "body": "He thong tam ngung 30 phut.", "audience": "labeler", "sendEmail": True})
@@ -190,7 +193,8 @@ try:
     r = requests.post(G + f"/notifications/me/{pc['id']}/read", headers=u["h"])
     kiem("labeler danh dau da doc → 204", r.status_code == 204, r.text)
     pc2 = next((x for x in ds_tb(u) if x["title"] == tieu_de), {})
-    kiem("da doc: readAt co gia tri, dem chua doc giam 1", pc2.get("readAt") is not None and chua_doc(u) == chua_doc_truoc, pc2)
+    kiem("da doc: readAt co gia tri, dem chua doc giam 1 (va bot ca thong bao phat chung cu hon, con tro mot moc)",
+         pc2.get("readAt") is not None and chua_doc(u) == chua_doc_truoc - phat_chung_cu, (pc2, chua_doc_truoc, phat_chung_cu, chua_doc(u)))
     kiem("da doc luu bang con tro (1 dong broadcast_cursors cua labeler), dong phat chung khong doi",
          sql("notification", f"select count(*) from broadcast_cursors where user_id = '{u['id']}'") == "1"
          and sql("notification", f"select read_at is null from notifications where title = '{tieu_de}'") == "t")

@@ -2,14 +2,17 @@ using System;
 using Crowd.BuildingBlocks.Auth.Internal;
 using Crowd.BuildingBlocks.Auth.Jwt;
 using Crowd.BuildingBlocks.Persistence.Outbox;
+using Crowd.BuildingBlocks.RequestLog;
 using Crowd.Gateway.Api.Middlewares;
 using Crowd.Gateway.Api.RateLimiting;
 using Crowd.Gateway.Api.Sessions;
 using Crowd.Settings;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Ocelot.DependencyInjection;
 using Ocelot.Middleware;
+using Ocelot.Request.Middleware;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
@@ -60,9 +63,17 @@ builder.Services.AddHostedService<ThuHoiPhienListener>();
 // chung trong Redis (nhieu instance gateway), khong thi dem trong bo nho.
 builder.Services.AddGioiHanTanSuat(builder.Configuration);
 
+// Lich su request (kien truc 3.56): moi request client goi vao → MOT ban ghi (header, body day du) day vao Kafka,
+// ClickHouse doc thang topic. Body dang file chi giu SHA-256 + kich thuoc.
+builder.Services.AddRequestLog(builder.Configuration);
+
 builder.Services.AddOcelot(builder.Configuration);
 
 WebApplication app = builder.Build();
+
+// Ghi lich su request DAU TIEN: ca request bi CORS / gioi han tan suat / thu hoi phien chan cung co ban ghi.
+// Ben nhan = host service Ocelot da chuyen toi (compose: identity, project...).
+app.UseRequestLog("gateway", DichOcelot);
 
 // CORS truoc moi thu: tra loi preflight OPTIONS ngay, khong chuyen tiep vao service.
 app.UseCors("frontend");
@@ -86,3 +97,15 @@ app.UseWebSockets();
 await app.UseOcelot();
 
 await app.RunAsync();
+
+// Service dich cua request: host trong DownstreamRequest Ocelot de lai (chua khop route / bi chan truoc Ocelot → null).
+static string? DichOcelot(HttpContext context)
+{
+    DownstreamRequest? d = context.Items.DownstreamRequest();
+    if (d == null)
+    {
+        return null;
+    }
+
+    return d.Host + ":" + d.Port;
+}

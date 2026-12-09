@@ -50,13 +50,14 @@ try:
 
     print("\n[3] Message roi vao DLQ → log Error tra duoc tren Kibana (khong can man hinh DLQ)")
     ma = "e2e-dlq-" + uuid.uuid4().hex[:8]
-    # Gui message KHONG dung hop dong vao queue audit cua admin: consumer tu choi → vao DLQ + ghi log Error.
+    # Gui message KHONG dung hop dong vao queue viec can xu ly tay cua admin: consumer tu choi → vao DLQ + ghi log Error.
     requests.post(f"{RABBIT_MGMT}/api/exchanges/%2F/amq.default/publish", auth=MGMT, json={
-        "properties": {}, "routing_key": "admin-svc.audit", "payload": "{\"thu\":\"" + ma + "\"}", "payload_encoding": "string"}).raise_for_status()
+        "properties": {}, "routing_key": "admin-svc.manual-action-required", "payload": "{\"thu\":\"" + ma + "\"}",
+        "payload_encoding": "string"}).raise_for_status()
     ok = cho(lambda: dem({"bool": {"must": [{"term": {"app.LogLevel": "Error"}}, {"match_phrase": {"app.Message": "DLQ"}}],
                                       "filter": [{"range": {"@timestamp": {"gte": "now-3m"}}}]}}) > 0, 60)
     kiem("log Error 'dua vao DLQ' cua consumer co trong Elasticsearch", ok)
-    requests.delete(f"{RABBIT_MGMT}/api/queues/%2F/admin-svc.audit.dlq/contents", auth=MGMT)
+    requests.delete(f"{RABBIT_MGMT}/api/queues/%2F/admin-svc.manual-action-required.dlq/contents", auth=MGMT)
 finally:
     print(f"\n== KET QUA: {KQ['pass']} PASS, {KQ['fail']} FAIL")
     for l in KQ["loi"]:

@@ -91,6 +91,8 @@ ok &= chay("goi_y", "e2e_goi_y.py")
 # doi_soat sua thang so du / tat payment-svc trong luc chay — dat cuoi, khong bo nao chay song song.
 ok &= chay("so_cai_chuyen_khoan", "e2e_so_cai_chuyen_khoan.py")
 ok &= chay("doi_soat", "e2e_doi_soat.py")
+# Lich su request + tong quan admin (3.56): tat / bat ClickHouse, Kafka, quality va khoi dong lai admin trong luc chay.
+ok &= chay("lich_su_request", "e2e_lich_su_request.py")
 
 dat("ledger.gate_batch_interval", 2)
 dat("ledger.gate_payout_mode", "batched")

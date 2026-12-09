@@ -1,7 +1,7 @@
 # E2E LUU TRU & DON DEP: nhung thay doi de database khong phinh theo so nguoi dung.
 #   [1] Phien dang nhap: MOT dong moi phien du lam moi bao nhieu lan; dung lai token cu → thu hoi ca phien.
 #   [2] Claim email_verified / identity_verified nam trong access token (khong con ban sao o ledger / project).
-#   [3] Event tan suat cao: audit KHONG luu chi tiet attempt.submitted (ca bai) nhung bao cao van dem.
+#   [3] Event tan suat cao: admin KHONG luu tung event (nhat ky audit da bo, 3.56) nhung bao cao van dem (gRPC toi project).
 #   [4] Thong tin mau luu MOT lan (samples cua project-svc), nhan chi tro sample_id.
 #   [5] gate-svc chi giu mau cua du an BAT cong link.
 #   [6] Don outbox da gui qua han o MOI service.
@@ -108,13 +108,12 @@ try:
                         "and (table_name like '%business%' or table_name like '%email%')") == "0")
 
     # =================================================================================
-    print("\n[3] Event tan suat cao: audit khong luu chi tiet attempt.submitted nhung van dem")
+    print("\n[3] Event tan suat cao: admin khong luu tung event nhung bao cao van dem")
     nap(biz, 1_000_000)
     l1 = dang_ky(["labeler"], "l1")
     l2 = dang_ky(["labeler"], "l2")
     l3 = dang_ky(["labeler"], "l3")
     LAB = (l1, l2, l3)
-    t0 = sql("admin", "select now()")
     tk_truoc = thong_ke()
     # 4 suat, 3 nguoi lam → khong tu dong thu bai (muc [7] moi ket thuc som).
     P, ids = tao_du_an(biz, "LUUTRU", {"s1": "Mau mot", "s2": "Mau hai", "s3": "Mau ba"}, suat=4, gia=GIA)
@@ -127,15 +126,12 @@ try:
 
     kiem("project-svc phat MOT attempt.submitted moi bai (3)",
          sql("project", f"select count(*) from outbox where event_type='attempt.submitted' and envelope_json->'payload'->>'projectId'='{P}'") == "3")
-    kiem("bao cao van DEM du 3 bai da nop",
-         cho(lambda: thong_ke()["attemptsSubmitted"] >= tk_truoc["attemptsSubmitted"] + 3, 30),
-         (tk_truoc["attemptsSubmitted"], thong_ke()["attemptsSubmitted"]))
-    kiem("audit KHONG luu chi tiet attempt.submitted",
-         sql("admin", f"select count(*) from audit_events where event_type='attempt.submitted' and occurred_at >= '{t0}'") == "0")
-    kiem("audit VAN luu thao tac quan trong (project.published cua du an nay)",
-         cho(lambda: sql("admin", f"select count(*) from audit_events where event_type='project.published' and payload->>'projectId'='{P}'") == "1", 20))
-    j = requests.get(G + "/admin/audit", headers=admin, params={"eventType": "user.", "pageSize": 5})
-    kiem("API audit van tra cuu duoc", j.status_code == 200 and "items" in j.json(), j.text[:200])
+    kiem("project-svc giu du 3 bai da nop — nguon de job 00:00 tong hop (3.57)",
+         sql("project", f"select count(*) from attempts where project_id='{P}' and submitted_at is not null") == "3")
+    kiem("tong quan chi tinh ngay DA QUA: 3 bai nop hom nay chua vao so (khong doi)",
+         thong_ke()["attemptsSubmitted"] == tk_truoc["attemptsSubmitted"], (tk_truoc["attemptsSubmitted"], thong_ke()["attemptsSubmitted"]))
+    kiem("admin khong con bang luu tung event (audit_events / stats_daily da bo, 3.56)",
+         sql("admin", "select to_regclass('audit_events') is null and to_regclass('stats_daily') is null") == "t")
 
     # =================================================================================
     print("\n[4] Thong tin mau luu MOT lan, nhan tro sample_id")

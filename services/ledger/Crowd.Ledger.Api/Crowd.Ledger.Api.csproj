@@ -11,12 +11,15 @@
     <ProjectReference Include="..\..\..\shared\seeding\Crowd.Seeding.csproj" />
   </ItemGroup>
 
-  <!-- gRPC noi bo (kien truc 3.24): ten du an in len hoa don VAT, hoi project-svc. -->
+  <!-- gRPC noi bo (kien truc 3.24): ten du an in len hoa don VAT, hoi project-svc. Phuc vu (cong 9105): so lieu tien
+       cho trang tong quan admin (kien truc 3.56). -->
   <ItemGroup>
     <Protobuf Include="..\..\..\contracts\grpc\project\v1\ledger_data.proto" ProtoRoot="..\..\..\contracts\grpc" GrpcServices="Client" Link="Grpc\ledger_data.proto" />
+    <Protobuf Include="..\..\..\contracts\grpc\stats\v1\stats_source.proto" ProtoRoot="..\..\..\contracts\grpc" GrpcServices="Server" Link="Grpc\stats_source.proto" />
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Grpc.AspNetCore" />
     <PackageReference Include="Google.Protobuf" />
     <PackageReference Include="Grpc.Net.ClientFactory" />
     <PackageReference Include="Grpc.Tools">

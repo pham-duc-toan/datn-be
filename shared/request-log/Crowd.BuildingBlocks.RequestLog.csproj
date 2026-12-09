@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Lich su request (kien truc 3.56): moi request client → he thong (gateway) va he thong → ben thu ba
+       (HttpClient, SMTP) thanh MOT ban ghi, day vao Kafka (ben vung), ClickHouse doc thang topic.
+       Tach rieng: chi service nao ghi lich su moi keo theo Confluent.Kafka (librdkafka). -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../building-blocks/Crowd.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Confluent.Kafka" />
+  </ItemGroup>
+
+</Project>

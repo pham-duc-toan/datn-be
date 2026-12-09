@@ -272,4 +272,9 @@ finally:
         r = requests.put(G + f"/admin/settings/{key}", headers=admin, json={"value": v, "reason": "e2e: tra lai"})
         if r.status_code != 200:
             print("  KHONG tra lai duoc", key, r.text)
+    # Cho moi service doc lai (3.32) — bo chay sau (vd e2e_modality) khong gap gioi han da ha (ten du an 10 ky tu...).
+    try:
+        cho_moi_noi_doc_lai_setting(G, admin)
+    except requests.RequestException as ex:
+        print("  khong cho duoc chu ky doc lai setting:", ex)
     print(f"\nKET QUA: {KQ['pass']} pass, {KQ['fail']} fail")

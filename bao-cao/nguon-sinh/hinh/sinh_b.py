@@ -808,6 +808,7 @@ package "notification_db" {
     * id : uuid <<PK>>
     --
     to_email, subject : varchar
+    body : varchar
     state : varchar
     attempts : int
   }
@@ -833,14 +834,6 @@ package "admin_db" {
     changed_by : uuid
     reason : varchar
   }
-  entity audit_events {
-    * event_id : uuid <<PK>>
-    --
-    event_type, producer : varchar
-    actor_id : uuid
-    payload : jsonb
-    occurred_at : timestamptz
-  }
   entity manual_actions {
     * action_id : uuid <<PK>>
     --
@@ -853,6 +846,26 @@ package "admin_db" {
     code, name, modality : varchar
     label_schema : jsonb
     active : bool
+  }
+}
+package "ClickHouse admin" {
+  entity request_log {
+    * id : UUID
+    --
+    time : DateTime64
+    direction : String
+    user_id, correlation_id : String
+    status : Int32
+    request : JSON
+    response : JSON
+  }
+  entity thong_ke_ngay {
+    * ngay : Date
+    --
+    12 chỉ số : Int64
+    tong_hop_luc : DateTime64
+    tong_hop_boi : String
+    lan_tong_hop : UUID
   }
 }
 settings ||-down-o{ setting_history

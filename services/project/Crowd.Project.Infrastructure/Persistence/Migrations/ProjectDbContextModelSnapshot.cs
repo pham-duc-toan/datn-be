@@ -443,10 +443,6 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AppealedAt")
-                        .HasDatabaseName("ix_attempts_khieu_nai_mo")
-                        .HasFilter("appeal_state = 'Open'");
-
                     b.HasIndex("ExpiresAt")
                         .HasDatabaseName("ix_attempts_het_han")
                         .HasFilter("state = 'InProgress'");
@@ -454,6 +450,10 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
                     b.HasIndex("LabelerId")
                         .HasDatabaseName("ix_attempts_chap_nhan")
                         .HasFilter("passed = true OR appeal_state = 'Accepted'");
+
+                    b.HasIndex("SubmittedAt")
+                        .HasDatabaseName("ix_attempts_nop")
+                        .HasFilter("submitted_at IS NOT NULL");
 
                     b.HasIndex("ClientIp", "SubmittedAt")
                         .HasDatabaseName("ix_attempts_client_ip")
@@ -473,6 +473,12 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ProjectId", "State")
                         .HasDatabaseName("ix_attempts_project_state");
+
+                    b.HasIndex(new[] { "AppealedAt" }, "ix_attempts_khieu_nai")
+                        .HasFilter("appealed_at IS NOT NULL");
+
+                    b.HasIndex(new[] { "AppealedAt" }, "ix_attempts_khieu_nai_mo")
+                        .HasFilter("appeal_state = 'Open'");
 
                     b.ToTable("attempts", (string)null);
                 });
@@ -525,6 +531,10 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
                     b.HasIndex("AppealDeadline")
                         .HasDatabaseName("ix_project_collections_cho_chot")
                         .HasFilter("graded_at IS NOT NULL AND settled_at IS NULL");
+
+                    b.HasIndex("GradedAt")
+                        .HasDatabaseName("ix_project_collections_da_cham")
+                        .HasFilter("graded_at IS NOT NULL");
 
                     b.ToTable("project_collections", (string)null);
                 });
@@ -1346,8 +1356,16 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ClosedAt")
+                        .HasDatabaseName("ix_projects_hoan_thanh")
+                        .HasFilter("status = 'Completed'");
+
                     b.HasIndex("OwnerId")
                         .HasDatabaseName("ix_projects_owner");
+
+                    b.HasIndex("PublishedAt")
+                        .HasDatabaseName("ix_projects_publish")
+                        .HasFilter("published_at IS NOT NULL");
 
                     b.HasIndex("Status", "Visibility")
                         .HasDatabaseName("ix_projects_status_visibility");

@@ -235,7 +235,7 @@ Lưu ý: mốc thu hồi tính theo **giây** — token cấp trong cùng giây 
 | | Kiểm duyệt link | `GET /links/admin/review-queue`, `POST /links/admin/{id}/disable` / `dismiss-reports`, `GET/POST/DELETE /links/admin/blocked-domains` |
 | | Phân xử tranh chấp | `GET /ledger/admin/disputes`, `POST /ledger/admin/disputes/{id}/resolve` (mục 7.5) |
 | | Hồ sơ nghi gian lận | `GET /quality/admin/fraud-cases`, `GET /quality/admin/fraud-cases/{id}`, `POST /quality/admin/fraud-cases/{id}/resolve` (mục 7.6) |
-| | Nhật ký hệ thống, báo cáo tổng quan | `GET /admin/audit`, `GET /admin/stats/overview` (mục 7.7) |
+| | Lịch sử request, báo cáo tổng quan | `GET /admin/requests[/{id}]`, `GET /admin/stats/overview` (mục 7.7) |
 | | Thông báo toàn hệ thống | `POST /admin/announcements`, `GET /admin/announcements` (mục 7.8) |
 | | Truy người làm lộ ảnh | `POST /media/admin/watermark/decode` (mục 16.2) |
 
@@ -2115,31 +2115,56 @@ POST /quality/admin/fraud-cases/{id}/resolve
 - Thẻ người trong hồ sơ: tên / cấp độ / trạng thái / email lấy từ `GET /users/admin/profiles`, còn uy tín, tỉ lệ câu kiểm tra đúng, giống đa số, số bài, trung vị giây mỗi câu lấy từ `users` của chi tiết hồ sơ.
 - Hồ sơ cùng đối tượng (cùng người + dự án, cùng IP…) **cộng dồn** vào hồ sơ đang mở, không mở trùng. Hồ sơ vừa xử lý thì 7 ngày sau mới mở lại (`quality.fraud_reopen_cooldown`).
 
-### 7.7 Nhật ký hệ thống và báo cáo (FP-06, FM-09)
+### 7.7 Lịch sử request và báo cáo tổng quan (FP-06, FM-09) — kiến trúc 3.56, 3.57
 
-admin-svc ghi lại **các thao tác nghiệp vụ quan trọng** (ai làm gì, lúc nào: tài khoản, xác minh danh tính, dự án, nạp / rút, tranh chấp, gian lận, setting…) — giữ 365 ngày (`admin.audit_retention_days`). Sự kiện phát sinh theo **từng lượt nộp / từng nhãn / từng click** (`annotation.submitted`, `annotation.approved`, `consensus.reached`, `funds.held`…) **không lưu chi tiết** ở đây (danh sách: setting `admin.audit_excluded_types`) nhưng vẫn được **đếm** cho báo cáo bên dưới; muốn xem lịch sử một nhãn thì dùng `GET /annotations/attempts/{attemptId}/history` (lịch sử theo bài chứa nhãn — nhãn không có id riêng).
-
-```http
-GET /admin/audit?actorId=&eventType=project.published&correlationId=&from=2026-10-01T00:00:00Z&to=&page=1&pageSize=50
-→ { "items": [ { "eventId", "eventType", "producer": "project-svc", "occurredAt", "correlationId", "causationId",
-                 "actorId", "actorRole": "business", "payload": { ... } } ], "page", "pageSize", "total" }
-```
-
-- Mới nhất trước. `correlationId`: mọi sự kiện sinh ra từ cùng một thao tác của người dùng (ví dụ publish → ký quỹ → sinh task) — dùng để xem "thao tác này kéo theo những gì".
-- Payload lớn hơn 64 KB bị cắt (`payload` = `{ "_truncated": true, "bytes": 81234 }`).
-- Lọc `eventType=annotation.submitted` (hoặc loại khác trong `admin.audit_excluded_types`) chỉ ra các bản ghi **cũ** từ trước khi loại đó bị loại trừ — không phải lỗi.
+Thay "Nhật ký hoạt động" (`GET /admin/audit` đã bỏ). Mỗi dòng là **một lần trao đổi**: người dùng gọi vào hệ thống (`direction = "in"`, ghi ở gateway — kể cả request bị từ chối) hoặc hệ thống gọi dịch vụ bên ngoài (`direction = "out"`: Cloudflare Turnstile, Google Safe Browsing, VNPay / MoMo / ZaloPay, nhập dữ liệu ngoài, máy chủ email). Giữ **nguyên** header (kể cả `Authorization`) và nội dung hai chiều làm bằng chứng; nội dung dạng file chỉ có mã băm SHA-256 + kích thước. Chỉ thêm, không ai sửa / xoá; mỗi bản ghi giữ 30 ngày. Chỉ admin.
 
 ```http
-GET /admin/stats/overview?from=2026-10-01&to=2026-10-31          (ngày giờ Việt Nam, mặc định 30 ngày)
-→ { "from", "to", "auditSince": "2026-10-12T...",
-    "newUsers", "businessesVerified", "projectsPublished",
-    "annotationsSubmitted", "annotationsApproved", "annotationsRejected",
-    "depositsVnd", "labelerPayoutsVnd", "platformFeeVnd", "withdrawalsVnd",
-    "disputesOpened", "accountsBlocked", "fraudCasesConfirmed",
-    "daily": [ { "date": "2026-10-05", "newUsers", "annotationsSubmitted", "annotationsApproved", "depositsVnd" } ] }
+GET /admin/requests?direction=in&status=4xx&userId=&correlationId=&from=2026-12-01T00:00:00Z&to=&before=&limit=50
+→ { "items": [ { "id": "01a2573c-…", "time", "direction": "in", "userId", "correlationId", "status": 401,
+                 "protocol": "http", "from": "client:10.88.0.1", "to": "identity:8101", "service": "gateway",
+                 "clientIp", "method": "POST", "url": "http://…/auth/login", "durationMs": 23, "error": "",
+                 "requestBodyKind": "text", "requestBodySize": 61, "responseBodyKind": "text", "responseBodySize": 88 } ],
+    "nextCursor": "1796760157000_01a2573c-…" }
 ```
 
-Số liệu lấy từ bảng đếm theo ngày (mọi sự kiện đều được đếm, kể cả loại không lưu chi tiết) nên **chỉ có từ `auditSince`** (lúc bắt đầu ghi) — hiện ghi chú "số liệu từ ngày …" khi `from` sớm hơn.
+- Mới nhất trước. **Không có tổng / số trang** (bảng rất lớn): "Tải thêm" gửi lại cùng bộ lọc với `before = nextCursor`; `nextCursor = null` là hết.
+- `status`: một mã (`404`), một nhóm `2xx` / `4xx` / `5xx` hoặc `0` (không có trả lời — mạng lỗi / hết giờ). Không có lọc phương thức / địa chỉ (3.57): tìm một thao tác bằng `correlationId` — mọi phản hồi đều có header `X-Correlation-Id`. `protocol`: `http`, `websocket`, `smtp` (email: `method = "SEND"`, `url = "smtp://…"`).
+- Bộ lọc sai (`direction` lạ, `status` lạ, `before` hỏng) → 400. Kho lịch sử tạm chưa sẵn sàng → **503** — hiện "Chưa xem được lịch sử request, thử lại sau ít phút" (request của người dùng vẫn được ghi, sẽ hiện khi kho lên lại).
+- `correlationId`: mọi request của cùng một thao tác (kể cả lời gọi ra dịch vụ ngoài mà thao tác đó gây ra) — nút "Xem các request cùng thao tác".
+
+```http
+GET /admin/requests/{id}
+→ { "summary": { …như một dòng ở trên… },
+    "request":  { "protocol", "from", "to", "service", "client_ip", "method", "url",
+                  "headers": [ ["Authorization", "Bearer …"], ["Content-Type", "application/json"], ["X-Lap", "mot"], ["X-Lap", "hai"] ],
+                  "content_type": "application/json",
+                  "body": { "kind": "text", "size": 61, "sha256": "9f86d0…", "text": "{\"email\":\"…\",\"password\":\"…\"}" } },
+    "response": { "status": 401, "duration_ms": 23, "error": "", "headers": [ … ], "content_type": "application/json",
+                  "body": { "kind": "text", "size": 88, "sha256": "…", "text": "{…}" } } }
+```
+
+- `request` / `response` là JSON nguyên văn như đã lưu (tên trường snake_case). `headers`: danh sách cặp `[tên, giá trị]` theo thứ tự, header lặp lại là nhiều cặp.
+- `body.kind`: `none` (không có nội dung), `text` (nội dung đầy đủ ở `body.text`), `file` (file, hoặc khai là chữ nhưng không phải UTF-8) / `text_large` (phản hồi chữ quá 16 MiB) — không có `text`, chỉ có `sha256` + `size`: hiện "Nội dung dạng file — SHA-256 …" để đối chiếu với file gốc.
+- Không có → 404.
+
+```http
+GET /admin/stats/overview?from=2026-10-01&to=2026-10-31          (ngày giờ Việt Nam; bỏ trống = 30 ngày kết thúc ở aggregatedThrough; tối đa 366 ngày)
+→ { "from", "to", "aggregatedThrough": "2026-12-08", "latestDay": "2026-12-08", "missingDays": 0, "daysWithData": 30,
+    "newUsers", "identitiesVerified", "accountsBlocked",
+    "projectsPublished", "projectsGraded", "projectsCompleted", "attemptsSubmitted", "appealsOpened",
+    "depositsVnd", "withdrawalsVnd", "labelerPayoutsVnd", "fraudCasesConfirmed",
+    "daily": [ { "date": "2026-10-05", "newUsers", …12 chỉ số…, "aggregatedAt": "2026-10-06T17:00:03Z", "aggregatedBy": "job" } ] }
+
+POST /admin/stats/aggregate          (nút "Tổng hợp ngay")
+→ 200 { "aggregatedThrough": "2026-12-08", "latestDay": "2026-12-08", "daysAdded": 2, "complete": true,
+        "message": "Đã tổng hợp thêm 2 ngày. Dữ liệu đã đủ tới hết ngày 08/12/2026." }
+```
+
+- Chỉ có **ngày đã qua** (3.57): mỗi ngày tổng hợp một lần lúc 00:00 (hoặc khi bấm nút) rồi không đổi; hôm nay không có. `aggregatedThrough = null` → chưa có ngày nào. Hiện "Dữ liệu tổng hợp tới hết ngày dd/MM/yyyy (không tính hôm nay)"; ô chọn ngày tối đa `aggregatedThrough`.
+- `missingDays > 0` → "Còn N ngày chưa tổng hợp…" và bật nút "Tổng hợp ngay"; `missingDays = 0` → tắt nút.
+- `POST /admin/stats/aggregate`: `complete = false` khi một nơi chưa chốt / chưa trả lời — hiện `message` (bằng lời) dạng cảnh báo, các ngày còn lại hệ thống tự thử lại. Đang có lượt khác chạy → **409** `dang_tong_hop`. Kho thống kê tạm chưa sẵn sàng → **503**.
+- `from > to` hoặc quá 366 ngày → 400.
 
 ### 7.8 Thông báo toàn hệ thống (FM-09)
 
@@ -2688,7 +2713,7 @@ POST /me/identity-verification/submit
 
 Response: `{ status: draft|submitted|verified|rejected, fullName, dateOfBirth, idNumberLast4, hasFront, hasBack, adult, rejectReason, submittedAt, reviewedAt }`. Số giấy tờ chỉ trả 4 số cuối. Một số giấy tờ chỉ xác minh được cho **một** tài khoản.
 
-Admin: `GET /users/admin/identity-verifications?status=submitted`, `GET /users/admin/identity-verifications/{userId}` (kèm link xem ảnh 5 phút — **mỗi lần mở được ghi nhật ký audit**), `POST …/{userId}/approve`, `POST …/{userId}/reject { reason }`.
+Admin: `GET /users/admin/identity-verifications?status=submitted`, `GET /users/admin/identity-verifications/{userId}` (kèm link xem ảnh 5 phút — **mỗi lần mở nằm trong lịch sử request**: ai xem, lúc nào, link trả về — mục 7.7), `POST …/{userId}/approve`, `POST …/{userId}/reject { reason }`.
 
 Sau khi được duyệt, **làm mới token** (`/auth/refresh`) để token mang claim `identity_verified` / `adult` — project-svc đọc claim này khi tham gia dự án yêu cầu xác minh / dự án nội dung nhạy cảm.
 
