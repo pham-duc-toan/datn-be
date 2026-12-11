@@ -29,8 +29,19 @@ log = logging.getLogger(__name__)
 
 TEN_QUEUE = "media-svc.samples-ingested"
 TEN_VIEC = "media-svc.chuan-hoa"
-# Mot viec cat video dai co the lau hon han ack mac dinh cua RabbitMQ (30 phut).
-HAN_VIEC_MS = 4 * 3600 * 1000
+# Mot viec cat video dai co the lau hon han ack mac dinh cua RabbitMQ (30 phut). Khong gioi han thoi luong video
+# (Q11): moi doan toi da 1 gio in chu chim + phan con lai cat nhanh (hls.han_phan_con_lai) → han ack 72 gio, du cho
+# file vai chuc gio (qua han ack RabbitMQ giao lai viec).
+HAN_VIEC_MS = 72 * 3600 * 1000
+
+
+def cau_cho_nguoi_thue(ex: Exception) -> str:
+    """Cau nguoi thue thay o mau video loi (ban goc ky thuat chi vao log)."""
+    if isinstance(ex, hls.LoiQuaLau):
+        return "Video xử lý quá lâu (đoạn quá dài hoặc độ phân giải quá cao) — hãy cắt video ngắn hơn rồi tải lại."
+    if "khong co hinh" in str(ex):
+        return "File không có hình ảnh (không phải video)."
+    return "Không xử lý được video này (file có thể bị hỏng) — hãy kiểm tra file rồi tải lại."
 
 
 def doan_cua_mau(metadata: Any) -> tuple[float, float | None]:
@@ -145,7 +156,7 @@ class ChuanHoaSan:
             return
         except watermark_av.LoiMedia as ex:
             log.warning("Video %s hong, khong cat duoc HLS: %s", key, ex)
-            loi = str(ex)[:500]
+            loi = cau_cho_nguoi_thue(ex)
         except Exception:  # noqa: BLE001 — MinIO / dia: thu lai (qua x-delivery-limit thi vao DLQ)
             await tra_lai(message, f"Cat HLS video {key} that bai")
             return

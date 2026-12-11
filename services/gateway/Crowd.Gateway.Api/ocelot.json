@@ -48,6 +48,25 @@
       "Priority": 2
     },
     {
+      // reco-svc (kien truc 3.62): tim kiem du an + goi y khi dang go. Priority cao hon /projects/{everything}.
+      "UpstreamPathTemplate": "/projects/search",
+      "UpstreamHttpMethod": ["Get"],
+      "DownstreamPathTemplate": "/projects/search",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [{ "Host": "localhost", "Port": 8112 }],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": ["Bearer"] },
+      "Priority": 2
+    },
+    {
+      "UpstreamPathTemplate": "/projects/search/suggest",
+      "UpstreamHttpMethod": ["Get"],
+      "DownstreamPathTemplate": "/projects/search/suggest",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [{ "Host": "localhost", "Port": 8112 }],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": ["Bearer"] },
+      "Priority": 2
+    },
+    {
       // reco-svc: frontend gui theo lo luot hien the / mo / "khong quan tam"; thich / bo thich du an (PUT / DELETE, 3.40).
       "UpstreamPathTemplate": "/reco/{everything}",
       "UpstreamHttpMethod": ["Get", "Post", "Put", "Delete"],

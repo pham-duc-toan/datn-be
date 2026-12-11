@@ -6,9 +6,12 @@ using Crowd.BuildingBlocks.Auth.Internal;
 using Crowd.BuildingBlocks.Auth.Jwt;
 using Crowd.Reco.Api.Dtos;
 using Crowd.Reco.Api.Services;
+using Crowd.Reco.Infrastructure.Search;
+using Crowd.Reco.Api.Helpers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 
 namespace Crowd.Reco.Api.Controllers
 {
@@ -50,6 +53,107 @@ namespace Crowd.Reco.Api.Controllers
             }
 
             return Ok(await _feed.LayAsync(User, cursor, pageSize, ct));
+        }
+    }
+
+    /// <summary>
+    /// Tim kiem du an (kien truc 3.62) — Elasticsearch rieng, cung bo loc dieu kien voi feed. Cum tim kiem sap → 503 kem
+    /// loi dan bang loi (feed van chay vi khong dung ES).
+    /// </summary>
+    [ApiController]
+    [Authorize(Roles = CrowdRoles.Labeler)]
+    public sealed class TimKiemController : ControllerBase
+    {
+        public const string LoiTamNgung = "Tìm kiếm đang tạm ngừng. Bạn vẫn xem được Chợ dự án — thử tìm lại sau ít phút.";
+
+        private readonly TimKiemService _timKiem;
+        private readonly ILogger<TimKiemController> _logger;
+
+        public TimKiemController(TimKiemService timKiem, ILogger<TimKiemController> logger)
+        {
+            if (timKiem == null)
+            {
+                throw new ArgumentNullException(nameof(timKiem));
+            }
+
+            if (logger == null)
+            {
+                throw new ArgumentNullException(nameof(logger));
+            }
+
+            _timKiem = timKiem;
+            _logger = logger;
+        }
+
+        /// <summary>
+        /// GET /projects/search?q=&amp;modality=&amp;domain=&amp;language=&amp;tool=&amp;minReward=&amp;maxMinutes=&amp;deadlineBefore=
+        /// &amp;noEntranceTest=&amp;sort=relevance|reward|deadline|newest&amp;cursor=&amp;pageSize=
+        /// </summary>
+        [HttpGet("projects/search")]
+        public async Task<IActionResult> Tim(
+            [FromQuery] string? q,
+            [FromQuery] string? modality,
+            [FromQuery] string? domain,
+            [FromQuery] string? language,
+            [FromQuery] string? tool,
+            [FromQuery] long? minReward,
+            [FromQuery] int? maxMinutes,
+            [FromQuery] DateTimeOffset? deadlineBefore,
+            [FromQuery] bool noEntranceTest,
+            [FromQuery] string? sort,
+            [FromQuery] string? cursor,
+            [FromQuery] int pageSize,
+            CancellationToken ct)
+        {
+            string xep = string.IsNullOrWhiteSpace(sort) ? BoLocTimKiem.XepPhuHop : sort.Trim();
+            if (!BoLocTimKiem.XepHopLe(xep))
+            {
+                throw new RecoException(400, "sap_xep_khong_hop_le", "Cách sắp xếp không hợp lệ.");
+            }
+
+            if ((minReward.HasValue && minReward.Value < 0) || (maxMinutes.HasValue && maxMinutes.Value < 1))
+            {
+                throw new RecoException(400, "bo_loc_khong_hop_le", "Bộ lọc không hợp lệ.");
+            }
+
+            BoLocTimKiem loc = new BoLocTimKiem
+            {
+                Q = q,
+                Modality = modality,
+                Domain = domain,
+                Language = language,
+                Tool = tool,
+                MinReward = minReward,
+                MaxMinutes = maxMinutes,
+                DeadlineBefore = deadlineBefore,
+                NoEntranceTest = noEntranceTest,
+                Sort = xep,
+            };
+
+            try
+            {
+                return Ok(await _timKiem.TimAsync(User, loc, cursor, pageSize, ct));
+            }
+            catch (TimKiemKhongSanSangException ex)
+            {
+                _logger.LogWarning(ex, "Tim kiem tam ngung — cum tim kiem khong tra loi");
+                throw new RecoException(503, "tim_kiem_tam_ngung", LoiTamNgung);
+            }
+        }
+
+        /// <summary>GET /projects/search/suggest?q= — toi da 8 ten du an khi dang go.</summary>
+        [HttpGet("projects/search/suggest")]
+        public async Task<IActionResult> GoiY([FromQuery] string? q, CancellationToken ct)
+        {
+            try
+            {
+                return Ok(await _timKiem.GoiYAsync(User, q, ct));
+            }
+            catch (TimKiemKhongSanSangException ex)
+            {
+                _logger.LogWarning(ex, "Goi y tim kiem tam ngung");
+                throw new RecoException(503, "tim_kiem_tam_ngung", LoiTamNgung);
+            }
         }
     }
 

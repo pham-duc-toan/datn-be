@@ -34,8 +34,15 @@ namespace Crowd.Ledger.Api.Dtos
 
         public required string Reference { get; init; }
 
+        /// <summary>Noi dung cho nguoi dung, kem ten du an neu co (vd: Ky quy du an “Phan loai rac”).</summary>
         public required string Description { get; init; }
 
+        /// <summary>Du an cua dong (dau kia la ket ky quy du an); null voi nap / rut / hoa hong.</summary>
+        public Guid? ProjectId { get; init; }
+
+        public string? ProjectName { get; init; }
+
+        /// <summary>Ma tai khoan so cai — danh cho doi ky thuat, giao dien khong hien.</summary>
         public required string AccountCode { get; init; }
 
         /// <summary>Tai khoan o dau kia cua lan chuyen (tien di toi / den tu dau).</summary>

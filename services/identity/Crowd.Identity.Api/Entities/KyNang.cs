@@ -85,27 +85,6 @@ namespace Crowd.Identity.Api.Entities
             return kq;
         }
 
-        /// <summary>Gop the: thay maCu bang maMoi, bo trung. null = danh sach khong co maCu (khong doi).</summary>
-        public static List<string>? ThayMa(IReadOnlyList<string> ds, string maCu, string maMoi)
-        {
-            if (!((ICollection<string>)ds).Contains(maCu))
-            {
-                return null;
-            }
-
-            List<string> kq = new List<string>();
-            foreach (string ma in ds)
-            {
-                string v = ma == maCu ? maMoi : ma;
-                if (!kq.Contains(v))
-                {
-                    kq.Add(v);
-                }
-            }
-
-            return kq;
-        }
-
         public static List<string> ChuanHoaLoaiDuLieu(IReadOnlyList<string>? ds)
         {
             List<string> kq = ChuanHoa(ds, "loai_du_lieu_khong_hop_le", "Loại dữ liệu");

@@ -32,15 +32,9 @@
    Trang vượt link   ────────────►│ Ocelot · authN   │
    API công khai (FS-05) ────────►│  rate limit      │
                                   └────────┬─────────┘
-                                           │
-                          ┌────────────────┴──────────────┐
-                          ▼                               ▼
-                  ┌──────────────┐               (đường trực tiếp:
-                  │   web-bff    │ :8081          gate, media, collab
-                  │ gộp đa nguồn │                — không qua BFF)
-                  └──────┬───────┘
-                         │
-  ┌──────────┬───────────┼───────────┬───────────┬───────────┬──────────┐
+                                           │  định tuyến thẳng tới service (màn hình cần nhiều
+                                           │  nguồn thì frontend gọi song song nhiều API — luật 3)
+  ┌──────────┬───────────┬───────────┬─────┴─────┬───────────┬──────────┐
   ▼          ▼           ▼           ▼           ▼           ▼          ▼
 identity  project    (làm bài)  (nhãn)       link        gate      media
  :8101     :8102     /tasks   /annotations   :8107       :8108      :8109
@@ -66,12 +60,11 @@ quality_db   ml_db   fraud_db        ledger_db  payment_db  collab_db  admin_db
 
 ### 2.1. Bảng service
 
-**17 service, 19 container datastore.** `web-bff` không sở hữu dữ liệu. `api-gateway` chỉ có Redis (rate limit). 15 service nghiệp vụ mỗi cái một datastore riêng — 4 trong số đó có thêm Redis riêng, và `gate-svc` dùng ClickHouse thay Postgres. Chi tiết ở mục 3.2.
+**13 service** (gateway + 12 service nghiệp vụ). `api-gateway` chỉ có Redis (rate limit). 15 service nghiệp vụ mỗi cái một datastore riêng — 4 trong số đó có thêm Redis riêng, và `gate-svc` dùng ClickHouse thay Postgres. Chi tiết ở mục 3.2.
 
 | Service | Port | Database | Lang | Sở hữu (bảng gốc) | Lực đẩy tách |
 |---|---|---|---|---|---|
 | `api-gateway` | 8080 | redis-gateway | C# | — | Edge: authN, rate limit, Turnstile, correlationId |
-| `web-bff` | 8081 | — | C# | — | Gộp đa nguồn cho dashboard; nơi DUY NHẤT được biết nhiều service |
 | `identity-svc` | 8101 | identity_db | C# | users, credentials, sessions, roles, 2fa, profiles, reputation, badges | Bảo mật: DB chứa hash mật khẩu tách khỏi mọi thứ |
 | `project-svc` | 8102 | project_db | C# | projects (tập nhãn, mỗi công cụ kèm câu hỏi — mục 3.34, 3.35), samples (kèm tiến trình nạp `ingest_state`, ngữ cảnh riêng `question`; không còn bảng `datasets`), gold_items, entrance_tests, **project_members**; làm bài: project_collections, attempts, sample_reports; nhãn: annotations (6 cột — mục 3.25), sample_results — bảng đệm kết quả gộp, quality-svc gộp qua gRPC (mục 3.21, 3.24) | State machine vòng đời dự án — bài làm và nhãn cùng vòng đời nên cùng database (trước là task-svc :8103 và annotation-svc :8104) |
 | `ledger-svc` | 8105 | ledger_db | C# | accounts, transfers, earnings, escrows | **Nhất quán tuyệt đối** |
@@ -978,7 +971,7 @@ Chấm cả dự án (mục 3.18) so từng câu với **đa số**. Mỗi loạ
 | 19-5 | Khi nào nhúng | Worker `phan_tich_mo` của quality-svc nhúng **ngay khi bài nộp tới** (chu kỳ `quality.freetext_analysis_interval`, mặc định 5 s), không đợi đóng thu bài | Lúc dự án kết thúc gần như đã có đủ vector; chấm chỉ chờ phần đuôi |
 | 19-6 | Chấm khi chưa đủ vector | `thu_cham` không chấm, đặt `project_collections.freetext_state = pending`; worker gọi lại `thu_cham` (cùng khoá theo dự án 7004) khi đủ | Không giữ transaction / khoá trong lúc gọi mạng; chấm vẫn đúng **một lần** |
 | 19-7 | ml-svc sập (VD-A-04) | Quá `quality.freetext_analysis_timeout` (mặc định 1 giờ) kể từ lúc đóng thu bài → chấm bằng **so chữ** (cosine n-gram 3 ký tự, ngưỡng `quality.freetext_lexical_similarity` = 0,38); không cấu hình `QUALITY_ML_URL` thì so chữ luôn | Không được giữ tiền của labeler vô thời hạn vì một service phụ. So chữ yếu hơn (câu cùng nghĩa khác chữ chỉ 0,4–0,5) nên chỉ là dự phòng; `/quality/projects/{id}/summary` → `freeTextAnalysis.method` ghi rõ `semantic` / `lexical` |
-| 19-8 | Dữ liệu ở ml-svc | `ml_db.embedding_cache`: khoá SHA-256(mô hình + câu đã chuẩn hoá) → vector (pgvector). **Không lưu chữ** | Câu trả lời chỉ nằm ở quality-svc và bị dọn theo hạn lưu trữ dự án (`freetext_vectors` nằm trong danh sách xoá của archive). Cùng một câu chỉ nhúng một lần |
+| 19-8 | Dữ liệu ở ml-svc | ~~`ml_db.embedding_cache`: khoá SHA-256(mô hình + câu đã chuẩn hoá) → vector (pgvector). **Không lưu chữ**~~ — **thay ở 3.58**: khoá là nguyên văn (mô hình, câu đã chuẩn hoá), bảng giữ chữ | Câu trả lời chỉ nằm ở quality-svc và bị dọn theo hạn lưu trữ dự án (`freetext_vectors` nằm trong danh sách xoá của archive). Cùng một câu chỉ nhúng một lần |
 | 19-9 | Ranh giới | ml-svc chỉ có API nội bộ `POST /internal/embeddings` (X-Internal-Key, sai khoá → 404), không qua gateway, không nhận / phát event | ML không bao giờ quyết định kết quả: quality-svc chấm, ml-svc chỉ tính vector |
 | 19-10 | Báo trước cho người dùng | project-svc thêm cảnh báo readiness `cham_cau_tra_loi_mo_lau`; frontend báo ở trình sửa tập nhãn, thẻ chợ dự án, trang dự án, hộp nộp bài, trang kết quả bài; giai đoạn "đã đóng thu bài" của dự án có câu mở hiện là **"Đang phân tích câu trả lời mở"** | Labeler và người thuê biết trước kết quả / tiền công có muộn hơn các dạng khác |
 
@@ -1507,7 +1500,7 @@ gateway ── GET /projects/feed, /reco/* ──► reco-svc (C#, nhiều insta
                  (role reco_reader, pool ≤ 3) ──► RAM mỗi instance (30 s + ngay khi có event mở / đóng dự án)
    RabbitMQ   ── user.registered v2, attempt.started / submitted / abandoned, project.graded, member.*,
                  owner_blocklist.changed, project.published / paused / resumed / cancelled / collection_finished
-   reco_db    ── labeler_affinity (bảng gốc sở thích), hidden_projects ("không quan tâm"), model_versions
+   reco_db    ── labeler_profile (một dòng sở thích mỗi labeler, 3.61), tag_dictionary, hidden_projects, model_versions
    Redis-reco ── aff:{u}, ex:{u}, feed:{u}:{phiên}, served:{u}:{phiên}, seen:{p} (HLL), stream reco:events
    ClickHouse ── database reco (user reco_user): reco_events, feed_served (kèm vector đặc trưng), reco_daily
    MinIO      ── ml-models/reco/manifest.json + file mô hình (ml-svc ghi, reco-svc đọc)
@@ -2413,6 +2406,112 @@ Người dùng đề xuất: đưa catalog lên Redis để các pod đồng b�
 - E2E [e2e_lich_su_request.py](../tests/e2e/e2e_lich_su_request.py) (stack demo, chạy riêng) 71/71: một dòng / request với cột lọc + hai JSON hợp lệ, mật khẩu + `Authorization` + header tự đặt nguyên văn, header lặp (`http.client`) giữ từng giá trị đúng thứ tự; file 200 KB → `file` + SHA-256 khớp; JSON byte hỏng → `file`; chữ 17 MiB giữ nguyên văn; SMTP chiều ra giữ thứ tự From / To / Subject / Content-Type; dừng ClickHouse → request vẫn chạy, hai trang 503, bật lại bản ghi vào đủ; dừng Kafka → gateway trả lời < 2 giây, bật lại bản ghi tới; message hỏng → log Error kèm message gốc, bản ghi sau vẫn vào; `admin_ch` bị từ chối ALTER / DELETE / TRUNCATE / DROP / CREATE trên cả hai bảng, JSON hỏng bị `CHECK` chặn, TTL nằm trong định nghĩa bảng; thống kê: job tự tổng hợp tới hôm qua từ ngày sớm nhất có dữ liệu, không hổng, số một ngày khớp đếm SQL ở identity / project / ledger, đăng ký hôm nay không đổi tổng quan, "Tổng hợp ngay" khi đủ → `daysAdded = 0` không thêm dòng, đang giữ khoá → 409; quyền / bộ lọc / con trỏ.
 - E2E sửa theo: [e2e_ba_loai_loi.py](../tests/e2e/e2e_ba_loai_loi.py), [e2e_hang_doi_duyet.py](../tests/e2e/e2e_hang_doi_duyet.py) (tra theo `X-Correlation-Id` thay lọc địa chỉ), [e2e_hoan_thien.py](../tests/e2e/e2e_hoan_thien.py) (nội dung ở `request.body.text`; tổng quan kết thúc ở `aggregatedThrough`), [e2e_luu_tru.py](../tests/e2e/e2e_luu_tru.py) (3 bài nộp hôm nay nằm ở project-svc, tổng quan không đổi).
 
+### 3.58. Bộ đệm vector của ml-svc khoá theo nguyên văn câu đã chuẩn hoá, bỏ khoá băm (12/2026)
+
+**Vấn đề.** `embedding_cache` (3.19) khoá bằng SHA-256(mô hình + câu đã chuẩn hoá). Băm là ánh xạ nhiều-về-một: về nguyên tắc hai câu khác nhau có thể ra cùng mã, khi đó câu sau nhận nhầm vector của câu trước và bị chấm theo nghĩa của câu khác — sai lặng lẽ, không có cách phát hiện vì bảng không giữ chữ để so lại.
+
+**Quyết định.**
+1. Khoá là **(tên mô hình, nguyên văn câu đã chuẩn hoá)** — chuẩn hoá chỉ gộp khoảng trắng thừa (`chuan_hoa`); khác một dấu, khác hoa / thường là hai câu khác nhau. Bảng mới: `model`, `content` (text), `dim`, `embedding`, `created_at`, `last_used_at` (migration `002_cache_theo_noi_dung.sql` xoá bảng cũ — chỉ là bộ đệm, mất thì nhúng lại).
+2. Ràng buộc duy nhất `ux_embedding_cache_noi_dung EXCLUDE USING hash ((model || E'\n' || content) WITH =)`: **chỉ mục hash, không dùng btree** vì một dòng btree tối đa ~2,7 KB trong khi câu được nhúng dài tới `ml.max_chars` = 5000 ký tự (~15 KB tiếng Việt có dấu). Hash chỉ để tìm ứng viên nhanh; Postgres luôn **so lại nguyên văn** (`Recheck Cond`) — hai câu khác nhau không bao giờ bị coi là một. Câu đã chuẩn hoá không còn ký tự xuống dòng nên `\n` ngăn tên mô hình với nội dung không nhầm được.
+3. Tra: `WHERE (model || E'\n' || content) = ANY(:k)` — đúng biểu thức của ràng buộc để dùng chỉ mục (bitmap index scan, không quét bảng). Ghi: `INSERT … ON CONFLICT DO NOTHING` (hai yêu cầu cùng nhúng một câu cùng lúc → dòng sau bỏ qua, vector như nhau).
+
+**Đánh đổi.**
+- Bảng giữ **chữ câu trả lời** của người gán nhãn (trước chỉ giữ vector). Bộ đệm chưa có việc dọn theo `last_used_at` và không nằm trong danh sách xoá khi lưu trữ dự án — chữ ở đây sống lâu hơn bản trong quality-svc (xem 19-8).
+- Mỗi dòng nặng thêm độ dài câu; chỉ mục hash nhỏ (4 byte mã băm mỗi dòng) dù câu dài.
+
+**Kiểm chứng.** Unit ml (`test_api.py`): chuẩn hoá bỏ xuống dòng; bộ đệm theo nguyên văn + mô hình; ba câu khác nhau một dấu / hoa thường → ba lần nhúng, ba mục. E2E [e2e_cau_tra_loi_mo.py](../tests/e2e/e2e_cau_tra_loi_mo.py) 18/18: cột `model, content`, không còn `text_hash`; mỗi câu nộp đúng một dòng giữ nguyên văn tiếng Việt; tra bộ đệm đi qua chỉ mục hash có `Recheck Cond`. Thử tay trên stack demo: "thu bo dem 358", "  thu   bo dem 358 " dùng chung một dòng; "thu bo đem 358" dòng riêng, vector khác; gọi lại → cả hai lấy từ bộ đệm.
+
+### 3.59. Giao diện đọc quyền thao tác từ dịch vụ; Chợ dự án chạy khi gợi ý sập; ví chỉ hiện dòng của ví (12/2026)
+
+**Vấn đề.** Luật “trạng thái nào được làm gì” nằm hai nơi: domain của project-svc (đúng) và giao diện (tự chép lại, chép thiếu). Giao diện cho gõ, cho bấm rồi dịch vụ mới từ chối: sửa thông tin lúc Chờ duyệt, sửa câu vàng lúc Tạm dừng, nút Huỷ lúc Đang chạy, nút Tham gia chỉ kiểm cấp độ / uy tín. Thêm hai lỗi cùng nhóm: CSDL hoặc Redis của gợi ý sập thì Chợ dự án trả 500; lịch sử ví của người thuê lẫn các dòng nội bộ của két ký quỹ (mỗi lượt vượt link hai dòng, nguoithue1 có 191 dòng) và truy vấn phình theo số dự án.
+
+**Quyết định.**
+1. **Một hàm chặn cho mỗi thao tác.** `LabelingProject` có `RuleViolationException? Chan…()` (`ChanSuaCauHinh`, `ChanSuaCauHoiVang`, `ChanTamDung`, `ChanTiepTuc`, `ChanHuy`, `ChanXoa`, `ChanThemThanhVien`, `ChanXinThamGia`…). Lệnh thay đổi gọi `Nem(Chan…())`; `GET /projects/{id}` của **chủ dự án** trả khối `can` (18 cờ `{allowed, code, reason}`) tính bằng **chính các hàm đó** — cờ và lệnh không thể lệch nhau. Cờ tính trong code, **không lưu CSDL**; người không phải chủ nhận `can = null`. Huỷ lúc Tạm dừng còn cần “chưa có bài nộp”: đếm bài đã nộp của dự án (một `COUNT` theo chỉ mục `project_id`, chỉ khi dự án đang Tạm dừng).
+2. **Kiểm trước khi tham gia.** `GET /projects/{id}/join-check` (labeler) trả `{allowed, code, reason}` bằng đúng chuỗi kiểm của lúc bấm tham gia (`ChanXinThamGia` + điều kiện labeler: cấp độ, uy tín, xác minh, đủ tuổi, kênh chuyên nghiệp, bị chặn). Chưa đồng ý điều khoản không tính là bị chặn.
+3. **Giao diện chỉ đọc cờ.** Mục bị khoá hiện chữ thường (không ô nhập, không công tắc, không nút Lưu); nút điều khiển chỉ hiện khi cờ cho phép; Huỷ khi Đang chạy hiện lời dặn “tạm dừng trước”. Chờ duyệt có nút Huỷ (hoàn đủ ký quỹ).
+4. **Chợ dự án chế độ giảm.** reco-svc: đọc sở thích / tập loại trừ lỗi hạ tầng (Redis, Postgres, hết giờ) → trả danh sách **không cá nhân hoá** (mới nhất trước) từ ảnh catalog trong RAM, lọc theo claim của token; ghi cảnh báo. Trang sau đi tiếp chế độ giảm (con trỏ dạng “mới nhất”), không trộn hai kiểu xếp.
+5. **Ví chỉ hiện dòng của ví.** `GET /ledger/me/transactions` chỉ lấy lần chuyển chạm ví của chính người gọi (ví người thuê, ví labeler), bỏ két dự án — ký quỹ còn một dòng, truy vấn không phình theo số dự án. Dòng có đầu kia là két dự án kèm `projectId`, `projectName` (một lần gRPC `LedgerData.GetProjectNames` cho cả trang; project-svc không trả lời thì vẫn trả lịch sử, chỉ thiếu tên). Tiền đã chi từ két xem ở tab Kết quả của dự án.
+6. **Dữ liệu mẫu tên lớp dễ đọc** (`TenLopMau`): kịch bản giữ mã (`meo_ba_tu`), model seed đổi sang “Mèo Ba Tư” lúc tạo tập nhãn và đáp án — một chỗ duy nhất.
+
+**Đánh đổi.** Thêm một `COUNT` ở trang dự án của chủ khi Tạm dừng; một lần gRPC mỗi trang lịch sử ví (không phải đường nóng). Chế độ giảm có thể hiện dự án người đó đã nộp / bị chặn (không đọc được tập loại trừ) — bấm vào vẫn bị chặn đúng luật.
+
+**Kiểm chứng.** `QuyenThaoTacTests`: 11 trạng thái × 18 thao tác, cờ `allowed` ⇔ lệnh không ném, cùng `code` và câu. Stack demo: cờ đúng theo từng trạng thái, labeler không nhận `can`; tắt `redis-reco` → `/projects/feed` 200 (trước là 500); lịch sử ví nguoithue1 còn 8 dòng có tên dự án. `e2e_dlq_tung_case.py` case 3/4 kiểm Chợ dự án 200 lúc sập, case 15 kiểm cờ `cancel` lúc Chờ duyệt.
+
+### 3.60. Bốn chỗ có thể kẹt hàng lỗi: chặn từ đầu, nhận video dài, nạp mẫu tự thử lại, gộp thẻ trong CSDL (12/2026)
+
+Rà soát hàng lỗi ([tong-hop-dlq.md](tong-hop-dlq.md)) tìm ra bốn chỗ mà **thử lại không bao giờ giúp được**: lần nào cũng hỏng y như nhau, nên sau 5 lần thì tin vào DLQ. Hoặc ngược lại: lỗi chỉ thoáng qua mà hệ thống lại coi là hỏng vĩnh viễn.
+
+| Chỗ | Trước | Sau |
+|---|---|---|
+| Thư mời người chưa có tài khoản (Q10) | Tiêu đề = 42 ký tự + tên dự án (cho tới 200) → tràn ô 200; tên người nhận = địa chỉ email (cho tới 320) → tràn ô 100. Tin vào DLQ, thư không đi, người thuê vẫn thấy “Đang chờ” | **Chặn từ ô nhập**: `project.name_max_length` mặc định và trần là 150. Người chưa có tài khoản thì để trống tên người nhận (tên đăng ký vẫn ≤ 100 như cũ). Test `NoiDungVuaCotTests` chạy mọi mẫu thông báo / thư (cả bản tiếng Anh) với mọi chữ ở độ dài tối đa thật, rồi đối chiếu sức chứa đọc từ mô hình CSDL |
+| Cắt video dài (Q11) | ffmpeg có hạn cố định 1 giờ mỗi đoạn; quá hạn bị coi là lỗi kỹ thuật → cắt lại 5 lần → DLQ, mẫu “đang chuẩn bị” mãi, không đăng được | Không giới hạn thời lượng. **Pha 1** cắt + in chữ chìm dùng chung trong tối đa `clamp(3 × độ dài, 10 phút, 1 giờ)`. Quá hạn: giữ các mảnh đã đóng (đọc danh sách mảnh của ffmpeg, chỉ giữ mảnh kết thúc đúng mốc), **pha 2** cắt phần còn lại bằng `ultrafast`, không in chữ chìm dùng chung, `-output_ts_offset` để nối tiếp thời gian, số mảnh nối tiếp. Mảnh đầu / cuối vẫn có chữ riêng từng người xem lúc phát. Pha 2 cũng quá hạn (`max(10 phút, 3 × phần còn lại)`) mới báo mẫu lỗi bằng câu dễ hiểu. Hạn ack của hàng việc cắt: 72 giờ |
+| Nạp mẫu khi kho file / CSDL chập chờn (Q13) | Mọi lỗi không do file → mẫu `failed` luôn kèm chữ kỹ thuật (“Resource temporarily unavailable (minio:9000)”) | `Sample.ThuLaiNap`: còn lượt thì về `queued` với `ingest_next_at` giãn dần (30 giây × 2ⁿ, tối đa × 8); worker chỉ nhận mẫu đã tới hạn. Hết `dataset.ingest_retry_max` (5) lượt mới `failed` với câu dễ hiểu. Lỗi do file (hỏng, sai loại, trùng) vẫn báo ngay. Migration `NapMauThuLai` thêm `ingest_attempts`, `ingest_next_at` |
+| Gộp thẻ chủ đề (Q12) | identity / project nạp **mọi** người dùng / dự án có thẻ cũ vào bộ nhớ rồi sửa từng dòng. Vài trăm nghìn labeler thì hết bộ nhớ hoặc quá hạn, thử lại vẫn hỏng → DLQ | **Một câu `UPDATE` trong CSDL**: `col = CASE WHEN col @> ARRAY[mới] THEN array_remove(col, cũ) ELSE array_replace(col, cũ, mới) END WHERE col @> ARRAY[cũ]`. Câu này chạy trong transaction của consumer (IdempotencyGuard) nên vẫn chỉ xử lý một lần. `xmin` của projects tự đổi theo nên khoá lạc quan vẫn đúng. Bỏ `User.DoiMaThe`, `KyNang.ThayMa`, `LabelingProject.DoiMaThe` |
+
+Kiểm thử: `e2e_dlq_tung_case.py` case 5c (tắt MinIO lúc nạp → mẫu về hàng chờ, MinIO lên lại thì sẵn sàng) và case 16 / 17 (tên 151 ký tự → 400; tên 150 + email 111 ký tự → có thư, không vào DLQ). `e2e_gop_the.py`: chèn 200.000 labeler giả, gộp thẻ, đo thời gian và bộ nhớ identity. `test_han_cat.py` cắt thật bằng ffmpeg với hạn pha 1 rất ngắn: tổng thời lượng và lưới mảnh vẫn đúng.
+
+### 3.61. Hồ sơ sở thích một dòng mỗi labeler (G9, 12/2026)
+
+**Vì sao đổi.** Bảng cũ `labeler_affinity` mỗi (labeler, thẻ) là một dòng: một labeler chạm 30 thẻ là 30 dòng. 1 triệu labeler → khoảng 30 triệu dòng, mỗi dòng ~90 byte dữ liệu + ~50 byte chỉ mục khoá chính 3 cột ≈ 4 GB, và mỗi lần nộp bài là một câu `INSERT … ON CONFLICT` chạm 5–10 dòng.
+
+**Cách lưu mới** (`reco_db`):
+
+| Bảng | Cột | Ý nghĩa |
+|---|---|---|
+| `tag_dictionary` | `idx` (identity, 1–65535), `kind`, `code`, `merged_into` | Từ điển thẻ: mỗi (loại, mã) một số nhỏ. **Chỉ thêm**, không xoá. Vài trăm dòng — mỗi instance giữ cả bảng trong RAM (`TuDienThe`, nạp lại 60 giây) |
+| `labeler_profile` | `user_id` (PK), `counters` bytea, `updated_at`, `version` | **Một dòng mỗi labeler**. `counters` = mỗi thẻ 10 byte `[idx uint16][a float32][b float32]`, xếp theo idx; `updated_at` là MỘT mốc cho cả hồ sơ |
+
+Một mốc chung là đủ vì quên dần là phép nhân **đều** lên mọi thẻ: `a × 0,5^(ngày / chu kỳ)`. Quên cả hồ sơ tới cùng một lúc rồi cộng cho ra đúng số như quên từng thẻ theo mốc riêng — unit test `Cong_mot_moc_chung_bang_cong_tung_the_moi_the_mot_moc` chạy 300 lô hành vi ngẫu nhiên trên cả hai cách và so từng thẻ. 1 triệu labeler × 30 thẻ ≈ 300 byte + ~60 byte đầu dòng ≈ 0,4 GB (giảm ~10 lần), mỗi lần nộp bài ghi đúng một dòng.
+
+**Cộng một lô** (`BoDemStore.CongAsync`, chạy trong transaction của consumer hoặc của relay):
+
+1. Gom thay đổi theo người; đổi (loại, mã) → idx (thẻ mới thì thêm vào từ điển, `ON CONFLICT DO NOTHING` nên nhiều instance cùng thêm vẫn ra một idx).
+2. Tạo dòng rỗng cho người chưa có (`ON CONFLICT DO NOTHING`).
+3. `SELECT … FOR UPDATE` các dòng **theo thứ tự `user_id`** — hai lô cùng chạm nhiều người luôn khoá cùng thứ tự nên không khoá chéo nhau.
+4. Giải mã → quên cả hồ sơ → cộng → mã hoá → một câu `UPDATE … FROM unnest(...)` cho cả lô.
+
+Labeler bấm "thích" (đi qua hàng đợi hành vi → relay) đúng lúc bắt đầu làm bài (đi qua tin `attempt.started` → consumer): hai đường cùng muốn sửa một dòng; đường đến sau **chờ** đường trước commit rồi đọc bản mới, nên không lần cộng nào bị mất. `e2e_ho_so_song_song.py` bắn 8 lần thích + 8 lần bắt đầu làm cùng lúc và kiểm tổng cộng đúng 8 × 0,5.
+
+**Đọc** (feed): Redis `aff:{u}` giữ nguyên bytes của dòng (8 byte mốc + `counters`), hết hạn `reco.affinity_cache_ttl`; thiếu thì đọc một dòng CSDL rồi ghi lại (chưa có dòng cũng cache hồ sơ rỗng). Giải mã theo từ điển trong RAM.
+
+**Gộp thẻ** (`tag.merged`, consumer `reco-svc.tag-merged`): chỉ ghi `merged_into` cho thẻ cũ — O(1), không quét hồ sơ nào. Lúc đọc và lúc cộng, bộ đếm thẻ cũ cộng vào thẻ đích; lần ghi kế tiếp của từng người lưu bản đã gộp.
+
+**Redis của reco đổi sang `volatile-lru`.** Trước là `allkeys-lru`: đầy RAM thì Redis có thể đẩy ra **chính stream `reco:events`** — hành vi chưa chuyển xuống ClickHouse / chưa cộng vào hồ sơ mất luôn. Mọi khoá cache (`aff:`, `ex:`, `feed:`, `served:`, `skip:`, `evd:`) đều có hạn; stream và `seen:{p}` không có hạn. `volatile-lru` chỉ đẩy khoá có hạn, nên stream không bao giờ bị đẩy. Nếu khoá có hạn đã hết mà vẫn đầy, lệnh ghi stream bị Redis từ chối — `RedisRamWorker` mỗi phút đọc RAM, quá 80 % `maxmemory` thì log Error `RedisRecoGanDay` (lọc trên Kibana; khi có Prometheus ở nhánh DevOps thì chuyển thành luật cảnh báo).
+
+### 3.62. Tìm kiếm dự án bằng Elasticsearch riêng (G8, 12/2026)
+
+**Bài toán.** Chợ dự án chỉ có lướt theo gợi ý / mới nhất. Labeler muốn gõ "gán nhãn y tế" và ra đúng dự án — kể cả gõ không dấu, gõ sai vài chữ — rồi lọc theo loại dữ liệu, lĩnh vực, thưởng, thời gian làm. `LIKE '%…%'` trên Postgres không hiểu tiếng Việt không dấu, không chịu gõ sai, không xếp theo mức liên quan, và mỗi lần gõ là quét bảng.
+
+**Hạ tầng.** Container `es-search` (Elasticsearch 8.15, một nút, heap 512 MB, **bật mật khẩu**) tách khỏi cụm log `elasticsearch` — log dồn dập không làm chậm tìm kiếm và ngược lại. `es-search-init` tạo role + user `reco_search` chỉ có quyền trên index `projects*`; mật khẩu trong `.env` (`ES_SEARCH_PASSWORD`, `ES_SEARCH_APP_PASSWORD`, sinh bởi `deploy/tao_env.py`).
+
+**Index** (đọc / ghi qua alias `projects`, index thật `projects_v1` — đổi mapping thì tạo `projects_v2`, nạp lại, chuyển alias, không gián đoạn). Chỉ dự án **đang nhận bài**:
+
+| Trường | Kiểu | Dùng để |
+|---|---|---|
+| `name` | text giữ dấu + `.khong_dau` (asciifolding) + `.ghep` (shingle 2 âm tiết) | Khớp đúng dấu xếp trên; không dấu vẫn ra; khớp đúng cụm "gán nhãn" xếp trên khớp rời rạc |
+| `name_goi_y` | `search_as_you_type` không dấu | Gợi ý khi đang gõ ("gan nhan anh y" → "Gán nhãn ảnh y tế") |
+| `description`, `tool_questions`, `class_names` | text + `.khong_dau` | Tìm theo mô tả, câu hỏi, tên lớp |
+| `modality`, `domains`, `languages`, `tool_kinds`, `owner_id`, `id` | keyword | Lọc, đếm nhóm, chốt thứ tự |
+| `reward_vnd`, `slots`, `question_count`, `est_minutes` | số | Lọc khoảng, sắp xếp (`est_minutes` cùng công thức với thẻ feed) |
+| `deadline`, `published_at` | date | Lọc, sắp xếp |
+| `min_level`, `min_reputation`, `require_verified_identity`, `sensitive_content`, `is_private`, `require_entrance_test` | số / boolean | Lọc theo điều kiện của người tìm |
+
+**Đồng bộ — không đọc thêm CSDL nào.** reco-svc đã giữ ảnh mọi dự án đang nhận bài trong RAM (nạp từ view của project-svc mỗi 30 giây và **ngay** khi có event mở / đóng dự án — 3.39). `DongBoTimKiemWorker` 2 giây nhìn ảnh một lần; ảnh đổi thì tính dấu vân tay (SHA-256) từng tài liệu, chỉ ghi phần đổi + xoá dự án không còn nhận bài, một lệnh `_bulk`. Nhiều instance: chỉ instance giữ khoá Redis `search:sync` ghi; instance vừa lấy được khoá (hoặc 10 phút một lần) đối chiếu **toàn bộ** với index để xoá id thừa. Dự án tạm dừng / đóng biến khỏi kết quả trong vài giây (e2e đo ≤ 30 giây).
+
+**Truy vấn** (`TruyVanTimKiem`, hàm thuần có unit test):
+- `must`: hai `multi_match` (ít nhất một khớp) — có dấu trên `name^4, name.ghep^3, tool_questions^1.5, description, class_names`; không dấu trên các trường `.khong_dau` kèm `fuzziness: AUTO` (gõ sai 1–2 chữ vẫn ra).
+- `filter`: bộ lọc người dùng chọn + **điều kiện của người tìm** lấy từ claim token và tập loại trừ trong Redis — cùng luật `DieuKienGoiY.LamDuoc` của feed: cấp, uy tín, đã xác minh, đủ tuổi; dự án riêng tư chỉ khi id nằm trong tập thành viên.
+- `must_not`: dự án đã nộp / bị chặn / "không quan tâm", người thuê đã chặn mình, dự án của chính mình.
+- Kết quả ES trả về còn qua `LamDuoc` trên ảnh RAM (**chốt chặn thứ hai**: dự án vừa đóng / vừa bị chặn mà index chưa kịp xoá vẫn không lọt ra), rồi dựng `FeedCard` như feed.
+- "Phù hợp nhất": 100 kết quả đầu nhân nhẹ với điểm gợi ý cá nhân: `điểm ES × (0,85 + 0,3 × điểm cá nhân / điểm cá nhân lớn nhất)` — tối đa ±15 %, liên quan từ khoá vẫn quyết định, hai người gõ cùng từ khoá thấy thứ tự hợp với mình. Quá 100 thì đi tiếp bằng `search_after` theo thứ tự ES; các kiểu xếp khác (thưởng, hạn chót, mới đăng) luôn `search_after` — không dùng `from/size` sâu.
+- Phiên `tim_…`: lượt hiện ở trang tìm kiếm ghi phiên bản `tim_kiem`, **không** tính "đã lướt qua" (3.40) — tìm ra mà chưa bấm không phải là chê.
+
+**Cô lập lỗi.** `es-search` sập → `GET /projects/search` trả 503 `tim_kiem_tam_ngung` với câu "Tìm kiếm đang tạm ngừng. Bạn vẫn xem được Chợ dự án — thử tìm lại sau ít phút."; feed không dùng ES nên vẫn chạy. Worker đồng bộ ghi cảnh báo một lần, lên lại thì đối chiếu toàn bộ.
+
+**Giao diện** (fe-datn): ô tìm ở đầu Chợ dự án (gợi ý sau 250 ms ngừng gõ, ↑ ↓ Enter), trang `/cho/tim-kiem?q=&…` dùng lại kiểu lướt thẻ, bảng lọc có số đếm từng nhóm, 4 kiểu sắp xếp, mọi bộ lọc nằm trên URL.
+
+Kiểm thử: unit `TimKiemTests` (17 — dựng truy vấn, điều kiện người tìm → bộ lọc, con trỏ, tài liệu index khớp mapping); e2e `e2e_tim_kiem.py` (có dấu / không dấu / gõ sai, lọc + đếm nhóm, sắp xếp, dự án riêng tư không lộ cả ở gợi ý, "không quan tâm" và đã nộp biến mất, tạm dừng biến mất ≤ 30 giây, tắt `es-search` → 503 còn Chợ dự án 200).
+
 ## 4. Dữ liệu chéo — ba luật cứng
 
 Đây là chỗ dự án microservice hay vỡ nhất.
@@ -2429,21 +2528,24 @@ Người dùng đề xuất: đưa catalog lên Redis để các pod đồng b�
        reco         ← project v_reco_projects / v_reco_exclusions / v_reco_owner_blocks /
                       v_reco_preview_samples                              (bộ nhớ + Redis, mục 3.39)
        (labeler_cache đã bỏ — mở bài hỏi identity qua gRPC, mục 3.24; thành viên cùng project_db — 3.21)
-3. Màn hình gộp nhiều nguồn → web-bff, không nhồi vào service nghiệp vụ.
+3. Màn hình gộp nhiều nguồn → frontend gọi song song nhiều API qua gateway (mỗi phần lỗi thì chỉ phần đó báo lỗi);
+   số tổng hợp nặng (tổng quan admin) đọc bảng thống kê đã chốt sẵn (mục 3.57). Không nhồi vào service nghiệp vụ.
 ```
 
 Nhờ luật 2, đường nóng của gate (traffic gấp ~100 lần) chỉ đọc bộ nhớ — không gọi service nào, không chạm DB — và vẫn chạy khi project-svc hay DB của nó tắt (giữ ảnh chụp đã nạp). Chỗ đọc không nằm ở đường nóng thì hỏi thẳng chủ dữ liệu qua gRPC, đọc nhiều thì thêm cache trong bộ nhớ (mục 3.22–3.24).
 
 **Khi nào KHÔNG cần bản sao.** Bản sao tốn một bảng + consumer ở mỗi service cần nó. Nếu điều cần biết là sự thật **một chiều về chính người đang gọi** (email đã xác thực, người thuê đã được duyệt KYB) thì đưa vào **claim của access token** (`email_verified`, `kyb_verified`): service đọc thẳng từ token, không bảng, không event. Điều kiện: không bao giờ đảo chiều (token cũ mang `true` không được phép sai), và client làm mới token khi trạng thái đổi. Thứ có thể đảo chiều (bị khoá, bị chặn khỏi dự án) hoặc cấp độ / uy tín thì hỏi chủ dữ liệu lúc cần (mục 3.24). Ngoại lệ có chủ đích: claim `level` / `reputation` (3.39) chỉ để **lọc gợi ý** — cũ tối đa một đời token thì chỉ gợi ý lệch, nơi quyết định (bắt đầu làm bài) vẫn hỏi identity.
 
-**Ví dụ luật 3 — dashboard labeler** cần profile + lịch sử + tỉ lệ duyệt + ví:
+**Ví dụ luật 3 — trang tổng quan labeler** cần hồ sơ + bài đã làm + ví:
 
 ```
-web-bff  ──┬─► identity-svc    GET /users/{id}/profile
-           ├─► project-svc     GET /tasks/me/attempts
-           └─► ledger-svc      GET /accounts/labeler:{id}/balance
-           (3 lời gọi song song, timeout 300ms, phần nào lỗi thì degrade phần đó)
+frontend ──┬─► GET /me/profile          (identity-svc)
+           ├─► GET /tasks/me/attempts   (project-svc)
+           └─► GET /ledger/me/balance   (ledger-svc)
+           (3 lời gọi song song qua gateway; phần nào lỗi thì chỉ khung đó hiện lỗi)
 ```
+
+Tổng quan admin không gọi vòng quanh các service: `TongHopThongKeWorker` chốt số theo ngày vào bảng thống kê của admin-svc, trang chỉ đọc bảng đó (mục 3.57).
 
 Ranh giới đọc/ghi: quyết định **tiền bạc** luôn hỏi lại chủ sở hữu dữ liệu, không bao giờ đọc từ bản sao. Ví dụ hiện có của lời gọi đồng bộ giữa hai service nghiệp vụ: **quality đọc bài nộp / nhãn / bằng chứng uy tín qua gRPC** (mục 3.22, việc nền), **gate kéo mẫu của dự án bật cổng link qua gRPC lúc publish** (mục 3.23, việc nền — đường nóng vẫn đọc bản sao), **mở bài hỏi identity, kết quả dự án nhờ quality gộp, identity đọc số câu được chấp nhận, ledger đọc tên dự án** (mục 3.24), **rút tiền** (ledger hỏi identity tài khoản có bị khoá), **mời / vào dự án** (project hỏi identity hồ sơ labeler), **nhận mã giới thiệu** (link hỏi identity ngày đăng ký) — đều hiếm, không ở đường nóng. Kiểm tra trước khi đóng dự án (mục 3.4.1) nay nằm trong cùng database (mục 3.21).
 
@@ -2502,7 +2604,7 @@ datn/
 ├─ Directory.Packages.props          ← Central Package Management: phiên bản gói ở MỘT chỗ
 ├─ datn.slnx
 ├─ services/
-│  ├─ gateway/  web-bff/  identity/  project/  task/  annotation/
+│  ├─ gateway/  identity/  project/  task/  annotation/
 │  ├─ ledger/   payment/  link/      gate/     media/ notification/  admin/
 │  ├─ quality/  ml/       fraud/     ← Python (FastAPI; quality: app/, migrations/*.sql, tests/)
 │  └─ collab/                        ← Node/TS (Fastify + ws + Yjs)
@@ -2528,9 +2630,9 @@ Không áp một khuôn cho cả 13 service C#. **Tiêu chí:**
 | Bố cục | Project | Service |
 |---|---|---|
 | **4 project** | `X.Api` · `X.Domain` · `X.Infrastructure` · `X.Tests` | `ledger` · `project` · `task` · `annotation` · `payment` · `gate` |
-| **2 project** | `X.Api` · `X.Tests` | `gateway` · `web-bff` · `identity` · `link` · `media` · `notification` · `admin` |
+| **2 project** | `X.Api` · `X.Tests` | `gateway` · `identity` · `link` · `media` · `notification` · `admin` |
 
-Tổng: 6×4 + 7×2 = **38 project C#** (+ `Platform.BuildingBlocks`).
+Tổng: 6×4 + 6×2 = **36 project C#** (+ `Platform.BuildingBlocks`).
 
 Lý do từng nhóm 4 project:
 

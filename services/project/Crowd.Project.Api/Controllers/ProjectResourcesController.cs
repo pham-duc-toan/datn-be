@@ -89,6 +89,14 @@ namespace Crowd.Project.Api.Controllers
             return NoContent();
         }
 
+        /// <summary>GET /projects/{id}/join-check — labeler xem truoc minh co tham gia duoc khong (ly do neu khong).</summary>
+        [HttpGet("join-check")]
+        [Authorize(Roles = CrowdRoles.Labeler)]
+        public async Task<IActionResult> KiemTruocThamGia(Guid projectId, CancellationToken ct)
+        {
+            return Ok(await _service.KiemTruocThamGiaAsync(projectId, Caller.TuHttp(HttpContext, ActorRole.Labeler), ct));
+        }
+
         /// <summary>POST /projects/{id}/join — labeler tu tham gia du an khong can test.</summary>
         [HttpPost("join")]
         [Authorize(Roles = CrowdRoles.Labeler)]

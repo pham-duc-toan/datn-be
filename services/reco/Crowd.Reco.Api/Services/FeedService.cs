@@ -44,6 +44,11 @@ namespace Crowd.Reco.Api.Services
 
         private const string TienToPhienDaThich = "thich_";
 
+        /// <summary>Trang tim kiem (3.62): xep theo tu khoa, khong do mo hinh xep → phien ban rieng, khong tinh luot qua.</summary>
+        public const string PhienBanTimKiem = "tim_kiem";
+
+        public const string TienToPhienTimKiem = "tim_";
+
         /// <summary>Toi da so du an mot nguoi duoc thich (danh sach "lam sau" — khong phai kho luu tru).</summary>
         public const int ThichToiDa = 200;
 
@@ -61,6 +66,7 @@ namespace Crowd.Reco.Api.Services
         private readonly TimeProvider _clock;
         private readonly ILogger<FeedService> _logger;
         private readonly LinkXemTruoc _linkXemTruoc;
+        private readonly TuDienThe _tuDien;
 
         public FeedService(
             CatalogGoiY catalog,
@@ -71,14 +77,21 @@ namespace Crowd.Reco.Api.Services
             ISettings settings,
             TimeProvider clock,
             ILogger<FeedService> logger,
-            LinkXemTruoc linkXemTruoc)
+            LinkXemTruoc linkXemTruoc,
+            TuDienThe tuDien)
         {
             if (linkXemTruoc == null)
             {
                 throw new ArgumentNullException(nameof(linkXemTruoc));
             }
 
+            if (tuDien == null)
+            {
+                throw new ArgumentNullException(nameof(tuDien));
+            }
+
             _linkXemTruoc = linkXemTruoc;
+            _tuDien = tuDien;
 
             if (catalog == null)
             {
@@ -137,6 +150,63 @@ namespace Crowd.Reco.Api.Services
                 throw new ArgumentNullException(nameof(user));
             }
 
+            // Trang sau cua che do giam (con tro dang "moi nhat") → di tiep che do giam, khong tron hai kieu xep.
+            if (ConTroMoiNhat.Doc(cursor) != null)
+            {
+                return KhongCaNhan(user, cursor, pageSize);
+            }
+
+            try
+            {
+                return await LayCaNhanAsync(user, cursor, pageSize, ct);
+            }
+            catch (Exception e) when (LaLoiHaTang(e))
+            {
+                // CSDL / Redis cua goi y sap: van tra Cho du an — danh sach KHONG ca nhan hoa (moi nhat truoc), chi dung
+                // anh catalog trong RAM va claim cua token. Doi ky thuat thay canh bao trong log.
+                _logger.LogWarning(e, "Goi y ca nhan hoa loi — tra danh sach khong ca nhan hoa cho {UserId}", CrowdClaims.GetUserId(user));
+                return KhongCaNhan(user, null, pageSize);
+            }
+        }
+
+        /// <summary>Loi ha tang (CSDL, Redis, het gio) — loi logic van nem ra nhu cu.</summary>
+        private static bool LaLoiHaTang(Exception e)
+        {
+            for (Exception? x = e; x != null; x = x.InnerException)
+            {
+                if (x is StackExchange.Redis.RedisException || x is Npgsql.NpgsqlException || x is TimeoutException
+                    || x is System.Data.Common.DbException)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Danh sach khong ca nhan hoa: moi nhat truoc, chi loc theo dieu kien trong token (cap do, uy tin, xac minh, tuoi).
+        /// Khong doc Redis / CSDL nen van chay khi ca hai sap. Ma phien "moi nhat" → khong tinh luot qua.
+        /// </summary>
+        private FeedResponse KhongCaNhan(ClaimsPrincipal user, string? cursor, int pageSize)
+        {
+            LabelerGoiY nguoi = new LabelerGoiY
+            {
+                UserId = CrowdClaims.GetUserId(user),
+                Level = CrowdClaims.CapDo(user),
+                Reputation = CrowdClaims.UyTin(user),
+                IdentityVerified = CrowdClaims.DaXacMinhDanhTinh(user),
+                Adult = CrowdClaims.DuTuoi(user),
+                SoThich = new SoThich(),
+                LoaiTru = new HashSet<Guid>(),
+                ThanhVien = new HashSet<Guid>(),
+                DoanhNghiepChan = new HashSet<Guid>(),
+            };
+            return MoiNhat(nguoi, cursor, pageSize);
+        }
+
+        private async Task<FeedResponse> LayCaNhanAsync(ClaimsPrincipal user, string? cursor, int pageSize, CancellationToken ct)
+        {
             Guid userId = CrowdClaims.GetUserId(user);
             int n = pageSize < 1 ? TrangMacDinh : Math.Min(pageSize, TrangToiDa);
             DateTimeOffset bayGio = _clock.GetUtcNow();
@@ -282,10 +352,58 @@ namespace Crowd.Reco.Api.Services
             return sessionId != null && sessionId.StartsWith(TienToPhienDaThich, StringComparison.Ordinal);
         }
 
-        /// <summary>Luot hien o phien nay co tinh "da luot qua" khong: chi feed "Danh cho ban" (co ma phien, khong phai Moi nhat / Da thich).</summary>
+        /// <summary>Ma phien thuoc trang tim kiem.</summary>
+        public static bool LaPhienTimKiem(string? sessionId)
+        {
+            return sessionId != null && sessionId.StartsWith(TienToPhienTimKiem, StringComparison.Ordinal);
+        }
+
+        /// <summary>Luot hien o phien nay co tinh "da luot qua" khong: chi feed "Danh cho ban" (co ma phien, khong phai Moi nhat / Da thich / Tim kiem).</summary>
         public static bool TinhLuotQua(string? sessionId)
         {
-            return !string.IsNullOrEmpty(sessionId) && !LaPhienMoiNhat(sessionId) && !LaPhienDaThich(sessionId);
+            return !string.IsNullOrEmpty(sessionId) && !LaPhienMoiNhat(sessionId) && !LaPhienDaThich(sessionId) && !LaPhienTimKiem(sessionId);
+        }
+
+        /// <summary>
+        /// Nguoi tim cho trang tim kiem: so thich + tap loai tru nhu feed (khong nap luot qua). CSDL / Redis goi y sap thi
+        /// chi dung claim token (tap loai tru rong — du an rieng tu van an vi khong biet la thanh vien).
+        /// </summary>
+        internal async Task<LabelerGoiY> NguoiTimAsync(ClaimsPrincipal user, CancellationToken ct)
+        {
+            Guid userId = CrowdClaims.GetUserId(user);
+            try
+            {
+                return await XayNguoiAsync(userId, user, false, ct);
+            }
+            catch (Exception e) when (LaLoiHaTang(e))
+            {
+                _logger.LogWarning(e, "Tim kiem: khong doc duoc ho so goi y cua {UserId} — chi loc theo token", userId);
+                return new LabelerGoiY
+                {
+                    UserId = userId,
+                    Level = CrowdClaims.CapDo(user),
+                    Reputation = CrowdClaims.UyTin(user),
+                    IdentityVerified = CrowdClaims.DaXacMinhDanhTinh(user),
+                    Adult = CrowdClaims.DuTuoi(user),
+                    SoThich = new SoThich(),
+                    LoaiTru = new HashSet<Guid>(),
+                    ThanhVien = new HashSet<Guid>(),
+                    DoanhNghiepChan = new HashSet<Guid>(),
+                };
+            }
+        }
+
+        /// <summary>Cham diem ca nhan mot du an cho nguoi tim (cung cong thuc feed).</summary>
+        internal DuAnDaCham ChamChoTimKiem(DuAnGoiY p, LabelerGoiY nguoi, DateTimeOffset bayGio)
+        {
+            MoHinhDaChon chon = _moHinh.Chon(nguoi.UserId, _settings.SoNguyen(SettingKeys.RecoAbTreatmentPercent));
+            return ChamDiem.Cham(p, nguoi, chon.MoHinh, _catalog.Anh.ThongKe, ThongSo(), bayGio);
+        }
+
+        /// <summary>The du an cho trang tim kiem — cung dang the feed.</summary>
+        internal FeedCard TheTimKiem(DuAnGoiY p, int viTri, DuAnDaCham daCham, LabelerGoiY nguoi)
+        {
+            return TaoThe(p, viTri, false, daCham, _catalog.Anh, nguoi);
         }
 
         /// <summary>
@@ -365,10 +483,27 @@ namespace Crowd.Reco.Api.Services
             }
 
             Guid userId = CrowdClaims.GetUserId(user);
+            LabelerGoiY nguoi;
+            try
+            {
+                nguoi = await XayNguoiAsync(userId, user, false, ct);
+            }
+            catch (Exception e) when (LaLoiHaTang(e))
+            {
+                _logger.LogWarning(e, "Goi y loi — tab Moi nhat bo loc ca nhan cho {UserId}", userId);
+                return KhongCaNhan(user, cursor, pageSize);
+            }
+
+            return MoiNhat(nguoi, cursor, pageSize);
+        }
+
+        /// <summary>Xep moi nhat truoc tren anh catalog trong RAM (khong I/O).</summary>
+        private FeedResponse MoiNhat(LabelerGoiY nguoi, string? cursor, int pageSize)
+        {
+            Guid userId = nguoi.UserId;
             int n = pageSize < 1 ? TrangMacDinh : Math.Min(pageSize, TrangToiDa);
             DateTimeOffset bayGio = _clock.GetUtcNow();
             ThongSoGoiY thongSo = ThongSo();
-            LabelerGoiY nguoi = await XayNguoiAsync(userId, user, false, ct);
             MoHinhDaChon chon = _moHinh.Chon(userId, _settings.SoNguyen(SettingKeys.RecoAbTreatmentPercent));
             AnhCatalog anh = _catalog.Anh;
 
@@ -452,12 +587,19 @@ namespace Crowd.Reco.Api.Services
         /// </summary>
         private async Task<LabelerGoiY> XayNguoiAsync(Guid userId, ClaimsPrincipal user, bool napLuotQua, CancellationToken ct)
         {
-            SoThich? st = await _redis.DocSoThichAsync(userId);
-            if (st == null)
+            // Ho so mot dong (G9): Redis giu nguyen bytes cua labeler_profile; thieu thi doc MOT dong CSDL roi ghi lai
+            // (chua co dong → ho so rong, van cache de lan sau khong hoi lai CSDL).
+            HoSoDem? hoSo = await _redis.DocHoSoAsync(userId);
+            if (hoSo == null)
             {
-                st = await BoDemStore.DocAsync(_db, userId, ct);
-                await _redis.GhiSoThichAsync(userId, st, _settings.ThoiGian(SettingKeys.RecoAffinityCacheTtl));
+                LabelerProfile? dong = await BoDemStore.DocDongAsync(_db, userId, ct);
+                hoSo = dong == null
+                    ? new HoSoDem { BoDem = Array.Empty<byte>(), CapNhatLuc = DateTimeOffset.UnixEpoch }
+                    : new HoSoDem { BoDem = dong.Counters, CapNhatLuc = dong.UpdatedAt };
+                await _redis.GhiHoSoAsync(userId, hoSo, _settings.ThoiGian(SettingKeys.RecoAffinityCacheTtl));
             }
+
+            SoThich st = await BoDemStore.SoThichAsync(_db, _tuDien, hoSo.BoDem, hoSo.CapNhatLuc, ct);
 
             TapLoaiTru? ex = await _redis.DocLoaiTruAsync(userId);
             if (ex == null)

@@ -89,7 +89,13 @@ namespace Crowd.Seeding
         /// Dap an dung theo bo du lieu goc: anh — ma lop (thuy_tinh, gi_sat...); cap — phia cau tra loi tot hon
         /// ("a" / "b"). Kich ban dung de sinh bai lam va cau vang.
         /// </summary>
-        public string? TrueLabel { get; init; }
+        public string? TrueLabel
+        {
+            get { return _trueLabel; }
+            init { _trueLabel = value == null ? null : TenLopMau.Doc(value); }
+        }
+
+        private string? _trueLabel;
 
         /// <summary>Anh / audio: file du lieu that (duong dan trong du-lieu-that/, vd "anh/rac-thai/glass11.jpg").</summary>
         public string? DataFile { get; init; }
@@ -107,8 +113,14 @@ namespace Crowd.Seeding
 
         public required Guid SampleId { get; init; }
 
-        /// <summary>Dap an — phan du lieu nhan theo cac cong cu, vd {"label":{"labelIds":["do"]}}.</summary>
-        public required string PayloadJson { get; init; }
+        private string _payloadJson = string.Empty;
+
+        /// <summary>Dap an — phan du lieu nhan theo cac cong cu, vd {"label":{"labelIds":["do"]}}. Ma lop doi sang ten de doc (TenLopMau).</summary>
+        public required string PayloadJson
+        {
+            get { return _payloadJson; }
+            init { _payloadJson = TenLopMau.DapAn(value); }
+        }
 
         /// <summary>true = cau hoi bai test dau vao; false = cau kiem tra chat luong.</summary>
         public required bool ForEntranceTest { get; init; }
@@ -119,8 +131,14 @@ namespace Crowd.Seeding
     {
         public required Guid SampleId { get; init; }
 
-        /// <summary>Phan du lieu nhan theo cac cong cu, vd {"label":{"labelIds":["do"]}}.</summary>
-        public required string PayloadJson { get; init; }
+        private string _payloadJson = string.Empty;
+
+        /// <summary>Phan du lieu nhan theo cac cong cu, vd {"label":{"labelIds":["do"]}}. Ma lop doi sang ten de doc (TenLopMau).</summary>
+        public required string PayloadJson
+        {
+            get { return _payloadJson; }
+            init { _payloadJson = TenLopMau.DapAn(value); }
+        }
     }
 
     public enum SeedAttemptState
@@ -194,8 +212,14 @@ namespace Crowd.Seeding
         /// <summary>image | text | audio | video | pair.</summary>
         public required string Modality { get; init; }
 
-        /// <summary>Tap nhan (Crowd.Labeling.LabelSchema) dang JSON.</summary>
-        public required string LabelSchemaJson { get; init; }
+        private string _labelSchemaJson = string.Empty;
+
+        /// <summary>Tap nhan (Crowd.Labeling.LabelSchema) dang JSON. Ma lop doi sang ten de doc (TenLopMau).</summary>
+        public required string LabelSchemaJson
+        {
+            get { return _labelSchemaJson; }
+            init { _labelSchemaJson = TenLopMau.TapNhan(value); }
+        }
 
         public required SeedStage Stage { get; init; }
 

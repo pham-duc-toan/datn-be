@@ -210,6 +210,7 @@ namespace Crowd.Project.Api.Services
                 }
                 catch (NguonNgoaiException ex)
                 {
+                    GhiChiTiet(ex, duAn.Id);
                     throw new InvalidValueException(ex.Code, ex.Message);
                 }
             }
@@ -249,6 +250,7 @@ namespace Crowd.Project.Api.Services
                         }
                         catch (NguonNgoaiException ex)
                         {
+                            GhiChiTiet(ex, duAn.Id);
                             throw new InvalidValueException(ex.Code, ex.Message);
                         }
                     }
@@ -341,6 +343,15 @@ namespace Crowd.Project.Api.Services
             catch (NguonNgoaiException ex)
             {
                 throw new InvalidValueException(ex.Code, ex.Message + " (" + u + ")");
+            }
+        }
+
+        /// <summary>Thong bao goc cua nguon ngoai (tieng Anh, ma ky thuat) vao log cho doi ky thuat.</summary>
+        private void GhiChiTiet(NguonNgoaiException ex, Guid projectId)
+        {
+            if (ex.ChiTiet != null)
+            {
+                _logger.LogWarning("Du an {ProjectId}: nguon ngoai loi {Code}: {ChiTiet}", projectId, ex.Code, ex.ChiTiet);
             }
         }
 

@@ -237,6 +237,61 @@ namespace Crowd.Project.Api.Dtos
         public DateTimeOffset? CreatedAt { get; init; }
 
         public DateTimeOffset? UpdatedAt { get; init; }
+
+        /// <summary>
+        /// Chu du an duoc lam gi luc nay — chi GET /projects/{id} cua chu du an tra; phan hoi khac (sau khi sua, publish...)
+        /// la null, giao dien doc lai chi tiet. Tinh bang chinh cac ham dang chan lenh (LabelingProject.Chan...).
+        /// </summary>
+        public ProjectCanResponse? Can { get; init; }
+    }
+
+    /// <summary>Mot thao tac: duoc lam khong; khong duoc thi kem ma + cau giai thich cho nguoi dung.</summary>
+    public sealed class ThaoTacResponse
+    {
+        public required bool Allowed { get; init; }
+
+        public string? Code { get; init; }
+
+        public string? Reason { get; init; }
+    }
+
+    public sealed class ProjectCanResponse
+    {
+        public required ThaoTacResponse EditInfo { get; init; }
+
+        public required ThaoTacResponse EditSchema { get; init; }
+
+        public required ThaoTacResponse EditPricing { get; init; }
+
+        public required ThaoTacResponse EditChannels { get; init; }
+
+        public required ThaoTacResponse EditEligibility { get; init; }
+
+        public required ThaoTacResponse EditProtection { get; init; }
+
+        public required ThaoTacResponse Upload { get; init; }
+
+        public required ThaoTacResponse EditGold { get; init; }
+
+        public required ThaoTacResponse Publish { get; init; }
+
+        public required ThaoTacResponse EditTags { get; init; }
+
+        public required ThaoTacResponse EditPreview { get; init; }
+
+        public required ThaoTacResponse EditRetention { get; init; }
+
+        public required ThaoTacResponse Pause { get; init; }
+
+        public required ThaoTacResponse Resume { get; init; }
+
+        public required ThaoTacResponse FinishEarly { get; init; }
+
+        public required ThaoTacResponse Cancel { get; init; }
+
+        public required ThaoTacResponse Delete { get; init; }
+
+        public required ThaoTacResponse AddMembers { get; init; }
     }
 
     public sealed class ProjectListItem

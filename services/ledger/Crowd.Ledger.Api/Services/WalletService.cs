@@ -32,6 +32,7 @@ namespace Crowd.Ledger.Api.Services
         private readonly ISettings _settings;
         private readonly TimeProvider _clock;
         private readonly IdentityClient _identity;
+        private readonly TenDuAnClient _tenDuAn;
 
         public WalletService(
             LedgerDbContext db,
@@ -39,7 +40,8 @@ namespace Crowd.Ledger.Api.Services
             LedgerEventPublisher events,
             ISettings settings,
             TimeProvider clock,
-            IdentityClient identity)
+            IdentityClient identity,
+            TenDuAnClient tenDuAn)
         {
             if (db == null)
             {
@@ -71,12 +73,18 @@ namespace Crowd.Ledger.Api.Services
                 throw new ArgumentNullException(nameof(identity));
             }
 
+            if (tenDuAn == null)
+            {
+                throw new ArgumentNullException(nameof(tenDuAn));
+            }
+
             _db = db;
             _writer = writer;
             _events = events;
             _settings = settings;
             _clock = clock;
             _identity = identity;
+            _tenDuAn = tenDuAn;
         }
 
         public async Task<BalanceResponse> SoDuAsync(Caller caller, CancellationToken ct)
@@ -120,9 +128,9 @@ namespace Crowd.Ledger.Api.Services
         }
 
         /// <summary>
-        /// Moi lan chuyen cham vao tai khoan CUA nguoi goi, moi nhat truoc. Mot lan chuyen ra khoi tai
-        /// khoan cua toi la mot dong AM, chuyen vao la mot dong DUONG; chuyen giua hai tai khoan cua
-        /// chinh toi (vi nguoi thue → ky quy du an) hien ca hai dong.
+        /// Moi lan chuyen cham vao VI cua nguoi goi (vi nguoi thue, vi labeler), moi nhat truoc. Ra khoi vi la dong AM,
+        /// vao vi la dong DUONG. Ket ky quy du an KHONG tinh: tien da chi tu ket (thuong, luot link) xem o tab Ket qua cua
+        /// du an — nho vay ky quy chi la mot dong "Ky quy du an X", va truy van khong phinh theo so du an.
         /// </summary>
         public async Task<PagedResponse<TransactionResponse>> LichSuAsync(Caller caller, int page, int pageSize, CancellationToken ct)
         {
@@ -138,16 +146,11 @@ namespace Crowd.Ledger.Api.Services
                 pageSize = 20;
             }
 
-            List<Guid> duAn = await _db.Escrows.Where(e => e.OwnerId == uid).Select(e => e.ProjectId).ToListAsync(ct);
             List<string> ma = new List<string>
             {
                 AccountCodes.BusinessAvailable(uid),
                 AccountCodes.LabelerAvailable(uid),
             };
-            foreach (Guid p in duAn)
-            {
-                ma.Add(AccountCodes.ProjectEscrow(p));
-            }
 
             // Tien RA khoi tai khoan cua toi (dong am) UNION ALL tien VAO (dong duong). Moi nhanh dung
             // mot index: ix_transfers_from / ix_transfers_to.
@@ -185,15 +188,45 @@ namespace Crowd.Ledger.Api.Services
                 .Take(pageSize)
                 .ToListAsync(ct);
 
+            // Ten du an cho dong co dau kia la ket ky quy (ky quy, hoan, thuong, luot link) — mot lan goi cho ca trang.
+            List<Guid> duAnTrongTrang = new List<Guid>();
+            foreach (DongLichSu d in dong)
+            {
+                Guid? p = DuAnCuaTaiKhoan(d.CounterpartyAccount);
+                if (p.HasValue && !duAnTrongTrang.Contains(p.Value))
+                {
+                    duAnTrongTrang.Add(p.Value);
+                }
+            }
+
+            Dictionary<Guid, string> tenDuAn = new Dictionary<Guid, string>();
+            try
+            {
+                tenDuAn = await _tenDuAn.LayAsync(duAnTrongTrang, ct);
+            }
+            catch (DichVuKhongSanSangException)
+            {
+                // project-svc tam khong tra loi: van hien lich su, chi thieu ten du an.
+            }
+
             List<TransactionResponse> items = new List<TransactionResponse>();
             foreach (DongLichSu d in dong)
             {
+                Guid? duAnId = DuAnCuaTaiKhoan(d.CounterpartyAccount);
+                string? ten = null;
+                if (duAnId.HasValue)
+                {
+                    tenDuAn.TryGetValue(duAnId.Value, out ten);
+                }
+
                 items.Add(new TransactionResponse
                 {
                     Seq = d.Seq,
                     Type = d.Type,
                     Reference = d.Reference,
-                    Description = Transfer.MoTa(d.Type),
+                    Description = ten == null ? Transfer.MoTa(d.Type) : Transfer.MoTa(d.Type) + " “" + ten + "”",
+                    ProjectId = duAnId,
+                    ProjectName = ten,
                     AccountCode = d.AccountCode,
                     CounterpartyAccount = d.CounterpartyAccount,
                     AmountVnd = d.AmountVnd,
@@ -266,7 +299,7 @@ namespace Crowd.Ledger.Api.Services
                 {
                     throw new RuleViolationException(
                         "khong_du_so_du",
-                        "Số dư khả dụng " + kheDung + "đ, không đủ rút " + w.AmountVnd + "đ.");
+                        "Số dư khả dụng " + HoaDonRenderer.Tien(kheDung) + " đ, không đủ rút " + HoaDonRenderer.Tien(w.AmountVnd) + " đ.");
                 }
 
                 _db.Withdrawals.Add(w);
@@ -330,6 +363,19 @@ namespace Crowd.Ledger.Api.Services
                 FailureReason = w.FailureReason,
                 ReviewedAt = w.ReviewedAt,
             };
+        }
+
+        /// <summary>"escrow:project:{id}" → id; tai khoan khac → null.</summary>
+        private static Guid? DuAnCuaTaiKhoan(string ma)
+        {
+            const string tienTo = "escrow:project:";
+            Guid id;
+            if (ma.StartsWith(tienTo, StringComparison.Ordinal) && Guid.TryParse(ma.AsSpan(tienTo.Length), out id))
+            {
+                return id;
+            }
+
+            return null;
         }
 
         /// <summary>Mot dong lich su doc tu SQL (UNION ALL hai chieu chuyen) — truoc khi them mo ta.</summary>

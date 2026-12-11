@@ -417,13 +417,47 @@ services:
       timeout: 3s
       retries: 20
 
+  # ================= TIM KIEM DU AN (reco-svc, kien truc 3.62) =================
+  # Cum ES rieng cho nghiep vu, bat mat khau (dev: elastic / dev_es_pw; user ung dung reco_search / dev_es_pw).
+  es-search:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    container_name: datn-es-search
+    profiles: ["all", "p7"]
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "true"
+      xpack.security.http.ssl.enabled: "false"
+      xpack.security.transport.ssl.enabled: "false"
+      ELASTIC_PASSWORD: dev_es_pw
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+    ports: ["127.0.0.1:9201:9200"]
+    volumes: [essearch:/usr/share/elasticsearch/data]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf -u elastic:dev_es_pw http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  es-search-init:
+    image: curlimages/curl:8.10.1
+    container_name: datn-es-search-init
+    profiles: ["all", "p7"]
+    entrypoint: ["sh", "/init.sh"]
+    environment:
+      ES_SEARCH_PASSWORD: dev_es_pw
+      ES_SEARCH_APP_PASSWORD: dev_es_pw
+    volumes: ["./deploy/es-search/init.sh:/init.sh:ro"]
+    depends_on:
+      es-search: { condition: service_healthy }
+
   # ================= GOI Y DU AN (reco-svc, kien truc 3.39) =================
   redis-reco:
     image: redis:7-alpine
     container_name: datn-redis-reco
     profiles: ["all", "p7"]
-    # so thich, tap loai tru, danh sach feed — dung lai duoc tu nguon goc nen allkeys-lru
-    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    # volatile-lru (3.61): chi day khoa cache co han; stream reco:events khong co han nen khong bao gio bi day
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "volatile-lru"]
     ports: ["127.0.0.1:6383:6379"]
     healthcheck: { test: ["CMD","redis-cli","ping"], interval: 5s, timeout: 3s, retries: 20 }
 
@@ -472,6 +506,7 @@ services:
       "
 
 volumes:
+  essearch:
   kafka-data:
   rabbitdata:
   miniodata:

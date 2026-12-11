@@ -18,7 +18,7 @@ namespace Crowd.Identity.Api.Entities
         private List<string> _roles;
 
         // So thich (FL-01, kien truc 3.38) — chon MOT LAN luc dang ky qua CapNhatKyNang (co kiem gioi han), sau do
-        // khong sua qua API; goi y hoc tu hanh vi. Admin gop the van doi ma (DoiMaThe).
+        // khong sua qua API; goi y hoc tu hanh vi. Admin gop the van doi ma (HoSoService.GopTheAsync — mot cau UPDATE trong CSDL).
         private List<string> _domains;
         private List<string> _languages;
         private List<string> _modalities;
@@ -211,31 +211,6 @@ namespace Crowd.Identity.Api.Entities
             _domains = KyNang.ChuanHoaThe(linhVuc, "linh_vuc_khong_hop_le", "Lĩnh vực");
             _languages = KyNang.ChuanHoaThe(ngonNgu, "ngon_ngu_khong_hop_le", "Ngôn ngữ");
             _modalities = KyNang.ChuanHoaLoaiDuLieu(loaiDuLieu);
-        }
-
-        /// <summary>Admin gop the (tag.merged): doi ma cu sang ma moi trong ho so ky nang. true = co doi.</summary>
-        public bool DoiMaThe(string loai, string maCu, string maMoi)
-        {
-            if (loai == Crowd.BuildingBlocks.Tags.MaThe.LinhVuc)
-            {
-                List<string>? moi = KyNang.ThayMa(_domains, maCu, maMoi);
-                if (moi != null)
-                {
-                    _domains = moi;
-                    return true;
-                }
-            }
-            else if (loai == Crowd.BuildingBlocks.Tags.MaThe.NgonNgu)
-            {
-                List<string>? moi = KyNang.ThayMa(_languages, maCu, maMoi);
-                if (moi != null)
-                {
-                    _languages = moi;
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         public void DatAvatar(string? key)

@@ -98,7 +98,9 @@ namespace Crowd.Notification.Api.Consumers
 
             string link = _settings.Chuoi(SettingKeys.IdentityFrontendUrl).TrimEnd('/')
                 + "/dang-ky?email=" + Uri.EscapeDataString(p.Email) + "&invitation=" + p.InvitationId.ToString("D");
-            return Writer.GhiEmailGiaoDichAsync(null, p.Email, p.Email, NoiDungThongBao.EmailLoiMoiNguoiMoi(p.ProjectName, link, p.ExpiresAt), ct);
+            // Nguoi chua co tai khoan: chua co ten dang ky → de trong ten nguoi nhan (truoc day lay ca dia chi email,
+            // email > 100 ky tu thi tran cot display_name, thu khong di — Q10).
+            return Writer.GhiEmailGiaoDichAsync(null, p.Email, string.Empty, NoiDungThongBao.EmailLoiMoiNguoiMoi(p.ProjectName, link, p.ExpiresAt), ct);
         }
     }
 

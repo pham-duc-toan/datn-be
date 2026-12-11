@@ -571,10 +571,20 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("excluded_reason");
 
+                    b.Property<int>("IngestAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("ingest_attempts");
+
                     b.Property<string>("IngestError")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("ingest_error");
+
+                    b.Property<DateTimeOffset?>("IngestNextAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ingest_next_at");
 
                     b.Property<string>("IngestSource")
                         .HasMaxLength(2048)

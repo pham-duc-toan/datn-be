@@ -7,22 +7,34 @@ using Microsoft.EntityFrameworkCore.Design;
 namespace Crowd.Reco.Infrastructure.Persistence
 {
     /// <summary>
-    /// Bang GOC bo dem so thich cua mot labeler (Redis aff:{userId} chi la ban doc nhanh, mat thi nap lai tu day).
-    /// Gia tri a, b la so THO da quen toi updated_at; lan cong sau quen tiep roi moi cong (cong thuc trong SQL BoDemStore).
+    /// Ho so so thich GOC cua MOT labeler — mot dong moi nguoi (Q5-B, G9). counters = HoSoNhiPhan (10 byte moi the da
+    /// cham), a / b la so THO da quen toi updated_at; lan cong sau quen tiep ca ho so roi moi cong (BoDemStore).
+    /// Redis aff:{userId} chi la ban doc nhanh, mat thi nap lai tu day.
     /// </summary>
-    public sealed class LabelerAffinity
+    public sealed class LabelerProfile
     {
         public Guid UserId { get; set; }
 
-        public string TagKind { get; set; } = string.Empty;
-
-        public string TagCode { get; set; } = string.Empty;
-
-        public double A { get; set; }
-
-        public double B { get; set; }
+        public byte[] Counters { get; set; } = Array.Empty<byte>();
 
         public DateTimeOffset UpdatedAt { get; set; }
+
+        public int Version { get; set; }
+    }
+
+    /// <summary>
+    /// Tu dien the: (loai, ma) → chi so uint16 dung trong ho so. CHI THEM. Admin gop the: merged_into tro sang the dich —
+    /// luc doc, bo dem the cu cong vao the dich; lan ghi ke tiep cua nguoi do luu luon ban da gop.
+    /// </summary>
+    public sealed class TagDictionaryEntry
+    {
+        public int Idx { get; set; }
+
+        public string Kind { get; set; } = string.Empty;
+
+        public string Code { get; set; } = string.Empty;
+
+        public int? MergedInto { get; set; }
     }
 
     /// <summary>Labeler bam "Khong quan tam" tren the cho — du an do khong bao gio goi y lai cho nguoi nay.</summary>
@@ -77,7 +89,9 @@ namespace Crowd.Reco.Infrastructure.Persistence
         {
         }
 
-        public DbSet<LabelerAffinity> Affinities => Set<LabelerAffinity>();
+        public DbSet<LabelerProfile> Profiles => Set<LabelerProfile>();
+
+        public DbSet<TagDictionaryEntry> TagDictionary => Set<TagDictionaryEntry>();
 
         public DbSet<HiddenProject> HiddenProjects => Set<HiddenProject>();
 
@@ -98,16 +112,25 @@ namespace Crowd.Reco.Infrastructure.Persistence
 
             base.OnModelCreating(modelBuilder);
 
-            modelBuilder.Entity<LabelerAffinity>(b =>
+            modelBuilder.Entity<LabelerProfile>(b =>
             {
-                b.ToTable("labeler_affinity");
-                b.HasKey(x => new { x.UserId, x.TagKind, x.TagCode });
-                b.Property(x => x.UserId).HasColumnName("user_id");
-                b.Property(x => x.TagKind).HasColumnName("tag_kind").HasMaxLength(20).IsRequired();
-                b.Property(x => x.TagCode).HasColumnName("tag_code").HasMaxLength(64).IsRequired();
-                b.Property(x => x.A).HasColumnName("a").IsRequired();
-                b.Property(x => x.B).HasColumnName("b").IsRequired();
+                b.ToTable("labeler_profile");
+                b.HasKey(x => x.UserId);
+                b.Property(x => x.UserId).HasColumnName("user_id").ValueGeneratedNever();
+                b.Property(x => x.Counters).HasColumnName("counters").IsRequired();
                 b.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
+                b.Property(x => x.Version).HasColumnName("version").IsRequired();
+            });
+
+            modelBuilder.Entity<TagDictionaryEntry>(b =>
+            {
+                b.ToTable("tag_dictionary", t => t.HasCheckConstraint("ck_tag_dictionary_uint16", "idx BETWEEN 1 AND 65535"));
+                b.HasKey(x => x.Idx);
+                b.Property(x => x.Idx).HasColumnName("idx").UseIdentityAlwaysColumn();
+                b.Property(x => x.Kind).HasColumnName("kind").HasMaxLength(20).IsRequired();
+                b.Property(x => x.Code).HasColumnName("code").HasMaxLength(64).IsRequired();
+                b.Property(x => x.MergedInto).HasColumnName("merged_into");
+                b.HasIndex(x => new { x.Kind, x.Code }).IsUnique().HasDatabaseName("ux_tag_dictionary_kind_code");
             });
 
             modelBuilder.Entity<HiddenProject>(b =>

@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -7,6 +8,14 @@ using StackExchange.Redis;
 
 namespace Crowd.Reco.Infrastructure.Redis
 {
+    /// <summary>Ban dem cua ho so so thich (aff:{userId}): dung chuoi byte cua labeler_profile.counters + moc cap nhat.</summary>
+    public sealed class HoSoDem
+    {
+        public required byte[] BoDem { get; init; }
+
+        public required DateTimeOffset CapNhatLuc { get; init; }
+    }
+
     /// <summary>Tap loai tru / duoc thay cua MOT labeler, doc tu Redis ex:{userId}.</summary>
     public sealed class TapLoaiTru
     {
@@ -21,8 +30,9 @@ namespace Crowd.Reco.Infrastructure.Redis
     }
 
     /// <summary>
-    /// Redis RIENG cua reco-svc (redis-reco, allkeys-lru — moi khoa deu dung lai duoc tu nguon goc):
-    ///   aff:{userId}            Hash  "loai|ma" → "a,b,unixGiay"      ban doc nhanh cua labeler_affinity
+    /// Redis RIENG cua reco-svc (redis-reco, volatile-lru — chi day khoa CO HAN; khoa cache nao cung co han, rieng stream
+    /// reco:events khong co han nen khong bao gio bi day ra khi day RAM):
+    ///   aff:{userId}            String [unix ms cap nhat int64][HoSoNhiPhan] — ban doc nhanh cua labeler_profile
     ///   ex:{userId}             Hash  s:{pid} da nop · b:{pid} bi chan · h:{pid} khong quan tam · m:{pid} thanh vien
     ///                                 · o:{ownerId} nguoi thue chan · l:{pid} da thich · "_" da nap (dung lai tu view + reco_db)
     ///   skip:{userId}           Hash  {pid} → "soLan:unixGiay" du an da LUOT QUA (3.40), het han sau vai ngay
@@ -61,57 +71,36 @@ namespace Crowd.Reco.Infrastructure.Redis
 
         // ---------------------------------------------------------------- so thich
 
-        public async Task<SoThich?> DocSoThichAsync(Guid userId)
+        /// <summary>Ho so da dem (null = chua dem). Nguoi chua co hanh vi: bo dem rong, moc = Unix 0.</summary>
+        public async Task<HoSoDem?> DocHoSoAsync(Guid userId)
         {
-            HashEntry[] e = await Db.HashGetAllAsync("aff:" + userId.ToString("N"));
-            if (e.Length == 0)
+            RedisValue v = await Db.StringGetAsync("aff:" + userId.ToString("N"));
+            if (v.IsNull)
             {
                 return null;
             }
 
-            SoThich st = new SoThich();
-            foreach (HashEntry h in e)
+            byte[] du = (byte[])v!;
+            if (du.Length < 8 || (du.Length - 8) % HoSoNhiPhan.MoiThe != 0)
             {
-                string k = h.Name.ToString();
-                if (k == DaNap)
-                {
-                    continue;
-                }
-
-                int tach = k.IndexOf('|', StringComparison.Ordinal);
-                BoDem? d = BoDem.GiaiMa(h.Value.ToString());
-                if (tach <= 0 || d == null)
-                {
-                    continue;
-                }
-
-                st.Dat(k.Substring(0, tach), k.Substring(tach + 1), d);
+                return null;
             }
 
-            return st;
+            long ms = BinaryPrimitives.ReadInt64LittleEndian(du.AsSpan(0, 8));
+            return new HoSoDem { BoDem = du.AsSpan(8).ToArray(), CapNhatLuc = DateTimeOffset.FromUnixTimeMilliseconds(ms) };
         }
 
-        public async Task GhiSoThichAsync(Guid userId, SoThich st, TimeSpan han)
+        public async Task GhiHoSoAsync(Guid userId, HoSoDem hoSo, TimeSpan han)
         {
-            if (st == null)
+            if (hoSo == null)
             {
-                throw new ArgumentNullException(nameof(st));
+                throw new ArgumentNullException(nameof(hoSo));
             }
 
-            string khoa = "aff:" + userId.ToString("N");
-            List<HashEntry> ds = new List<HashEntry>();
-            ds.Add(new HashEntry(DaNap, "1"));
-            foreach (KeyValuePair<string, BoDem> cap in st.TatCa)
-            {
-                ds.Add(new HashEntry(cap.Key, cap.Value.MaHoa()));
-            }
-
-            ITransaction tx = Db.CreateTransaction();
-            Task xoa = tx.KeyDeleteAsync(khoa);
-            Task ghi = tx.HashSetAsync(khoa, ds.ToArray());
-            Task hetHan = tx.KeyExpireAsync(khoa, han);
-            await tx.ExecuteAsync();
-            await Task.WhenAll(xoa, ghi, hetHan);
+            byte[] du = new byte[8 + hoSo.BoDem.Length];
+            BinaryPrimitives.WriteInt64LittleEndian(du.AsSpan(0, 8), hoSo.CapNhatLuc.ToUnixTimeMilliseconds());
+            hoSo.BoDem.CopyTo(du, 8);
+            await Db.StringSetAsync("aff:" + userId.ToString("N"), du, han);
         }
 
         /// <summary>Bo cache so thich cua cac labeler vua doi bo dem — lan xep feed sau nap lai tu Postgres.</summary>

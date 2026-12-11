@@ -142,7 +142,17 @@ namespace Crowd.Project.Infrastructure.Import
             Code = code;
         }
 
+        /// <summary>chiTiet: thong bao goc (tieng Anh, ma loi ky thuat) — chi ghi log, khong tra nguoi dung.</summary>
+        public NguonNgoaiException(string code, string message, string? chiTiet)
+            : base(message)
+        {
+            Code = code;
+            ChiTiet = chiTiet;
+        }
+
         public string Code { get; }
+
+        public string? ChiTiet { get; }
     }
 
     /// <summary>Mot file da tai ve thu muc tam.</summary>
@@ -227,7 +237,7 @@ namespace Crowd.Project.Infrastructure.Import
                         }
                         catch (HttpRequestException ex)
                         {
-                            throw new NguonNgoaiException("khong_tai_duoc", "Không kết nối được: " + ex.Message);
+                            throw new NguonNgoaiException("khong_tai_duoc", "Không kết nối được tới nguồn — kiểm tra đường dẫn còn mở công khai.", ex.Message);
                         }
 
                         using (r)

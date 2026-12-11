@@ -4,6 +4,7 @@ using Crowd.BuildingBlocks.Auth.Jwt;
 using Crowd.BuildingBlocks.Persistence.Consumers;
 using Crowd.BuildingBlocks.Persistence.Outbox;
 using Crowd.BuildingBlocks.Storage;
+using Crowd.Contracts.Admin;
 using Crowd.Contracts.Identity;
 using Crowd.Contracts.Project;
 using Crowd.Contracts.Quality;
@@ -15,6 +16,7 @@ using Crowd.Reco.Api.Workers;
 using Crowd.Reco.Infrastructure.ClickHouse;
 using Crowd.Reco.Infrastructure.Persistence;
 using Crowd.Reco.Infrastructure.Redis;
+using Crowd.Reco.Infrastructure.Search;
 using Crowd.Reco.Infrastructure.Source;
 using Crowd.Settings;
 using Microsoft.AspNetCore.Builder;
@@ -74,15 +76,25 @@ builder.Services.AddScoped<HanhViService>();
 builder.Services.AddScoped<FeedService>();
 builder.Services.AddScoped<NhacDaThichService>();
 builder.Services.AddSingleton<LinkXemTruoc>();
+builder.Services.AddSingleton<TuDienThe>();
+
+// ---- Tim kiem du an (kien truc 3.62): cum Elasticsearch rieng ----
+SearchOptions timKiem = new SearchOptions();
+cfg.GetSection(SearchOptions.SectionName).Bind(timKiem);
+builder.Services.AddHttpClient<EsTimKiem>(http => EsTimKiem.CauHinh(http, timKiem));
+builder.Services.AddScoped<TimKiemService>();
 
 builder.Services.AddHostedService<CatalogWarmup>();
 builder.Services.AddHostedService<CatalogRefreshWorker>();
 builder.Services.AddHostedService<EventRelayWorker>();
 builder.Services.AddHostedService<ModelReloadWorker>();
 builder.Services.AddHostedService<NhacDaThichWorker>();
+builder.Services.AddHostedService<RedisRamWorker>();
+builder.Services.AddHostedService<DongBoTimKiemWorker>();
 
 // ---- Hanh vi (bo dem so thich) + tap loai tru ----
 builder.Services.AddEventConsumer<RecoDbContext, UserRegistered, UserRegisteredProcessor>(cfg, "reco-svc.user-registered");
+builder.Services.AddEventConsumer<RecoDbContext, TagMerged, TagMergedProcessor>(cfg, "reco-svc.tag-merged");
 builder.Services.AddEventConsumer<RecoDbContext, AttemptStarted, AttemptStartedProcessor>(cfg, "reco-svc.attempt-started");
 builder.Services.AddEventConsumer<RecoDbContext, AttemptSubmitted, AttemptSubmittedProcessor>(cfg, "reco-svc.attempt-submitted");
 builder.Services.AddEventConsumer<RecoDbContext, AttemptAbandoned, AttemptAbandonedProcessor>(cfg, "reco-svc.attempt-abandoned");

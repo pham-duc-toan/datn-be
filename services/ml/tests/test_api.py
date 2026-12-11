@@ -7,8 +7,8 @@ from fastapi import FastAPI
 
 from app.api import router
 from app.config import Settings, vi_pham_bi_mat_dev
-from app.db import KhoBoNho, _chuoi_vector, _doc_vector
-from app.embedder import chuan_hoa, chuan_hoa_l2, khoa_bam
+from app.db import KhoBoNho, _chuoi_vector, _doc_vector, khoa_cache
+from app.embedder import chuan_hoa, chuan_hoa_l2
 
 KHOA = {"X-Internal-Key": "demo_internal_key"}
 
@@ -77,10 +77,25 @@ async def test_thong_tin_mo_hinh(app_test):
     assert (await goi(app_test, "/internal/model")).json() == {"model": "gia", "ready": True}
 
 
-def test_khoa_bam_theo_mo_hinh_va_noi_dung():
+def test_chuan_hoa_la_khoa_bo_dem():
     assert chuan_hoa("  a \n b\t") == "a b"
-    assert khoa_bam("m", "a  b") == khoa_bam("m", "a b")
-    assert khoa_bam("m1", "a") != khoa_bam("m2", "a")
+    assert "\n" not in chuan_hoa("dong 1\ndong 2")          # "\n" ngan ten mo hinh trong khoa SQL
+    assert khoa_cache("m", "a b") != khoa_cache("m", "a  b ")  # khoa luon la cau DA chuan hoa (api lo)
+
+
+async def test_bo_dem_theo_nguyen_van_va_mo_hinh():
+    kho = KhoBoNho()
+    await kho.luu("m1", {"con meo": [1.0, 0.0]})
+    assert await kho.lay("m1", ["con meo", "con mèo", "con meo "]) == {"con meo": [1.0, 0.0]}
+    assert await kho.lay("m2", ["con meo"]) == {}            # mo hinh khac → nhung lai
+
+
+async def test_hai_cau_khac_nhau_khong_bao_gio_chung_vector(app_test):
+    # Khac nhau mot ky tu (dau, hoa thuong) van la hai muc rieng trong bo dem — khong dua vao ma bam.
+    r = await goi(app_test, "/internal/embeddings", {"texts": ["con meo", "con mèo", "Con meo"]})
+    assert r.json()["cached"] == 0
+    assert app_test.state.mo_hinh.da_nhung == ["con meo", "con mèo", "Con meo"]
+    assert sorted(c for _, c in app_test.state.kho.du_lieu) == ["Con meo", "con meo", "con mèo"]
 
 
 def test_chuan_hoa_l2_va_vector_pg():

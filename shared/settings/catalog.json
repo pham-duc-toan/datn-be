@@ -9,7 +9,7 @@
     "max": 90,
     "unit": "%",
     "effect": "newOperations",
-    "description": "Phí nền tảng cộng thêm trên tiền thưởng mỗi bài đạt. Chốt vào dự án lúc publish — dự án đang chạy giữ mức cũ."
+    "description": "Phí nền tảng cộng thêm trên tiền thưởng mỗi bài đạt. Chốt vào dự án lúc đăng — dự án đang chạy giữ mức cũ."
   },
   {
     "key": "payment.deposit_min_vnd",
@@ -638,12 +638,12 @@
     "name": "Độ dài tên dự án",
     "group": "Dự án",
     "type": "int",
-    "default": 200,
+    "default": 150,
     "min": 10,
-    "max": 200,
+    "max": 150,
     "unit": "ký tự",
     "effect": "newOperations",
-    "description": "Độ dài tên dự án (tối đa 200)."
+    "description": "Độ dài tên dự án (tối đa 150, để tiêu đề thư và thông báo có tên dự án luôn vừa)."
   },
   {
     "key": "project.description_max_length",
@@ -908,6 +908,30 @@
     "unit": "byte",
     "effect": "newOperations",
     "description": "Dung lượng tối đa mỗi file tải lên (không quá 5 GB)."
+  },
+  {
+    "key": "dataset.ingest_retry_max",
+    "name": "Số lần thử lại khi nạp mẫu",
+    "group": "Kỹ thuật",
+    "type": "int",
+    "default": 5,
+    "min": 1,
+    "max": 20,
+    "unit": "lần",
+    "effect": "newOperations",
+    "description": "Nạp mẫu gặp sự cố kho file / CSDL: số lần thử tối đa (giãn dần) trước khi báo lỗi cho người thuê."
+  },
+  {
+    "key": "dataset.ingest_retry_delay",
+    "name": "Chờ trước khi thử lại nạp mẫu",
+    "group": "Kỹ thuật",
+    "type": "durationSeconds",
+    "default": 30,
+    "min": 1,
+    "max": 3600,
+    "unit": "giây",
+    "effect": "newOperations",
+    "description": "Nạp mẫu gặp sự cố: chờ trước lần thử lại đầu tiên; mỗi lần sau gấp đôi (tối đa gấp 8)."
   },
   {
     "key": "upload.link_ttl",
@@ -2059,7 +2083,7 @@
     "max": 200,
     "unit": "ký tự",
     "effect": "newOperations",
-    "description": "Loại công cụ khách vãng lai làm được ở trang vượt link (vài giây, không uy tín). Dự án bật cổng link mà có công cụ ngoài danh sách thì KHÔNG publish được; dự án đang chạy có công cụ bị bỏ khỏi danh sách thì ngừng được phát qua trang vượt link.",
+    "description": "Loại công cụ khách vãng lai làm được ở trang vượt link (vài giây, không uy tín). Dự án bật cổng link mà có công cụ ngoài danh sách thì KHÔNG đăng được; dự án đang chạy có công cụ bị bỏ khỏi danh sách thì ngừng được phát qua trang vượt link.",
     "multiChoices": [
       "classification",
       "freeText",
@@ -2173,7 +2197,7 @@
     "max": 10000000,
     "unit": "đ/nhãn",
     "effect": "newOperations",
-    "description": "Đơn giá MỖI nhãn khách vãng lai gán ở cổng link (chốt vào dự án lúc publish). Chỉ admin đặt; người thuê chỉ được thông báo mức này và tự đặt ngân sách cổng."
+    "description": "Đơn giá MỖI nhãn khách vãng lai gán ở cổng link (chốt vào dự án lúc đăng). Chỉ admin đặt; người thuê chỉ được thông báo mức này và tự đặt ngân sách cổng."
   },
   {
     "key": "gate.max_fails_before_block",

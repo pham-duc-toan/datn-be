@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from app.config import settings
-from app.embedder import khoa_bam
+from app.embedder import chuan_hoa
 
 
 class YeuCauNhung(BaseModel):
@@ -69,8 +69,9 @@ async def nhung(body: YeuCauNhung, request: Request, x_internal_key: str | None 
 
     mh = request.app.state.mo_hinh
     kho = request.app.state.kho
-    khoa = [khoa_bam(mh.ten, t) for t in body.texts]
-    co_san = await kho.lay(list(set(khoa)))
+    # Khoa bo dem = nguyen van cau da chuan hoa (3.58) — khong bam, hai cau khac nhau khong bao gio chung vector.
+    khoa = [chuan_hoa(t) for t in body.texts]
+    co_san = await kho.lay(mh.ten, list(dict.fromkeys(khoa)))
 
     # Moi noi dung chua co nhung MOT lan (nhieu nguoi chep y het, hoac gui lai).
     can: dict[bytes, str] = {}

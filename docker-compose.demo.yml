@@ -177,12 +177,13 @@ services:
       --add-config max.message.bytes=67108864,retention.ms=604800000
       "
 
-  # Goi y du an (kien truc 3.39): Redis RIENG cua reco-svc. Moi khoa deu dung lai duoc tu nguon goc (reco_db, view
-  # project, ClickHouse) nen het bo nho thi xoa bot khoa it dung (allkeys-lru), khong can appendonly.
+  # Goi y du an (kien truc 3.39, 3.61): Redis RIENG cua reco-svc. volatile-lru: day RAM thi chi xoa khoa CO HAN (moi
+  # khoa cache: ho so aff:, tap loai tru ex:, feed:, served:, skip:, evd: — dung lai duoc tu reco_db / view project);
+  # stream reco:events va dem seen: khong co han nen khong bao gio bi xoa. RAM > 80% → canh bao RedisRecoGanDay.
   redis-reco:
     image: redis:7-alpine
     container_name: datn-demo-redis-reco
-    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "volatile-lru"]
     healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 20 }
 
   # Database ClickHouse "reco" DO reco-svc SO HUU, dung chung server ch-gate (muc 9 ke hoach): user reco_user chi co
@@ -554,9 +555,14 @@ services:
       db-project: { condition: service_healthy }
       redis-reco: { condition: service_healthy }
       ch-init: { condition: service_completed_successfully }
+      # Tim kiem (3.62): chi cho user duoc tao luc up lan dau; es-search sap luc chay thi chi tim kiem tra 503.
+      es-search-init: { condition: service_completed_successfully }
     environment:
       <<: *dotnet-env
       ASPNETCORE_URLS: http://+:8112
+      Search__Url: http://es-search:9200
+      Search__User: reco_search
+      Search__Password: ${ES_SEARCH_APP_PASSWORD:?chay python deploy/tao_env.py}
       ConnectionStrings__RecoDb: Host=db-reco;Port=5432;Database=reco_db;Username=reco_user;Password=${DB_RECO_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=10
       ConnectionStrings__ProjectRead: Host=db-project;Port=5432;Database=project_db;Username=reco_reader;Password=${DB_READER_RECO_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=3
       Reco__Redis: redis-reco:6379
@@ -689,6 +695,39 @@ services:
     volumes: [esdata:/usr/share/elasticsearch/data]
     healthcheck: { test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health || exit 1"], interval: 10s, timeout: 5s, retries: 30 }
 
+  # Tim kiem du an (kien truc 3.62, G8): cum Elasticsearch RIENG cho nghiep vu — tach khoi cum log o tren (log day
+  # khong lam cham tim kiem va nguoc lai). Bat mat khau; reco-svc dung user reco_search chi co quyen tren projects*.
+  es-search:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    container_name: datn-demo-es-search
+    restart: "no"
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "true"
+      xpack.security.http.ssl.enabled: "false"
+      xpack.security.transport.ssl.enabled: "false"
+      ELASTIC_PASSWORD: ${ES_SEARCH_PASSWORD:?chay python deploy/tao_env.py}
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+    volumes: [essearch:/usr/share/elasticsearch/data]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf -u elastic:$$ELASTIC_PASSWORD http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  es-search-init:
+    image: curlimages/curl:8.10.1
+    container_name: datn-demo-es-search-init
+    restart: "no"
+    entrypoint: ["sh", "/init.sh"]
+    environment:
+      ES_SEARCH_PASSWORD: ${ES_SEARCH_PASSWORD:?chay python deploy/tao_env.py}
+      ES_SEARCH_APP_PASSWORD: ${ES_SEARCH_APP_PASSWORD:?chay python deploy/tao_env.py}
+    volumes: ["./deploy/es-search/init.sh:/init.sh:ro"]
+    depends_on:
+      es-search: { condition: service_healthy }
+
   kibana:
     image: docker.elastic.co/kibana/kibana:8.15.3
     container_name: datn-demo-kibana
@@ -724,6 +763,7 @@ services:
 
 volumes:
   esdata:
+  essearch:
   kafka-data:
   rabbitdata:
   miniodata:

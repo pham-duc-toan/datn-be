@@ -124,37 +124,28 @@ namespace Crowd.Reco.Infrastructure.Persistence.Migrations
                     b.ToTable("hidden_projects", (string)null);
                 });
 
-            modelBuilder.Entity("Crowd.Reco.Infrastructure.Persistence.LabelerAffinity", b =>
+            modelBuilder.Entity("Crowd.Reco.Infrastructure.Persistence.LabelerProfile", b =>
                 {
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
-                    b.Property<string>("TagKind")
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("tag_kind");
-
-                    b.Property<string>("TagCode")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("tag_code");
-
-                    b.Property<double>("A")
-                        .HasColumnType("double precision")
-                        .HasColumnName("a");
-
-                    b.Property<double>("B")
-                        .HasColumnType("double precision")
-                        .HasColumnName("b");
+                    b.Property<byte[]>("Counters")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("counters");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
-                    b.HasKey("UserId", "TagKind", "TagCode");
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
 
-                    b.ToTable("labeler_affinity", (string)null);
+                    b.HasKey("UserId");
+
+                    b.ToTable("labeler_profile", (string)null);
                 });
 
             modelBuilder.Entity("Crowd.Reco.Infrastructure.Persistence.LikedProject", b =>
@@ -215,6 +206,43 @@ namespace Crowd.Reco.Infrastructure.Persistence.Migrations
                     b.HasKey("Version", "Slot");
 
                     b.ToTable("model_versions", (string)null);
+                });
+
+            modelBuilder.Entity("Crowd.Reco.Infrastructure.Persistence.TagDictionaryEntry", b =>
+                {
+                    b.Property<int>("Idx")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("idx");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<int>("Idx"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<int?>("MergedInto")
+                        .HasColumnType("integer")
+                        .HasColumnName("merged_into");
+
+                    b.HasKey("Idx");
+
+                    b.HasIndex("Kind", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_tag_dictionary_kind_code");
+
+                    b.ToTable("tag_dictionary", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tag_dictionary_uint16", "idx BETWEEN 1 AND 65535");
+                        });
                 });
 #pragma warning restore 612, 618
         }

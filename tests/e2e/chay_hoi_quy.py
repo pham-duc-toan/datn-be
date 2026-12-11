@@ -87,6 +87,10 @@ ok &= chay("cho_du_an", "e2e_cho_du_an.py")
 ok &= chay("cau_hoi", "e2e_cau_hoi.py")
 # Goi y du an (3.39): feed reco-svc, du an moi chen trang ke, khong quan tam, mau xem truoc, bai xem thu, mo hinh hoc may.
 ok &= chay("goi_y", "e2e_goi_y.py")
+# Gop the chu de (Q12): mot cau UPDATE trong CSDL; chen 200.000 labeler gia, do thoi gian + bo nho identity.
+ok &= chay("gop_the", "e2e_gop_the.py")
+ok &= chay("ho_so_song_song", "e2e_ho_so_song_song.py")
+ok &= chay("tim_kiem", "e2e_tim_kiem.py")
 # So cai dang lan chuyen (transfers) + doi soat bang job (3.48): ban sao ClickHouse, khep ngay, doi soat voi cong, tien treo.
 # doi_soat sua thang so du / tat payment-svc trong luc chay — dat cuoi, khong bo nao chay song song.
 ok &= chay("so_cai_chuyen_khoan", "e2e_so_cai_chuyen_khoan.py")

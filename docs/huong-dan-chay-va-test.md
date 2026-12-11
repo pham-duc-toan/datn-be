@@ -117,7 +117,7 @@ python tests/e2e/e2e_tong_the.py                   # hoặc từng bộ riêng
 | Bộ | Phủ |
 |---|---|
 | `e2e_du_an_trung_tam.py` | **Luồng chính kiến trúc 3.18** (chạy đầu tiên): giá cả dự án, ngưỡng t trong [x, y], làm bài như bài kiểm tra, kết thúc sớm, chấm một lần (đa số + câu vàng), thưởng bài đạt, khiếu nại cả bài, chốt → hoàn suất thừa, < 3 bài chỉ xét câu vàng, huỷ dự án chưa có bài |
-| `e2e_cau_tra_loi_mo.py` | Câu trả lời mở chấm theo nghĩa (3.19): cảnh báo readiness, nhúng câu ngay khi bài tới, cùng ý khác chữ → đạt, lạc đề / bỏ trống → trượt, ml_db chỉ giữ vector; **dừng container ml** → chờ phân tích → quá hạn chấm bằng so chữ (phần này chỉ chạy với `E2E_PROFILE=demo`) |
+| `e2e_cau_tra_loi_mo.py` | Câu trả lời mở chấm theo nghĩa (3.19): cảnh báo readiness, nhúng câu ngay khi bài tới, cùng ý khác chữ → đạt, lạc đề / bỏ trống → trượt, bộ đệm ml_db khoá theo nguyên văn câu (3.58, mỗi câu một dòng, tra qua chỉ mục hash); **dừng container ml** → chờ phân tích → quá hạn chấm bằng so chữ (phần này chỉ chạy với `E2E_PROFILE=demo`) |
 | `e2e_tong_the.py` | Xác thực, nạp tiền, vòng đời dự án + ký quỹ theo suất (saga, thiếu tiền, từ chối → hoàn), test đầu vào, làm bài (lưu / sửa / bỏ trống / bỏ bài / hết suất / BOLA), kiểm định dạng lúc nộp (`bai_chua_hop_le` kèm từng câu), chấm cả dự án + khiếu nại bị bác + hoàn suất thừa, rút tiền, setting x ≤ y, tạm dừng / chặn thành viên / kết thúc sớm / huỷ, span văn bản + so sánh cặp |
 | `e2e_settings.py` | Đổi setting lúc chạy (phí, tự duyệt, giới hạn, nạp chuyển khoản, quality nhận setting) |
 | `e2e_p2.py` | Cổng link: rút gọn, vượt link, Turnstile, chống trùng IP, hoa hồng, kiểm duyệt; gate chỉ giữ mẫu sau khi dự án publish bật cổng (kéo qua gRPC), **tắt project-svc** lúc gate cần kéo mẫu → dự án chờ, project chạy lại thì lên cổng (phần này chỉ với `E2E_PROFILE=demo`) (`chay_hoi_quy` chạy hai lần: chi `perClick` và `batched`) |
@@ -997,7 +997,7 @@ curl -s -X PUT http://localhost:8080/admin/settings/quality.redundancy_policy -H
 
 ### 6.16 Setting hệ thống (admin): phí, tự duyệt, hạn mức
 
-Mọi tham số nghiệp vụ và vận hành nằm trong bảng `settings` của admin-svc (211 khóa, xem [catalog.json](../shared/settings/catalog.json)). Đổi lúc đang chạy, **áp dụng cho thao tác mới** (dự án đã publish giữ phí cũ, lease đang chạy giữ hạn cũ…).
+Mọi tham số nghiệp vụ và vận hành nằm trong bảng `settings` của admin-svc (213 khóa, xem [catalog.json](../shared/settings/catalog.json)). Đổi lúc đang chạy, **áp dụng cho thao tác mới** (dự án đã publish giữ phí cũ, lease đang chạy giữ hạn cũ…).
 
 ```bash
 # Toàn bộ setting: key, group, type, value, defaultValue, min, max, unit, effect, description, version

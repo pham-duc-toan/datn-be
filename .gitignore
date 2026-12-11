@@ -69,3 +69,6 @@ Desktop.ini
 .DS_Store
 
 experiments/.cache/
+
+# ---- ket qua ra soat giao dien (anh chup, bao cao) ----
+tests/ui/ket-qua/

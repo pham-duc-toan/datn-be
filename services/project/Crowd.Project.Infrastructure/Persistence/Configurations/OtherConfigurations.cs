@@ -152,6 +152,8 @@ namespace Crowd.Project.Infrastructure.Persistence.Configurations
             builder.Property(x => x.IngestState).HasColumnName("ingest_state").HasMaxLength(20).IsRequired().HasDefaultValue(TrangThaiNap.SanSang);
             builder.Property(x => x.IngestError).HasColumnName("ingest_error").HasMaxLength(CotDb.TomTatLoi);
             builder.Property(x => x.IngestSource).HasColumnName("ingest_source").HasMaxLength(2048);
+            builder.Property(x => x.IngestAttempts).HasColumnName("ingest_attempts").IsRequired().HasDefaultValue(0);
+            builder.Property(x => x.IngestNextAt).HasColumnName("ingest_next_at");
             builder.Property(x => x.MediaState).HasColumnName("media_state").HasMaxLength(20);
             builder.Property(x => x.MediaError).HasColumnName("media_error").HasMaxLength(CotDb.LoiMedia);
             builder.Property(x => x.ExcludedAt).HasColumnName("excluded_at");

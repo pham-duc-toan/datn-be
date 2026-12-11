@@ -137,7 +137,12 @@ namespace Crowd.Project.Api.Services
             {
                 if (daLaVang.Contains(i.SampleId!.Value))
                 {
-                    throw new RuleViolationException("da_la_cau_vang", "Mẫu " + i.SampleId + " đã là câu hỏi vàng.");
+                    // Ten file goc thay cho ma mau — nguoi thue nhan ra file, khong doc duoc ma.
+                    string? tenFile = await _db.Samples.AsNoTracking()
+                        .Where(s => s.Id == i.SampleId.Value)
+                        .Select(s => s.OriginalName)
+                        .FirstOrDefaultAsync(ct);
+                    throw new RuleViolationException("da_la_cau_vang", "Mẫu “" + (tenFile ?? "đã chọn") + "” đã là câu hỏi vàng.");
                 }
 
                 // Loai du lieu va cong cu do TAP NHAN cua du an quyet dinh, client chi

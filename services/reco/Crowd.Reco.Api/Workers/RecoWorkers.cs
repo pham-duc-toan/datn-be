@@ -294,11 +294,12 @@ namespace Crowd.Reco.Api.Workers
                 using (IServiceScope scope = _scopeFactory.CreateScope())
                 {
                     RecoDbContext db = scope.ServiceProvider.GetRequiredService<RecoDbContext>();
+                    TuDienThe tuDien = scope.ServiceProvider.GetRequiredService<TuDienThe>();
                     var tx = await db.Database.BeginTransactionAsync(ct);
                     try
                     {
                         IReadOnlyCollection<Guid> doi = await BoDemStore.CongAsync(
-                            db, cong, _clock.GetUtcNow(), _settings.SoNguyen(SettingKeys.RecoAffinityHalfLifeDays), ct);
+                            db, tuDien, cong, _clock.GetUtcNow(), _settings.SoNguyen(SettingKeys.RecoAffinityHalfLifeDays), ct);
                         await tx.CommitAsync(ct);
                         await _redis.XoaSoThichAsync(doi);
                     }

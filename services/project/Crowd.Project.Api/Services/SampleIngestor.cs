@@ -149,8 +149,9 @@ namespace Crowd.Project.Api.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Xu ly mau {SampleId} that bai", sampleId);
-                await GhiLoiAsync(projectId, sampleId, "Lỗi hệ thống khi xử lý: " + ex.Message, ct);
+                // Loi khong do file (kho file / CSDL khong tra loi...) — Q13: ve hang doi, thu lai gian dan; het luot moi
+                // bao loi. Chi tiet ky thuat (vd "minio:9000 khong tra loi") chi o log; nguoi thue thay cau de hieu.
+                await ThuLaiHoacBaoLoiAsync(projectId, sampleId, ex, ct);
             }
 
             return true;
@@ -164,8 +165,13 @@ namespace Crowd.Project.Api.Services
         {
             using (IDbContextTransaction tx = await _db.Database.BeginTransactionAsync(ct))
             {
+                // Mau dang hen thu lai (ingest_next_at o tuong lai — Q13) chua nhan.
+                DateTimeOffset bayGio = _clock.GetUtcNow();
                 Sample? mau = await _db.Samples
-                    .FromSqlRaw("SELECT * FROM samples WHERE ingest_state = 'queued' ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED")
+                    .FromSqlRaw(
+                        "SELECT * FROM samples WHERE ingest_state = 'queued' AND (ingest_next_at IS NULL OR ingest_next_at <= {0}) "
+                        + "ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED",
+                        bayGio)
                     .IgnoreQueryFilters()
                     .FirstOrDefaultAsync(ct);
 
@@ -214,7 +220,12 @@ namespace Crowd.Project.Api.Services
             }
             catch (NguonNgoaiException ex)
             {
-                mau.NapLoi("nguồn: " + ex.Message, doDaiLoi);
+                if (ex.ChiTiet != null)
+                {
+                    _logger.LogWarning("Mau {SampleId}: nguon ngoai loi {Code}: {ChiTiet}", mau.Id, ex.Code, ex.ChiTiet);
+                }
+
+                mau.NapLoi(ex.Message, doDaiLoi);
             }
 
             if (mau.IngestState == TrangThaiNap.SanSang)
@@ -460,6 +471,28 @@ namespace Crowd.Project.Api.Services
                 Content = s.Content,
                 Metadata = s.Metadata,
             };
+        }
+
+        private async Task ThuLaiHoacBaoLoiAsync(Guid projectId, Guid sampleId, Exception ex, CancellationToken ct)
+        {
+            _db.ChangeTracker.Clear();
+            Sample mau = await _db.Samples.IgnoreQueryFilters().FirstAsync(s => s.ProjectId == projectId && s.Id == sampleId, ct);
+            bool conLuot = mau.ThuLaiNap(
+                _clock.GetUtcNow(),
+                _settings.SoNguyen(SettingKeys.DatasetIngestRetryMax),
+                _settings.ThoiGian(SettingKeys.DatasetIngestRetryDelay),
+                "Hệ thống gặp sự cố khi xử lý file này — xoá mẫu rồi tải lại file.",
+                QuyDinhTuSetting.DuLieu(_settings).DoDaiLoiToiDa);
+            await _db.SaveChangesAsync(ct);
+
+            if (conLuot)
+            {
+                _logger.LogWarning(ex, "Xu ly mau {SampleId} loi (lan {Lan}), thu lai luc {Luc}", sampleId, mau.IngestAttempts, mau.IngestNextAt);
+            }
+            else
+            {
+                _logger.LogError(ex, "Xu ly mau {SampleId} that bai sau {Lan} lan — bao loi cho nguoi thue", sampleId, mau.IngestAttempts);
+            }
         }
 
         /// <summary>Ghi loi len mau (sau khi ChangeTracker da sach): doc lai mau tu database roi danh dau failed.</summary>

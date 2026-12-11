@@ -113,7 +113,7 @@ namespace Crowd.Reco.Domain
         public required IReadOnlyList<string> Classes { get; init; }
     }
 
-    /// <summary>Loai the trong bo dem so thich (tag_kind cua labeler_affinity).</summary>
+    /// <summary>Loai the trong bo dem so thich (tag_dictionary.kind).</summary>
     public static class LoaiThe
     {
         public const string LinhVuc = "domain";

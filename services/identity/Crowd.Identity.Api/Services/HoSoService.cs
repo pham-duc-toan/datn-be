@@ -200,25 +200,42 @@ namespace Crowd.Identity.Api.Services
             return kq;
         }
 
+        // Thay ma the ngay trong CSDL (Q12, tong-hop-dlq muc 4): da co ma moi thi chi bo ma cu (khong trung), chua co
+        // thi thay tai cho. Hai cau rieng (ten cot co dinh, khong ghep chuoi).
+        private const string GopLinhVucSql =
+            "UPDATE users SET skill_domains = CASE WHEN skill_domains @> ARRAY[{1}]::text[] "
+            + "THEN array_remove(skill_domains, {0}) ELSE array_replace(skill_domains, {0}, {1}) END "
+            + "WHERE skill_domains @> ARRAY[{0}]::text[]";
+
+        private const string GopNgonNguSql =
+            "UPDATE users SET skill_languages = CASE WHEN skill_languages @> ARRAY[{1}]::text[] "
+            + "THEN array_remove(skill_languages, {0}) ELSE array_replace(skill_languages, {0}, {1}) END "
+            + "WHERE skill_languages @> ARRAY[{0}]::text[]";
+
         /// <summary>
-        /// tag.merged: doi ma the cu sang ma moi trong ho so ky nang cua moi nguoi dang gan. KHONG SaveChanges —
-        /// consumer (IdempotencyGuard) luu mot lan. Tra so tai khoan da doi.
+        /// tag.merged: doi ma the cu sang ma moi trong ho so ky nang cua moi nguoi dang gan — MOT cau UPDATE chay trong
+        /// CSDL (Q12): truoc day nap moi nguoi co the vao bo nho roi sua tung nguoi, vai tram nghin labeler thi het bo
+        /// nho / qua han, thu lai hong y nhu cu roi vao DLQ. Chay trong transaction cua consumer (IdempotencyGuard) nen
+        /// van chi mot lan. Tra so tai khoan da doi.
         /// </summary>
         public async Task<int> GopTheAsync(string loai, string maCu, string maMoi, CancellationToken ct)
         {
-            List<User> ds = loai == Crowd.BuildingBlocks.Tags.MaThe.NgonNgu
-                ? await _db.Users.Where(u => EF.Property<List<string>>(u, "_languages").Contains(maCu)).ToListAsync(ct)
-                : await _db.Users.Where(u => EF.Property<List<string>>(u, "_domains").Contains(maCu)).ToListAsync(ct);
-            int doi = 0;
-            foreach (User u in ds)
+            if (string.Equals(maCu, maMoi, StringComparison.Ordinal))
             {
-                if (u.DoiMaThe(loai, maCu, maMoi))
-                {
-                    doi++;
-                }
+                return 0;
             }
 
-            return doi;
+            if (loai == Crowd.BuildingBlocks.Tags.MaThe.NgonNgu)
+            {
+                return await _db.Database.ExecuteSqlRawAsync(GopNgonNguSql, new object[] { maCu, maMoi }, ct);
+            }
+
+            if (loai == Crowd.BuildingBlocks.Tags.MaThe.LinhVuc)
+            {
+                return await _db.Database.ExecuteSqlRawAsync(GopLinhVucSql, new object[] { maCu, maMoi }, ct);
+            }
+
+            return 0;
         }
 
         /// <summary>

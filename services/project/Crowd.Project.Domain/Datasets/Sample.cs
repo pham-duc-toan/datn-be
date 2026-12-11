@@ -89,6 +89,15 @@ namespace Crowd.Project.Domain.Datasets
         public string? IngestSource { get; private set; }
 
         /// <summary>
+        /// So lan nap da hong vi loi HA TANG (kho file / CSDL khong tra loi) — Q13. Loi do file (hong, sai loai, trung)
+        /// khong tinh: bao loi ngay.
+        /// </summary>
+        public int IngestAttempts { get; private set; }
+
+        /// <summary>Mau cho thu lai: worker chi nhan khi da toi luc nay (null = nhan ngay).</summary>
+        public DateTimeOffset? IngestNextAt { get; private set; }
+
+        /// <summary>
         /// Video: media-svc chuan bi ban chuan (watermark chi nhung khung dau + cuoi) — TrangThaiMedia.
         /// null = khong can (khong phai video, hoac video nap truoc khi co buoc nay).
         /// </summary>
@@ -217,6 +226,7 @@ namespace Crowd.Project.Domain.Datasets
             IngestState = TrangThaiNap.SanSang;
             IngestError = null;
             IngestSource = null;
+            IngestNextAt = null;
             if (Modality == Modalities.Video)
             {
                 MediaState = TrangThaiMedia.DangChuanBi;
@@ -237,7 +247,32 @@ namespace Crowd.Project.Domain.Datasets
             IngestError = ly.Length > doDaiToiDa ? ly.Substring(0, doDaiToiDa) : ly;
             IngestState = TrangThaiNap.Loi;
             IngestSource = null;
+            IngestNextAt = null;
             Sha256 = null;
+        }
+
+        /// <summary>
+        /// Loi ha tang luc nap (kho file / CSDL chap chon — Q13): con luot thi ve hang doi, hen thu lai gian dan
+        /// (choCoBan, x2 moi lan, toi da x8) va tra true; het luot thi NapLoi(lyDoKhiHet) va tra false.
+        /// </summary>
+        public bool ThuLaiNap(DateTimeOffset bayGio, int soLanToiDa, TimeSpan choCoBan, string lyDoKhiHet, int doDaiToiDa)
+        {
+            if (IngestState != TrangThaiNap.DangXuLy)
+            {
+                throw new RuleViolationException("mau_khong_dang_nap", "Mẫu không đang xử lý (" + IngestState + ").");
+            }
+
+            IngestAttempts = IngestAttempts + 1;
+            if (IngestAttempts >= soLanToiDa)
+            {
+                NapLoi(lyDoKhiHet, doDaiToiDa);
+                return false;
+            }
+
+            int heSo = Math.Min(1 << (IngestAttempts - 1), 8);
+            IngestState = TrangThaiNap.ChoXuLy;
+            IngestNextAt = bayGio + TimeSpan.FromTicks(choCoBan.Ticks * heSo);
+            return true;
         }
 
         // =====================================================================

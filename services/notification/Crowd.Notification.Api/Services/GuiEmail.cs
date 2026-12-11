@@ -111,7 +111,7 @@ namespace Crowd.Notification.Api.Services
             b.Request.Url = "smtp://" + _options.Host + ":" + _options.Port;
             List<KeyValuePair<string, string>> h = new List<KeyValuePair<string, string>>();
             h.Add(new KeyValuePair<string, string>("From", tu));
-            h.Add(new KeyValuePair<string, string>("To", tenNguoiNhan + " <" + den + ">"));
+            h.Add(new KeyValuePair<string, string>("To", string.IsNullOrEmpty(tenNguoiNhan) ? "<" + den + ">" : tenNguoiNhan + " <" + den + ">"));
             h.Add(new KeyValuePair<string, string>("Subject", tieuDe));
             h.Add(new KeyValuePair<string, string>("Content-Type", "text/plain; charset=utf-8"));
             b.Request.Headers = HeaderJson.Tu(h);

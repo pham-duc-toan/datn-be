@@ -103,7 +103,8 @@ try:
     thuong = [g for g in gd if g["type"] == "rewardPayout"]
     kiem("dong thuong: +200.000 vao vi kha dung, doi ung la ky quy du an",
          len(thuong) == 1 and thuong[0]["amountVnd"] == THUONG and thuong[0]["counterpartyAccount"] == esc
-         and thuong[0]["description"] == "Thưởng bài đạt của dự án", thuong)
+         and thuong[0]["description"].startswith("Thưởng bài đạt của dự án “")
+         and thuong[0]["projectName"] and thuong[0]["projectId"], thuong)
     kiem("dong thuong la lan chuyen vao vi kha dung", thuong and thuong[0]["accountCode"] == f"labeler:{l2['id']}:available", thuong)
     rut_ra = [g for g in gd if g["type"] == "withdrawalRequest"]
     kiem("xin rut: −50.000 sang payout:in_flight", len(rut_ra) == 1 and rut_ra[0]["amountVnd"] == -50000

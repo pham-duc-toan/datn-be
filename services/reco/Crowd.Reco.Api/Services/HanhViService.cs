@@ -53,16 +53,24 @@ namespace Crowd.Reco.Api.Services
         private readonly ISettings _settings;
         private readonly TimeProvider _clock;
         private readonly MoHinhDangChay _moHinh;
+        private readonly TuDienThe _tuDien;
 
         public HanhViService(
-            RecoRedis redis, CatalogGoiY catalog, NguonDuAn nguon, RecoDbContext db, ISettings settings, TimeProvider clock, MoHinhDangChay moHinh)
+            RecoRedis redis, CatalogGoiY catalog, NguonDuAn nguon, RecoDbContext db, ISettings settings, TimeProvider clock, MoHinhDangChay moHinh,
+            TuDienThe tuDien)
         {
             if (moHinh == null)
             {
                 throw new ArgumentNullException(nameof(moHinh));
             }
 
+            if (tuDien == null)
+            {
+                throw new ArgumentNullException(nameof(tuDien));
+            }
+
             _moHinh = moHinh;
+            _tuDien = tuDien;
 
             if (redis == null)
             {
@@ -196,6 +204,11 @@ namespace Crowd.Reco.Api.Services
                 return FeedService.PhienBanDaThich;
             }
 
+            if (FeedService.LaPhienTimKiem(sessionId))
+            {
+                return FeedService.PhienBanTimKiem;
+            }
+
             return chon.MoHinh.PhienBan;
         }
 
@@ -309,7 +322,7 @@ namespace Crowd.Reco.Api.Services
                 List<CongBoDem> thayDoi = HanhVi.ThayDoi(hanhVi, duAn)
                     .Select(x => new CongBoDem { UserId = userId, Loai = x.Loai, Ma = x.Ma, WA = x.WA, WB = x.WB })
                     .ToList();
-                await BoDemStore.CongAsync(_db, thayDoi, luc, _settings.SoNguyen(SettingKeys.RecoAffinityHalfLifeDays), ct);
+                await BoDemStore.CongAsync(_db, _tuDien, thayDoi, luc, _settings.SoNguyen(SettingKeys.RecoAffinityHalfLifeDays), ct);
                 await _redis.XoaSoThichAsync(new Guid[] { userId });
             }
 

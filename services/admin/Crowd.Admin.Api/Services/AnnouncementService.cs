@@ -69,7 +69,7 @@ namespace Crowd.Admin.Api.Services
 
             if (!DoiTuong.Contains(doiTuong))
             {
-                throw new AdminException(400, "doi_tuong_khong_hop_le", "audience: all | business | labeler.");
+                throw new AdminException(400, "doi_tuong_khong_hop_le", "Nhóm người nhận phải là: tất cả, người thuê hoặc labeler.");
             }
 
             Announcement a = Announcement.Tao(tieuDe, noiDung, doiTuong, body.SendEmail, adminId, _clock.GetUtcNow());

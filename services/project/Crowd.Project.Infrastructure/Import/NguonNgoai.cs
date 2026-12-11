@@ -127,7 +127,7 @@ namespace Crowd.Project.Infrastructure.Import
             }
             catch (AmazonS3Exception ex)
             {
-                throw new NguonNgoaiException("s3_tu_choi", "S3 từ chối: " + ex.ErrorCode + " " + ex.Message);
+                throw new NguonNgoaiException("s3_tu_choi", MoTaLoiS3(ex.ErrorCode), ex.ErrorCode + " " + ex.Message);
             }
             catch (HttpRequestException ex) when (ex.InnerException is NguonNgoaiException)
             {
@@ -167,7 +167,7 @@ namespace Crowd.Project.Infrastructure.Import
             }
             catch (AmazonClientException ex)
             {
-                throw new NguonNgoaiException("s3_khong_ky_duoc", "Không tạo được link tải S3: " + ex.Message);
+                throw new NguonNgoaiException("s3_khong_ky_duoc", "Không tạo được link tải từ kho S3 — kiểm tra khoá truy cập.", ex.Message);
             }
         }
 
@@ -209,7 +209,7 @@ namespace Crowd.Project.Infrastructure.Import
             catch (AmazonS3Exception ex)
             {
                 File.Delete(tam);
-                throw new NguonNgoaiException("s3_tu_choi", "S3 từ chối: " + ex.ErrorCode);
+                throw new NguonNgoaiException("s3_tu_choi", MoTaLoiS3(ex.ErrorCode), ex.ErrorCode + " " + ex.Message);
             }
             catch
             {
@@ -258,6 +258,27 @@ namespace Crowd.Project.Infrastructure.Import
                 HttpMessageHandler h = ChanSsrf.TaoHandler(_hostChoPhep);
                 return new HttpClient(_boc == null ? h : _boc(h), true);
             }
+        }
+
+        /// <summary>Ma loi S3 → cau nguoi thue hieu duoc; ma goc chi vao log.</summary>
+        private static string MoTaLoiS3(string? maLoi)
+        {
+            if (maLoi == "AccessDenied" || maLoi == "InvalidAccessKeyId" || maLoi == "SignatureDoesNotMatch")
+            {
+                return "Kho S3 từ chối quyền đọc — kiểm tra khoá truy cập và quyền của bucket.";
+            }
+
+            if (maLoi == "NoSuchBucket")
+            {
+                return "Không tìm thấy bucket — kiểm tra lại tên bucket và vùng (region).";
+            }
+
+            if (maLoi == "NoSuchKey")
+            {
+                return "Không tìm thấy file trong kho S3 — có thể file đã bị xoá.";
+            }
+
+            return "Kho S3 từ chối yêu cầu — kiểm tra lại thông tin kết nối.";
         }
     }
 
@@ -336,7 +357,7 @@ namespace Crowd.Project.Infrastructure.Import
                 }
                 catch (HttpRequestException ex)
                 {
-                    throw new NguonNgoaiException("drive_tu_choi", "Google Drive từ chối liệt kê thư mục: " + ex.Message);
+                    throw new NguonNgoaiException("drive_tu_choi", "Google Drive không cho đọc thư mục — hãy chia sẻ thư mục ở chế độ “Bất kỳ ai có đường liên kết”.", ex.Message);
                 }
 
                 using (JsonDocument doc = JsonDocument.Parse(body))

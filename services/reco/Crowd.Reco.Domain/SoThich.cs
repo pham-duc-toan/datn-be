@@ -97,7 +97,7 @@ namespace Crowd.Reco.Domain
 
     /// <summary>
     /// So thich cua MOT labeler: bo dem theo (loai the, ma the). The chua cham toi khong co dong — coi nhu Beta(1, 1).
-    /// Ban goc o reco_db.labeler_affinity, ban doc nhanh o Redis aff:{userId}.
+    /// Ban goc o reco_db.labeler_profile (mot dong moi labeler, HoSoNhiPhan), ban doc nhanh o Redis aff:{userId}.
     /// </summary>
     public sealed class SoThich
     {

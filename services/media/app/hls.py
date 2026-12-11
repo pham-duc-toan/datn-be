@@ -38,6 +38,26 @@ DAU_CUOI = 2.0          # giay — mang dau / cuoi mang chu rieng tung nguoi xem
 GIUA = 6.0              # giay — mang giua dung chung
 NGAN_NHAT_DE_CHIA = 2 * DAU_CUOI + 1.0
 MANG_GIUA_NGAN_NHAT = 1.0
+# Han cat MOT doan (tong-hop-dlq Q11): truoc day co dinh 1 gio → doan dai / do phan giai cao qua han, bi coi la loi
+# ky thuat, cat lai 5 lan roi vao DLQ, nguoi thue thay "dang xu ly" mai. Nay: pha in chu chim co han (han_chu_chim),
+# qua han thi phan con lai cat nhanh khong chu chim dung chung (_cat_mot_doan) — video dai van dung duoc.
+HE_SO_HAN = 3.0
+HAN_TOI_THIEU = 600.0
+HAN_CHU_CHIM_TOI_DA = 3600.0
+
+
+class LoiQuaLau(LoiMedia):
+    """Ca phan cat nhanh (khong chu chim) cung qua han — may cat qua cham / file bat thuong. KHONG thu lai."""
+
+
+def han_chu_chim(dai: float) -> float:
+    """Giay toi da danh cho pha in chu chim dung chung cua mot doan dai `dai` giay (10 phut .. 1 gio)."""
+    return min(max(HAN_TOI_THIEU, dai * HE_SO_HAN), HAN_CHU_CHIM_TOI_DA)
+
+
+def han_phan_con_lai(dai: float) -> float:
+    """Giay toi da de cat nhanh (khong chu chim) phan con lai dai `dai` giay."""
+    return max(HAN_TOI_THIEU, dai * HE_SO_HAN)
 CRF = "21"
 CRF_RIENG = "20"
 LOAI_MANG = "video/mp2t"
@@ -111,8 +131,57 @@ def _so(x: float) -> str:
     return f"{x:.3f}"
 
 
+def _lenh_cat(goc: Path, tu: float, dai: float, moc: list[float], lop: Path | None, preset: str,
+              ra: Path, ds: str, so_dau: int, lech: float) -> list[str]:
+    """Lenh ffmpeg cat [tu, tu + dai] cua `goc` thanh mang tai cac moc (tinh tu `tu`). `lop` = anh chu chim dung chung
+    (None = khong in chu). so_dau / lech: so thu tu mang dau va lech thoi gian (pha 2 noi tiep pha 1)."""
+    lenh = ["ffmpeg", "-v", "error", "-y", "-ss", _so(tu), "-t", _so(dai), "-i", str(goc)]
+    if lop is not None and moc:
+        lenh += ["-i", str(lop), "-filter_complex",
+                 f"[0:v]pad=ceil(iw/2)*2:ceil(ih/2)*2[v0];[v0][1:v]overlay=0:0:enable='between(t,{_so(moc[0])},{_so(moc[-1])})'[v]",
+                 "-map", "[v]"]
+    else:
+        lenh += ["-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-map", "0:v:0"]
+    lenh += ["-map", "0:a:0?",
+             "-c:v", "libx264", "-preset", preset, "-crf", CRF, "-profile:v", "high", "-pix_fmt", "yuv420p",
+             "-bf", "0", "-sc_threshold", "0", "-force_key_frames", ",".join(["0"] + [_so(x) for x in moc]),
+             "-c:a", "aac", "-b:a", "128k"]
+    if lech > 0:
+        lenh += ["-output_ts_offset", _so(lech)]
+    lenh += ["-f", "segment", "-segment_format", "mpegts", "-segment_list", str(ra / ds), "-segment_list_type", "csv",
+             "-segment_start_number", str(so_dau)]
+    if moc:
+        lenh += ["-segment_times", ",".join(_so(x) for x in moc)]
+    else:
+        lenh += ["-segment_time", "100000"]
+    lenh.append(str(ra / "c%05d.ts"))
+    return lenh
+
+
+def _doc_ds(tep: Path) -> list[tuple[str, float, float]]:
+    """Danh sach mang ffmpeg da DONG xong (ten, bat dau, ket thuc). Dong do dang (ffmpeg bi dung giua chung) bo qua."""
+    if not tep.exists():
+        return []
+    kq: list[tuple[str, float, float]] = []
+    for dong in tep.read_text().split():
+        phan = dong.split(",")
+        if len(phan) < 3:
+            continue
+        try:
+            kq.append((phan[0], float(phan[1]), float(phan[2])))
+        except ValueError:
+            continue
+    return kq
+
+
 def _cat_mot_doan(goc: Path, a: float, b: float, chu_chung: str, ra: Path) -> ChiMuc:
-    """ffmpeg cat [a, b] cua `goc` thanh cac mang trong thu muc `ra`. Tra chi muc (ten + do dai thuc)."""
+    """ffmpeg cat [a, b] cua `goc` thanh cac mang trong thu muc `ra`. Tra chi muc (ten + do dai thuc).
+
+    Q11 (tong-hop-dlq 1.3) — moi video deu nhan, ke ca rat dai:
+      pha 1: cat + in chu chim dung chung, toi da han_chu_chim(dai) giay;
+      qua han: giu cac mang DA xong (co chu chim), phan con lai (pha 2) cat nhanh KHONG in chu chim dung chung, noi
+      tiep dung moc thoi gian. Mang dau / cuoi cua doan van co chu rieng tung nguoi xem (luc phat) → video luon dung
+      duoc, khong bao gio ket "dang xu ly" hay vao DLQ vi cat lau."""
     tt = tham_do(goc)
     if not tt.co_video or tt.rong <= 0 or tt.cao <= 0:
         raise LoiMedia("file khong co hinh")
@@ -122,35 +191,49 @@ def _cat_mot_doan(goc: Path, a: float, b: float, chu_chung: str, ra: Path) -> Ch
     moc = moc_cat(dai)
     rong, cao = tt.rong + tt.rong % 2, tt.cao + tt.cao % 2
 
-    lenh = ["ffmpeg", "-v", "error", "-y", "-ss", _so(a), "-t", _so(dai), "-i", str(goc)]
+    lop: Path | None = None
     if moc:
         lop = ra / "lop.png"
         lop.write_bytes(chu_noi.png_toan_khung(chu_chung, rong, cao))
-        lenh += ["-i", str(lop), "-filter_complex",
-                 f"[0:v]pad=ceil(iw/2)*2:ceil(ih/2)*2[v0];[v0][1:v]overlay=0:0:enable='between(t,{_so(moc[0])},{_so(moc[-1])})'[v]",
-                 "-map", "[v]"]
-    else:
-        lenh += ["-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-map", "0:v:0"]
-    lenh += ["-map", "0:a:0?",
-             "-c:v", "libx264", "-preset", "veryfast", "-crf", CRF, "-profile:v", "high", "-pix_fmt", "yuv420p",
-             "-bf", "0", "-sc_threshold", "0", "-force_key_frames", ",".join(["0"] + [_so(x) for x in moc]),
-             "-c:a", "aac", "-b:a", "128k",
-             "-f", "segment", "-segment_format", "mpegts", "-segment_list", str(ra / "ds.csv"), "-segment_list_type", "csv"]
-    if moc:
-        lenh += ["-segment_times", ",".join(_so(x) for x in moc)]
-    else:
-        lenh += ["-segment_time", "100000"]
-    lenh.append(str(ra / "c%05d.ts"))
 
-    r = subprocess.run(lenh, capture_output=True, timeout=3600)
-    if r.returncode != 0:
-        raise LoiMedia("khong cat duoc video: " + r.stderr.decode(errors="replace")[-300:])
+    han = han_chu_chim(dai)
+    xong: list[tuple[str, float, float]] = []
+    try:
+        r = subprocess.run(_lenh_cat(goc, a, dai, moc, lop, "veryfast", ra, "ds.csv", 0, 0.0), capture_output=True, timeout=han)
+        if r.returncode != 0:
+            raise LoiMedia("khong cat duoc video: " + r.stderr.decode(errors="replace")[-300:])
+        xong = _doc_ds(ra / "ds.csv")
+    except subprocess.TimeoutExpired:
+        # Giu mang da dong xong, ket thuc dung tai mot moc (mang do dang / sau moc bo).
+        da_dong = _doc_ds(ra / "ds.csv")
+        t_xong = 0.0
+        for ten, bd, kt in da_dong:
+            moc_gan = [m for m in moc if abs(m - kt) < 0.05]
+            if not moc_gan:
+                break
+            xong.append((ten, bd, kt))
+            t_xong = moc_gan[0]
+        giu = {m[0] for m in xong}
+        for tep in ra.glob("c*.ts"):
+            if tep.name not in giu:
+                tep.unlink(missing_ok=True)
+        log.warning("Doan %.0f giay: in chu chim qua han %.0f giay — giu %.0f giay dau co chu chim, phan con lai cat "
+                    "khong chu chim dung chung", dai, han, t_xong)
 
-    mang: list[Mang] = []
-    for dong in (ra / "ds.csv").read_text().split():
-        phan = dong.split(",")
-        if len(phan) >= 3:
-            mang.append(Mang(phan[0], max(float(phan[2]) - float(phan[1]), 0.001)))
+        con_lai = dai - t_xong
+        moc2 = [round(m - t_xong, 3) for m in moc if m > t_xong + 1e-6]
+        han2 = han_phan_con_lai(con_lai)
+        try:
+            r = subprocess.run(_lenh_cat(goc, a + t_xong, con_lai, moc2, None, "ultrafast", ra, "ds2.csv", len(xong), t_xong),
+                               capture_output=True, timeout=han2)
+        except subprocess.TimeoutExpired as ex:
+            raise LoiQuaLau(f"cat phan con lai {con_lai:.0f} giay qua han {han2:.0f} giay") from ex
+        if r.returncode != 0:
+            raise LoiMedia("khong cat duoc video: " + r.stderr.decode(errors="replace")[-300:])
+        # Danh sach pha 2 ghi thoi diem da cong lech, rieng dong dau ghi bat dau = 0: mang do bat dau that o t_xong.
+        xong = xong + [(ten, max(bd, t_xong), kt) for ten, bd, kt in _doc_ds(ra / "ds2.csv")]
+
+    mang = [Mang(ten, max(kt - bd, 0.001)) for ten, bd, kt in xong]
     if not mang:
         raise LoiMedia("cat video khong ra mang nao")
     return ChiMuc(mang)

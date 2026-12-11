@@ -226,10 +226,7 @@ namespace Crowd.Project.Domain.Projects
         /// </summary>
         public void DatXemTruoc(bool bat, DateTimeOffset luc)
         {
-            if (Status == ProjectStatus.Completed || Status == ProjectStatus.Cancelled)
-            {
-                throw new RuleViolationException("du_an_da_ket_thuc", "Dự án đã kết thúc, không đổi xem trước được nữa.");
-            }
+            Nem(ChanDatXemTruoc());
 
             if (bat)
             {
@@ -497,12 +494,7 @@ namespace Crowd.Project.Domain.Projects
         /// </summary>
         public void AnVoiChu(DateTimeOffset luc)
         {
-            if (!DaKetThuc())
-            {
-                throw new RuleViolationException(
-                    "khong_the_xoa_du_an",
-                    "Dự án chưa kết thúc — hãy huỷ hoặc kết thúc dự án trước khi xoá.");
-            }
+            Nem(ChanXoa());
 
             if (HiddenByOwnerAt.HasValue)
             {
@@ -650,50 +642,11 @@ namespace Crowd.Project.Domain.Projects
         /// <summary>Linh vuc / ngon ngu cua du an (FL-02). Doi duoc moi luc chua ket thuc — chi anh huong goi y.</summary>
         public void DatNhan(IReadOnlyList<string>? linhVuc, IReadOnlyList<string>? ngonNgu, DateTimeOffset luc)
         {
-            if (DaKetThuc())
-            {
-                throw KhongTheKhi("đổi nhãn chủ đề");
-            }
+            Nem(ChanDoiNhan());
 
             _domains = ChuanHoaNhan(linhVuc, "Lĩnh vực");
             _languages = ChuanHoaNhan(ngonNgu, "Ngôn ngữ");
             UpdatedAt = luc;
-        }
-
-        /// <summary>
-        /// Admin gop the chu de (tag.merged): thay ma cu bang ma moi, bo trung. Ap ca du an da ket thuc (lich su
-        /// van hien dung the). true = co doi.
-        /// </summary>
-        public bool DoiMaThe(string loai, string maCu, string maMoi)
-        {
-            if (loai == "domain" && _domains.Contains(maCu))
-            {
-                _domains = ThayMa(_domains, maCu, maMoi);
-                return true;
-            }
-
-            if (loai == "language" && _languages.Contains(maCu))
-            {
-                _languages = ThayMa(_languages, maCu, maMoi);
-                return true;
-            }
-
-            return false;
-        }
-
-        private static List<string> ThayMa(List<string> ds, string maCu, string maMoi)
-        {
-            List<string> kq = new List<string>();
-            foreach (string ma in ds)
-            {
-                string v = ma == maCu ? maMoi : ma;
-                if (!kq.Contains(v))
-                {
-                    kq.Add(v);
-                }
-            }
-
-            return kq;
         }
 
         private static List<string> ChuanHoaNhan(IReadOnlyList<string>? ds, string ten)
@@ -730,10 +683,7 @@ namespace Crowd.Project.Domain.Projects
         /// <summary>Bat / tat dong y xoa file sau khi dong. Da xoa roi thi khong doi duoc nua.</summary>
         public void DatXoaFileSauKhiDong(bool dongY, DateTimeOffset luc)
         {
-            if (FilesPurgedAt.HasValue)
-            {
-                throw new RuleViolationException("file_da_xoa", "File của dự án đã bị xoá.");
-            }
+            Nem(ChanDatXoaFile());
 
             DeleteFilesAfterClose = dongY;
             UpdatedAt = luc;
@@ -763,17 +713,7 @@ namespace Crowd.Project.Domain.Projects
         /// </summary>
         public void KiemTraCoTheSuaCauHoiVang()
         {
-            if (Status != ProjectStatus.Draft)
-            {
-                throw KhongTheKhi("sửa câu hỏi vàng");
-            }
-
-            if (LabelSchema == null)
-            {
-                throw new RuleViolationException(
-                    "chua_co_tap_nhan",
-                    "Phải định nghĩa tập nhãn trước khi tạo câu hỏi vàng.");
-            }
+            Nem(ChanSuaCauHoiVang());
         }
 
         // =====================================================================
@@ -809,6 +749,47 @@ namespace Crowd.Project.Domain.Projects
         /// <param name="coDuLieuDangXuLy">Con lo du lieu dang xu ly — chua biet het so cau.</param>
         /// <param name="congCuChoCongLink">Loai cong cu khach vang lai lam duoc (gate.allowed_tools); null = khong kiem.</param>
         /// <param name="soVideoDangChuanBi">File video media-svc chua chuan bi xong (Sample.MediaState) — chan publish.</param>
+        /// <summary>Cau tieng Viet ngan cho tung ma thieu (nguoi dung doc, khong lo ma).</summary>
+        public static string MoTaConThieu(IReadOnlyList<string> thieu)
+        {
+            List<string> cau = new List<string>();
+            foreach (string ma in thieu)
+            {
+                string? moTa;
+                if (!MoTaThieu.TryGetValue(ma, out moTa))
+                {
+                    moTa = "còn bước cấu hình chưa xong";
+                }
+
+                if (!cau.Contains(moTa))
+                {
+                    cau.Add(moTa);
+                }
+            }
+
+            return string.Join("; ", cau);
+        }
+
+        private static readonly Dictionary<string, string> MoTaThieu = new Dictionary<string, string>
+        {
+            { "chua_co_tap_nhan", "chưa có tập nhãn" },
+            { "chua_co_cau_hoi", "còn công cụ chưa có câu hỏi" },
+            { "chua_cau_hinh_gia", "chưa đặt tiền thưởng, số suất hoặc hạn chót" },
+            { "chua_co_du_lieu", "chưa có dữ liệu" },
+            { "du_lieu_dang_xu_ly", "dữ liệu đang được xử lý" },
+            { "video_dang_chuan_bi", "video đang được chuẩn bị" },
+            { "deadline_da_qua", "hạn chót đã qua" },
+            { "han_chot_qua_xa", "hạn chót xa hơn mức cho phép" },
+            { "thieu_cau_hoi_vang_cho_test", "thiếu câu hỏi vàng cho bài test đầu vào" },
+            { "thuong_duoi_toi_thieu", "tiền thưởng mỗi suất dưới mức tối thiểu" },
+            { "so_suat_khong_hop_le", "số suất nằm ngoài giới hạn" },
+            { "nguong_dat_ngoai_khoang", "ngưỡng đạt nằm ngoài khoảng cho phép" },
+            { "qua_nhieu_cau", "quá nhiều câu hỏi trong một bài" },
+            { "chua_cau_hinh_cong_link", "cổng link chưa có đơn giá hoặc ngân sách" },
+            { "cong_cu_khong_hop_cong_link", "có công cụ không dùng được trên cổng link" },
+            { "thieu_cau_vang_cong_link", "cổng link cần câu hỏi vàng để kiểm tra chất lượng" },
+        };
+
         public IReadOnlyList<string> NhungGiConThieu(
             int soCauThat, int soCauVangChoTest, bool coDuLieuDangXuLy, QuyDinhDuAn quyDinh,
             IReadOnlyCollection<string>? congCuChoCongLink, DateTimeOffset luc, int soVideoDangChuanBi = 0)
@@ -970,7 +951,7 @@ namespace Crowd.Project.Domain.Projects
             {
                 throw new RuleViolationException(
                     "chua_san_sang_publish",
-                    "Chưa thể publish, còn thiếu: " + string.Join(", ", thieu));
+                    "Chưa đăng được: " + MoTaConThieu(thieu) + ".");
             }
 
             PlatformFeePercent = phanTramPhi;
@@ -1043,26 +1024,18 @@ namespace Crowd.Project.Domain.Projects
             }
 
             ClosedAt = luc;
-            DoiTrangThai(ProjectStatus.Cancelled, "Qua han cho duyet, tu dong huy va hoan ky quy.", luc);
+            DoiTrangThai(ProjectStatus.Cancelled, "Quá hạn chờ duyệt — đã tự huỷ và hoàn ký quỹ.", luc);
         }
 
         public void TamDung(DateTimeOffset luc)
         {
-            ChiKhi(ProjectStatus.Running, "tạm dừng");
+            Nem(ChanTamDung());
             DoiTrangThai(ProjectStatus.Paused, null, luc);
         }
 
         public void TiepTuc(DateTimeOffset luc)
         {
-            ChiKhi(ProjectStatus.Paused, "tiếp tục");
-
-            if (Deadline.HasValue && Deadline.Value <= luc)
-            {
-                throw new RuleViolationException(
-                    "deadline_da_qua",
-                    "Hạn chót đã qua — hãy hoàn thành dự án thay vì chạy tiếp.");
-            }
-
+            Nem(ChanTiepTuc(luc));
             DoiTrangThai(ProjectStatus.Running, null, luc);
         }
 
@@ -1072,15 +1045,7 @@ namespace Crowd.Project.Domain.Projects
         /// </summary>
         public void YeuCauKetThucSom(DateTimeOffset luc)
         {
-            if (Status != ProjectStatus.Running && Status != ProjectStatus.Paused)
-            {
-                throw KhongTheKhi("kết thúc sớm");
-            }
-
-            if (FinishRequestedAt.HasValue)
-            {
-                throw new RuleViolationException("da_yeu_cau_ket_thuc", "Đã yêu cầu kết thúc, hệ thống đang đóng thu bài.");
-            }
+            Nem(ChanKetThucSom());
 
             FinishRequestedAt = luc;
             UpdatedAt = luc;
@@ -1134,19 +1099,7 @@ namespace Crowd.Project.Domain.Projects
         /// </summary>
         public void Huy(string? lyDo, DateTimeOffset luc)
         {
-            if (Status == ProjectStatus.Running)
-            {
-                throw CanTamDungTruoc("huỷ");
-            }
-
-            bool duocHuy = Status == ProjectStatus.Draft
-                           || Status == ProjectStatus.PendingApproval
-                           || Status == ProjectStatus.Paused;
-
-            if (!duocHuy)
-            {
-                throw KhongTheKhi("huỷ");
-            }
+            Nem(ChanHuy());
 
             ClosedAt = luc;
             DoiTrangThai(ProjectStatus.Cancelled, lyDo, luc);
@@ -1178,17 +1131,22 @@ namespace Crowd.Project.Domain.Projects
         /// </summary>
         public void KiemTraChoXinThamGia()
         {
+            Nem(ChanXinThamGia());
+        }
+
+        public RuleViolationException? ChanXinThamGia()
+        {
             if (Status != ProjectStatus.Running)
             {
-                throw new RuleViolationException("du_an_khong_chay", "Dự án không ở trạng thái nhận người.");
+                return new RuleViolationException("du_an_khong_chay", "Dự án không ở trạng thái nhận người.");
             }
 
             if (Visibility == ProjectVisibility.Private)
             {
-                throw new RuleViolationException("du_an_rieng_tu", "Dự án riêng tư chỉ tham gia qua lời mời.");
+                return new RuleViolationException("du_an_rieng_tu", "Dự án riêng tư chỉ tham gia qua lời mời.");
             }
 
-            KiemTraKenhChuyenNghiep();
+            return ChanKenhChuyenNghiep();
         }
 
         /// <summary>
@@ -1202,15 +1160,7 @@ namespace Crowd.Project.Domain.Projects
         /// </summary>
         public void KiemTraChoThemThanhVien()
         {
-            if (DaKetThuc())
-            {
-                throw new RuleViolationException("du_an_da_ket_thuc", "Dự án đã kết thúc.");
-            }
-
-            if (PublishedAt == null)
-            {
-                throw new RuleViolationException("du_an_chua_duoc_duyet", "Dự án chưa được admin duyệt — chưa thêm thành viên hay tạo mã mời được.");
-            }
+            Nem(ChanThemThanhVien());
         }
 
         public void KiemTraChoVaoBangMaMoi()
@@ -1327,7 +1277,134 @@ namespace Crowd.Project.Domain.Projects
 
         private void ChiKhiNhap(string hanhDong)
         {
-            ChiKhi(ProjectStatus.Draft, hanhDong);
+            Nem(ChanSuaCauHinh(hanhDong));
+        }
+
+        // =====================================================================
+        // QUYEN THAO TAC: moi thao tac co MOT ham "Chan..." tra ve loi se nem (null = duoc lam). Lenh that goi
+        // Nem(Chan...()); GET /projects/{id} tra cung ket qua do cho giao dien (khoi `can`) — giao dien KHONG chep
+        // luat, nen co va lenh khong bao gio lech nhau. Tinh trong code, khong luu o dau.
+        // =====================================================================
+
+        /// <summary>Cau hinh chi sua khi Nhap: thong tin, tap nhan, gia, kenh, dieu kien, bao ve, nap du lieu, publish.</summary>
+        public RuleViolationException? ChanSuaCauHinh(string hanhDong)
+        {
+            return ChanKhi(ProjectStatus.Draft, hanhDong);
+        }
+
+        public RuleViolationException? ChanSuaCauHoiVang()
+        {
+            RuleViolationException? trangThai = ChanKhi(ProjectStatus.Draft, "sửa câu hỏi vàng");
+            if (trangThai != null)
+            {
+                return trangThai;
+            }
+
+            return LabelSchema == null
+                ? new RuleViolationException("chua_co_tap_nhan", "Phải định nghĩa tập nhãn trước khi tạo câu hỏi vàng.")
+                : null;
+        }
+
+        public RuleViolationException? ChanDoiNhan()
+        {
+            return DaKetThuc() ? KhongTheKhi("đổi nhãn chủ đề") : null;
+        }
+
+        public RuleViolationException? ChanDatXemTruoc()
+        {
+            return DaKetThuc()
+                ? new RuleViolationException("du_an_da_ket_thuc", "Dự án đã kết thúc, không đổi xem trước được nữa.")
+                : null;
+        }
+
+        public RuleViolationException? ChanDatXoaFile()
+        {
+            return FilesPurgedAt.HasValue ? new RuleViolationException("file_da_xoa", "File của dự án đã bị xoá.") : null;
+        }
+
+        public RuleViolationException? ChanTamDung()
+        {
+            return ChanKhi(ProjectStatus.Running, "tạm dừng");
+        }
+
+        public RuleViolationException? ChanTiepTuc(DateTimeOffset luc)
+        {
+            RuleViolationException? trangThai = ChanKhi(ProjectStatus.Paused, "tiếp tục");
+            if (trangThai != null)
+            {
+                return trangThai;
+            }
+
+            return Deadline.HasValue && Deadline.Value <= luc
+                ? new RuleViolationException("deadline_da_qua", "Hạn chót đã qua — hãy hoàn thành dự án thay vì chạy tiếp.")
+                : null;
+        }
+
+        public RuleViolationException? ChanKetThucSom()
+        {
+            if (Status != ProjectStatus.Running && Status != ProjectStatus.Paused)
+            {
+                return KhongTheKhi("kết thúc sớm");
+            }
+
+            return FinishRequestedAt.HasValue
+                ? new RuleViolationException("da_yeu_cau_ket_thuc", "Đã yêu cầu kết thúc, hệ thống đang đóng thu bài.")
+                : null;
+        }
+
+        /// <summary>
+        /// Luat trang thai cua huy. Dieu kien "chua co bai nop" (Tam dung) can dem trong database nen service xet them
+        /// (ProjectService.HuyAsync / ChiTietAsync).
+        /// </summary>
+        public RuleViolationException? ChanHuy()
+        {
+            if (Status == ProjectStatus.Running)
+            {
+                return CanTamDungTruoc("huỷ");
+            }
+
+            bool duocHuy = Status == ProjectStatus.Draft
+                           || Status == ProjectStatus.PendingApproval
+                           || Status == ProjectStatus.Paused;
+            return duocHuy ? null : KhongTheKhi("huỷ");
+        }
+
+        /// <summary>Xoa han (Nhap / huy truoc khi publish) hoac an voi chu (da ket thuc). Con lai: chua xoa duoc.</summary>
+        public RuleViolationException? ChanXoa()
+        {
+            if (XoaHanDuoc() || DaKetThuc())
+            {
+                return null;
+            }
+
+            return new RuleViolationException(
+                "khong_the_xoa_du_an",
+                "Dự án chưa kết thúc — hãy huỷ hoặc kết thúc dự án trước khi xoá.");
+        }
+
+        public RuleViolationException? ChanThemThanhVien()
+        {
+            if (DaKetThuc())
+            {
+                return new RuleViolationException("du_an_da_ket_thuc", "Dự án đã kết thúc.");
+            }
+
+            return PublishedAt == null
+                ? new RuleViolationException("du_an_chua_duoc_duyet", "Dự án chưa được admin duyệt — chưa thêm thành viên hay tạo mã mời được.")
+                : null;
+        }
+
+        private static void Nem(RuleViolationException? loi)
+        {
+            if (loi != null)
+            {
+                throw loi;
+            }
+        }
+
+        private RuleViolationException? ChanKhi(ProjectStatus canCo, string hanhDong)
+        {
+            return Status != canCo ? KhongTheKhi(hanhDong) : null;
         }
 
         /// <summary>Han chot vuot tran project.max_duration_days tinh tu <paramref name="luc"/> (0 = khong gioi han).</summary>
@@ -1338,20 +1415,19 @@ namespace Crowd.Project.Domain.Projects
 
         private void ChiKhi(ProjectStatus canCo, string hanhDong)
         {
-            if (Status != canCo)
-            {
-                throw KhongTheKhi(hanhDong);
-            }
+            Nem(ChanKhi(canCo, hanhDong));
         }
 
         private void KiemTraKenhChuyenNghiep()
         {
-            if (!AllowProfessional)
-            {
-                throw new RuleViolationException(
-                    "khong_mo_kenh_chuyen_nghiep",
-                    "Dự án không nhận labeler chuyên nghiệp.");
-            }
+            Nem(ChanKenhChuyenNghiep());
+        }
+
+        private RuleViolationException? ChanKenhChuyenNghiep()
+        {
+            return AllowProfessional
+                ? null
+                : new RuleViolationException("khong_mo_kenh_chuyen_nghiep", "Dự án không nhận labeler chuyên nghiệp.");
         }
 
         private static RuleViolationException CanTamDungTruoc(string hanhDong)

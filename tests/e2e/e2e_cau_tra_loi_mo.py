@@ -2,7 +2,7 @@
 #
 # Phu: canh bao readiness "cham_cau_tra_loi_mo_lau"; bai nop toi → quality-svc gui ml-svc nhung cau ngay;
 # du suat → cham: cau cung y khac chu (cosine >= quality.freetext_similarity) giong da so, cau lac de / bo trong
-# khong giong → truot; ml_db chi giu vector (khong giu chu); tong ket chat luong ghi method = semantic.
+# khong giong → truot; bo dem ml_db khoa theo NGUYEN VAN cau da chuan hoa (3.58, khong bam); tong ket ghi method = semantic.
 # Du phong (chi stack Docker, E2E_PROFILE=demo): DUNG ml-svc → du an cho phan tich (pending) → qua
 # quality.freetext_analysis_timeout thi cham bang so chu (lexical) — khong giu tien cua labeler vo thoi han.
 # Chay: python e2e_cau_tra_loi_mo.py   (stack demo: E2E_PROFILE=demo)
@@ -108,9 +108,13 @@ try:
     kiem("tong ket: phan tich xong, so theo nghia", tk.get("freeTextAnalysis") == {"state": "done", "method": "semantic"}, tk)
     kiem("l1, l2 nhan thuong", cho(lambda: vi(lab[0])["availableVnd"] == 20000 and vi(lab[1])["availableVnd"] == 20000, 30),
          (vi(lab[0]), vi(lab[1])))
-    so_vec = sql("ml", "select count(*) from embedding_cache")
     cot = sql("ml", "select string_agg(column_name, ',' order by ordinal_position) from information_schema.columns where table_name = 'embedding_cache'")
-    kiem("ml_db giu vector theo khoa bam, KHONG giu van ban goc", int(so_vec or 0) >= 5 and "text," not in cot + "," and "text_hash" in cot, (so_vec, cot))
+    kiem("bo dem ml_db khoa theo nguyen van (model, content), khong con ma bam (3.58)", cot.startswith("model,content,") and "text_hash" not in cot, cot)
+    kiem("moi cau nop co dung mot dong, giu nguyen van (ca dau tieng Viet)", all(
+        sql("ml", f"select count(*) from embedding_cache where content = '{c}'") == "1"
+        for c in ("Con mèo đang ngủ trên ghế sofa", "Một con mèo nằm ngủ trên ghế", "Giá vàng hôm nay tăng mạnh")))
+    kiem("tra bo dem di qua chi muc hash, Postgres so lai nguyen van", "Recheck Cond" in sql("ml",
+         "set enable_seqscan = off; explain select 1 from embedding_cache where (model || E'\\n' || content) = ANY(ARRAY['x'])"))
     kiem("ml-svc khong mo qua gateway", requests.post(G + "/internal/embeddings", json={"texts": ["x"]}).status_code == 404)
 
     # =================================================================================

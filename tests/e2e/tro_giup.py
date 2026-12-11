@@ -125,6 +125,43 @@ def sql(db, q):
                           capture_output=True, text=True, encoding="utf-8").stdout.strip()
 
 
+def ho_so(user_id):
+    """Ho so so thich MOT dong (reco labeler_profile, G9): giai ma bytes [uint16 chi so][float32 a][float32 b] theo
+    tag_dictionary; the da gop cong vao the dich. Tra ve {"loai:ma": (a, b)} — gia tri tai moc updated_at (chua quen dan)."""
+    import struct
+    hexa = sql("reco", f"select encode(counters,'hex') from labeler_profile where user_id='{user_id}'")
+    if not hexa:
+        return {}
+    tu_dien = {}
+    for d in sql("reco", "select idx||'|'||kind||'|'||code||'|'||coalesce(merged_into,0) from tag_dictionary").splitlines():
+        i, k, c, g = d.split("|")
+        tu_dien[int(i)] = (k, c, int(g))
+
+    def dich(i):
+        for _ in range(32):
+            if i not in tu_dien or tu_dien[i][2] == 0:
+                return i
+            i = tu_dien[i][2]
+        return i
+
+    raw = bytes.fromhex(hexa)
+    kq = {}
+    for o in range(0, len(raw) - len(raw) % 10, 10):
+        i, a, b = struct.unpack_from("<Hff", raw, o)
+        j = dich(i)
+        if j not in tu_dien:
+            continue
+        khoa = tu_dien[j][0] + ":" + tu_dien[j][1]
+        a0, b0 = kq.get(khoa, (0.0, 0.0))
+        kq[khoa] = (a0 + a, b0 + b)
+    return kq
+
+
+def ho_so_a(user_id, khoa):
+    """Bo dem a cua mot the trong ho so (0 neu chua co)."""
+    return ho_so(user_id).get(khoa, (0.0, 0.0))[0]
+
+
 def login_raw(email, pw=PW):
     return requests.post(G + "/auth/login", json={"email": email, "password": pw})
 

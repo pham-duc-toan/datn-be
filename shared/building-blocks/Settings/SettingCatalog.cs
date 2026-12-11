@@ -96,6 +96,8 @@ namespace Crowd.BuildingBlocks.Settings
         public const string SampleNameMaxLength = "sample.name_max_length";
         public const string UploadMaxFiles = "upload.max_files";
         public const string UploadMaxFileBytes = "upload.max_file_bytes";
+        public const string DatasetIngestRetryMax = "dataset.ingest_retry_max";
+        public const string DatasetIngestRetryDelay = "dataset.ingest_retry_delay";
         public const string UploadLinkTtl = "upload.link_ttl";
         public const string StorageViewLinkTtl = "storage.view_link_ttl";
         public const string MediaFfprobeTimeout = "media.ffprobe_timeout";
@@ -361,7 +363,7 @@ namespace Crowd.BuildingBlocks.Settings
 
             // ================= PHI VA TIEN =================
             ds.Add(Int(SettingKeys.FeePlatformPercent, NhomTien, 30, 0, 90, "%",
-                "Phí nền tảng cộng thêm trên tiền thưởng mỗi bài đạt. Chốt vào dự án lúc publish — dự án đang chạy giữ mức cũ."));
+                "Phí nền tảng cộng thêm trên tiền thưởng mỗi bài đạt. Chốt vào dự án lúc đăng — dự án đang chạy giữ mức cũ."));
             ds.Add(Long(SettingKeys.PaymentDepositMinVnd, NhomTien, 10000, 1000, 1e12, "đồng",
                 "Số tiền nạp tối thiểu một lần."));
             ds.Add(Long(SettingKeys.PaymentDepositMaxVnd, NhomTien, 500000000, 1000, 1e13, "đồng",
@@ -469,8 +471,9 @@ namespace Crowd.BuildingBlocks.Settings
                 "Số câu bài test đầu vào tối đa."));
             ds.Add(Int(SettingKeys.ProjectGoldItemsMax, NhomDuAn, 2000, 1, 100000, "câu",
                 "Số câu hỏi vàng tối đa mỗi dự án."));
-            ds.Add(Int(SettingKeys.ProjectNameMaxLength, NhomDuAn, 200, 10, 200, "ký tự",
-                "Độ dài tên dự án (tối đa 200)."));
+            // Toi da 150: tieu de thu / thong bao = phan co dinh (toi da 42 ky tu) + ten du an phai vua cot 200 (Q10).
+            ds.Add(Int(SettingKeys.ProjectNameMaxLength, NhomDuAn, 150, 10, 150, "ký tự",
+                "Độ dài tên dự án (tối đa 150, để tiêu đề thư và thông báo có tên dự án luôn vừa)."));
             ds.Add(Int(SettingKeys.ProjectDescriptionMaxLength, NhomDuAn, 5000, 100, 5000, "ký tự",
                 "Độ dài mô tả dự án (tối đa 5000)."));
             ds.Add(Int(SettingKeys.EntranceMaxAttempts, NhomDuAn, 3, 1, 100, "lần",
@@ -517,6 +520,10 @@ namespace Crowd.BuildingBlocks.Settings
                 "Số file tối đa mỗi lần tải lên."));
             ds.Add(Long(SettingKeys.UploadMaxFileBytes, NhomDuLieu, 5L * 1024 * MB, MB, 5L * 1024 * MB, "byte",
                 "Dung lượng tối đa mỗi file tải lên (không quá 5 GB)."));
+            ds.Add(Int(SettingKeys.DatasetIngestRetryMax, NhomKyThuat, 5, 1, 20, "lần",
+                "Nạp mẫu gặp sự cố kho file / CSDL: số lần thử tối đa (giãn dần) trước khi báo lỗi cho người thuê."));
+            ds.Add(Seconds(SettingKeys.DatasetIngestRetryDelay, NhomKyThuat, 30, 1, 3600,
+                "Nạp mẫu gặp sự cố: chờ trước lần thử lại đầu tiên; mỗi lần sau gấp đôi (tối đa gấp 8)."));
             ds.Add(Seconds(SettingKeys.UploadLinkTtl, NhomKyThuat, 3600, 60, 7 * Ngay,
                 "Link upload ký sẵn sống bao lâu."));
             ds.Add(Seconds(SettingKeys.StorageViewLinkTtl, NhomKyThuat, 300, 10, 7 * Ngay,
@@ -732,7 +739,7 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Bool(SettingKeys.GateEnabled, NhomCongLink, true,
                 "Tắt = trang vượt link chỉ chuyển thẳng tới đích, không phát câu hỏi, không trả tiền người chia sẻ link."));
             ds.Add(Many(SettingKeys.GateAllowedTools, NhomCongLink, "classification,pairwise,number,bbox,keypoint,span", 200, CongCuGanNhan,
-                "Loại công cụ khách vãng lai làm được ở trang vượt link (vài giây, không uy tín). Dự án bật cổng link mà có công cụ ngoài danh sách thì KHÔNG publish được; dự án đang chạy có công cụ bị bỏ khỏi danh sách thì ngừng được phát qua trang vượt link."));
+                "Loại công cụ khách vãng lai làm được ở trang vượt link (vài giây, không uy tín). Dự án bật cổng link mà có công cụ ngoài danh sách thì KHÔNG đăng được; dự án đang chạy có công cụ bị bỏ khỏi danh sách thì ngừng được phát qua trang vượt link."));
             ds.Add(Seconds(SettingKeys.GateCountdown, NhomCongLink, 8, 0, 120,
                 "Đếm ngược tối thiểu trước khi khách nộp bài (hệ thống kiểm tra thật, không bỏ qua được)."));
             ds.Add(Int(SettingKeys.GateGoldPerSession, NhomCongLink, 1, 1, 5, "câu",
@@ -748,7 +755,7 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Int(SettingKeys.GateMaxLabelsPerSample, NhomCongLink, 5, 1, 1000, "nhãn",
                 "Mỗi mẫu nhận tối đa bấy nhiêu nhãn từ cổng link."));
             ds.Add(Long(SettingKeys.GateUnitPriceVnd, NhomCongLink, 1000, 1, 10000000, "đ/nhãn",
-                "Đơn giá MỖI nhãn khách vãng lai gán ở cổng link (chốt vào dự án lúc publish). Chỉ admin đặt; người thuê chỉ được thông báo mức này và tự đặt ngân sách cổng."));
+                "Đơn giá MỖI nhãn khách vãng lai gán ở cổng link (chốt vào dự án lúc đăng). Chỉ admin đặt; người thuê chỉ được thông báo mức này và tự đặt ngân sách cổng."));
             ds.Add(Int(SettingKeys.GateMaxFailsBeforeBlock, NhomCongLink, 3, 1, 100, "lần",
                 "Khách vãng lai trượt câu kiểm tra đủ bấy nhiêu lần (tính theo địa chỉ IP, trong khoảng “Thời gian chặn IP trượt cổng”) thì bị chặn IP."));
             ds.Add(Seconds(SettingKeys.GateBlockDuration, NhomCongLink, Ngay, 60, 30 * Ngay,

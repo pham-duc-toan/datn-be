@@ -256,9 +256,10 @@ namespace Crowd.Project.Api.Services
 
         private static void ApThongTin(LabelingProject duAn, UpdateProjectInfoRequest b, DateTimeOffset luc, QuyDinhDuAn quyDinh)
         {
+            // Truong khong gui = giu nguyen (vd chi doi che do tham gia). Gui chuoi rong thi van kiem nhu cu.
             duAn.CapNhatThongTin(
-                b.Name ?? string.Empty,
-                b.Description,
+                b.Name ?? duAn.Name,
+                b.Description ?? duAn.Description,
                 b.Visibility ?? duAn.Visibility,
                 luc, quyDinh);
         }
@@ -438,27 +439,104 @@ namespace Crowd.Project.Api.Services
         /// <summary>
         /// tag.merged: doi ma the cu sang ma moi o moi du an dang gan. KHONG SaveChanges — consumer luu mot lan.
         /// </summary>
+        // Thay ma the ngay trong CSDL (Q12): da co ma moi thi chi bo ma cu, chua co thi thay tai cho. xmin (khoa lac quan)
+        // tu doi theo UPDATE nen nguoi dang sua du an cung luc van bi bao xung dot dung nhu cu.
+        private const string GopLinhVucSql =
+            "UPDATE projects SET domains = CASE WHEN domains @> ARRAY[{1}]::text[] "
+            + "THEN array_remove(domains, {0}) ELSE array_replace(domains, {0}, {1}) END "
+            + "WHERE domains @> ARRAY[{0}]::text[]";
+
+        private const string GopNgonNguSql =
+            "UPDATE projects SET languages = CASE WHEN languages @> ARRAY[{1}]::text[] "
+            + "THEN array_remove(languages, {0}) ELSE array_replace(languages, {0}, {1}) END "
+            + "WHERE languages @> ARRAY[{0}]::text[]";
+
+        /// <summary>
+        /// tag.merged: doi ma the trong nhan du an — MOT cau UPDATE trong CSDL (Q12), khong nap moi du an vao bo nho.
+        /// Chay trong transaction cua consumer (IdempotencyGuard). Tra so du an da doi.
+        /// </summary>
         public async Task<int> GopTheAsync(string loai, string maCu, string maMoi, CancellationToken ct)
         {
-            List<LabelingProject> ds = loai == MaThe.NgonNgu
-                ? await _db.Projects.Where(p => EF.Property<List<string>>(p, "_languages").Contains(maCu)).ToListAsync(ct)
-                : await _db.Projects.Where(p => EF.Property<List<string>>(p, "_domains").Contains(maCu)).ToListAsync(ct);
-            int doi = 0;
-            foreach (LabelingProject p in ds)
+            if (string.Equals(maCu, maMoi, StringComparison.Ordinal))
             {
-                if (p.DoiMaThe(loai, maCu, maMoi))
-                {
-                    doi++;
-                }
+                return 0;
             }
 
-            return doi;
+            if (loai == MaThe.NgonNgu)
+            {
+                return await _db.Database.ExecuteSqlRawAsync(GopNgonNguSql, new object[] { maCu, maMoi }, ct);
+            }
+
+            if (loai == MaThe.LinhVuc)
+            {
+                return await _db.Database.ExecuteSqlRawAsync(GopLinhVucSql, new object[] { maCu, maMoi }, ct);
+            }
+
+            return 0;
         }
 
         public async Task<ProjectResponse> ChiTietAsync(Guid id, Caller caller, CancellationToken ct)
         {
             LabelingProject duAn = await _access.LayDeXemAsync(id, caller, ct);
-            return TaoResponse(duAn, caller);
+            if (!ProjectAccessService.LaChu(duAn, caller))
+            {
+                return TaoResponse(duAn, caller);
+            }
+
+            // Huy luc Tam dung con can "chua co bai nop" (DamBaoChuaCoBaiNopAsync) — chi dem khi luat trang thai da cho huy.
+            int daNop = duAn.ChanHuy() == null && duAn.Status == ProjectStatus.Paused
+                ? await _db.Attempts.CountAsync(a => a.ProjectId == duAn.Id && a.State == AttemptState.Submitted, ct)
+                : 0;
+            return TaoResponse(duAn, caller, QuyenCuaChu(duAn, daNop, _clock.GetUtcNow()));
+        }
+
+        /// <summary>
+        /// Khoi `can` cho giao dien: MOI muc goi dung ham Chan... ma lenh tuong ung dung (cung chuoi hanh dong de cau
+        /// thong bao giong het). Test QuyenThaoTacTests doi chieu co ⇔ lenh o moi trang thai.
+        /// </summary>
+        public static ProjectCanResponse QuyenCuaChu(LabelingProject p, int soBaiDaNop, DateTimeOffset luc)
+        {
+            if (p == null)
+            {
+                throw new ArgumentNullException(nameof(p));
+            }
+
+            RuleViolationException? huy = p.ChanHuy();
+            if (huy == null && soBaiDaNop > 0)
+            {
+                huy = new RuleViolationException(
+                    LyDoDaCoBaiNop[0],
+                    "Đã có " + soBaiDaNop + " bài nộp — không huỷ được. Bấm \"Kết thúc sớm\" để chấm và trả thưởng cho người đạt.");
+            }
+
+            return new ProjectCanResponse
+            {
+                EditInfo = ThaoTac(p.ChanSuaCauHinh("sửa thông tin")),
+                EditSchema = ThaoTac(p.ChanSuaCauHinh("đổi tập nhãn")),
+                EditPricing = ThaoTac(p.ChanSuaCauHinh("đổi cấu hình giá")),
+                EditChannels = ThaoTac(p.ChanSuaCauHinh("đổi kênh phân phối")),
+                EditEligibility = ThaoTac(p.ChanSuaCauHinh("đổi điều kiện tham gia")),
+                EditProtection = ThaoTac(p.ChanSuaCauHinh("đổi cấu hình bảo vệ")),
+                Upload = ThaoTac(p.ChanSuaCauHinh("nạp thêm dữ liệu")),
+                EditGold = ThaoTac(p.ChanSuaCauHoiVang()),
+                Publish = ThaoTac(p.ChanSuaCauHinh("publish")),
+                EditTags = ThaoTac(p.ChanDoiNhan()),
+                EditPreview = ThaoTac(p.ChanDatXemTruoc()),
+                EditRetention = ThaoTac(p.ChanDatXoaFile()),
+                Pause = ThaoTac(p.ChanTamDung()),
+                Resume = ThaoTac(p.ChanTiepTuc(luc)),
+                FinishEarly = ThaoTac(p.ChanKetThucSom()),
+                Cancel = ThaoTac(huy),
+                Delete = ThaoTac(p.ChanXoa()),
+                AddMembers = ThaoTac(p.ChanThemThanhVien()),
+            };
+        }
+
+        private static ThaoTacResponse ThaoTac(RuleViolationException? loi)
+        {
+            return loi == null
+                ? new ThaoTacResponse { Allowed = true }
+                : new ThaoTacResponse { Allowed = false, Code = loi.Code, Reason = loi.Message };
         }
 
         /// <summary>
@@ -1186,6 +1264,11 @@ namespace Crowd.Project.Api.Services
 
         public static ProjectResponse TaoResponse(LabelingProject p, Caller caller)
         {
+            return TaoResponse(p, caller, null);
+        }
+
+        public static ProjectResponse TaoResponse(LabelingProject p, Caller caller, ProjectCanResponse? can)
+        {
             if (p == null)
             {
                 throw new ArgumentNullException(nameof(p));
@@ -1244,6 +1327,7 @@ namespace Crowd.Project.Api.Services
                 StatusReason = laChu ? p.StatusReason : null,
                 CreatedAt = laChu ? p.CreatedAt : null,
                 UpdatedAt = laChu ? p.UpdatedAt : null,
+                Can = laChu ? can : null,
             };
         }
     }

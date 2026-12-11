@@ -95,8 +95,8 @@ try:
     # =================================================================================
     print("\n[1] The chon luc dang ky → so khoi dau so thich; token co cap do")
     lab = dang_ky(["labeler"], "gy-lab", so_thich={"domains": ["Y te"], "languages": ["vi"], "modalities": ["text"]})
-    dong = cho(lambda: sql("reco", f"select tag_kind||':'||tag_code||':'||a from labeler_affinity where user_id='{lab['id']}' order by 1"), 30)
-    the = sql("reco", f"select tag_kind||':'||tag_code||':'||a from labeler_affinity where user_id='{lab['id']}' order by 1").split("\n")
+    dong = cho(lambda: ho_so(lab['id']), 30)
+    the = [f"{k}:{round(v[0], 6):g}" for k, v in sorted((ho_so(lab['id']) or {}).items())]
     kiem("bo dem khoi dau tu the dang ky (a = 2)", "domain:y-te:2" in the and "modality:text:2" in the and "language:vi:2" in the, the)
     kiem("access token co claim cap do (reco loc khong hoi identity)", claim(lab).get("level") in (1, "1"), claim(lab))
 
@@ -154,13 +154,13 @@ try:
 
     # =================================================================================
     print("\n[5] Nop bai → bien khoi feed, so thich tang")
-    a_truoc = float(sql("reco", f"select a from labeler_affinity where user_id='{lab['id']}' and tag_kind='modality' and tag_code='text'") or 0)
+    a_truoc = ho_so_a(lab['id'], "modality:text")
     tham_gia(lab, duan[0])
     lam_het(lab, duan[0], lambda _t: "a")
     kiem("du an da nop bien khoi feed", cho(lambda: duan[0] not in goi_y(lab), 30))
     kiem("bo dem 'text' tang sau bat dau + nop (≈ +0,7)",
-         cho(lambda: float(sql("reco", f"select a from labeler_affinity where user_id='{lab['id']}' and tag_kind='modality' and tag_code='text'") or 0) >= a_truoc + 0.6, 30),
-         sql("reco", f"select a from labeler_affinity where user_id='{lab['id']}' and tag_kind='modality' and tag_code='text'"))
+         cho(lambda: ho_so_a(lab['id'], "modality:text") >= a_truoc + 0.6, 30),
+         ho_so_a(lab['id'], "modality:text"))
     kiem("hanh vi start / submit vao ClickHouse",
          cho(lambda: ch(f"SELECT countIf(kind = 'start') > 0 AND countIf(kind = 'submit') > 0 FROM reco_events WHERE user_id = '{lab['id']}'") == "1", 30))
 
@@ -257,7 +257,7 @@ try:
     # =================================================================================
     print("\n[7c] Thich / bo thich")
     P = duan[1]
-    a_truoc = float(sql("reco", f"select a from labeler_affinity where user_id='{lab['id']}' and tag_kind='modality' and tag_code='text'") or 0)
+    a_truoc = ho_so_a(lab['id'], "modality:text")
     r = requests.put(G + f"/reco/likes/{P}", headers=lab["h"])
     kiem("thich du an", r.status_code == 200 and r.json()["liked"] is True, r.text)
     kiem("thich lai khong loi (khong doi gi)", requests.put(G + f"/reco/likes/{P}", headers=lab["h"]).status_code == 200)
@@ -269,7 +269,7 @@ try:
     r = requests.put(G + f"/reco/likes/{uuid.uuid4()}", headers=lab["h"])
     kiem("thich du an khong ton tai → 404", r.status_code == 404 and r.json().get("code") == "khong_tim_thay_du_an", r.text)
     kiem("thich cong so thich (a + 0,3)",
-         cho(lambda: float(sql("reco", f"select a from labeler_affinity where user_id='{lab['id']}' and tag_kind='modality' and tag_code='text'") or 0) >= a_truoc + 0.25, 30))
+         cho(lambda: ho_so_a(lab['id'], "modality:text") >= a_truoc + 0.25, 30))
     kiem("hanh vi 'like' vao ClickHouse cho ml-svc",
          cho(lambda: ch(f"SELECT count() FROM reco_events WHERE user_id = '{lab['id']}' AND kind = 'like'") == "1", 30))
     r = requests.delete(G + f"/reco/likes/{P}", headers=lab["h"])

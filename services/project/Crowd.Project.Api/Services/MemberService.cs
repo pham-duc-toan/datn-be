@@ -396,23 +396,79 @@ namespace Crowd.Project.Api.Services
                 throw new NotFoundException("Không tìm thấy tài khoản.");
             }
 
-            duAn.KiemTraLabelerDuDieuKien(nguoi.HoSo());
+            RuleViolationException? loi = await ChanLabelerAsync(duAn, nguoi, userId, await _baoVe.DaDongYAsync(duAn, userId, ct), ct);
+            if (loi != null)
+            {
+                throw loi;
+            }
+
+            return nguoi;
+        }
+
+        /// <summary>
+        /// Dieu kien labeler (cung thu tu voi KiemDieuKienLabelerAsync): cap do / uy tin / tai khoan, danh sach chan cua
+        /// nguoi thue, bao ve (xac minh, du tuoi, dong y dieu khoan). null = du.
+        /// </summary>
+        private async Task<RuleViolationException?> ChanLabelerAsync(
+            LabelingProject duAn, NguoiDungTraCuu nguoi, Guid userId, bool daDongY, CancellationToken ct)
+        {
+            HoSoNguoiDung hoSo = nguoi.HoSo();
+            string? dieuKien = duAn.LyDoLabelerKhongDuDieuKien(hoSo);
+            if (dieuKien != null)
+            {
+                return new RuleViolationException(dieuKien, duAn.GiaiThichKhongDuDieuKien(dieuKien, hoSo));
+            }
 
             // FB-23: bi nguoi thue dua vao danh sach chan → khong vao duoc moi du an cua nguoi thue do.
             if (await BiDoanhNghiepChanAsync(duAn.OwnerId, userId, ct))
             {
-                throw new RuleViolationException("bi_chan_boi_doanh_nghiep", "Người thuê sở hữu dự án đã chặn tài khoản này.");
+                return new RuleViolationException("bi_chan_boi_doanh_nghiep", "Người thuê sở hữu dự án đã chặn tài khoản này.");
             }
 
             // Muc 2.9 / FP-01 / FP-05: xac minh danh tinh, du tuoi (lay tu identity luc vao — moi hon claim
             // trong token), da dong y canh bao / ky NDA phien ban hien hanh.
-            string? lyDo = duAn.LyDoKhongDuDieuKienBaoVe(nguoi.IdentityVerified, nguoi.Adult, await _baoVe.DaDongYAsync(duAn, userId, ct));
-            if (lyDo != null)
+            string? lyDo = duAn.LyDoKhongDuDieuKienBaoVe(nguoi.IdentityVerified, nguoi.Adult, daDongY);
+            return lyDo == null ? null : new RuleViolationException(lyDo, LabelingProject.GiaiThichBaoVe(lyDo));
+        }
+
+        /// <summary>
+        /// GET /projects/{id}/join-check — trang Cho du an hoi TRUOC khi hien nut tham gia: cung cac buoc chan cua
+        /// tham gia / xin tham gia / bai test (du an nhan nguoi, chua bi chan, du dieu kien labeler). "Chua dong y dieu
+        /// khoan" KHONG tinh la chan — giao dien hien hop dong y. Da la thanh vien → duoc (giao dien hien phan thanh vien).
+        /// </summary>
+        public async Task<ThaoTacResponse> KiemTruocThamGiaAsync(Guid projectId, Caller caller, CancellationToken ct)
+        {
+            LabelingProject duAn = await _access.LayDeXemAsync(projectId, caller, ct);
+            Guid userId = caller.LayUserId();
+
+            ProjectMember? tv = await _db.ProjectMembers.AsNoTracking()
+                .FirstOrDefaultAsync(m => m.ProjectId == projectId && m.UserId == userId, ct);
+            if (tv != null)
             {
-                throw new RuleViolationException(lyDo, LabelingProject.GiaiThichBaoVe(lyDo));
+                return tv.State == MemberState.Blocked
+                    ? KhongDuoc(new RuleViolationException("bi_chan", "Bạn đã bị chặn khỏi dự án này."))
+                    : new ThaoTacResponse { Allowed = true };
             }
 
-            return nguoi;
+            RuleViolationException? duAnChan = duAn.ChanXinThamGia();
+            if (duAnChan != null)
+            {
+                return KhongDuoc(duAnChan);
+            }
+
+            NguoiDungTraCuu? nguoi = await _identity.LayAsync(userId, ct);
+            if (nguoi == null)
+            {
+                throw new NotFoundException("Không tìm thấy tài khoản.");
+            }
+
+            RuleViolationException? loi = await ChanLabelerAsync(duAn, nguoi, userId, true, ct);
+            return loi == null ? new ThaoTacResponse { Allowed = true } : KhongDuoc(loi);
+        }
+
+        private static ThaoTacResponse KhongDuoc(RuleViolationException loi)
+        {
+            return new ThaoTacResponse { Allowed = false, Code = loi.Code, Reason = loi.Message };
         }
 
         public Task<bool> BiDoanhNghiepChanAsync(Guid ownerId, Guid labelerId, CancellationToken ct)

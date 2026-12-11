@@ -11,6 +11,7 @@ using Crowd.Contracts.Payment;
 using Crowd.Contracts.Project;
 using Crowd.Contracts.Quality;
 using Crowd.Contracts.Tasking;
+using Crowd.Ledger.Api.Helpers;
 using Crowd.Ledger.Domain.Accounts;
 using Crowd.Ledger.Domain.Common;
 using Crowd.Ledger.Domain.Earnings;
@@ -143,7 +144,7 @@ namespace Crowd.Ledger.Api.Services
                 {
                     ProjectId = p.ProjectId,
                     OwnerId = p.OwnerId,
-                    Reason = "So du kha dung " + kheDung + "d, can ky quy " + p.EscrowAmountVnd + "d. Hay nap them tien.",
+                    Reason = "Số dư khả dụng " + HoaDonRenderer.Tien(kheDung) + " đ, cần ký quỹ " + HoaDonRenderer.Tien(p.EscrowAmountVnd) + " đ. Hãy nạp thêm tiền.",
                 });
                 return;
             }

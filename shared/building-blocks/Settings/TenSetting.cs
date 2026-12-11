@@ -88,6 +88,8 @@ namespace Crowd.BuildingBlocks.Settings
             { "sample.name_max_length", "Độ dài tên mẫu" },
             { "upload.max_files", "Số file mỗi lần upload" },
             { "upload.max_file_bytes", "Dung lượng mỗi file upload" },
+            { "dataset.ingest_retry_max", "Số lần thử lại khi nạp mẫu" },
+            { "dataset.ingest_retry_delay", "Chờ trước khi thử lại nạp mẫu" },
             { "upload.link_ttl", "Hạn link upload" },
             { "storage.view_link_ttl", "Hạn link xem file" },
             { "media.ffprobe_timeout", "Thời gian đo file media" },

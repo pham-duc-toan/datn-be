@@ -5,7 +5,6 @@ chay trong thread rieng de khong chan vong su kien. Khoa luong: onnxruntime an t
 nhieu lo lon chiem het CPU cung luc.
 """
 
-import hashlib
 import logging
 import re
 import threading
@@ -17,12 +16,12 @@ log = logging.getLogger(__name__)
 
 
 def chuan_hoa(van_ban: str) -> str:
-    """Bo khoang trang thua — "  Con meo\\n ngu " va "Con meo ngu" la mot cau."""
+    """Bo khoang trang thua — "  Con meo\\n ngu " va "Con meo ngu" la mot cau.
+
+    Ket qua la KHOA bo dem (3.58): bo dem giu nguyen van cau da chuan hoa, khong giu ma bam — hai cau khac nhau
+    khong bao gio dung chung mot vector. Ket qua khong con ky tu xuong dong (kho dung "\\n" ngan ten mo hinh).
+    """
     return re.sub(r"\s+", " ", van_ban).strip()
-
-
-def khoa_bam(model: str, van_ban: str) -> bytes:
-    return hashlib.sha256((model + "\x00" + chuan_hoa(van_ban)).encode("utf-8")).digest()
 
 
 def chuan_hoa_l2(m: np.ndarray) -> np.ndarray:

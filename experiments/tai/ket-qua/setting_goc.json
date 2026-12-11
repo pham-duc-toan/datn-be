@@ -1,0 +1,1 @@
+{"gateway.rate_limit_per_minute": 600, "gateway.rate_limit_auth_per_minute": 20, "gateway.rate_limit_money_per_minute": 30, "gate.countdown": 8, "gate.cache_refresh_interval": 5, "project.max_slots": 50, "gate.max_labels_per_sample": 5}

@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Crowd.BuildingBlocks.Messaging;
 using Crowd.BuildingBlocks.Persistence.Consumers;
 using Crowd.BuildingBlocks.Settings;
+using Crowd.Contracts.Admin;
 using Crowd.Contracts.Identity;
 using Crowd.Contracts.Project;
 using Crowd.Contracts.Quality;
@@ -20,19 +21,64 @@ namespace Crowd.Reco.Api.Consumers
     // Consumer cua reco-svc (kien truc 3.39). Processor KHONG SaveChanges — EventConsumer boc trong processed_events +
     // transaction. Bo dem so thich cong bang SQL trong CUNG transaction; Redis chi la cache (xoa / dat idempotent).
 
+    /// <summary>
+    /// tag.merged (admin-svc) → danh dau the cu "da gop vao" the moi trong tu dien the — O(1), khong quet ho so: luc doc,
+    /// bo dem the cu cong vao the dich. Xoa cache ho so khong can (ban giai ma moi lan doc da theo tu dien moi).
+    /// </summary>
+    public sealed class TagMergedProcessor : IEventProcessor<TagMerged>
+    {
+        private readonly RecoDbContext _db;
+        private readonly TuDienThe _tuDien;
+
+        public TagMergedProcessor(RecoDbContext db, TuDienThe tuDien)
+        {
+            if (db == null)
+            {
+                throw new ArgumentNullException(nameof(db));
+            }
+
+            if (tuDien == null)
+            {
+                throw new ArgumentNullException(nameof(tuDien));
+            }
+
+            _db = db;
+            _tuDien = tuDien;
+        }
+
+        public Task XuLyAsync(EventEnvelope<TagMerged> envelope, CancellationToken ct)
+        {
+            if (envelope == null)
+            {
+                throw new ArgumentNullException(nameof(envelope));
+            }
+
+            TagMerged p = envelope.Payload;
+            return BoDemStore.GopTheAsync(_db, _tuDien, p.Kind, p.FromCode, p.ToCode, ct);
+        }
+    }
+
     /// <summary>user.registered v2 → so khoi dau bo dem tu the chon luc dang ky (a 2, b 0 — muc hop 0,75).</summary>
     public sealed class UserRegisteredProcessor : IEventProcessor<UserRegistered>
     {
         private readonly RecoDbContext _db;
         private readonly RecoRedis _redis;
         private readonly ISettings _settings;
+        private readonly TuDienThe _tuDien;
 
-        public UserRegisteredProcessor(RecoDbContext db, RecoRedis redis, ISettings settings)
+        public UserRegisteredProcessor(RecoDbContext db, RecoRedis redis, ISettings settings, TuDienThe tuDien)
         {
             if (db == null)
             {
                 throw new ArgumentNullException(nameof(db));
             }
+
+            if (tuDien == null)
+            {
+                throw new ArgumentNullException(nameof(tuDien));
+            }
+
+            _tuDien = tuDien;
 
             if (redis == null)
             {
@@ -65,7 +111,7 @@ namespace Crowd.Reco.Api.Consumers
                 return;
             }
 
-            await BoDemStore.CongAsync(_db, ds, envelope.OccurredAt, _settings.SoNguyen(SettingKeys.RecoAffinityHalfLifeDays), ct);
+            await BoDemStore.CongAsync(_db, _tuDien, ds, envelope.OccurredAt, _settings.SoNguyen(SettingKeys.RecoAffinityHalfLifeDays), ct);
             await _redis.XoaSoThichAsync(new Guid[] { p.UserId });
         }
     }

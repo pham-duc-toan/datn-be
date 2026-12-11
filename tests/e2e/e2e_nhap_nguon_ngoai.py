@@ -104,7 +104,7 @@ try:
     print("\n[4] S3 sai khoa")
     r = requests.post(G + f"/projects/{P}/samples/import", headers=biz["h"], json={"source": "s3", "s3": {
         "endpoint": "http://minio:9000", "bucket": BUCKET, "prefix": "anh/", "accessKey": "datn", "secretKey": "sai-mat-khau"}})
-    kiem("sai khoa → 400 ngay luc nhan lenh (liet ke nguon that bai), khong tao mau", r.status_code == 400 and "S3 từ chối" in r.text, r.text)
+    kiem("sai khoa → 400 ngay luc nhan lenh (liet ke nguon that bai), khong tao mau", r.status_code == 400 and "s3_tu_choi" in r.text and "AccessDenied" not in r.text, r.text)
     r = requests.post(G + f"/projects/{P}/samples/import", headers=biz["h"], json={"source": "s3", "s3": {
         "endpoint": "http://db-project:5432", "bucket": "x", "accessKey": "a", "secretKey": "b"}})
     kiem("endpoint S3 la service noi bo (db-project) → bi chan", r.status_code == 400 and "nội bộ" in r.text, r.text)

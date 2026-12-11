@@ -349,7 +349,7 @@ namespace Crowd.Project.Api.Services
                 {
                     if (!a.CoCauHoi(sampleId))
                     {
-                        throw new InvalidValueException("cau_khong_thuoc_bai", "Câu " + sampleId + " không thuộc bài làm này.");
+                        throw new InvalidValueException("cau_khong_thuoc_bai", "Có câu trả lời không thuộc bài làm này — tải lại trang rồi làm tiếp.");
                     }
                 }
 

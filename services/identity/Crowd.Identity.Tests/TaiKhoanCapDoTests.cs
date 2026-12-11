@@ -96,10 +96,6 @@ namespace Crowd.Identity.Tests
             Assert.Equal(LinhVucMongDoi, u.Domains);
             Assert.Equal(LoaiMongDoi, u.Modalities);
 
-            // Gop the "giao-thong" vao "y-te": bo trung.
-            Assert.True(u.DoiMaThe("domain", "giao-thong", "y-te"));
-            Assert.Equal("y-te", Assert.Single(u.Domains));
-            Assert.False(u.DoiMaThe("language", "en", "vi"));
             Assert.Equal("loai_du_lieu_khong_hop_le",
                 Assert.Throws<InvalidValueException>(() => u.CapNhatKyNang(null!, null!, LoaiSai)).Code);
         }
