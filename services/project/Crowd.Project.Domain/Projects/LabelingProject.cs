@@ -134,7 +134,16 @@ namespace Crowd.Project.Domain.Projects
                 throw new ArgumentNullException(nameof(hienHanh));
             }
 
-            return Status == ProjectStatus.Draft ? hienHanh : ThongSoChamDaChot();
+            return ThongSoChamChuaChot() ? hienHanh : ThongSoChamDaChot();
+        }
+
+        /// <summary>
+        /// Du an con Nhap: cach cham chua chot (cot luu chi la gia tri tam ghi luc tao / lan chot truoc), noi nao hien hay
+        /// cham thu cho du an nay phai theo setting luc nay. Dich vu doc setting co the bo qua khi ham nay tra false.
+        /// </summary>
+        public bool ThongSoChamChuaChot()
+        {
+            return Status == ProjectStatus.Draft;
         }
 
         /// <summary>

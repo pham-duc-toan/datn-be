@@ -17,7 +17,7 @@ namespace Crowd.Identity.Tests
 {
     public sealed class TokenIssuerTests : IDisposable
     {
-        private static readonly string[] HaiVaiTro = new string[] { "labeler", "sharer" };
+        private static readonly string[] HaiVaiTro = new string[] { "business", "labeler" };
 
         private readonly SigningKeyProvider _khoa;
         private readonly TokenIssuer _issuer;
@@ -36,7 +36,7 @@ namespace Crowd.Identity.Tests
             _user = User.Tao(
                 "an@example.com",
                 "An",
-                new List<string> { CrowdRoles.Labeler, CrowdRoles.Sharer },
+                new List<string> { CrowdRoles.Labeler, CrowdRoles.Business },
                 DateTimeOffset.UtcNow);
         }
 

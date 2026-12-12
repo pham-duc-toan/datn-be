@@ -451,7 +451,7 @@
     "max": 100,
     "unit": "%",
     "effect": "newOperations",
-    "description": "Ngưỡng ĐẠT chung cho mọi dự án: người làm chỉ được thưởng khi tỉ lệ câu trả lời của họ giống đa số đạt mức này và họ không sai câu kiểm tra nào. Người thuê không tự chọn ngưỡng. Mức hiện hành được chốt vào dự án lúc người thuê đăng dự án — dự án đang chạy giữ mức đã chốt, chỉ dự án đăng sau khi bạn đổi mới dùng mức mới."
+    "description": "Labeler chỉ được thưởng khi tỉ lệ giống đa số đạt mức này và không sai câu kiểm tra. Chốt vào dự án lúc đăng."
   },
   {
     "key": "project.fill_slots_enabled",
@@ -463,7 +463,7 @@
     "max": null,
     "unit": "",
     "effect": "newOperations",
-    "description": "Bật = khi chấm xong mà số bài ĐẠT ít hơn số suất thưởng của dự án, các suất còn trống được trao cho những bài chưa đạt nhưng không sai câu kiểm tra nào và giống đa số từ mức tối thiểu bên dưới (giống nhiều nhất được trước). Tắt = suất trống không trao cho ai. Áp cho mọi dự án; mức hiện hành được chốt vào dự án lúc người thuê đăng dự án."
+    "description": "Bật = suất thưởng còn trống được trao cho bài chưa đạt nhưng không sai câu kiểm tra và giống đa số từ mức tối thiểu bên dưới. Tắt = để trống. Chốt vào dự án lúc đăng."
   },
   {
     "key": "project.fill_slots_min_percent",
@@ -475,7 +475,7 @@
     "max": 100,
     "unit": "%",
     "effect": "newOperations",
-    "description": "Tỉ lệ giống đa số tối thiểu để một bài chưa đạt được nhận suất còn trống — chỉ có tác dụng khi bật “Lấp suất thưởng còn trống”. Nếu cao hơn ngưỡng đạt thì dùng ngưỡng đạt (bài đã đạt thì không cần lấp)."
+    "description": "Mức giống đa số tối thiểu để bài chưa đạt được nhận suất trống (chỉ khi bật lấp suất; cao hơn ngưỡng đạt thì lấy ngưỡng đạt)."
   },
   {
     "key": "project.max_questions",
@@ -523,7 +523,7 @@
     "max": 365,
     "unit": "ngày",
     "effect": "newOperations",
-    "description": "Hạn chót xa nhất người thuê được đặt, tính từ lúc cấu hình giá và kiểm lại lúc gửi duyệt. Số người làm không giới hạn nên dự án chỉ đóng thu bài khi hết hạn chót hoặc người thuê kết thúc sớm; giới hạn này giữ cho dự án không treo mãi. Khi chấm, n suất thưởng trao cho n bài ĐẠT giống đa số nhất. 0 = không giới hạn."
+    "description": "Hạn chót xa nhất người thuê được đặt cho dự án, để dự án không treo mãi. 0 = không giới hạn."
   },
   {
     "key": "project.min_reward_vnd",
@@ -547,7 +547,7 @@
     "max": 315360000,
     "unit": "giây",
     "effect": "newOperations",
-    "description": "Dự án đã đóng (hoàn thành / huỷ) bao lâu thì xoá dữ liệu VẬN HÀNH của nó: bài làm dở còn sót, báo lỗi mẫu, nhãn thô và các vòng tính kết quả chung. Trước khi xoá, tiến độ và báo cáo chất lượng được chụp lại nên vẫn xem được. Nhãn đã nộp / đã duyệt, kết quả, sổ cái, mẫu dữ liệu và uy tín labeler KHÔNG bị xoá. 0 = không bao giờ xoá."
+    "description": "Dự án đã đóng sau bấy lâu thì xoá dữ liệu tạm (bài làm dở, báo lỗi). Kết quả, nhãn đã nộp, sổ cái, uy tín labeler vẫn giữ. 0 = không xoá."
   },
   {
     "key": "project.entrance_question_default",
@@ -1231,7 +1231,7 @@
     "max": 1,
     "unit": "độ chồng (0–1)",
     "effect": "newOperations",
-    "description": "Hai khung chữ nhật coi là khớp khi phần chồng lên nhau đạt mức này (1 = trùng hoàn toàn). Áp cho mọi dự án, người thuê không tự đặt ngưỡng; dự án đang chạy giữ mức đã chốt lúc đăng."
+    "description": "Hai khung chữ nhật được coi là khớp khi phần chồng lên nhau đạt mức này (1 = trùng hoàn toàn). Chốt vào dự án lúc đăng."
   },
   {
     "key": "labeling.threshold.polygon",
@@ -1351,7 +1351,7 @@
     "max": 50,
     "unit": "% khoảng nhỏ nhất–lớn nhất",
     "effect": "newOperations",
-    "description": "Câu hỏi nhập SỐ (thang điểm, số đếm...): hai câu trả lời coi là khớp khi lệch nhau không quá tỉ lệ này của khoảng “nhỏ nhất – lớn nhất” mà người thuê đặt cho câu hỏi. Ví dụ thang 1–5 và mức 25% cho phép lệch 1 điểm. 0 = phải trả lời đúng bằng nhau. Câu hỏi chưa đặt đủ nhỏ nhất và lớn nhất thì luôn phải trả lời bằng nhau. Áp cho mọi dự án; dự án đang chạy giữ mức đã chốt lúc đăng."
+    "description": "Câu hỏi nhập số: hai câu trả lời khớp khi lệch không quá tỉ lệ này của khoảng nhỏ nhất–lớn nhất (thang 1–5, 25% = lệch 1 điểm). 0 = phải bằng nhau. Chốt vào dự án lúc đăng."
   },
   {
     "key": "quality.consensus_min_f1",
@@ -1363,7 +1363,7 @@
     "max": 1,
     "unit": "độ khớp (0–1)",
     "effect": "newOperations",
-    "description": "Công cụ có nhiều đối tượng mỗi mẫu (khung, đa giác, đoạn...): một người tính là KHỚP kết quả chung khi các đối tượng của họ trùng với kết quả chung ở mức này. Không quá một nửa số người khớp thì mẫu là tranh chấp. Áp cho mọi dự án; dự án đang chạy giữ mức đã chốt lúc đăng."
+    "description": "Với công cụ nhiều đối tượng mỗi mẫu (khung, đa giác...): độ trùng tối thiểu để bài của một người được tính là khớp kết quả chung. Chốt vào dự án lúc đăng."
   },
   {
     "key": "quality.freetext_similarity",
@@ -1375,7 +1375,7 @@
     "max": 0.99,
     "unit": "độ giống (0–1)",
     "effect": "newOperations",
-    "description": "Câu trả lời mở được chấm THEO NGHĨA: một người tính là giống đa số khi câu của họ giống nghĩa với câu tiêu biểu nhất của nhóm đạt mức này. Câu cùng nghĩa khác chữ thường 0,63 – 0,9; câu lạc đề gần 0."
+    "description": "Câu trả lời mở: độ giống nghĩa tối thiểu với câu tiêu biểu của nhóm để được tính giống đa số. Câu cùng nghĩa khác chữ thường đạt 0,63–0,9."
   },
   {
     "key": "quality.freetext_lexical_similarity",
@@ -1819,7 +1819,7 @@
     "max": 1000000,
     "unit": "email/phút",
     "effect": "newOperations",
-    "description": "Thông báo hệ thống có gửi email: gửi tối đa bấy nhiêu email mỗi phút, để nhà cung cấp email không chặn vì gửi dồn. Email riêng của từng người (rút tiền, bảo mật…) không bị giới hạn này."
+    "description": "Số email tối đa mỗi phút khi gửi thông báo hệ thống tới nhiều người (tránh bị nhà cung cấp email chặn). Không áp cho email riêng như rút tiền, bảo mật."
   },
   {
     "key": "outbox.poll_interval",
@@ -2023,7 +2023,7 @@
     "max": 200,
     "unit": "ký tự",
     "effect": "newOperations",
-    "description": "Loại công cụ khách vãng lai làm được ở trang vượt link (vài giây, không uy tín). Dự án bật cổng link mà có công cụ ngoài danh sách thì KHÔNG đăng được; dự án đang chạy có công cụ bị bỏ khỏi danh sách thì ngừng được phát qua trang vượt link.",
+    "description": "Công cụ gán nhãn khách làm được ở trang vượt link. Dự án bật cổng link chỉ được dùng các công cụ này; bỏ bớt thì dự án đang chạy ngừng phát qua link.",
     "multiChoices": [
       "classification",
       "freeText",

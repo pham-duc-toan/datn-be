@@ -267,7 +267,6 @@ namespace Crowd.BuildingBlocks.Messaging
     {
         Business,
         Labeler,
-        Sharer,
         Guest,
         Admin,
         System,

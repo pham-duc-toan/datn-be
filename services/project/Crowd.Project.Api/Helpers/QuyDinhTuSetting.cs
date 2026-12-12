@@ -70,6 +70,12 @@ namespace Crowd.Project.Api.Helpers
                 throw new ArgumentNullException(nameof(duAn));
             }
 
+            // Du an da chot thi khong can doc setting (danh sach nhieu du an goi lien tiep).
+            if (!duAn.ThongSoChamChuaChot())
+            {
+                return duAn.ThongSoChamDaChot();
+            }
+
             return duAn.ThongSoChamDangDung(ThongSoChamHienHanh(s));
         }
 

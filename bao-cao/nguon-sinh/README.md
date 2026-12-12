@@ -15,7 +15,7 @@ hàng loạt nội dung hay hình.
 | `tao_bao_cao.py` | Dựng file .docx từ các khối nội dung trên |
 | `ket_qua_kiem_thu.json` | Số liệu kiểm thử cho Bảng 3.10, 3.11 (sinh bởi `tong_hop_kiem_thu.py`) |
 | `hinh/sinh_*.py`, `hinh/ghi_de.py` | Sinh mã PlantUML của các hình vẽ vào `../hinh/puml/` |
-| `chup.py`, `chup_lai.py`, `cat_anh.py` | Chụp giao diện bằng Playwright (cần stack demo + frontend đang chạy), cắt phần trống |
+| `chup_tat_ca.py` (gọi `chup.py`, `chup_lai.py`, `chup_lich_su_request.py`, `cat_anh.py`) | Chụp lại toàn bộ ảnh giao diện bằng Playwright (cần stack demo vừa seed sạch + frontend đang chạy), cắt phần trống |
 | `word_pdf.ps1` | Mở bằng Word, cập nhật mục lục / danh mục hình / bảng, xuất PDF |
 
 Khối nội dung là các tuple: `("h2", "3.4. ...")` tiêu đề, `("p", "...")` đoạn văn, `("d", "...")` câu dẫn có

@@ -340,7 +340,6 @@ public sealed class EventEnvelopeTests
     [Theory]
     [InlineData(ActorRole.Business)]
     [InlineData(ActorRole.Labeler)]
-    [InlineData(ActorRole.Sharer)]
     [InlineData(ActorRole.Guest)]
     [InlineData(ActorRole.Admin)]
     [InlineData(ActorRole.System)]

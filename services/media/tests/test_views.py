@@ -143,3 +143,77 @@ async def test_khong_con_duong_hls_va_giai_ma_watermark(khach):
     assert (await khach.get(f"/media/v/{token}/c/1.ts")).status_code == 404
     assert (await khach.get(f"/media/v/{token}/p/dau.ts")).status_code == 404
     assert (await khach.post("/media/admin/watermark/decode", files={"file": ("x.flac", b"x")})).status_code == 404
+
+
+class KhoKieuChung:
+    """Kho gia: file PUT len link ky san khong kem Content-Type nen MinIO luu kieu chung (hoac rong)."""
+
+    KIEU = {
+        "p/a.mp4": "application/octet-stream",
+        "p/b.webm": "binary/octet-stream",
+        "p/c.mp3": "",
+        "p/d.WAV": "Application/Octet-Stream; charset=binary",
+        "p/e.m4a": None,
+        "p/f.flac": "application/octet-stream",
+        "p/g.mov": "application/octet-stream",
+        "p/h.ogg": "application/octet-stream",
+        "p/i.jpg": "application/octet-stream",
+        "p/j.png": "binary/octet-stream",
+        "p/k.webp": "application/octet-stream",
+        "p/khong-duoi": "application/octet-stream",
+        "p/la.xyz": "application/octet-stream",
+        "p/giu.mp4": "video/webm",
+    }
+
+    def thong_tin(self, key: str) -> ThongTin:
+        if key not in self.KIEU:
+            raise KhongCoFile(key)
+        return ThongTin(size=len(NOI_DUNG), content_type=self.KIEU[key])
+
+    def luong(self, key: str, bat_dau: int, do_dai: int):
+        yield NOI_DUNG[bat_dau:bat_dau + do_dai]
+
+
+@pytest.fixture
+def khach_kieu_chung(monkeypatch) -> httpx.AsyncClient:
+    monkeypatch.setattr(views, "kho", lambda: KhoKieuChung())
+    app = FastAPI()
+    app.add_exception_handler(LoiApi, xu_ly_loi_api)
+    app.include_router(router)
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://media.test")
+
+
+@pytest.mark.parametrize(
+    "khoa, mo, mong_doi",
+    [
+        ("p/a.mp4", "video", "video/mp4"),
+        ("p/b.webm", "video", "video/webm"),
+        ("p/c.mp3", "audio", "audio/mpeg"),
+        ("p/d.WAV", "audio", "audio/wav"),
+        ("p/e.m4a", "audio", "audio/mp4"),
+        ("p/f.flac", "audio", "audio/flac"),
+        ("p/g.mov", "video", "video/quicktime"),
+        ("p/h.ogg", "audio", "audio/ogg"),
+        ("p/i.jpg", "image", "image/jpeg"),
+        ("p/j.png", "image", "image/png"),
+        ("p/k.webp", "image", "image/webp"),
+        # Khong co duoi nhan ra: theo loai mau cua du an.
+        ("p/khong-duoi", "video", "video/mp4"),
+        ("p/la.xyz", "audio", "audio/mpeg"),
+        # Kieu cu the MinIO da luu thi giu nguyen, khong suy lai theo duoi.
+        ("p/giu.mp4", "video", "video/webm"),
+    ],
+)
+async def test_kieu_chung_duoc_suy_lai_tu_duoi_file_hoac_loai_mau(khach_kieu_chung, khoa, mo, mong_doi):
+    r = await khach_kieu_chung.get(f"/media/v/{_token(k=khoa, mo=mo)}")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == mong_doi
+    assert r.headers["x-content-type-options"] == "nosniff"
+
+
+async def test_kieu_chung_van_ho_tro_range_206(khach_kieu_chung):
+    r = await khach_kieu_chung.get(f"/media/v/{_token(k='p/a.mp4')}", headers={"Range": "bytes=10-19"})
+    assert r.status_code == 206
+    assert r.headers["content-type"] == "video/mp4"
+    assert r.headers["content-range"] == f"bytes 10-19/{len(NOI_DUNG)}"
+    assert r.content == NOI_DUNG[10:20]

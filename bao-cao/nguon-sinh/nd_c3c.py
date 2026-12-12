@@ -2,6 +2,9 @@
 import json
 import os
 
+import nd_c35
+import nd_so_lieu as S
+
 GOC = os.path.dirname(os.path.abspath(__file__))
 KQ = {}
 _kq = os.path.join(GOC, "ket_qua_kiem_thu.json")
@@ -107,25 +110,32 @@ KHOI = [
         ["(chưa cập nhật)", "", ""],
     ], [2500, 5600, 1500], [2]),
 
-    ("h2", "3.5. Kết luận chương"),
+] + nd_c35.KHOI + [
+    ("h2", "3.6. Kết luận chương"),
     ("p", "Chương 3 đã trình bày các bước xây dựng nền tảng gán nhãn dữ liệu cộng đồng theo kiến trúc microservice. Đầu tiên, các yêu "
           "cầu chức năng, phi chức năng và phạm vi của hệ thống được xác định rõ. Phần phân tích dùng biểu đồ use case để làm rõ chức "
           "năng của từng tác nhân và phân rã hệ thống thành API Gateway cùng mười hai dịch vụ, mỗi dịch vụ một miền nghiệp vụ và một "
           "kho dữ liệu riêng."),
-    ("p", "Phần thiết kế đã trình bày kiến trúc tổng thể và cách các dịch vụ giao tiếp qua REST, gRPC và sự kiện RabbitMQ; thiết kế lớp "
+    ("p", "Phần thiết kế đã trình bày kiến trúc tổng thể và cách các dịch vụ giao tiếp qua REST, gRPC, sự kiện RabbitMQ và Kafka (cho lịch sử request và hai sự kiện khối lượng lớn của cổng link); thiết kế lớp "
           "thực thể và cơ sở dữ liệu của từng dịch vụ; biểu đồ lớp thiết kế và biểu đồ tuần tự của bốn chức năng chính – đăng nhập, "
           "tạo và đăng dự án, làm bài gán nhãn, chấm điểm và trả thưởng – trong đó thể hiện rõ các mẫu outbox, saga và idempotent "
           "consumer. Cuối cùng, kết quả cài đặt với dữ liệu thật và kết quả kiểm thử tự động cho thấy hệ thống đã hoạt động đúng các luồng "
           "nghiệp vụ đề ra."),
+    ("p", "Phần đánh giá (mục 3.5) đo sáu đường nóng trên một máy duy nhất: đường tiền và cổng link chịu tải tốt nhất (cổng link không lỗi tới "
+          "290 request mỗi giây), còn đăng nhập (băm mật khẩu), feed, thông báo và tìm kiếm bão hoà trước và đều mở rộng được bằng cách thêm "
+          "bản chạy; nộp bài là đường duy nhất cần tối ưu thiết kế vì tranh khoá trong cơ sở dữ liệu. Ước tính dung lượng theo số người dùng "
+          "cho thấy cơ sở dữ liệu của project-svc là kho khó mở rộng nhất sẽ đầy trước (" + (
+              "khoảng " + S.so([r for r in S.tran_nguoi_dung() if r["mo_rong"].startswith("khó")][0]["nmax"]) + " người dùng sau một năm, theo bảng giả định"
+              if S.tran_nguoi_dung() else "chưa có kết quả mô hình") + "), kèm các phương án xử lý theo thứ tự chi phí."),
 
     # ---------------------------------------------------------------- KET LUAN
     ("h1", "KẾT LUẬN"),
     ("lb", "Kết quả đạt được"),
     ("p", "Qua quá trình thực hiện đồ án, đã đạt được những kết quả sau:"),
     ("b", "Nghiên cứu và áp dụng kiến trúc microservice hướng sự kiện cùng các mẫu thiết kế quan trọng của hệ thống phân tán: API Gateway, "
-          "cơ sở dữ liệu riêng cho từng dịch vụ, Transactional Outbox, Idempotent Consumer, Saga, giao tiếp gRPC và RabbitMQ."),
+          "cơ sở dữ liệu riêng cho từng dịch vụ, Transactional Outbox, Idempotent Consumer, Saga, giao tiếp gRPC, RabbitMQ và Kafka."),
     ("b", "Xây dựng thành công nền tảng gán nhãn dữ liệu cộng đồng gồm API Gateway và mười hai dịch vụ (chín dịch vụ C#, ba dịch vụ Python), "
-          "giao diện web Next.js cho người thuê, người gán nhãn, người chia sẻ link và quản trị viên, đáp ứng các mục tiêu đặt ra ban đầu."),
+          "giao diện web Next.js cho người thuê, người gán nhãn (kể cả chức năng rút gọn link kiếm tiền) và quản trị viên, đáp ứng các mục tiêu đặt ra ban đầu."),
     ("b", "Hỗ trợ sáu loại dữ liệu và mười bốn công cụ gán nhãn; tự động chấm bài theo đa số kết hợp câu hỏi vàng, tính uy tín từ "
           "câu vàng và tỉ lệ giống đa số, chấm câu trả lời mở theo nghĩa, phát hiện gian lận."),
     ("b", "Quản lý tiền bằng sổ cái ghi kép bất biến và đối soát; ký quỹ theo dự án, trả thưởng tự động, hoàn tiền, rút tiền "
@@ -134,12 +144,16 @@ KHOI = [
           "phủ mã người xem; bảo mật tài khoản bằng JWT RS256, xác thực hai lớp, thu hồi phiên tức thì và giới hạn tần suất."),
     ("b", "Xây dựng quy trình kiểm thử và vận hành: kiểm thử đơn vị, kiểm thử đầu-cuối trên hệ thống thật, kiểm chứng hình thức bằng TLA+, "
           "tích hợp liên tục bằng GitHub Actions, log tập trung bằng ELK; dữ liệu mẫu là dữ liệu thật từ các bộ dữ liệu công khai."),
+    ("b", "Đo hiệu năng sáu đường nóng bằng k6 trên một máy (số đo dùng để tìm điểm nghẽn và thứ tự mở rộng), kèm mô hình ước tính dung lượng dữ liệu "
+          "của từng kho theo số người dùng và thời gian."),
     ("lb", "Các hạn chế"),
     ("b", "Hệ thống mới được triển khai bằng Docker Compose trên một máy; chưa triển khai trên cụm Kubernetes với cơ chế tự mở rộng, "
           "chính sách mạng riêng cho từng kho dữ liệu và triển khai cuốn chiếu."),
     ("b", "Chế độ gán nhãn cộng tác thời gian thực và các chức năng học máy hỗ trợ gán nhãn (gán nhãn trước, học chủ động, phân vùng "
           "tương tác) chưa được xây dựng."),
     ("b", "Cổng thanh toán mới chạy ở môi trường thử nghiệm; hệ thống chưa được thử với người dùng thật ở quy mô lớn."),
+    ("b", "Số đo hiệu năng lấy trên một máy với mỗi thành phần một bản, chưa đo khi nhân bản nhiều bản hay trên cụm thật, và đo cổng link trước khi "
+          "chuyển sang Kafka; dung lượng theo số người dùng mới là ước tính từ bảng giả định, chưa kiểm chứng bằng dữ liệu thật."),
     ("b", "Hợp đồng sự kiện nghiêm ngặt khiến việc thêm trường vào sự kiện đòi hỏi triển khai đồng loạt các dịch vụ liên quan."),
     ("lb", "Hướng phát triển trong tương lai"),
     ("p", "Hệ thống hiện tại có thể tiếp tục phát triển theo các hướng:"),
@@ -148,11 +162,13 @@ KHOI = [
     ("b", "Xây dựng gán nhãn cộng tác thời gian thực cho dữ liệu nhiều đối tượng (ảnh vệ tinh, ảnh y tế) và các chức năng học máy hỗ trợ: "
           "gán nhãn trước, học chủ động, phân vùng tương tác."),
     ("b", "Mở rộng thành chợ dữ liệu: chia sẻ, bán, cho thuê bộ dữ liệu đã gán nhãn kèm mã nguồn và notebook của cộng đồng."),
+    ("b", "Đo tải trên cụm nhiều bản (Kubernetes) để kiểm chứng ngưỡng mở rộng ở mục 3.5, đo lại cổng link sau khi chuyển sang Kafka, và xử lý các "
+          "kho gần trần theo thứ tự chi phí đã nêu: dọn dữ liệu, phân vùng, kho lạnh, bản đọc, cuối cùng chia cụm."),
     ("b", "Phát triển ứng dụng di động cho người gán nhãn và tích hợp cổng thanh toán ở môi trường thật."),
     ("b", "Nhân bản Redis của cổng vượt link (bản sao kèm Sentinel, chờ ghi sang bản sao trước khi báo khách đạt) để mất điện không "
           "làm mất lượt nào; tách trần nhãn tính tiền và nhãn không tính tiền của mỗi mẫu; phát hiện traffic bất thường."),
     ("b", "Bổ sung phần thuế – phần duy nhất hiện chưa làm theo quy mô vận hành thật: khấu trừ thuế thu nhập cá nhân khi chi trả cho "
-          "người gán nhãn và người chia sẻ link kèm chứng từ khấu trừ; hoá đơn giá trị gia tăng điện tử có ký số và gửi cơ quan thuế; "
+          "người gán nhãn kèm chứng từ khấu trừ; hoá đơn giá trị gia tăng điện tử có ký số và gửi cơ quan thuế; "
           "mã số thuế cho người thuê muốn hoá đơn đứng tên tổ chức. Sổ cái sẽ thêm tài khoản thuế tạm giữ bằng migration mới, không "
           "sửa lịch sử đã ghi."),
 

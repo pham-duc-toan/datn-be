@@ -2,28 +2,33 @@
  "e2e": [
   [
    "du_an_trung_tam",
-   "Vòng đời dự án: ngưỡng đạt, ký quỹ theo suất, nộp bài, chấm đa số và câu vàng, trả thưởng, khiếu nại, hoàn suất thừa",
-   52
+   "Vòng đời dự án: ngưỡng đạt, ký quỹ theo suất, nộp bài, chấm đa số và câu vàng, trả thưởng, hoàn suất thừa",
+   55
   ],
   [
    "cau_tra_loi_mo",
    "Chấm câu trả lời mở theo nghĩa bằng vector nhúng, dự phòng so chữ khi ml-svc tắt",
-   16
+   18
   ],
   [
    "tong_the",
    "Luồng tổng thể nhiều vai trò; kiểm tra nhãn theo từng công cụ trên mọi loại dữ liệu",
-   166
+   162
   ],
   [
    "p2_cong_link_perClick",
    "Cổng vượt link: rút gọn, giải câu vàng, chống trùng IP, chi trả theo lượt",
-   85
+   108
   ],
   [
    "modality",
    "Dữ liệu mẫu thật (ảnh, văn bản NER, ghi âm, cặp câu trả lời) và dự án mới nhiều công cụ",
-   84
+   101
+  ],
+  [
+   "bao_ve_du_lieu",
+   "Bảo vệ dữ liệu mẫu: link xem ký hạn ngắn (sửa → 403, hết hạn → 410), phát theo đoạn, tra mã người xem",
+   50
   ],
   [
    "bao_mat_tai_khoan",
@@ -37,18 +42,13 @@
   ],
   [
    "hoa_don",
-   "Lập hoá đơn phí dịch vụ, đánh số liên tục, xuất HTML",
-   27
-  ],
-  [
-   "watermark_av",
-   "Watermark nổi trên ảnh, video và watermark chìm trong âm thanh",
-   53
+   "Thống kê chi tiêu theo dự án và tháng, xuất bảng kê phí dịch vụ PDF có giới hạn số lần",
+   37
   ],
   [
    "hang_doi_duyet",
    "Duyệt xác minh danh tính, duyệt dự án, duyệt rút tiền",
-   38
+   55
   ],
   [
    "grpc_phu_thuoc",
@@ -61,26 +61,46 @@
    71
   ],
   [
+   "chan_labeler",
+   "Chặn labeler theo từng trạng thái dự án: bài bị chặn không vào kết quả, không thưởng; đang chấm thì từ chối; một thông báo gộp",
+   51
+  ],
+  [
+   "gui_duyet_lai",
+   "Từ chối về Nháp, gửi duyệt lại với ký quỹ theo từng lần, rút gửi duyệt, quá hạn duyệt",
+   44
+  ],
+  [
+   "kafka_cong_link",
+   "Cổng link qua Kafka: khoá phân vùng, message hỏng vào hàng lỗi kèm một email kỹ thuật, message trùng chỉ trả tiền một lần",
+   37
+  ],
+  [
    "lich_su_request",
    "Lịch sử request giữ nguyên nội dung hai chiều, chỉ thêm, không mất khi ClickHouse hoặc Kafka tạm dừng; thống kê ngày đã chốt khớp dịch vụ chủ",
    71
+  ],
+  [
+   "kafka_pha_hoai",
+   "Tắt rồi bật cơ sở dữ liệu ledger, project và Kafka giữa lúc khách vượt link: không mất lượt, sổ cái vẫn khớp",
+   28
   ]
  ],
  "tong_hop": [
   [
    "Kiểm thử đơn vị .NET (xUnit)",
-   "16 project kiểm thử: quy tắc miền của các dịch vụ C#, thư viện dùng chung, hợp đồng sự kiện, dữ liệu mẫu, ghi lịch sử request",
-   "729/729 ca đạt"
+   "17 project kiểm thử: quy tắc miền của các dịch vụ C#, thư viện dùng chung, hợp đồng sự kiện, dữ liệu mẫu, ghi lịch sử request",
+   "1.009/1.009 ca đạt"
   ],
   [
    "Kiểm thử đơn vị Python (pytest)",
    "quality-svc, ml-svc, media-svc",
-   "265 ca đạt, 1 ca bỏ qua (cần tải mô hình nhúng thật)"
+   "261 ca đạt, 1 ca bỏ qua (cần tải mô hình nhúng thật)"
   ],
   [
    "Kiểm thử đầu-cuối (E2E)",
-   "39 bộ kịch bản qua API Gateway trên hệ thống Docker Compose",
-   "1.761 kiểm tra đạt, 0 không đạt"
+   "47 bộ kịch bản qua API Gateway trên hệ thống Docker Compose",
+   "2.117 kiểm tra đạt, 0 không đạt"
   ],
   [
    "Kiểm chứng hình thức",
@@ -91,7 +111,7 @@
  "bo": [
   [
    "du_an_trung_tam",
-   52,
+   55,
    0
   ],
   [
@@ -101,32 +121,32 @@
   ],
   [
    "cau_tra_loi_mo",
-   16,
+   18,
    0
   ],
   [
    "tong_the",
-   166,
+   162,
    0
   ],
   [
    "settings",
-   55,
+   42,
    0
   ],
   [
    "p2_cong_link_perClick",
-   85,
+   108,
    0
   ],
   [
    "cong_bo_cau_loai",
-   16,
+   19,
    0
   ],
   [
    "modality",
-   84,
+   101,
    0
   ],
   [
@@ -151,12 +171,12 @@
   ],
   [
    "hoan_thien",
-   124,
+   129,
    0
   ],
   [
    "bao_ve_du_lieu",
-   22,
+   50,
    0
   ],
   [
@@ -186,12 +206,12 @@
   ],
   [
    "hoa_don",
-   27,
+   37,
    0
   ],
   [
    "bao_ve_du_an",
-   54,
+   58,
    0
   ],
   [
@@ -201,7 +221,7 @@
   ],
   [
    "du_an_quan_tri",
-   29,
+   35,
    0
   ],
   [
@@ -211,7 +231,7 @@
   ],
   [
    "ba_loai_loi",
-   27,
+   21,
    0
   ],
   [
@@ -230,13 +250,8 @@
    0
   ],
   [
-   "watermark_av",
-   53,
-   0
-  ],
-  [
    "hang_doi_duyet",
-   38,
+   55,
    0
   ],
   [
@@ -260,8 +275,48 @@
    0
   ],
   [
+   "bao_loi_theo_cau",
+   58,
+   0
+  ],
+  [
    "goi_y",
    71,
+   0
+  ],
+  [
+   "gop_the",
+   15,
+   0
+  ],
+  [
+   "ho_so_song_song",
+   5,
+   0
+  ],
+  [
+   "tim_kiem",
+   25,
+   0
+  ],
+  [
+   "chan_labeler",
+   51,
+   0
+  ],
+  [
+   "gui_duyet_lai",
+   44,
+   0
+  ],
+  [
+   "chi_rut_va_han_link",
+   25,
+   0
+  ],
+  [
+   "kafka_cong_link",
+   37,
    0
   ],
   [
@@ -271,7 +326,7 @@
   ],
   [
    "doi_soat",
-   36,
+   39,
    0
   ],
   [
@@ -281,7 +336,12 @@
   ],
   [
    "p2_cong_link_batched",
-   85,
+   108,
+   0
+  ],
+  [
+   "kafka_pha_hoai",
+   28,
    0
   ]
  ]

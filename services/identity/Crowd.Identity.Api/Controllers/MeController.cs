@@ -237,10 +237,6 @@ namespace Crowd.Identity.Api.Controllers
             {
                 vaiTro = ActorRole.Business;
             }
-            else if (User.IsInRole(CrowdRoles.Sharer) && !User.IsInRole(CrowdRoles.Labeler))
-            {
-                vaiTro = ActorRole.Sharer;
-            }
 
             return Caller.TuHttp(HttpContext, vaiTro);
         }

@@ -40,7 +40,7 @@
       "description": "Ai gay ra hanh dong. null = he thong tu dong.",
       "properties": {
         "userId": { "type": "string", "format": "uuid" },
-        "role":   { "type": "string", "enum": ["business", "labeler", "sharer", "guest", "admin", "system"] }
+        "role":   { "type": "string", "enum": ["business", "labeler", "guest", "admin", "system"] }
       },
       "required": ["userId", "role"],
       "additionalProperties": false

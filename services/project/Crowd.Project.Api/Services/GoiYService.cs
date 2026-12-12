@@ -77,7 +77,7 @@ namespace Crowd.Project.Api.Services
 
             return new PagedResponse<ProjectListItem>
             {
-                Items = duoc.Skip((page - 1) * pageSize).Take(pageSize).Select(p => ProjectService.TaoListItem(p, caller)).ToList(),
+                Items = duoc.Skip((page - 1) * pageSize).Take(pageSize).Select(p => ProjectService.TaoListItem(p, caller, p.ThongSoChamDaChot())).ToList(),
                 Page = page,
                 PageSize = pageSize,
                 Total = duoc.Count,

@@ -135,9 +135,9 @@ try:
             r = ket_qua(biz, Q)
             kiem("quality tat → mau da co trong bang dem van xem duoc",
                  r.status_code == 200 and dem(r) == (2, 0), f"{r.status_code} {r.headers.get('X-Results-Cache')} {r.text[:200]}")
-            # Doi nguong (thanh phan dau van tay) → moi mau phai tinh lai → can quality.
-            GOC.setdefault("quality.consensus_min_f1", requests.get(G + "/admin/settings/quality.consensus_min_f1", headers=admin).json()["value"])
-            dat("quality.consensus_min_f1", 0.75)
+            # Nguong ghep / F1 chot vao du an luc dang (3.70, 3.74) nen doi setting khong lam lech dau van tay nua.
+            # Gia lap "mau phai tinh lai" (vd co bai moi duoc duyet): xoa dong bang dem cua du an → moi mau phai hoi quality.
+            sql("project", f"delete from sample_results where project_id = '{Q}'")
             kiem("quality tat + mau phai tinh lai → 503 dich_vu_khong_san_sang",
                  cho(lambda: (lambda x: x.status_code == 503 and code(x) == "dich_vu_khong_san_sang")(ket_qua(biz, Q)), 30),
                  ket_qua(biz, Q).text[:200])

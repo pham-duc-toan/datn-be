@@ -42,6 +42,8 @@ namespace Crowd.Identity.Tests
             // Chan tu cap quyen admin qua form dang ky.
             Assert.DoesNotContain(CrowdRoles.Admin, CrowdRoles.TuDangKyDuoc);
             Assert.Contains(CrowdRoles.Labeler, CrowdRoles.TuDangKyDuoc);
+            // Chi co 3 vai tro; "sharer" khong con la vai tro hop le.
+            Assert.DoesNotContain("sharer", CrowdRoles.TuDangKyDuoc);
         }
 
         [Theory]

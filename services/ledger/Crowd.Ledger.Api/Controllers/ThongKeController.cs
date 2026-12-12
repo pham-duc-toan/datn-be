@@ -30,7 +30,7 @@ namespace Crowd.Ledger.Api.Controllers
 
         /// <summary>GET /ledger/me/earnings?from=2026-10-01&amp;to=2026-10-31&amp;groupBy=day|project</summary>
         [HttpGet("me/earnings")]
-        [Authorize(Roles = CrowdRoles.Labeler + "," + CrowdRoles.Sharer)]
+        [Authorize(Roles = CrowdRoles.Labeler)]
         public async Task<IActionResult> ThuNhap(
             [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] string? groupBy, CancellationToken ct)
         {

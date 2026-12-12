@@ -431,11 +431,11 @@ namespace Crowd.BuildingBlocks.Settings
                 "Chu kỳ worker dọn đơn xin tham gia / lời mời quá hạn."));
             // Kien truc 3.70: cach cham la setting CHUNG cua admin, nguoi thue khong chon; chot vao du an luc nguoi thue dang du an.
             ds.Add(Int(SettingKeys.ProjectPassThresholdPercent, NhomDuAn, 80, 1, 100, "%",
-                "Ngưỡng ĐẠT chung cho mọi dự án: người làm chỉ được thưởng khi tỉ lệ câu trả lời của họ giống đa số đạt mức này và họ không sai câu kiểm tra nào. Người thuê không tự chọn ngưỡng. Mức hiện hành được chốt vào dự án lúc người thuê đăng dự án — dự án đang chạy giữ mức đã chốt, chỉ dự án đăng sau khi bạn đổi mới dùng mức mới."));
+                "Labeler chỉ được thưởng khi tỉ lệ giống đa số đạt mức này và không sai câu kiểm tra. Chốt vào dự án lúc đăng."));
             ds.Add(Bool(SettingKeys.ProjectFillSlotsEnabled, NhomDuAn, false,
-                "Bật = khi chấm xong mà số bài ĐẠT ít hơn số suất thưởng của dự án, các suất còn trống được trao cho những bài chưa đạt nhưng không sai câu kiểm tra nào và giống đa số từ mức tối thiểu bên dưới (giống nhiều nhất được trước). Tắt = suất trống không trao cho ai. Áp cho mọi dự án; mức hiện hành được chốt vào dự án lúc người thuê đăng dự án."));
+                "Bật = suất thưởng còn trống được trao cho bài chưa đạt nhưng không sai câu kiểm tra và giống đa số từ mức tối thiểu bên dưới. Tắt = để trống. Chốt vào dự án lúc đăng."));
             ds.Add(Int(SettingKeys.ProjectFillSlotsMinPercent, NhomDuAn, 50, 0, 100, "%",
-                "Tỉ lệ giống đa số tối thiểu để một bài chưa đạt được nhận suất còn trống — chỉ có tác dụng khi bật “Lấp suất thưởng còn trống”. Nếu cao hơn ngưỡng đạt thì dùng ngưỡng đạt (bài đã đạt thì không cần lấp)."));
+                "Mức giống đa số tối thiểu để bài chưa đạt được nhận suất trống (chỉ khi bật lấp suất; cao hơn ngưỡng đạt thì lấy ngưỡng đạt)."));
             ds.Add(Int(SettingKeys.ProjectMaxQuestions, NhomDuAn, 500, 1, 10000, "câu",
                 "Số câu (mẫu dữ liệu, không tính câu vàng) tối đa của một dự án — mỗi labeler làm HẾT các câu trong một bài. Dữ liệu lớn hơn thì tách thành nhiều dự án."));
             ds.Add(Int(SettingKeys.ProjectMinSlots, NhomDuAn, 3, 1, 100, "người",
@@ -443,11 +443,11 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Int(SettingKeys.ProjectMaxSlots, NhomDuAn, 50, 1, 1000000, "người",
                 "Số suất thưởng tối đa người thuê được đặt cho một dự án."));
             ds.Add(Int(SettingKeys.ProjectMaxDurationDays, NhomDuAn, 30, 0, 365, "ngày",
-                "Hạn chót xa nhất người thuê được đặt, tính từ lúc cấu hình giá và kiểm lại lúc gửi duyệt. Số người làm không giới hạn nên dự án chỉ đóng thu bài khi hết hạn chót hoặc người thuê kết thúc sớm; giới hạn này giữ cho dự án không treo mãi. Khi chấm, n suất thưởng trao cho n bài ĐẠT giống đa số nhất. 0 = không giới hạn."));
+                "Hạn chót xa nhất người thuê được đặt cho dự án, để dự án không treo mãi. 0 = không giới hạn."));
             ds.Add(Long(SettingKeys.ProjectMinRewardVnd, NhomDuAn, 10000, 0, 1e10, "đồng",
                 "Tiền thưởng tối thiểu cho MỘT người làm đạt cả dự án. 0 = không giới hạn."));
             ds.Add(Seconds(SettingKeys.ProjectClosedDataRetention, NhomDuAn, 90 * Ngay, 0, 3650 * Ngay,
-                "Dự án đã đóng (hoàn thành / huỷ) bao lâu thì xoá dữ liệu VẬN HÀNH của nó: bài làm dở còn sót, báo lỗi mẫu, nhãn thô và các vòng tính kết quả chung. Trước khi xoá, tiến độ và báo cáo chất lượng được chụp lại nên vẫn xem được. Nhãn đã nộp / đã duyệt, kết quả, sổ cái, mẫu dữ liệu và uy tín labeler KHÔNG bị xoá. 0 = không bao giờ xoá."));
+                "Dự án đã đóng sau bấy lâu thì xoá dữ liệu tạm (bài làm dở, báo lỗi). Kết quả, nhãn đã nộp, sổ cái, uy tín labeler vẫn giữ. 0 = không xoá."));
             ds.Add(Int(SettingKeys.ProjectEntranceQuestionDefault, NhomDuAn, 10, 1, 500, "câu",
                 "Số câu bài test đầu vào mặc định của dự án mới tạo."));
             ds.Add(Int(SettingKeys.ProjectEntrancePassPercentDefault, NhomDuAn, 80, 1, 100, "%",
@@ -574,7 +574,7 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Int(SettingKeys.QualityReputationLargeFrom, NhomChatLuong, 50, 1, 100000, "câu",
                 "Bài có từ bấy nhiêu câu được tính thì coi là bài lớn."));
             ds.Add(Double(SettingKeys.LabelingThresholdBbox, NhomChatLuong, 0.5, 0, 1, "độ chồng (0–1)",
-                "Hai khung chữ nhật coi là khớp khi phần chồng lên nhau đạt mức này (1 = trùng hoàn toàn). Áp cho mọi dự án, người thuê không tự đặt ngưỡng; dự án đang chạy giữ mức đã chốt lúc đăng."));
+                "Hai khung chữ nhật được coi là khớp khi phần chồng lên nhau đạt mức này (1 = trùng hoàn toàn). Chốt vào dự án lúc đăng."));
             ds.Add(Double(SettingKeys.LabelingThresholdPolygon, NhomChatLuong, 0.5, 0, 1, "độ chồng (0–1)",
                 "Hai đa giác coi là khớp khi phần chồng lên nhau đạt mức này."));
             ds.Add(Double(SettingKeys.LabelingThresholdSpan, NhomChatLuong, 1.0, 0, 1, "độ khớp (0–1)",
@@ -594,11 +594,11 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Double(SettingKeys.LabelingThresholdRanking, NhomChatLuong, 0.8, 0, 1, "tỉ lệ (0–1)",
                 "Hai bảng xếp hạng coi là khớp khi tỉ lệ cặp mục được xếp cùng thứ tự đạt mức này."));
             ds.Add(Double(SettingKeys.LabelingNumberTolerancePercent, NhomChatLuong, 0, 0, 50, "% khoảng nhỏ nhất–lớn nhất",
-                "Câu hỏi nhập SỐ (thang điểm, số đếm...): hai câu trả lời coi là khớp khi lệch nhau không quá tỉ lệ này của khoảng “nhỏ nhất – lớn nhất” mà người thuê đặt cho câu hỏi. Ví dụ thang 1–5 và mức 25% cho phép lệch 1 điểm. 0 = phải trả lời đúng bằng nhau. Câu hỏi chưa đặt đủ nhỏ nhất và lớn nhất thì luôn phải trả lời bằng nhau. Áp cho mọi dự án; dự án đang chạy giữ mức đã chốt lúc đăng."));
+                "Câu hỏi nhập số: hai câu trả lời khớp khi lệch không quá tỉ lệ này của khoảng nhỏ nhất–lớn nhất (thang 1–5, 25% = lệch 1 điểm). 0 = phải bằng nhau. Chốt vào dự án lúc đăng."));
             ds.Add(Double(SettingKeys.QualityConsensusMinF1, NhomChatLuong, 0.8, 0, 1, "độ khớp (0–1)",
-                "Công cụ có nhiều đối tượng mỗi mẫu (khung, đa giác, đoạn...): một người tính là KHỚP kết quả chung khi các đối tượng của họ trùng với kết quả chung ở mức này. Không quá một nửa số người khớp thì mẫu là tranh chấp. Áp cho mọi dự án; dự án đang chạy giữ mức đã chốt lúc đăng."));
+                "Với công cụ nhiều đối tượng mỗi mẫu (khung, đa giác...): độ trùng tối thiểu để bài của một người được tính là khớp kết quả chung. Chốt vào dự án lúc đăng."));
             ds.Add(Double(SettingKeys.QualityFreeTextSimilarity, NhomChatLuong, 0.6, 0.3, 0.99, "độ giống (0–1)",
-                "Câu trả lời mở được chấm THEO NGHĨA: một người tính là giống đa số khi câu của họ giống nghĩa với câu tiêu biểu nhất của nhóm đạt mức này. Câu cùng nghĩa khác chữ thường 0,63 – 0,9; câu lạc đề gần 0."));
+                "Câu trả lời mở: độ giống nghĩa tối thiểu với câu tiêu biểu của nhóm để được tính giống đa số. Câu cùng nghĩa khác chữ thường đạt 0,63–0,9."));
             ds.Add(Double(SettingKeys.QualityFreeTextLexicalSimilarity, NhomChatLuong, 0.38, 0.1, 0.99, "độ giống (0–1)",
                 "Ngưỡng khi PHẢI chấm câu trả lời mở bằng so CHỮ vì hệ thống phân tích nghĩa không kịp. So chữ yếu hơn so nghĩa: câu cùng nghĩa khác chữ chỉ 0,4 – 0,5."));
             ds.Add(Seconds(SettingKeys.QualityFreeTextAnalysisTimeout, NhomChatLuong, 3600, 10, 7 * Ngay,
@@ -680,7 +680,7 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Int(SettingKeys.NotificationEmailMaxAttempts, NhomKyThuat, 5, 1, 50, "lần",
                 "Gửi email lỗi bao nhiêu lần thì bỏ (thông báo trong ứng dụng vẫn còn)."));
             ds.Add(Int(SettingKeys.NotificationBroadcastEmailPerMinute, NhomThongBao, 600, 1, 1000000, "email/phút",
-                "Thông báo hệ thống có gửi email: gửi tối đa bấy nhiêu email mỗi phút, để nhà cung cấp email không chặn vì gửi dồn. Email riêng của từng người (rút tiền, bảo mật…) không bị giới hạn này."));
+                "Số email tối đa mỗi phút khi gửi thông báo hệ thống tới nhiều người (tránh bị nhà cung cấp email chặn). Không áp cho email riêng như rút tiền, bảo mật."));
 
             // ================= KY THUAT =================
             ds.Add(Seconds(SettingKeys.OutboxPollInterval, NhomKyThuat, 0.5, 0.05, 60,
@@ -719,7 +719,7 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Bool(SettingKeys.GateEnabled, NhomCongLink, true,
                 "Tắt = trang vượt link chỉ chuyển thẳng tới đích, không phát câu hỏi, không trả tiền người chia sẻ link."));
             ds.Add(Many(SettingKeys.GateAllowedTools, NhomCongLink, "classification,pairwise,number,bbox,keypoint,span", 200, CongCuGanNhan,
-                "Loại công cụ khách vãng lai làm được ở trang vượt link (vài giây, không uy tín). Dự án bật cổng link mà có công cụ ngoài danh sách thì KHÔNG đăng được; dự án đang chạy có công cụ bị bỏ khỏi danh sách thì ngừng được phát qua trang vượt link."));
+                "Công cụ gán nhãn khách làm được ở trang vượt link. Dự án bật cổng link chỉ được dùng các công cụ này; bỏ bớt thì dự án đang chạy ngừng phát qua link."));
             ds.Add(Seconds(SettingKeys.GateCountdown, NhomCongLink, 8, 0, 120,
                 "Đếm ngược tối thiểu trước khi khách nộp bài (hệ thống kiểm tra thật, không bỏ qua được)."));
             ds.Add(Int(SettingKeys.GateGoldPerSession, NhomCongLink, 1, 1, 5, "câu",

@@ -114,7 +114,7 @@ namespace Crowd.Link.Api.Controllers
         public async Task<IActionResult> DanhSach(
             [FromQuery] Guid? campaignId, [FromQuery] LinkStatus? status, [FromQuery] int page, [FromQuery] int pageSize, CancellationToken ct)
         {
-            Caller c = Caller.TuHttp(HttpContext, ActorRole.Sharer);
+            Caller c = Caller.TuHttp(HttpContext, ActorRole.Labeler);
             return Ok(await _links.DanhSachAsync(c.LayUserId(), campaignId, status, page, pageSize, ct));
         }
 
@@ -122,7 +122,7 @@ namespace Crowd.Link.Api.Controllers
         [Authorize(Roles = NguoiGoi.VaiTroChiaSe)]
         public async Task<IActionResult> Xem(Guid id, CancellationToken ct)
         {
-            return Ok(await _links.XemAsync(id, Caller.TuHttp(HttpContext, ActorRole.Sharer).LayUserId(), ct));
+            return Ok(await _links.XemAsync(id, Caller.TuHttp(HttpContext, ActorRole.Labeler).LayUserId(), ct));
         }
 
         /// <summary>PUT /links/{id} — doi mat khau / het han / chien dich (link dich khong doi duoc).</summary>
@@ -130,14 +130,14 @@ namespace Crowd.Link.Api.Controllers
         [Authorize(Roles = NguoiGoi.VaiTroChiaSe)]
         public async Task<IActionResult> Sua(Guid id, [FromBody] UpdateLinkRequest body, CancellationToken ct)
         {
-            return Ok(await _links.CapNhatAsync(id, body, Caller.TuHttp(HttpContext, ActorRole.Sharer), ct));
+            return Ok(await _links.CapNhatAsync(id, body, Caller.TuHttp(HttpContext, ActorRole.Labeler), ct));
         }
 
         [HttpDelete("{id:guid}")]
         [Authorize(Roles = NguoiGoi.VaiTroChiaSe)]
         public async Task<IActionResult> Xoa(Guid id, CancellationToken ct)
         {
-            await _links.XoaAsync(id, Caller.TuHttp(HttpContext, ActorRole.Sharer), ct);
+            await _links.XoaAsync(id, Caller.TuHttp(HttpContext, ActorRole.Labeler), ct);
             return NoContent();
         }
 
@@ -145,14 +145,14 @@ namespace Crowd.Link.Api.Controllers
         [Authorize(Roles = NguoiGoi.VaiTroChiaSe)]
         public async Task<IActionResult> TaoChienDich([FromBody] CreateCampaignRequest body, CancellationToken ct)
         {
-            return Ok(await _links.TaoChienDichAsync(body, Caller.TuHttp(HttpContext, ActorRole.Sharer).LayUserId(), ct));
+            return Ok(await _links.TaoChienDichAsync(body, Caller.TuHttp(HttpContext, ActorRole.Labeler).LayUserId(), ct));
         }
 
         [HttpGet("campaigns")]
         [Authorize(Roles = NguoiGoi.VaiTroChiaSe)]
         public async Task<IActionResult> DanhSachChienDich(CancellationToken ct)
         {
-            return Ok(await _links.DanhSachChienDichAsync(Caller.TuHttp(HttpContext, ActorRole.Sharer).LayUserId(), ct));
+            return Ok(await _links.DanhSachChienDichAsync(Caller.TuHttp(HttpContext, ActorRole.Labeler).LayUserId(), ct));
         }
 
         /// <summary>POST /links/api-key — tao (hoac tao lai) API key. Key day du chi tra ve MOT lan nay.</summary>
@@ -160,14 +160,14 @@ namespace Crowd.Link.Api.Controllers
         [Authorize(Roles = NguoiGoi.VaiTroChiaSe)]
         public async Task<IActionResult> TaoApiKey(CancellationToken ct)
         {
-            return Ok(await _links.TaoApiKeyAsync(Caller.TuHttp(HttpContext, ActorRole.Sharer).LayUserId(), ct));
+            return Ok(await _links.TaoApiKeyAsync(Caller.TuHttp(HttpContext, ActorRole.Labeler).LayUserId(), ct));
         }
 
         [HttpGet("api-key")]
         [Authorize(Roles = NguoiGoi.VaiTroChiaSe)]
         public async Task<IActionResult> XemApiKey(CancellationToken ct)
         {
-            ApiKeyResponse? k = await _links.XemApiKeyAsync(Caller.TuHttp(HttpContext, ActorRole.Sharer).LayUserId(), ct);
+            ApiKeyResponse? k = await _links.XemApiKeyAsync(Caller.TuHttp(HttpContext, ActorRole.Labeler).LayUserId(), ct);
             if (k == null)
             {
                 return NotFound();
@@ -181,7 +181,7 @@ namespace Crowd.Link.Api.Controllers
         [Authorize]
         public async Task<IActionResult> GioiThieuCuaToi(CancellationToken ct)
         {
-            return Ok(await _referrals.CuaToiAsync(Caller.TuHttp(HttpContext, ActorRole.Sharer).LayUserId(), ct));
+            return Ok(await _referrals.CuaToiAsync(Caller.TuHttp(HttpContext, ActorRole.Labeler).LayUserId(), ct));
         }
 
         /// <summary>POST /links/referrals/claim {"code"} — tai khoan moi nhap ma nguoi gioi thieu.</summary>
@@ -189,7 +189,7 @@ namespace Crowd.Link.Api.Controllers
         [Authorize]
         public async Task<IActionResult> NhapMa([FromBody] ClaimReferralRequest body, CancellationToken ct)
         {
-            await _referrals.NhapMaAsync(body, Caller.TuHttp(HttpContext, ActorRole.Sharer), NguoiGoi.IpHash(HttpContext, _privacy.IpSalt), ct);
+            await _referrals.NhapMaAsync(body, Caller.TuHttp(HttpContext, ActorRole.Labeler), NguoiGoi.IpHash(HttpContext, _privacy.IpSalt), ct);
             return NoContent();
         }
     }

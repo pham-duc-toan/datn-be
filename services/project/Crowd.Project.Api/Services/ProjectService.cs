@@ -585,7 +585,7 @@ namespace Crowd.Project.Api.Services
             List<ProjectListItem> items = new List<ProjectListItem>();
             foreach (LabelingProject p in trang)
             {
-                items.Add(TaoListItem(p, caller));
+                items.Add(TaoListItem(p, caller, QuyDinhTuSetting.ThongSoChamCua(p, _settings)));
             }
 
             return new PagedResponse<ProjectListItem>
@@ -1205,8 +1205,12 @@ namespace Crowd.Project.Api.Services
                 ct);
         }
 
-        /// <summary>Mot dong cua danh sach du an (GET /projects va cho du an GET /projects/market).</summary>
-        public static ProjectListItem TaoListItem(LabelingProject p, Caller caller)
+        /// <summary>
+        /// Mot dong cua danh sach du an (GET /projects va cho du an GET /projects/market).
+        /// thongSoCham: cach cham dang co hieu luc cua du an nay (QuyDinhTuSetting.ThongSoChamCua) — du an Nhap hien muc
+        /// setting luc nay, du an da dang hien muc da chot (kien truc 3.70).
+        /// </summary>
+        public static ProjectListItem TaoListItem(LabelingProject p, Caller caller, ThongSoCham thongSoCham)
         {
             if (p == null)
             {
@@ -1218,6 +1222,11 @@ namespace Crowd.Project.Api.Services
                 throw new ArgumentNullException(nameof(caller));
             }
 
+            if (thongSoCham == null)
+            {
+                throw new ArgumentNullException(nameof(thongSoCham));
+            }
+
             return new ProjectListItem
             {
                 Id = p.Id,
@@ -1227,7 +1236,7 @@ namespace Crowd.Project.Api.Services
                 Visibility = p.Visibility,
                 RewardVnd = p.RewardVnd,
                 Slots = p.Slots,
-                PassThresholdPercent = p.PassThresholdPercent,
+                PassThresholdPercent = thongSoCham.NguongDatPhanTram,
                 QuestionCount = p.QuestionCount,
                 ToolKinds = LoaiCongCu(p),
                 Deadline = p.Deadline,
@@ -1254,16 +1263,27 @@ namespace Crowd.Project.Api.Services
             }
         }
 
-        public static ProjectResponse TaoResponse(LabelingProject p, Caller caller)
+        /// <summary>Phan hoi chi tiet du an; cach cham theo ThongSoChamCua (Nhap: setting luc nay; da dang: muc da chot).</summary>
+        private ProjectResponse TaoResponse(LabelingProject p, Caller caller)
         {
             return TaoResponse(p, caller, null);
         }
 
-        public static ProjectResponse TaoResponse(LabelingProject p, Caller caller, ProjectCanResponse? can)
+        private ProjectResponse TaoResponse(LabelingProject p, Caller caller, ProjectCanResponse? can)
+        {
+            return TaoResponse(p, caller, can, QuyDinhTuSetting.ThongSoChamCua(p, _settings));
+        }
+
+        public static ProjectResponse TaoResponse(LabelingProject p, Caller caller, ProjectCanResponse? can, ThongSoCham thongSoCham)
         {
             if (p == null)
             {
                 throw new ArgumentNullException(nameof(p));
+            }
+
+            if (thongSoCham == null)
+            {
+                throw new ArgumentNullException(nameof(thongSoCham));
             }
 
             bool laChu = ProjectAccessService.LaChu(p, caller);
@@ -1279,8 +1299,8 @@ namespace Crowd.Project.Api.Services
                 LabelSchema = p.LabelSchema == null ? null : p.LabelSchema.ToRawJson(),
                 RewardVnd = p.RewardVnd,
                 Slots = p.Slots,
-                PassThresholdPercent = p.PassThresholdPercent,
-                FillSlotsMinPercent = p.FillSlotsMinPercent,
+                PassThresholdPercent = thongSoCham.NguongDatPhanTram,
+                FillSlotsMinPercent = thongSoCham.SanLapSuatPhanTram,
                 QuestionCount = p.QuestionCount,
                 ToolKinds = LoaiCongCu(p),
                 GateUnitPriceVnd = p.GateUnitPriceVnd,

@@ -105,7 +105,7 @@ namespace Crowd.Identity.Api.Services
             claims.Add(new Claim(CrowdClaims.Subject, user.Id.ToString()));
             claims.Add(new Claim(CrowdClaims.Email, user.Email));
             claims.Add(new Claim(CrowdClaims.Name, user.DisplayName));
-            // Mot tai khoan co the co nhieu vai tro (labeler + sharer, muc 1.2).
+            // Mot tai khoan co the co nhieu vai tro (business + labeler, muc 1.2).
             // Moi vai tro mot claim; thu vien tu gop thanh mang "role": [..].
             foreach (string vaiTro in user.Roles)
             {

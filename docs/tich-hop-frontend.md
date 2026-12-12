@@ -94,7 +94,7 @@ POST /auth/register
 
 Đăng ký xong hệ thống gửi **email xác thực** (mục 2.4). Chưa xác thực vẫn đăng nhập và dùng bình thường, chỉ **chưa rút tiền và chưa publish dự án được**.
 
-- `roles`: một hoặc nhiều trong `business`, `labeler`. Không tự đăng ký được `admin`. **Chia sẻ link kiếm tiền không phải vai trò riêng** mà là chức năng của labeler (mục 12), nên `sharer` không còn chọn được (→ 400). Tài khoản cũ đã đăng ký với `sharer` vẫn đăng nhập bình thường; frontend bỏ `sharer` khỏi danh sách vai trò để chuyển qua lại.
+- `roles`: một hoặc nhiều trong `business`, `labeler`. Không tự đăng ký được `admin`. **Chia sẻ link kiếm tiền không phải vai trò riêng** mà là chức năng của labeler (mục 12), nên hệ thống chỉ có 3 vai trò (`business` / `labeler` / `admin`) và `sharer` bị từ chối như mọi vai trò không hợp lệ (→ 400). Frontend không có vai trò `sharer` ở bất kỳ danh sách nào.
 - Mật khẩu 8–128 ký tự. Tên hiển thị tối đa 100 ký tự.
 
 ```http
@@ -2056,7 +2056,7 @@ POST /users/admin/{userId}/block    { "reason": "Gian lận nhãn" }   → Admin
 POST /users/admin/{userId}/unblock                                 → AdminUserResponse (status active)
 ```
 
-- `search`: tìm trong email và tên hiển thị (không phân biệt hoa thường). `role`: `business` / `labeler` / `sharer` / `admin`. `status`: `active` / `blocked`.
+- `search`: tìm trong email và tên hiển thị (không phân biệt hoa thường). `role`: `business` / `labeler` / `admin`. `status`: `active` / `blocked`.
 - `identityStatus`: trạng thái xác minh danh tính `draft` / `submitted` / `verified` / `rejected`, `null` nếu chưa mở hồ sơ.
 - Khoá có hiệu lực **ngay**: đăng nhập trả 403, refresh token bị thu hồi, access token đang dùng bị gateway trả 401 `phien_da_bi_thu_hoi` (mục 2.6); nhận task và rút tiền bị chặn. Người bị khoá nhận email có lý do (thông báo trong ứng dụng thấy khi được mở khoá).
 - Khoá / mở khoá lại tài khoản đã ở trạng thái đó: trả 200, không làm gì. Không ghi lý do → **400** `thieu_ly_do`. Khoá admin → **409** `khong_khoa_admin`.
@@ -2362,7 +2362,7 @@ Các con số dưới đây là **giá trị mặc định** — admin đổi đ
 
 ## 12. Cổng link: người chia sẻ và trang vượt link
 
-Kênh thu thập thứ hai (đặc tả 2.4), giống các dịch vụ rút gọn link kiếm tiền kiểu link4m. **Người chia sẻ** là **labeler** (không cần vai trò riêng; tài khoản cũ có vai trò `sharer` vẫn dùng được): rút gọn link và chia sẻ. Người thuê và admin **không** chia sẻ link (`403 khong_duoc_chia_se_link`): người thuê không được nhận tiền từ chính ngân sách mình chi, admin là bên kiểm duyệt link. Tài khoản vừa người thuê vừa labeler vẫn chia sẻ được, nhưng trang vượt link của họ **không bao giờ phát câu của dự án do chính họ sở hữu**. **Khách vãng lai** mở link, giải 1–3 câu gán nhãn nhỏ (có câu vàng) thì được chuyển tới link đích. Người chia sẻ được trả tiền theo lượt vượt hợp lệ, vào **cùng ví** với thu nhập labeler (mục 5.7, rút tiền như labeler).
+Kênh thu thập thứ hai (đặc tả 2.4), giống các dịch vụ rút gọn link kiếm tiền kiểu link4m. **Người chia sẻ** là **labeler** (không có vai trò riêng): rút gọn link và chia sẻ. Người thuê và admin **không** chia sẻ link (`403 khong_duoc_chia_se_link`): người thuê không được nhận tiền từ chính ngân sách mình chi, admin là bên kiểm duyệt link. Tài khoản vừa người thuê vừa labeler vẫn chia sẻ được, nhưng trang vượt link của họ **không bao giờ phát câu của dự án do chính họ sở hữu**. **Khách vãng lai** mở link, giải 1–3 câu gán nhãn nhỏ (có câu vàng) thì được chuyển tới link đích. Người chia sẻ được trả tiền theo lượt vượt hợp lệ, vào **cùng ví** với thu nhập labeler (mục 5.7, rút tiền như labeler).
 
 ### 12.1 Người chia sẻ: tạo và quản lý link
 
@@ -2549,12 +2549,12 @@ Cách làm khuyến nghị:
 | `type` | Khi nào | Người nhận | Email |
 |---|---|---|---|
 | `tai_khoan` | Tài khoản bị khoá / mở khoá | Mọi vai trò | **Bắt buộc** |
-| `rut_tien` | Rút tiền thành công / thất bại / admin từ chối lệnh rút | Labeler, sharer | **Bắt buộc** |
+| `rut_tien` | Rút tiền thành công / thất bại / admin từ chối lệnh rút | Labeler | **Bắt buộc** |
 | `nap_tien` | Nạp tiền thành công | Người thuê | Bật (tắt được) |
 | `du_an` | Dự án được duyệt, publish không được (thiếu tiền, bị từ chối), bị huỷ (có ký quỹ), hoàn ký quỹ | Người thuê | Bật (tắt được) |
 | `nhan_tu_choi` | Nhãn bị từ chối, khiếu nại bị bác | Labeler | Bật (tắt được) |
 | `nhan_duyet` | Nhãn được duyệt (chỉ kênh chuyên nghiệp — kênh cổng link không báo từng nhãn). **Gộp** theo dự án | Labeler | Tắt (bật được) |
-| `tien_kha_dung` | Khoản thu vừa vào số dư khả dụng — thưởng bài đạt, doanh thu link (với sharer: mỗi lượt click / mỗi lô), hoa hồng. Tiêu đề "Bạn vừa nhận tiền". **Gộp** | Labeler, sharer | Tắt (bật được) |
+| `tien_kha_dung` | Khoản thu vừa vào số dư khả dụng — thưởng bài đạt, doanh thu link (với link chia sẻ: mỗi lượt click / mỗi lô), hoa hồng. Tiêu đề "Bạn vừa nhận tiền". **Gộp** | Labeler | Tắt (bật được) |
 | `tranh_chap` | Người thuê mở tranh chấp nhãn của bạn / admin phân xử xong | Labeler, người thuê | **Bắt buộc** |
 | `he_thong` | Thông báo từ quản trị viên (mục 7.8) | Theo đối tượng admin chọn | Bật (tắt được); chỉ gửi khi admin chọn gửi email |
 | `cap_do` | Lên / xuống cấp, nhận huy hiệu (mục 15) | Labeler | Tắt (bật được) |

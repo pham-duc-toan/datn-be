@@ -249,7 +249,7 @@ def vuot_hop_le(code, ip=None):
 
 def don_cong_link_khac():
     """Tam dung + huy cac du an cong link con chay cua tai khoan seed nguoithue1 (giong e2e_p2) de gate chi con du an cua bo nay."""
-    chu = hdr(login_raw("nguoithue1@crowd.local").json()["accessToken"])
+    chu = hdr(login_raw("admin@crowd.local").json()["accessToken"])  # admin dung duoc du an cua moi chu (bo khac chet giua chung de lai du an chay)
     for cu in dang_chay():
         requests.post(G + f"/projects/{cu}/pause", headers=chu)
         requests.post(G + f"/projects/{cu}/cancel", headers=chu, json={"reason": "e2e don dep"})

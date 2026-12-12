@@ -229,13 +229,11 @@ actor "Khách" as KHACH
 actor "Thành viên" as TV
 actor "Người thuê" as DN
 actor "Người gán nhãn" as LB
-actor "Người chia sẻ link" as SH
 actor "Quản trị viên" as AD
 actor "Khách vượt link" as KV
 actor "Cổng thanh toán" as CTT
 DN -|> TV
 LB -|> TV
-SH -|> TV
 AD -|> TV
 rectangle "Nền tảng gán nhãn dữ liệu cộng đồng" {
   usecase "Đăng ký tài khoản" as UC1
@@ -267,8 +265,7 @@ DN --> UC9
 LB --> UC10
 LB --> UC11
 LB --> UC13
-SH --> UC14
-SH --> UC13
+LB --> UC14
 KV --> UC15
 AD --> UC16
 AD --> UC17
@@ -408,7 +405,7 @@ A13 ..> QT : <<extend>>
 """
 
 HINH["h3_6_uc_cong_link"] = r"""
-actor "Người chia sẻ link" as SH
+actor "Người gán nhãn" as LB
 actor "Khách vượt link" as KV
 rectangle "Module Cổng vượt link" {
   usecase "Rút gọn link\n(đơn, hàng loạt, Quick Link, API)" as L1
@@ -420,10 +417,10 @@ rectangle "Module Cổng vượt link" {
   usecase "Xác minh chống bot" as K3
   usecase "Nhận link đích" as K4
 }
-SH --> L1
-SH --> L2
-SH --> L3
-SH --> L4
+LB --> L1
+LB --> L2
+LB --> L3
+LB --> L4
 KV --> K1
 K1 ..> K2 : <<include>>
 K2 ..> K3 : <<include>>

@@ -11,15 +11,13 @@ namespace Crowd.BuildingBlocks.Auth.Jwt
     {
         public const string Business = "business";
         public const string Labeler = "labeler";
-        public const string Sharer = "sharer";
         public const string Admin = "admin";
 
         /// <summary>
         /// Vai tro NGUOI DUNG TU CHON duoc luc dang ky (FC-01).
         /// Admin khong nam trong danh sach nay — admin chi duoc cap boi admin khac.
-        /// Sharer cung khong: chia se link la chuc nang cua labeler, khong can vai tro rieng.
-        /// Hang Sharer van giu cho ActorRole trong event (nguoi tao link / nhan tien vuot link)
-        /// va cho token cua tai khoan cu da dang ky voi vai tro nay.
+        /// He thong chi co 3 vai tro (business, labeler, admin): chia se link la chuc nang cua labeler,
+        /// khong co vai tro rieng.
         /// </summary>
         public static readonly IReadOnlySet<string> TuDangKyDuoc =
             new HashSet<string>(StringComparer.Ordinal) { Business, Labeler };

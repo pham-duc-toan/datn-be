@@ -54,15 +54,62 @@ def doc_quyen(token: str) -> QuyenXem:
     return q
 
 
-def _loai_noi_dung(khoa: str) -> str:
-    return mimetypes.guess_type(khoa)[0] or "application/octet-stream"
+# Kieu "chung chung" MinIO ghi khi file duoc PUT len link ky san ma khong kem Content-Type — trinh duyet khong phat duoc
+# video / am thanh voi kieu nay (nhat la khi co nosniff), nen phai suy lai tu duoi file / loai mau.
+KIEU_CHUNG = {"", "application/octet-stream", "binary/octet-stream", "application/binary", "application/x-binary"}
+
+# Bang bo sung cho duoi file ma thu vien mimetypes tra khac nhau theo he dieu hanh (Windows doc registry) hoac khong biet.
+# Uu tien hon mimetypes de ket qua giong nhau moi noi.
+KIEU_THEO_DUOI = {
+    ".mp4": "video/mp4",
+    ".m4v": "video/mp4",
+    ".webm": "video/webm",
+    ".mov": "video/quicktime",
+    ".mkv": "video/x-matroska",
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".flac": "audio/flac",
+    ".ogg": "audio/ogg",
+    ".oga": "audio/ogg",
+    ".m4a": "audio/mp4",
+    ".aac": "audio/aac",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".bmp": "image/bmp",
+}
+
+# Khong co duoi nhan ra duoc thi phat theo loai mau cua du an (kieu pho bien nhat cua loai do).
+KIEU_THEO_LOAI_MAU = {
+    "video": "video/mp4",
+    "audio": "audio/mpeg",
+    "image": "image/jpeg",
+}
+
+
+def _la_kieu_chung(loai: str | None) -> bool:
+    """Rong / octet-stream / binary/octet-stream (bo phan tham so ';...', khong phan biet hoa thuong)."""
+    return (loai or "").split(";", 1)[0].strip().lower() in KIEU_CHUNG
+
+
+def _loai_noi_dung(khoa: str, loai_mau: str | None = None) -> str:
+    """Kieu suy tu duoi file (bang bo sung truoc, roi mimetypes), roi tu loai mau; khong biet thi octet-stream."""
+    duoi = khoa.rsplit(".", 1)[-1].lower() if "." in khoa.rsplit("/", 1)[-1] else ""
+    loai = KIEU_THEO_DUOI.get("." + duoi) if duoi else None
+    if loai is None:
+        loai = mimetypes.guess_type(khoa)[0]
+    if loai is None and loai_mau:
+        loai = KIEU_THEO_LOAI_MAU.get(loai_mau.lower())
+    return loai or "application/octet-stream"
 
 
 async def phuc_vu(token: str, request: Request) -> Response:
     q = doc_quyen(token)
     if q.het_han(datetime.now(timezone.utc)):
         raise LoiApi(410, "link_het_han", "Link xem đã hết hạn — tải lại trang để lấy link mới.")
-    return await _phat_goc(q.storage_key, request)
+    return await _phat_goc(q.storage_key, request, None, q.modality)
 
 
 # =====================================================================
@@ -70,16 +117,20 @@ async def phuc_vu(token: str, request: Request) -> Response:
 # =====================================================================
 
 
-async def _phat_goc(khoa: str, request: Request, header_goc: dict[str, str] | None = None) -> Response:
-    """Phat nguyen file, ho tro 'Range: bytes=a-b' (trinh duyet tua am thanh / video). header_goc mac dinh: chong luu."""
+async def _phat_goc(
+    khoa: str, request: Request, header_goc: dict[str, str] | None = None, loai_mau: str | None = None
+) -> Response:
+    """Phat nguyen file, ho tro 'Range: bytes=a-b' (trinh duyet tua am thanh / video). header_goc mac dinh: chong luu.
+    Content-Type: dung kieu MinIO luu; neu la kieu chung chung (file PUT len khong kem Content-Type) thi suy lai tu
+    duoi file / loai mau — header nosniff khien trinh duyet khong tu doan duoc."""
     try:
         tt = await asyncio.to_thread(kho().thong_tin, khoa)
     except KhongCoFile as ex:
         raise LoiApi(404, "khong_co_file", "File mẫu không còn.") from ex
 
-    loai = tt.content_type or _loai_noi_dung(khoa)
-    if loai == "application/octet-stream":
-        loai = _loai_noi_dung(khoa)
+    loai = tt.content_type
+    if _la_kieu_chung(loai):
+        loai = _loai_noi_dung(khoa, loai_mau)
     headers = dict(HEADER_CHONG_LUU if header_goc is None else header_goc)
     headers["Accept-Ranges"] = "bytes"
 

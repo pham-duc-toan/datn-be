@@ -39,7 +39,7 @@ KHOI = [
           "mẫu, giữ lượt IP, trừ ngân sách và ghi sự kiện vào Redis Stream cùng lúc, nên Redis sập ở bất kỳ đâu thì hoặc có đủ, hoặc "
           "không có gì."),
     ("b", "Hai nhóm đọc độc lập trên stream: một nhóm gửi thẳng gate.solved và click.validated sang Kafka (producer idempotent, "
-          "acks=all; khoá phân vùng là mã dự án với gate.solved, mã người chia sẻ với click.validated) và chỉ xác nhận mục stream "
+          "acks=all; khoá phân vùng là mã dự án với gate.solved, mã người tạo link với click.validated) và chỉ xác nhận mục stream "
           "sau khi Kafka đã xác nhận cả lô, không qua bảng outbox của cơ sở dữ liệu; một nhóm ghi lượt click vào ClickHouse; ClickHouse "
           "sập không làm chậm phần nhãn và tiền. Mục bị bỏ dở khi instance chết được nhóm nhận lại sau 60 giây; mục lỗi mãi được để "
           "riêng và báo đội kỹ thuật bằng email. Ledger và project đọc hai topic theo nhóm, mỗi bản ghi chỉ commit offset sau khi đã ghi "
@@ -65,7 +65,7 @@ KHOI = [
         ["project.completed / cancelled", "project", "quality, ledger, notification", "Kết thúc dự án, hoàn ký quỹ còn dư"],
         ["deposit.confirmed", "payment", "ledger, notification", "Nạp tiền thành công"],
         ["payout.requested / completed / failed", "ledger / payment", "payment / ledger", "Chi tiền rút ra ngân hàng"],
-        ["gate.solved / click.validated (Kafka)", "gate", "project / ledger", "Khách vượt link gán nhãn; trả tiền người chia sẻ"],
+        ["gate.solved / click.validated (Kafka)", "gate", "project / ledger", "Khách vượt link gán nhãn; trả tiền người tạo link"],
         ["user.sessions_revoked", "identity", "gateway", "Thu hồi mọi phiên của người dùng"],
     ], [2900, 1300, 2100, 3300]),
 
@@ -145,14 +145,14 @@ KHOI = [
     ("li", "Quan hệ giữa các lớp thực thể:"),
     ("b", "Mỗi lần chuyển đi từ một tài khoản tới một tài khoản ⇒ Account – Transfer 1-n (theo nguồn và theo đích); "
           "một sự việc gồm một hoặc vài lần chuyển ⇒ Posting – Transfer 1-n."),
-    ("b", "Một ký quỹ dự án sinh nhiều khoản thu cho người gán nhãn và người chia sẻ link ⇒ ProjectEscrow – Earning 1-n."),
+    ("b", "Một ký quỹ dự án sinh nhiều khoản thu cho người gán nhãn (thưởng làm bài và doanh thu link) ⇒ ProjectEscrow – Earning 1-n."),
     ("img", "h3_13_lop_ledger.png", 5.0, "lop_ledger", "Biểu đồ lớp thực thể cho Ledger service"),
     ("img", "h3_14_csdl_ledger.png", 6.0, "csdl_ledger", "Biểu đồ cơ sở dữ liệu cho Ledger service"),
     ("p", "Sổ cái gồm hai bảng: transfers là lịch sử, mỗi hàng một lần chuyển tiền; accounts là số dư hiện tại, bằng tổng chuyển vào trừ "
           "tổng chuyển ra và được cập nhật trong cùng giao dịch. Ràng buộc CHECK buộc số tiền dương và tài khoản nguồn khác tài khoản đích, "
           "nên mỗi hàng tự cân bằng; trigger chặn mọi lệnh UPDATE, DELETE trên transfers. Mỗi lần ghi chỉ khoá đúng các dòng tài khoản nó "
           "chạm tới (SELECT … FOR UPDATE, theo thứ tự mã tài khoản để không vòng chờ) và trừ tiền bằng câu lệnh có điều kiện số dư không âm, "
-          "nhờ đó không thể chi vượt số dư khi nhiều sự kiện tới đồng thời, còn các giao dịch không chung tài khoản chạy song song. Để đối soát mà không đè lên cơ sở dữ liệu chính, ledger giữ trong ClickHouse một bản sao của transfers, số dư cuối ngày của từng tài khoản (so_du_ngay) và kết quả từng lần đối soát (doi_soat); pg_bien_dong và pg_so_du là bảng tạm (giữ 3 ngày) chứa số liệu lấy từ PostgreSQL để so với bản sao. Bảng gate_clicks theo dõi từng lượt vượt link đã nhận và đã chi trả cho người chia sẻ. Lệnh rút đã duyệt mà quá hạn chưa chuyển được đánh dấu một lần trong cột payout_overdue_notified_at của withdrawals (cùng giao dịch với sự kiện báo quản trị viên); bảng reconciliation_alerts (khoá \"ngày:loại lỗi\") lưu lần báo cuối của từng lỗi đối soát để mỗi lỗi chỉ nhắc đội kỹ thuật tối đa một lần mỗi 24 giờ."),
+          "nhờ đó không thể chi vượt số dư khi nhiều sự kiện tới đồng thời, còn các giao dịch không chung tài khoản chạy song song. Để đối soát mà không đè lên cơ sở dữ liệu chính, ledger giữ trong ClickHouse một bản sao của transfers, số dư cuối ngày của từng tài khoản (so_du_ngay) và kết quả từng lần đối soát (doi_soat); pg_bien_dong và pg_so_du là bảng tạm (giữ 3 ngày) chứa số liệu lấy từ PostgreSQL để so với bản sao. Bảng gate_clicks theo dõi từng lượt vượt link đã nhận và đã chi trả cho người tạo link. Lệnh rút đã duyệt mà quá hạn chưa chuyển được đánh dấu một lần trong cột payout_overdue_notified_at của withdrawals (cùng giao dịch với sự kiện báo quản trị viên); bảng reconciliation_alerts (khoá \"ngày:loại lỗi\") lưu lần báo cuối của từng lỗi đối soát để mỗi lỗi chỉ nhắc đội kỹ thuật tối đa một lần mỗi 24 giờ."),
 
     ("lbi", "d) Cơ sở dữ liệu của Payment service và Quality service"),
     ("p", "Payment service lưu lệnh nạp tiền (payment_intents) và lệnh chi tiền ra ngân hàng (payouts); lệnh chi chạy ba pha: ghi ý định, "
@@ -568,7 +568,7 @@ KHOI = [
     ("lb", "c) Cổng link"),
     ("p", "Luồng bình thường: khách mở link rút gọn, trả lời một câu → gate-svc chấm ngay, ghi lượt hợp lệ vào Redis Stream bằng một "
           "script nguyên tử (trừ ngân sách, đếm nhãn mỗi mẫu) rồi chuyển khách tới link đích → tiến trình relay đẩy lượt sang Kafka → "
-          "ledger-svc trả tiền cho người chia sẻ, project-svc thêm nhãn vào kết quả. Khách không bao giờ phải chờ cơ sở dữ liệu. Chỗ "
+          "ledger-svc trả tiền cho người tạo link, project-svc thêm nhãn vào kết quả. Khách không bao giờ phải chờ cơ sở dữ liệu. Chỗ "
           "có thể hỏng: Kafka hoặc cơ sở dữ liệu bên nhận sập – lượt nằm lại trong stream / topic, bên nhận chỉ commit offset sau khi "
           "ghi xong, sống lại thì đọc tiếp, không mất lượt nào; một gate-svc chết giữa chừng thì instance khác nhận lại các mục chờ "
           "quá lâu. Một lượt xử lý mãi không được trong khi cơ sở dữ liệu vẫn sống (dữ liệu hỏng) được để riêng sang topic lỗi kèm "

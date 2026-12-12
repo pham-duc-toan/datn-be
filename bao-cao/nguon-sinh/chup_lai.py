@@ -24,7 +24,7 @@ q0 = next(q for q in a6["questions"] if (q["metadata"].get("segmentStart") or 0)
 so_cau = q0["index"] + 1 if q0["index"] == 0 or a6["questions"][0]["index"] == 0 else q0["index"]
 print("cau", so_cau, q0["metadata"])
 nhap = {q0["sampleId"]: {"loi_noi": {"text": "khúc biến tấu sắc màu của phở, phở từ lâu đã trở thành món ăn ngon đặc trưng cho quốc hồn quốc túy của người Việt Nam"},
-                        "doan": [{"labelId": "giong_noi", "start": 0, "end": 9.5}]}}
+                        "doan": [{"labelId": "Giọng nói", "start": 0, "end": 9.5}]}}
 extra = "localStorage.setItem('crowd:attempt-draft:%s',%s);" % (a6["attemptId"], json.dumps(json.dumps(nhap)))
 with sync_playwright() as pw:
     b = pw.chromium.launch(channel="msedge", headless=True, args=["--host-resolver-rules=MAP localhost 127.0.0.1"])

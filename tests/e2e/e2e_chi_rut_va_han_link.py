@@ -97,7 +97,7 @@ try:
     kiem("?lockedOnly=true: co lenh cua L1, KHONG co lenh cua L2, moi dong deu accountLocked = true",
          any(x["id"] == w1 for x in khoa_het) and all(x["id"] != w2 for x in khoa_het) and all(x["accountLocked"] is True for x in khoa_het),
          (len(khoa_het), [x["id"] for x in khoa_het][:5]))
-    r = requests.get(G + "/payments/admin/payouts", headers=admin, params={"id": w1, "lockedOnly": "true", "status": "completed"}).json()
+    r = requests.get(G + "/payments/admin/payouts", headers=admin, params={"id": w1, "lockedOnly": "true", "status": "succeeded"}).json()
     kiem("?id bo qua status / lockedOnly: van mo dung lenh cua L1 (dang cho chi) kem trang thai khoa",
          r["total"] == 1 and r["items"][0]["id"] == w1 and r["items"][0]["accountLocked"] is True and r["items"][0]["status"] == "requested", r)
     r = requests.get(G + "/payments/admin/payouts", headers=admin, params={"id": w2, "lockedOnly": "true"}).json()

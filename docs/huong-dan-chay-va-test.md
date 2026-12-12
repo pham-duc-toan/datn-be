@@ -1071,7 +1071,7 @@ Một mã sao kê (`bankTxnRef`) chỉ dùng cho một lệnh nạp — dùng l�
 Chia sẻ link là chức năng của **labeler**, không phải vai trò riêng. Dùng luôn tài khoản seed `labeler1`. Đăng ký với `"roles":["sharer"]` bị từ chối (400). Người thuê / admin tạo link → 403 `khong_duoc_chia_se_link`:
 
 ```bash
-# đăng nhập labeler1@crowd.local lấy token như mục 5 — dưới đây gọi là <token-sharer>
+# đăng nhập labeler1@crowd.local lấy token như mục 5 — dưới đây gọi là <token-labeler>
 ```
 
 **Người thuê bật cổng link cho dự án.** Chỉ dự án dữ liệu ảnh / văn bản / cặp, công cụ là phân loại chọn một hoặc so sánh cặp, có câu vàng mục đích `qualityCheck`. Ngân sách phải **lớn hơn** mức ký quỹ tối thiểu: cổng link chỉ tiêu phần vượt.
@@ -1088,18 +1088,18 @@ docker exec datn-redis-gate redis-cli --scan --pattern 'gate:issued:*'          
 **Người chia sẻ tạo link** (bằng token, API key, Quick Link hoặc hàng loạt):
 
 ```bash
-curl -s -X POST http://localhost:8080/links -H "Authorization: Bearer <token-sharer>" \
+curl -s -X POST http://localhost:8080/links -H "Authorization: Bearer <token-labeler>" \
   -H "Content-Type: application/json" -d '{"url":"https://example.com/bai-viet","alias":"bai-viet-1"}'
 # → status pendingScan; ~2 giây sau worker quét xong → active. shortUrl = <Links:ShortBaseUrl>bai-viet-1 (trang /g/ của frontend)
 
-curl -s -X POST http://localhost:8080/links/api-key -H "Authorization: Bearer <token-sharer>"      # apiKey "lk_..." (hiện MỘT lần)
+curl -s -X POST http://localhost:8080/links/api-key -H "Authorization: Bearer <token-labeler>"      # apiKey "lk_..." (hiện MỘT lần)
 curl -s "http://localhost:8080/links/quick?api=<apiKey>&url=https://example.com/x"                # trả về chuỗi link rút gọn
 curl -s "http://localhost:8080/links/api-shorten?api=<apiKey>&url=https://example.com/x"          # kiểu link4m: {"status":"success","shortenedUrl":"..."}
 curl -s -X POST http://localhost:8080/links/bulk -H "X-Api-Key: <apiKey>" -H "Content-Type: application/json" \
   -d '{"urls":["https://example.org/a","khong-phai-url"]}'                                          # mỗi URL một dòng kết quả
 
 # Link đích độc hại (dev giả lập: tên miền malware.example.test) → bị chặn sau khi quét
-curl -s -X POST http://localhost:8080/links -H "Authorization: Bearer <token-sharer>" \
+curl -s -X POST http://localhost:8080/links -H "Authorization: Bearer <token-labeler>" \
   -H "Content-Type: application/json" -d '{"url":"https://malware.example.test/x"}'                 # vài giây sau: status blocked
 ```
 
@@ -1125,9 +1125,9 @@ curl -s -i "http://localhost:8080/go/bai-viet-1?t=<token>"     # lần 2: 410 to
 **Tiền và thống kê:**
 
 ```bash
-curl -s http://localhost:8080/ledger/me/balance -H "Authorization: Bearer <token-sharer>"   # availableVnd += 2 × đơn giá (phí chỉ thu ở người thuê 3.51; không treo 3.52)
-curl -s http://localhost:8080/gate/stats/me/daily -H "Authorization: Bearer <token-sharer>"
-curl -s http://localhost:8080/gate/stats/me/outcomes -H "Authorization: Bearer <token-sharer>"   # tinhTien / trungIp / tuVuot / truotCauVang / hetNganSach
+curl -s http://localhost:8080/ledger/me/balance -H "Authorization: Bearer <token-labeler>"   # availableVnd += 2 × đơn giá (phí chỉ thu ở người thuê 3.51; không treo 3.52)
+curl -s http://localhost:8080/gate/stats/me/daily -H "Authorization: Bearer <token-labeler>"
+curl -s http://localhost:8080/gate/stats/me/outcomes -H "Authorization: Bearer <token-labeler>"   # tinhTien / trungIp / tuVuot / truotCauVang / hetNganSach
 curl -s "http://localhost:8123/?user=gate_user&password=dev_gate_pw&database=gate_db" --data "SELECT kind, outcome, count() FROM click_events GROUP BY kind, outcome"
 ```
 

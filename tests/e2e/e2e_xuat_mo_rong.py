@@ -87,8 +87,11 @@ try:
          cache1 == "hits=0; misses=1" and kq2.headers.get("X-Results-Cache") == "hits=1; misses=0", (cache1, kq2.headers.get("X-Results-Cache")))
     kiem("ket qua lan 2 giong het lan 1", kq2.json()["samples"] == kq.json()["samples"])
     dat_va_cho("labeling.threshold.polygon", 0.6, ["project"])
-    kiem("doi nguong ghep → dau van tay lech → tinh lai (misses=1)",
-         requests.get(G + f"/annotations/projects/{P}/results", headers=biz["h"]).headers.get("X-Results-Cache") == "hits=0; misses=1")
+    # 3.70: nguong ghep chot vao du an luc dang (ThongSoChamDaChot) → doi setting SAU khi dang khong doi dau van tay.
+    r3 = requests.get(G + f"/annotations/projects/{P}/results", headers=biz["h"])
+    kiem("doi nguong ghep SAU khi dang → du an giu nguong da chot, dau van tay khong lech, van dung lai (hits=1, misses=0)",
+         r3.status_code == 200 and r3.headers.get("X-Results-Cache") == "hits=1; misses=0" and r3.json()["samples"] == kq.json()["samples"],
+         (r3.status_code, r3.headers.get("X-Results-Cache")))
 
     r = xuat(biz, P, "yolo-obb")
     z = zipfile.ZipFile(io.BytesIO(r.content))

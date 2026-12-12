@@ -25,7 +25,7 @@ namespace Crowd.Contracts.Admin
 
         public required string Body { get; init; }
 
-        /// <summary>all | business | labeler | sharer</summary>
+        /// <summary>all | business | labeler</summary>
         public required string Audience { get; init; }
 
         public required bool SendEmail { get; init; }

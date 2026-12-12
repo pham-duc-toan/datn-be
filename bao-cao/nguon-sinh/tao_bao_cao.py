@@ -19,6 +19,7 @@ import nd_c1  # noqa: E402
 import nd_c2  # noqa: E402
 import nd_c3a  # noqa: E402
 import nd_c3b  # noqa: E402
+import nd_the_dich_vu  # noqa: E402
 import nd_c3c  # noqa: E402
 
 # File mau (bao cao mau PTIT) lam khuon: giu styles, danh so, chan trang, trang bia. Doi duong dan bang bien MAU_DOCX.
@@ -359,7 +360,7 @@ class BoDung:
 
 def main():
     b = BoDung()
-    khoi = nd_dau.MO_DAU + nd_c1.KHOI + nd_c2.KHOI + nd_c3a.KHOI + nd_c3b.KHOI + nd_c3c.KHOI
+    khoi = nd_dau.MO_DAU + nd_c1.KHOI + nd_c2.KHOI + nd_c3a.KHOI + nd_c3b.KHOI + nd_the_dich_vu.KHOI + nd_c3c.KHOI
     b.gan_so(khoi)
     b.trang_dau(nd_dau.TRANG_DAU)
     b.chay(khoi)

@@ -27,12 +27,12 @@ Về lâu dài, bộ dữ liệu đã gán nhãn không dừng lại ở việc 
 | Vai trò                         | Mô tả                                       | Dòng tiền       |
 | ------------------------------- | ------------------------------------------- | --------------- |
 | **Doanh nghiệp** (Requester)    | Đăng dự án, nạp tiền, nghiệm thu nhãn       | Chi tiền        |
-| **Người gán nhãn** (Labeler)    | Chọn dự án, gán nhãn, nhận thù lao          | Nhận tiền       |
-| **Người chia sẻ link** (Sharer) | Rút gọn link, kiếm tiền theo lượt vượt link | Nhận tiền       |
+| **Người gán nhãn** (Labeler)    | Chọn dự án, gán nhãn, nhận thù lao; rút gọn link, kiếm tiền theo lượt vượt link | Nhận tiền       |
 | **Người vượt link**             | Khách vãng lai, giải nhãn để mở nội dung    | Không giao dịch |
 | **Admin**                       | Kiểm duyệt, xử lý tranh chấp, vận hành      | Quản trị        |
 
-Một tài khoản có thể đồng thời là Labeler và Sharer.
+Chia sẻ link rút gọn là chức năng của người gán nhãn, không phải vai trò riêng (hệ thống có 3 vai trò tài khoản: người thuê, người gán nhãn,
+admin; người vượt link là khách vãng lai, không có tài khoản).
 
 ## 1.3. Ba kênh thu thập nhãn
 

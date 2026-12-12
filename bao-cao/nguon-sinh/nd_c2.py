@@ -175,9 +175,9 @@ KHOI = [
           "từng dịch vụ, mỗi thông điệp là một việc riêng có ack và DLQ riêng. Hệ thống dùng Kafka cho hai luồng: (1) lịch sử request – "
           "gateway và các dịch vụ gọi ra bên ngoài ghi mỗi lần trao đổi vào topic request-log mà không chờ, admin-svc đọc theo lô và chỉ "
           "commit offset sau khi đã ghi vào ClickHouse; (2) hai sự kiện có khối lượng lớn nhất của cổng link: lượt vượt link được ghi "
-          "nhận (click.validated, khoá theo người chia sẻ link) và câu trả lời được ghi nhận (gate.solved, khoá theo dự án). Hai sự kiện "
+          "nhận (click.validated, khoá theo người tạo link) và câu trả lời được ghi nhận (gate.solved, khoá theo dự án). Hai sự kiện "
           "này phát sinh theo từng lượt truy cập của người ngoài nên khối lượng có thể gấp hàng trăm lần mọi sự kiện khác; phần phân "
-          "tích chọn kênh cho từng luồng được trình bày ở 2.2.7 và đo trước / sau ở Chương 3."),
+          "tích chọn kênh cho từng luồng được trình bày ở 2.2.7; việc chọn Kafka cho hai sự kiện của cổng link được phân tích tiếp ở mục 3.5.3."),
 
     ("h3", "2.2.6. Redis Stream"),
     ("p", "Redis Stream là cấu trúc log chỉ nối thêm nằm trong Redis [24]: lệnh XADD thêm một mục và trả mã mục tăng dần; nhóm đọc "
@@ -213,7 +213,7 @@ KHOI = [
     ("b", "**Khối lượng có tỉ lệ thuận với lượt truy cập của người ngoài, hoặc cần giữ thứ tự theo khoá, hoặc cần đọc lại?** → Kafka. "
           "Cần ghi ngay trên đường nóng mà không chạm cơ sở dữ liệu → Redis Stream làm bộ đệm trước."),
     ("p", "Áp dụng vào luồng cổng link: một lượt vượt link đi qua Redis Stream (ghi dưới một mili giây trên đường request), relay chuyển "
-          "sang Kafka (giữ thứ tự theo người chia sẻ, chịu được khối lượng lớn), ledger-svc và project-svc đọc Kafka, ghi cơ sở dữ liệu "
+          "sang Kafka (giữ thứ tự theo người tạo link, chịu được khối lượng lớn), ledger-svc và project-svc đọc Kafka, ghi cơ sở dữ liệu "
           "xong mới commit offset và chống trùng theo clickId. Các sự kiện còn lại (đăng dự án, ký quỹ, chấm bài, rút tiền…) có khối "
           "lượng tỉ lệ với số dự án và số bài nộp, cần định tuyến tới nhiều dịch vụ và cần DLQ nên giữ ở RabbitMQ."),
 
@@ -296,7 +296,7 @@ KHOI = [
           "lại một refresh token cũ bị coi là bị đánh cắp và cả phiên bị thu hồi."),
     ("li", "Các đặc điểm chính:"),
     ("b", "Xác thực (Authentication): đăng nhập bằng email hoặc username, xác thực hai lớp bằng mã TOTP, khoá ký RSA."),
-    ("b", "Phân quyền dọc (RBAC): vai trò người thuê, người gán nhãn, người chia sẻ link, quản trị viên nằm trong claim role."),
+    ("b", "Phân quyền dọc (RBAC): ba vai trò người thuê, người gán nhãn và quản trị viên nằm trong claim role (rút gọn link là chức năng của người gán nhãn)."),
     ("b", "Phân quyền ngang: quyền trên từng dự án kiểm tra theo bảng thành viên dự án, chống truy cập trái phép dữ liệu của người khác (BOLA)."),
     ("h3", "2.4.5. Ngôn ngữ Python và framework FastAPI"),
     ("p", "Python là ngôn ngữ có hệ sinh thái mạnh nhất cho xử lý dữ liệu và học máy. FastAPI [20] là framework xây dựng API hiệu năng "

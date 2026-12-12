@@ -17,16 +17,15 @@ KHOI = [
           "làm một bài gồm toàn bộ câu hỏi của dự án và nộp bài. Khi dự án kết thúc thu bài, hệ thống tự chấm từng bài theo độ giống "
           "với đa số và kết quả câu vàng, trả thưởng cho các bài đạt và hoàn phần ký quỹ thừa cho người thuê. Nền tảng thu phí trên "
           "mỗi suất thưởng được chi trả."),
-    ("p", "Ngoài kênh người gán nhãn chuyên nghiệp, nền tảng mở thêm kênh **cổng vượt link**: người chia sẻ link rút gọn đường dẫn và "
+    ("p", "Ngoài kênh người gán nhãn chuyên nghiệp, nền tảng mở thêm kênh **cổng vượt link**: người gán nhãn rút gọn đường dẫn rồi "
           "đăng lên mạng xã hội; khách muốn mở link phải giải một vài câu gán nhãn ngắn (trong đó có câu vàng). Bot không giải được câu "
-          "vàng nên không sinh ra nhãn hợp lệ, còn người chia sẻ được trả tiền theo lượt vượt link hợp lệ."),
+          "vàng nên không sinh ra nhãn hợp lệ, còn người tạo link được trả tiền theo lượt vượt link hợp lệ."),
     ("p", "Hệ thống phục vụ các tác nhân sau:"),
     ("b", "*Người thuê*: xác minh danh tính bằng căn cước công dân, nạp tiền vào ví, tạo và cấu hình dự án gán nhãn (dữ liệu, tập nhãn, câu hỏi "
           "vàng, mức thưởng, số suất, ngưỡng đạt, điều kiện tham gia), đăng dự án, theo dõi tiến độ và chất lượng, xem kết quả gộp và "
           "xuất dữ liệu theo các định dạng phổ biến, xem thống kê chi tiêu và xuất bảng kê PDF."),
     ("b", "*Người gán nhãn*: lướt chợ dự án được gợi ý theo khả năng kiếm tiền, tham gia dự án, làm bài kiểm tra đầu vào, làm bài gán "
-          "nhãn trên giao diện chuyên dụng cho từng loại dữ liệu, nộp bài, xem kết quả, xem cấp độ, uy tín và rút tiền."),
-    ("b", "*Người chia sẻ link*: rút gọn link (đơn lẻ, hàng loạt, qua API), quản lý chiến dịch, xem thống kê doanh thu và mời giới thiệu."),
+          "nhãn trên giao diện chuyên dụng cho từng loại dữ liệu, nộp bài, xem kết quả, xem cấp độ, uy tín và rút tiền; ngoài ra có thể rút gọn link (đơn lẻ, hàng loạt, qua API), quản lý chiến dịch, xem thống kê doanh thu và mời giới thiệu để kiếm tiền từ cổng vượt link."),
     ("b", "*Khách vượt link*: mở link rút gọn, giải vài câu gán nhãn ngắn để nhận link đích."),
     ("b", "*Quản trị viên*: duyệt xác minh danh tính, duyệt dự án, duyệt rút tiền, xử lý gian lận, quản lý người "
           "dùng và các tham số vận hành của hệ thống."),
@@ -160,7 +159,7 @@ KHOI = [
     ("b", "Ký quỹ tiền thưởng ngay khi đăng dự án, trả thưởng tự động cho bài đạt, hoàn tiền thừa cho người thuê."),
     ("b", "Sổ cái ghi kép bất biến, đối soát được; nạp tiền qua VNPay, MoMo, ZaloPay; thống kê chi tiêu và bảng kê PDF cho người thuê."),
     ("d", "Mở thêm kênh thu thập nhãn"),
-    ("b", "Cổng vượt link rút gọn: khách giải câu gán nhãn ngắn để mở link, người chia sẻ được trả theo lượt hợp lệ."),
+    ("b", "Cổng vượt link rút gọn: khách giải câu gán nhãn ngắn để mở link, người tạo link được trả theo lượt hợp lệ."),
     ("d", "Bảo vệ dữ liệu và tài khoản"),
     ("b", "Xác thực JWT, xác thực hai lớp, thu hồi phiên tức thì; ở chế độ làm bài, dữ liệu được vẽ trên canvas, "
           "phủ mờ \"mã người xem\" riêng của từng tài khoản để ảnh chụp màn hình bị lộ truy ra được người chụp."),

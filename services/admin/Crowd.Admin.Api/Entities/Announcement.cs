@@ -21,7 +21,7 @@ namespace Crowd.Admin.Api.Entities
 
         public string Body { get; private set; }
 
-        /// <summary>all | business | labeler | sharer</summary>
+        /// <summary>all | business | labeler</summary>
         public string Audience { get; private set; }
 
         public bool SendEmail { get; private set; }

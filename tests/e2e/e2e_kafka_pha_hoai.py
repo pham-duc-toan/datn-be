@@ -72,7 +72,8 @@ try:
     try:
         time.sleep(2)
         nhieu_luot(lk["code"], SO_LUOT)
-        time.sleep(6)
+        # Giu DB tat toi khi ledger that su vap vao (log "dung doc"): gate chuyen luot sang Kafka mat vai giay, tat qua ngan thi consumer khong thay loi.
+        cho(lambda: "dung doc" in log_tu(LEDGER, luc), 60, 2)
     finally:
         compose("start", "db-ledger")
     kiem("db-ledger len lai (healthy)", bool(cho_khoe(DB_LEDGER, 120)), trang_thai_container(DB_LEDGER))
@@ -97,7 +98,7 @@ try:
         nhieu_luot(lk["code"], SO_LUOT)
         kiem("DB project tat: ledger van tra tien du (tien khong phu thuoc DB project)",
              cho(lambda: so_luot_tinh_tien(pid) == n0 + SO_LUOT, 60), (so_luot_tinh_tien(pid), n0 + SO_LUOT))
-        time.sleep(5)
+        cho(lambda: "dung doc" in log_tu(PROJECT, luc), 60, 2)  # giu DB tat toi khi project-svc that su vap vao
     finally:
         compose("start", "db-project")
     kiem("db-project len lai (healthy)", bool(cho_khoe(DB_PROJECT, 120)), trang_thai_container(DB_PROJECT))

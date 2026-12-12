@@ -13,7 +13,7 @@ H = {}
 
 H["h3_6_uc_cong_link"] = UC + r"""
 left to right direction
-actor "Người chia sẻ link" as SH
+actor "Người gán nhãn" as LB
 actor "Khách vượt link" as KV
 rectangle "Module Cổng vượt link" {
   usecase "Rút gọn link (đơn, hàng loạt,\nQuick Link, API)" as L1
@@ -25,10 +25,10 @@ rectangle "Module Cổng vượt link" {
   usecase "Xác minh chống bot" as K3
   usecase "Nhận link đích" as K4
 }
-SH --> L1
-SH --> L2
-SH --> L3
-SH --> L4
+LB --> L1
+LB --> L2
+LB --> L3
+LB --> L4
 KV --> K1
 K1 ..> K2 : <<include>>
 K2 ..> K3 : <<include>>

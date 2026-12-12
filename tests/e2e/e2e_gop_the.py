@@ -68,6 +68,8 @@ def chen_labeler_gia(ma_a, ma_b, mau_id):
             gia_tri.append(f"'gt{TAG}' || g")
         elif c == "skill_domains":
             gia_tri.append(f"case when g % 2 = 0 then array['{ma_a}']::text[] else array['{ma_a}', '{ma_b}']::text[] end")
+        elif c == "viewer_code":
+            gia_tri.append("lpad(to_hex(g), 8, '0')")  # unique + khong dung chu cai nen khong trung ma that (C24)
         else:
             gia_tri.append("t." + c)
     q = (f"insert into users ({','.join(cot)}) select {','.join(gia_tri)} from users t, generate_series(1, {N}) g "

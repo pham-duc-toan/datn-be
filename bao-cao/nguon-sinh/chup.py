@@ -18,6 +18,11 @@ DANH_MUC = json.load(open(r"D:\datn\shared\seeding\du-lieu-that\danh-muc.json", 
 PW = "Matkhau@123"
 
 
+# Tap nhan cua seed dung TEN DE DOC lam ma lop (shared/seeding/TenLopMau.cs) — nhap nhap phai dung ten do, khong dung ma goc.
+TEN_LOP = {"TEN_NGUOI": "Tên người", "DIA_DIEM": "Địa điểm", "TO_CHUC": "Tổ chức", "giay": "Giấy", "nhua": "Nhựa", "kim_loai": "Kim loại", "thuy_tinh": "Thuỷ tinh",
+           "tich_cuc": "Tích cực", "tieu_cuc": "Tiêu cực", "trung_tinh": "Trung tính", "giong_noi": "Giọng nói", "nhac": "Nhạc", "im_lang": "Im lặng"}
+
+
 def seed_id(ten):
     g = bytearray(hashlib.sha256(("crowd-seed-v1:" + ten).encode("utf-8")).digest()[:16])
     g[7] = (g[7] & 0x0F) | 0x50
@@ -48,7 +53,7 @@ NHAP = {}  # account -> {attemptId: {sampleId: data}}
 
 # P1: lab3 vao du an, bat dau bai; nhap dap an dung cho moi cau (nhan goc TrashNet)
 ANH_P1 = ["glass11", "plastic1", "metal41", "paper1", "glass26", "plastic21", "metal1", "paper16", "glass81", "plastic106", "metal106", "paper81"]
-nhan_anh = {a["id"]: a["label"] for a in DANH_MUC["trashnet"]}
+nhan_anh = {a["id"]: TEN_LOP.get(a["label"], a["label"]) for a in DANH_MUC["trashnet"]}
 dap_an_p1 = {seed_id("sample:p1:%d" % (i + 1)): nhan_anh[x] for i, x in enumerate(ANH_P1)}
 r = requests.post(API + "/projects/%s/join" % P["p1"], headers=h(TK["lab3"]), timeout=30)
 print("join p1", r.status_code)
@@ -64,7 +69,7 @@ THUC_THE = {
     "Trường cao đẳng Kỹ thuật Cao Thắng": "TO_CHUC", "Hà Nam": "DIA_DIEM", "Vietnam Airlines": "TO_CHUC",
     "Việt Nam": "DIA_DIEM", "Chợ Lớn": "DIA_DIEM",
 }
-cam_xuc = {x["text"]: x["label"] for x in DANH_MUC["newsTitles"]}
+cam_xuc = {x["text"]: TEN_LOP.get(x["label"], x["label"]) for x in DANH_MUC["newsTitles"]}
 a5 = requests.post(API + "/tasks/projects/%s/attempt" % P["p5"], headers=h(TK["lab2"]), json={}, timeout=60).json()
 nhap5 = {}
 for q in a5["questions"]:
@@ -73,8 +78,8 @@ for q in a5["questions"]:
     for cum, nhan in THUC_THE.items():
         k = text.find(cum)
         if k >= 0:
-            spans.append({"labelId": nhan, "start": k, "end": k + len(cum)})
-    nhap5[q["sampleId"]] = {"cam_xuc": {"labelIds": [cam_xuc.get(text, "trung_tinh")]}, "thuc_the": sorted(spans, key=lambda s: s["start"])}
+            spans.append({"labelId": TEN_LOP.get(nhan, nhan), "start": k, "end": k + len(cum)})
+    nhap5[q["sampleId"]] = {"cam_xuc": {"labelIds": [cam_xuc.get(text, "Trung tính")]}, "thuc_the": sorted(spans, key=lambda s: s["start"])}
 NHAP.setdefault("lab2", {})[a5["attemptId"]] = nhap5
 print("p5 attempt", a5["attemptId"], len(a5["questions"]))
 
@@ -84,7 +89,7 @@ q0 = a6["questions"][0]
 dai = q0["metadata"].get("durationSec") or 10
 NHAP.setdefault("lab1", {})[a6["attemptId"]] = {q0["sampleId"]: {
     "loi_noi": {"text": "khúc biến tấu sắc màu của phở, phở từ lâu đã trở thành món ăn ngon đặc trưng cho quốc hồn quốc túy của người Việt Nam"},
-    "doan": [{"labelId": "giong_noi", "start": 0, "end": round(min(dai, 9.5), 1)}]}}
+    "doan": [{"labelId": "Giọng nói", "start": 0, "end": round(min(dai, 9.5), 1)}]}}
 print("p6 attempt", a6["attemptId"])
 
 HUONG_DAN = json.dumps({"tourDone": True, "creatorTourDone": True,
@@ -158,29 +163,20 @@ with sync_playwright() as pw:
     pg = c.new_page()
     for duong, ten in [
         ("/admin/du-an/%s" % P["p2"], "ss08_admin_duyet.png"),
-        ("/admin", "ss21_admin_tong_quan.png"),
+        ("/admin/nguoi-dung", "ss21_admin_tong_quan.png"),
         ("/admin/cai-dat", "ss22_admin_cai_dat.png"),
     ]:
         pg.goto(FE + duong)
         chup(pg, ten, 3500)
     c.close()
 
-    # ---- lab3: cho, chi tiet, bai test, lam bai anh, nop bai
+    # ---- lab3: cho, chi tiet, lam bai anh, nop bai
     c = ngu_canh("lab3")
     pg = c.new_page()
     pg.goto(FE + "/cho")
     chup(pg, "ss10_cho.png", 5000)
     pg.goto(FE + "/cho/%s" % P["p1"])
     chup(pg, "ss11_cho_ct.png", 3500)
-    pg.goto(FE + "/cho/%s/bai-test" % P["p4"])
-    chup(pg, "ss12_bai_test.png", 3500)
-    try:
-        nut = pg.get_by_role("button", name="Bắt đầu").first
-        if nut.count() > 0:
-            nut.click()
-            chup(pg, "ss12_bai_test.png", 3500)
-    except Exception as ex:
-        print("bai test", ex)
     pg.goto(FE + "/lam-viec/%s" % P["p1"])
     chup(pg, "ss13_lam_anh.png", 5000)
     try:
@@ -193,6 +189,16 @@ with sync_playwright() as pw:
     # ---- lab2: van ban
     c = ngu_canh("lab2")
     pg = c.new_page()
+    # bai test dau vao: lab2 lam (lab3 da co mot bai test dang mo tu lan chay truoc -> "Ban dang co mot bai test chua nop")
+    pg.goto(FE + "/cho/%s/bai-test" % P["p4"])
+    chup(pg, "ss12_bai_test.png", 3500)
+    try:
+        nut = pg.get_by_role("button", name="Bắt đầu").first
+        if nut.count() > 0:
+            nut.click()
+            chup(pg, "ss12_bai_test.png", 3500)
+    except Exception as ex:
+        print("bai test", ex)
     pg.goto(FE + "/lam-viec/%s" % P["p5"])
     chup(pg, "ss14_lam_van_ban.png", 4500)
     c.close()

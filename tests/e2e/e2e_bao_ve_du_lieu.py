@@ -160,7 +160,7 @@ try:
     dat_gia(biz, V, 10000, 3)
     up = requests.post(G + f"/projects/{V}/uploads", headers=biz["h"], json={"files": [{"name": "clip.mp4", "sizeBytes": len(CLIP)}]})
     kiem("xin link upload clip.mp4", up.status_code == 200, up.text)
-    requests.put(up.json()[0]["uploadUrl"], data=CLIP).raise_for_status()
+    requests.put(up.json()[0]["uploadUrl"], data=CLIP, headers={"Content-Type": "video/mp4"}).raise_for_status()
     d = nap_mau(V, biz["h"], [{"file": up.json()[0]["key"], "name": "clip.mp4"}])
     kiem("video nap xong: 1 cau san sang", d["sampleCount"] == 1, d)
     tt = trang_thai_nap(V, biz["h"])

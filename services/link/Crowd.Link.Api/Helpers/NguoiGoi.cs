@@ -18,15 +18,15 @@ namespace Crowd.Link.Api.Helpers
     ///
     /// Chia se link la CHUC NANG cua labeler (nguoi kiem tien), khong phai vai tro rieng.
     /// Nguoi thue / admin khong chia se link: nguoi thue khong duoc nhan tien tu chinh ngan
-    /// sach minh chi, admin la ben kiem duyet link. Tai khoan cu dang ky voi vai tro "sharer"
-    /// van dung duoc. API key chi tao duoc bang token cua tai khoan hop le nen khong kiem lai.
+    /// sach minh chi, admin la ben kiem duyet link. API key chi tao duoc bang token cua tai khoan
+    /// hop le nen khong kiem lai.
     /// </summary>
     public static class NguoiGoi
     {
         public const string HeaderApiKey = "X-Api-Key";
 
         /// <summary>Gia tri cho [Authorize(Roles = ...)]: ai duoc chia se link.</summary>
-        public const string VaiTroChiaSe = CrowdRoles.Labeler + "," + CrowdRoles.Sharer;
+        public const string VaiTroChiaSe = CrowdRoles.Labeler;
 
         public static async Task<Caller> SharerAsync(HttpContext http, LinkService links, string? apiKeyQuery, CancellationToken ct)
         {
@@ -42,12 +42,12 @@ namespace Crowd.Link.Api.Helpers
 
             if (http.User.Identity != null && http.User.Identity.IsAuthenticated)
             {
-                if (!http.User.IsInRole(CrowdRoles.Labeler) && !http.User.IsInRole(CrowdRoles.Sharer))
+                if (!http.User.IsInRole(CrowdRoles.Labeler))
                 {
                     throw new LinkException(403, "khong_duoc_chia_se_link", "Chỉ tài khoản người gán nhãn (labeler) mới chia sẻ link kiếm tiền.");
                 }
 
-                return Caller.TuHttp(http, ActorRole.Sharer);
+                return Caller.TuHttp(http, ActorRole.Labeler);
             }
 
             string? key = http.Request.Headers[HeaderApiKey];
@@ -62,7 +62,7 @@ namespace Crowd.Link.Api.Helpers
                 throw new LinkException(401, "chua_xac_thuc", "Cần token đăng nhập hoặc API key hợp lệ.");
             }
 
-            return Caller.TuNguoiDung(http, chu.Value, ActorRole.Sharer);
+            return Caller.TuNguoiDung(http, chu.Value, ActorRole.Labeler);
         }
 
         /// <summary>IP nguoi goi (sau ForwardedHeaders: IP that phia sau gateway), da bam co muoi.</summary>

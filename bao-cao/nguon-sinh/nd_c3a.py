@@ -14,7 +14,7 @@ KHOI = [
     ("h3", "3.1.1. Yêu cầu chức năng"),
     ("p", "Các yêu cầu chức năng sau cần thực hiện:"),
     ("li", "- Quản lý tài khoản:"),
-    ("b", "Cho phép người dùng đăng ký tài khoản, chọn vai trò (người thuê, người gán nhãn, người chia sẻ link) và sở thích (lĩnh "
+    ("b", "Cho phép người dùng đăng ký tài khoản, chọn vai trò (người thuê hoặc người gán nhãn) và sở thích (lĩnh "
           "vực, ngôn ngữ, loại dữ liệu); xác thực email bằng đường dẫn gửi qua thư."),
     ("b", "Đăng nhập bằng email hoặc username, xác thực hai lớp bằng mã TOTP, đăng xuất, đăng xuất trên mọi thiết bị."),
     ("b", "Khôi phục mật khẩu qua email, đổi mật khẩu, quản lý hồ sơ và ảnh đại diện."),
@@ -59,8 +59,9 @@ KHOI = [
     ("h3", "3.1.2. Yêu cầu phi chức năng"),
     ("li", "- Hiệu năng:"),
     ("b", "Các tác vụ nặng (giải nén ZIP ảnh, xuất kết quả, chấm bài, nhúng câu) chạy nền, không giữ yêu cầu HTTP của người dùng."),
-    ("b", "Đường chi trả cổng vượt link đạt khoảng 70 lượt mỗi giây trên một instance và 165–173 lượt mỗi giây với ba instance ở chế độ "
-          "gộp lô (thí nghiệm hiệu năng của đồ án)."),
+    ("b", "Trên một máy 16 luồng chạy đủ mười ba thành phần, mỗi thành phần một bản, các đường nóng chịu được với độ trễ p95 không quá 2 giây: "
+          "mở feed 120 lượt mỗi giây, tìm kiếm 300, mở thông báo 160, vượt link ít nhất 150 lượt (290 request) và nộp bài 8 bài mỗi giây; "
+          "đăng nhập đạt khoảng 30 lượt mỗi giây nhưng p95 5,4 giây vì băm mật khẩu tốn CPU (số đo và cách mở rộng ở mục 3.5)."),
     ("li", "- Bảo mật:"),
     ("b", "Mật khẩu băm bằng PBKDF2; access token JWT ký RS256 sống 15 phút, refresh token xoay vòng; xác thực hai lớp; thu hồi phiên tức thì "
           "khi đổi mật khẩu hoặc bị khoá; giới hạn 20 yêu cầu xác thực mỗi phút cho mỗi địa chỉ IP."),
@@ -91,9 +92,7 @@ KHOI = [
     ("b", "Được thực hiện các chức năng như thành viên."),
     ("b", "Lướt chợ dự án, tham gia dự án, làm bài kiểm tra đầu vào, làm bài, nộp bài, xem kết quả."),
     ("b", "Xem cấp độ, uy tín, thu nhập và rút tiền."),
-    ("d", "Người chia sẻ link:"),
-    ("b", "Được thực hiện các chức năng như thành viên."),
-    ("b", "Rút gọn và quản lý link, xem thống kê doanh thu, mời giới thiệu, rút tiền."),
+    ("b", "Rút gọn và quản lý link, xem thống kê doanh thu, mời giới thiệu (cổng vượt link)."),
     ("d", "Khách vượt link (không cần tài khoản):"),
     ("b", "Mở link rút gọn, giải câu gán nhãn ngắn để nhận link đích."),
     ("d", "Quản trị viên:"),
@@ -117,8 +116,8 @@ KHOI = [
         "Use case *Xem kết quả, xuất dữ liệu* cho phép người thuê xem kết quả gộp, chất lượng và tải dữ liệu đã gán nhãn.",
         "Use case *Lướt chợ dự án* cho phép người gán nhãn tìm dự án phù hợp được gợi ý cá nhân hoá.",
         "Use case *Làm bài gán nhãn* cho phép người gán nhãn tham gia dự án, làm và nộp bài.",
-        "Use case *Rút tiền* cho phép người gán nhãn và người chia sẻ link rút tiền về tài khoản ngân hàng.",
-        "Use case *Quản lý link rút gọn* cho phép người chia sẻ tạo, quản lý link và xem doanh thu.",
+        "Use case *Rút tiền* cho phép người gán nhãn rút tiền (thưởng làm bài và doanh thu link) về tài khoản ngân hàng.",
+        "Use case *Quản lý link rút gọn* cho phép người gán nhãn tạo, quản lý link và xem doanh thu.",
         "Use case *Vượt link* cho phép khách giải câu gán nhãn ngắn để mở link đích.",
         "Use case *Duyệt dự án, xác minh danh tính, rút tiền* cho phép quản trị viên xử lý các loại đơn cần duyệt.",
         "Use case *Quản lý người dùng và cài đặt hệ thống* cho phép quản trị viên khoá, mở tài khoản và thay đổi tham số vận hành.",
@@ -186,7 +185,7 @@ KHOI = [
     ("lbi", "- Module Cổng vượt link"),
     ("img", "h3_6_uc_cong_link.png", 6.0, "uc_cong_link", "Biểu đồ use case chi tiết module Cổng vượt link"),
     ("tbl", "bang_uc_cong_link", "Mô tả use case chi tiết module Cổng vượt link", ["Mô tả use case"], [[mo_ta(
-        "Use case *Rút gọn link* cho phép người chia sẻ rút gọn một link, nhiều link hoặc qua API; tên miền đích bị cấm sẽ bị từ chối.",
+        "Use case *Rút gọn link* cho phép người gán nhãn rút gọn một link, nhiều link hoặc qua API; tên miền đích bị cấm sẽ bị từ chối.",
         "Use case *Quản lý link và chiến dịch* cho phép đặt mật khẩu, hạn dùng, gom link theo chiến dịch.",
         "Use case *Xem thống kê doanh thu* cho phép xem lượt vượt, doanh thu theo ngày, link hàng đầu, nguồn truy cập.",
         "Use case *Mời giới thiệu* cho phép nhận hoa hồng trên thu nhập của người được mời.",

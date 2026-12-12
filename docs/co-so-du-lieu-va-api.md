@@ -74,7 +74,7 @@ Quy ước: `PK` là khoá chính. `?` là cột cho phép null. Cột `xmin` xu
 | (tiếp) | `label_schema` jsonb: tập công cụ gán nhãn, mỗi công cụ một `tools[].question` (câu hỏi, bắt buộc trước khi publish — 3.35; câu hỏi chung và `hint` đã bỏ) | Cấu hình gán nhãn. Hướng dẫn Markdown (`guideline`) đã bỏ — kiến trúc 3.34 |
 | (tiếp) | `slots` (số suất thưởng S); `reward_vnd` (thưởng mỗi suất R); `platform_fee_percent`; `question_count` (số câu của một bài) | Cấu hình kinh tế. Ký quỹ = `S × (R + phí) + ngân sách cổng link` |
 | (tiếp) | **Thông số chấm đã chốt lúc đăng (3.70):** `pass_threshold_percent` (ngưỡng t), `fill_slots_min_percent?` (lấp suất trống, null = tắt), `number_tolerance_percent` (lệch công cụ số, % khoảng min–max), `match_thresholds` jsonb (`{"bbox":0.5,…}` ngưỡng khớp theo loại công cụ), `consensus_min_f1` (F1 gộp tối thiểu của công cụ nhiều đối tượng, 0–1, mặc định 0,8 — 3.74) | Setting chung của admin chụp vào dự án lúc `YeuCauPublish`, không đổi sau đó; người thuê không nhập. quality-svc đọc qua gRPC `QualityData.GetProject` (trường `consensus_min_f1` = 16, optional); gate đọc `match_thresholds` + `number_tolerance_percent` qua `v_gate_projects` (2 cột thêm ở cuối, 3.74) |
-| (tiếp) | `allow_collaborative`, `allow_professional`, `allow_link_gateway`; `gate_unit_price_vnd?`, `gate_budget_vnd?` | Kênh làm việc: cộng đồng, chuyên nghiệp, cổng link (sharer) và giá/ngân sách cổng |
+| (tiếp) | `allow_collaborative`, `allow_professional`, `allow_link_gateway`; `gate_unit_price_vnd?`, `gate_budget_vnd?` | Kênh làm việc: cộng đồng, chuyên nghiệp, cổng link (labeler chia sẻ link) và giá/ngân sách cổng |
 | (tiếp) | `min_level?`, `min_reputation?`, `require_verified_identity`, `require_entrance_test`, `entrance_question_count`, `entrance_pass_percent` | Điều kiện tham gia |
 | (tiếp) | `nda_required`, `nda_text?`, `nda_version`, `sensitive_content`, `content_warning?`, `delete_files_after_close`, `files_purged_at?`, `hidden_by_owner_at?` | Bảo vệ dữ liệu nhạy cảm, NDA, xoá file sau khi đóng; lúc người thuê "xoá" dự án đã kết thúc (chỉ ẩn với chủ dự án — kiến trúc 3.36) |
 | (tiếp) | `deadline?`, `submitted_for_approval_at?`, `published_at?`, `finish_requested_at?`, `grading_started_at?`, `closed_at?`, `was_escrowed`, `created_at`, `updated_at` | Mốc thời gian vòng đời. `was_escrowed` = đang giữ ký quỹ, để biết có cần hoàn khi huỷ không (về Nháp thì ký quỹ đã hoàn → `false`) |
@@ -266,7 +266,7 @@ Mọi API client đi qua **gateway** (`:8080`, ở demo là `:18080`). Gateway k
 
 **payment** — `GET /payments/deposits/providers`, `POST /payments/deposits` (+ `/manual`, `/{id}/transferred`, `/{id}/sync`), `GET /payments/deposits/{id}`; admin `GET /payments/admin/deposits`, `POST .../{id}/approve|reject`; chi tiền rút bằng tay `GET /payments/admin/payouts?status=requested|succeeded|failed&lockedOnly=true&id={maLenhRut}&page&pageSize` (`id` = đúng một lệnh theo khoá chính, bỏ qua status / lockedOnly; mỗi dòng kèm `accountLocked`, `accountLockReason` — trạng thái khoá tài khoản người rút đọc từ view `v_user_status`, `null` nếu identity không đọc được; `lockedOnly=true` chỉ lệnh của người đang bị khoá, xét tối đa 5000 tài khoản khoá gần nhất, 503 `du_lieu_tam_thoi_khong_doc_duoc` nếu không đọc được danh sách khoá; 3.67), `POST /payments/admin/payouts/{id}/paid {bankTxnRef}`, `POST /payments/admin/payouts/{id}/fail {reason}` (409 `lenh_chi_da_chot` / `ma_giao_dich_trung`); đối soát nạp / rút `GET /payments/admin/reconciliation?days=30`, `POST /payments/admin/reconciliation/run[?day=yyyy-MM-dd]` (202; có `day` = đối soát lại ngày đã xong, 3.48); webhook `POST /payments/webhooks/momo|zalopay`, `GET /payments/webhooks/vnpay`.
 
-**link** — công khai: `POST /links`, `/links/bulk`, `GET /links/quick`, `/links/api-shorten`; sharer: `GET|PUT|DELETE /links[/{id}]`, `POST|GET /links/campaigns`, `POST|GET /links/api-key`; giới thiệu: `GET /links/referrals/me`, `POST /links/referrals/claim`; admin: `GET /links/admin/by-code/{code}` (tra link theo mã, 404 `khong_tim_thay`), `POST /links/admin/{id}/disable`, tên miền cấm `GET|POST|DELETE /links/admin/blocked-domains` (ô tên miền nhận cả link đầy đủ — tự tách `https://www.casino.com/abc` → `casino.com`; không ra tên miền hợp lệ → 400 `ten_mien_khong_hop_le`; 3.67), giới thiệu nghi ngờ `GET /links/admin/referrals/flagged`, `POST .../{id}/approve|reject`.
+**link** — công khai: `POST /links`, `/links/bulk`, `GET /links/quick`, `/links/api-shorten`; labeler (chia sẻ link): `GET|PUT|DELETE /links[/{id}]`, `POST|GET /links/campaigns`, `POST|GET /links/api-key`; giới thiệu: `GET /links/referrals/me`, `POST /links/referrals/claim`; admin: `GET /links/admin/by-code/{code}` (tra link theo mã, 404 `khong_tim_thay`), `POST /links/admin/{id}/disable`, tên miền cấm `GET|POST|DELETE /links/admin/blocked-domains` (ô tên miền nhận cả link đầy đủ — tự tách `https://www.casino.com/abc` → `casino.com`; không ra tên miền hợp lệ → 400 `ten_mien_khong_hop_le`; 3.67), giới thiệu nghi ngờ `GET /links/admin/referrals/flagged`, `POST .../{id}/approve|reject`.
 
 **gate** — công khai: `GET /g/{code}` (trang vượt link), `POST /g/{code}/sessions`, `POST /g/sessions/{id}/submit` (đạt: `redirectUrl`; trượt: `failCount`, `failLimit`, `attemptsLeft` — "làm bài khác" là mở phiên mới cùng link, không còn `nextLinkUrl` / `link_da_truot`, kiến trúc 3.69; đủ số lần trượt: `blocked`, `blockedUntil`), `GET /go/{code}`. Thống kê: `GET /gate/stats/me/daily|top-links|sources|outcomes`.
 
@@ -469,9 +469,9 @@ payment: ghi payouts (Requested) vào hàng chờ chi; admin chuyển khoản �
    "Không chuyển được": payout.failed    ─► ledger: chuyển NGƯỢC, trả lại toàn bộ
 ```
 
-### 5.8 Cổng vượt link (sharer)
+### 5.8 Cổng vượt link (labeler chia sẻ link)
 ```
-Sharer → POST /links (hoặc /links/bulk) ──► link: kiểm domain bị cấm, quét URL; link Active ──► gate thấy qua view v_gate_links (≤ gate.cache_refresh_interval, 3.32)
+Labeler → POST /links (hoặc /links/bulk) ──► link: kiểm domain bị cấm, quét URL; link Active ──► gate thấy qua view v_gate_links (≤ gate.cache_refresh_interval, 3.32)
 Khách → GET /g/{code}: gate lấy link từ Redis, kiểm mật khẩu / hết hạn
 Khách → POST /g/{code}/sessions: tạo phiên trong Redis (chống trùng IP trong ngày)
 Khách gán một vài nhãn (câu thật + câu vàng) → POST /g/sessions/{id}/submit
@@ -480,7 +480,7 @@ gate: kiểm câu vàng, ghi click_events vào ClickHouse
    ├ gate.solved ─► project (lưu annotations nguồn cổng link)
    └ click.validated ─► ledger: trả sharer vào ví khả dụng (GateClick), trừ ngân sách cổng (gate đọc view v_gate_budgets, 3.32)
 Khách → GET /go/{code}: chuyển tới link đích
-Sharer → GET /gate/stats/me/*: thống kê từ ClickHouse
+Labeler → GET /gate/stats/me/*: thống kê từ ClickHouse
 Link vi phạm: link.disabled ─► gate dừng, ledger dừng trả
 ```
 

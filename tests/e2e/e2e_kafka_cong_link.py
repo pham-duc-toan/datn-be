@@ -196,7 +196,7 @@ try:
     print("\n[5] Khoi tao lai bo dem tien gate:issued khi Redis mat khoa")
     dat("gate.budget_reseed_wait", 3)
     cho_moi_noi_doc_lai_setting(G, admin)
-    khoa_issued = f"gate:issued:{pid}"
+    khoa_issued = f"gate:issued:{pid.replace('-', '')}"
     truoc = redis("get", khoa_issued)
     chi = ngan_sach_da_chi(pid)
     kiem("bo dem co san: gate:issued la so nguyen va nho hon ledger da chi (ledger co them cac ban ghi tong hop o [2], [3])",
@@ -208,7 +208,7 @@ try:
     kiem("sau khi khoi tao lai gate phuc vu du an tro lai (mo duoc phien, co cau hoi)", r is not None and len(r.json()["questions"]) == 3, r.text if r is not None else None)
 
     pid2, _ = tao_du_an_cong_link(biz, "kafka cong link 2", so_that=4, ngan_sach=20000)
-    khoa2 = f"gate:issued:{pid2}"
+    khoa2 = f"gate:issued:{pid2.replace('-', '')}"
     kiem("du an CHUA chi dong nao: bo dem = 0", cho(lambda: redis("get", khoa2) == "0", 30), redis("get", khoa2))
     redis("del", khoa2)
     kiem("mat khoa → khoi tao lai 0 NGAY (khong cho gate.budget_reseed_wait vi chua co luot tren duong)", cho(lambda: redis("get", khoa2) == "0", 20), redis("get", khoa2))

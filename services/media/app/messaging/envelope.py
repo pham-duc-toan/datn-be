@@ -38,7 +38,7 @@ class LoiHopDong(Exception):
 
 class Actor(HopDong):
     user_id: uuid.UUID
-    role: Literal["business", "labeler", "sharer", "guest", "admin", "system"]
+    role: Literal["business", "labeler", "guest", "admin", "system"]
 
 
 P = TypeVar("P", bound=Payload)

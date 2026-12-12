@@ -9,6 +9,13 @@ from moi_truong import dat_cau_hoi_cong_cu  # noqa: E402
 from moi_truong import G, GOC_REPO, INTERNAL_KEY, RABBIT_MGMT, TIEN_TO_CONTAINER, URL_GATE, URL_LINK, cho_moi_noi_doc_lai_setting, rabbit_container, sql_container  # noqa: E402,F401
 from tro_giup import nap_mau  # noqa: E402
 from tro_giup import HAN_CHOT  # noqa: E402
+
+
+def cho_dem_nguoc(s):
+    con = time.mktime(time.strptime(s["answerableAt"][:19], "%Y-%m-%dT%H:%M:%S")) - time.mktime(time.gmtime())
+    if con > 0:
+        time.sleep(con + 0.3)
+
 GATE = URL_GATE   # goi thang gate de gia lap IP khach khac nhau (X-Forwarded-For)
 LINK = URL_LINK
 
@@ -281,7 +288,7 @@ try:
         return [set(x.strip().lower().split(",")) for x in r.stdout.splitlines() if x.strip()]
 
     def ids_cau(sj):
-        return {q["sampleId"].lower() for q in sj["questions"]}
+        return {q["sampleId"].lower().replace("-", "") for q in sj["questions"]}  # gate luu id dang N (khong gach)
 
     pg = requests.get(G + f"/g/{code}").json()
     kiem("trang vuot link bao truoc: so lan truot toi da + thoi gian chan (de giao dien canh bao)", pg["maxFailsBeforeBlock"] == 3 and pg["blockSeconds"] == 86400, pg)

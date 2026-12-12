@@ -1,0 +1,4794 @@
+{
+ "gia_dinh": {
+  "dau": {
+   "gia_tri": 0.1,
+   "don_vi": "tỉ lệ",
+   "can_cu": "Người dùng hoạt động mỗi ngày trên tổng số đăng ký (DAU / MAU điển hình của nền tảng công việc theo nhu cầu)"
+  },
+  "ty_le_labeler": {
+   "gia_tri": 0.95,
+   "don_vi": "tỉ lệ",
+   "can_cu": "Người gán nhãn / tổng số đăng ký (đăng ký chọn một trong hai vai: người thuê hoặc người gán nhãn)"
+  },
+  "ty_le_chia_se": {
+   "gia_tri": 0.25,
+   "don_vi": "tỉ lệ",
+   "can_cu": "Người gán nhãn có tạo link kiếm tiền (chức năng của người gán nhãn, không phải vai riêng) / tổng số đăng ký"
+  },
+  "ty_le_thue": {
+   "gia_tri": 0.05,
+   "don_vi": "tỉ lệ",
+   "can_cu": "Người thuê (đăng dự án) / tổng số đăng ký"
+  },
+  "request_ngay": {
+   "gia_tri": 120,
+   "don_vi": "request / người hoạt động / ngày",
+   "can_cu": "Mọi request qua gateway; mỗi request là một dòng lịch sử request (chiều vào)"
+  },
+  "request_ra": {
+   "gia_tri": 0.02,
+   "don_vi": "tỉ lệ",
+   "can_cu": "Lượt gọi ra bên thứ ba (cổng thanh toán, Turnstile, Safe Browsing, email) trên mỗi request vào; mỗi lượt cũng một dòng lịch sử"
+  },
+  "bai_nop_ngay": {
+   "gia_tri": 2,
+   "don_vi": "bài / labeler hoạt động / ngày",
+   "can_cu": "Số bài (attempt) một labeler nộp mỗi ngày hoạt động"
+  },
+  "nhan_moi_bai": {
+   "gia_tri": 10,
+   "don_vi": "nhãn / bài",
+   "can_cu": "Số câu trả lời (annotation) trong một bài nộp"
+  },
+  "ty_le_tu_do": {
+   "gia_tri": 0.1,
+   "don_vi": "tỉ lệ",
+   "can_cu": "Bài nộp có một câu trả lời chữ tự do (sinh một vector 384 chiều ở quality + một dòng bộ đệm ở ml)"
+  },
+  "click_ngay": {
+   "gia_tri": 30,
+   "don_vi": "lượt / người tạo link hoạt động / ngày",
+   "can_cu": "Lượt vượt link hợp lệ do người xem phát sinh trên link của một người tạo link"
+  },
+  "hanh_vi_ngay": {
+   "gia_tri": 40,
+   "don_vi": "sự kiện / người hoạt động / ngày",
+   "can_cu": "Sự kiện gợi ý (xem / mở / thích / lướt qua) gửi lên reco"
+  },
+  "feed_ngay": {
+   "gia_tri": 6,
+   "don_vi": "lượt / người hoạt động / ngày",
+   "can_cu": "Số lần mở feed (mỗi lần ghi một dòng feed_served)"
+  },
+  "thong_bao_ngay": {
+   "gia_tri": 4,
+   "don_vi": "dòng / người hoạt động / ngày",
+   "can_cu": "Thông báo cá nhân tạo cho người đó (thông báo phát chung chỉ một dòng, bỏ qua)"
+  },
+  "email_ngay": {
+   "gia_tri": 0.3,
+   "don_vi": "email / người hoạt động / ngày",
+   "can_cu": "Email giao dịch (xác thực, thông báo tiền, kết quả)"
+  },
+  "lap_lai": {
+   "gia_tri": 3,
+   "don_vi": "lượt / mẫu",
+   "can_cu": "Số labeler cùng làm một mẫu (redundancy); số dự án suy ra từ khối lượng bài nộp: bài / dự án = mẫu × lặp lại ÷ nhãn mỗi bài"
+  },
+  "mau_du_an": {
+   "gia_tri": 300,
+   "don_vi": "mẫu / dự án",
+   "can_cu": "Số mẫu của một dự án (ảnh / văn bản / video)"
+  },
+  "thanh_vien_du_an": {
+   "gia_tri": 20,
+   "don_vi": "người / dự án",
+   "can_cu": "Số thành viên (project_members) trung bình mỗi dự án"
+  },
+  "tai_khoan_nguoi": {
+   "gia_tri": 2,
+   "don_vi": "tài khoản sổ cái / người",
+   "can_cu": "Ví khả dụng + ví hoa hồng; mỗi dự án thêm một tài khoản ký quỹ"
+  },
+  "rut_ngay": {
+   "gia_tri": 0.01,
+   "don_vi": "lệnh rút / người hoạt động / ngày",
+   "can_cu": "Lệnh rút tiền (ledger.withdrawals + payment.payouts)"
+  },
+  "nap_ngay": {
+   "gia_tri": 0.005,
+   "don_vi": "lệnh nạp / người hoạt động / ngày",
+   "can_cu": "Lệnh nạp tiền (payment.payment_intents)"
+  },
+  "so_xac_minh": {
+   "gia_tri": 0.3,
+   "don_vi": "tỉ lệ",
+   "can_cu": "Người có hồ sơ xác minh CCCD (2 ảnh / hồ sơ ở MinIO)"
+  },
+  "phien_moi_nguoi": {
+   "gia_tri": 1.5,
+   "don_vi": "dòng / người",
+   "can_cu": "Số phiên đăng nhập (login_sessions) còn lưu mỗi người"
+  },
+  "token_moi_nguoi": {
+   "gia_tri": 2.0,
+   "don_vi": "dòng / người",
+   "can_cu": "Mã xác thực email / đặt lại mật khẩu (account_tokens) còn lưu mỗi người"
+  },
+  "link_moi_nguoi": {
+   "gia_tri": 5,
+   "don_vi": "link / người tạo link",
+   "can_cu": "Số link một người tạo link tạo ra"
+  },
+  "su_kien_bai": {
+   "gia_tri": 3,
+   "don_vi": "event / bài",
+   "can_cu": "Event outbox phát ra cho mỗi bài nộp (project 2 + ledger 1)"
+  },
+  "su_kien_du_an": {
+   "gia_tri": 8,
+   "don_vi": "event / dự án",
+   "can_cu": "Event outbox phát ra suốt vòng đời một dự án (đăng, ký quỹ, đóng, chấm, quyết toán, …)"
+  },
+  "su_kien_nhan_ngay": {
+   "gia_tri": 6,
+   "don_vi": "event / người hoạt động / ngày",
+   "can_cu": "Event mà các service khác nhận về (processed_events) trên mỗi người hoạt động, cộng chung mọi service"
+  },
+  "nguoi_xem_du_an": {
+   "gia_tri": 2000,
+   "don_vi": "người / dự án",
+   "can_cu": "Số người xem trung bình tới khi dự án đóng (khoá seen:{dự án} của reco, không hạn)"
+  },
+  "du_an_dang_mo_ngay": {
+   "gia_tri": 30,
+   "don_vi": "ngày",
+   "can_cu": "Một dự án ở trạng thái đang nhận bài trung bình bao lâu (để đếm khoá Redis / tài liệu ES của dự án đang mở)"
+  },
+  "log_dong_request": {
+   "gia_tri": 0.5,
+   "don_vi": "dòng log / request",
+   "can_cu": "Dòng log kỹ thuật (stdout JSON → Filebeat → Elasticsearch) trên mỗi request"
+  },
+  "log_byte_dong": {
+   "gia_tri": 600,
+   "don_vi": "byte / dòng",
+   "can_cu": "Một dòng log JSON thô"
+  },
+  "es_nhan_log": {
+   "gia_tri": 1.3,
+   "don_vi": "hệ số",
+   "can_cu": "Elasticsearch giữ bản log lớn hơn bản thô (_source + chỉ mục đảo)"
+  },
+  "dung_luong_goc_request": {
+   "gia_tri": 1.0,
+   "don_vi": "hệ số",
+   "can_cu": "Nhân với kích thước dòng lịch sử request đo được (đo trên request nhỏ; request có thân lớn thì tăng)"
+  },
+  "kafka_nen": {
+   "gia_tri": 0.35,
+   "don_vi": "hệ số",
+   "can_cu": "Tỉ lệ nén lz4 của JSON trong topic Kafka"
+  },
+  "kafka_phong_bao_cong": {
+   "gia_tri": 700,
+   "don_vi": "byte",
+   "can_cu": "Một bản ghi click.validated / gate.solved (phong bì JSON, chưa nén)"
+  },
+  "anh_dai_dien": {
+   "gia_tri": 0.5,
+   "don_vi": "tỉ lệ",
+   "can_cu": "Người dùng có ảnh đại diện (~13 KB / ảnh)"
+  },
+  "du_an_video": {
+   "gia_tri": 0.05,
+   "don_vi": "tỉ lệ",
+   "can_cu": "Dự án dạng video (chỉ lưu file gốc — không chuyển mã, kien-truc 3.73)"
+  },
+  "video_mau": {
+   "gia_tri": 100,
+   "don_vi": "video / dự án video",
+   "can_cu": "Số video của một dự án video"
+  },
+  "video_byte": {
+   "gia_tri": 15728640,
+   "don_vi": "byte / video",
+   "can_cu": "Một file video gốc (phát theo đoạn bằng Range, không có bản HLS)"
+  },
+  "xuat_du_an": {
+   "gia_tri": 1048576.0,
+   "don_vi": "byte / dự án",
+   "can_cu": "File xuất kết quả (một lần mỗi dự án; bucket exports)"
+  }
+ },
+ "han_giu_ngay": {
+  "outbox": 7,
+  "processed": 14,
+  "request_log": 30,
+  "click_events": 390,
+  "reco": 90,
+  "thong_bao": 180,
+  "kafka_chinh": 7,
+  "es_log": 7
+ },
+ "tran": {
+  "pg_dung_luong": {
+   "gia_tri": 536870912000.0,
+   "ly_do": "Một CSDL Postgres một nút: dung lượng vẫn sao lưu / VACUUM / khôi phục trong thời gian chấp nhận được"
+  },
+  "pg_ghi_giay": {
+   "gia_tri": 3000,
+   "ly_do": "Dòng ghi / giây bền (commit có fsync, có chỉ mục) trên một nút, ghi theo lô nhỏ"
+  },
+  "ch_dung_luong": {
+   "gia_tri": 2199023255552.0,
+   "ly_do": "ClickHouse một nút, đĩa NVMe 2 TiB (dữ liệu nén)"
+  },
+  "es_log_dung_luong": {
+   "gia_tri": 1099511627776.0,
+   "ly_do": "Elasticsearch log một nút, đĩa 1 TiB"
+  },
+  "es_log_doc_giay": {
+   "gia_tri": 5000,
+   "ly_do": "Tài liệu log / giây một nút bền vững"
+  },
+  "es_tim_kiem": {
+   "gia_tri": 26843545600.0,
+   "ly_do": "Elasticsearch tìm kiếm: heap 512 MB × tỉ lệ đĩa:heap 50:1 (theo hướng dẫn của Elastic)"
+  },
+  "redis_ram": {
+   "gia_tri": 25769803776.0,
+   "ly_do": "Redis một instance: máy 32 GiB, chừa chỗ cho hệ điều hành, fork AOF / RDB"
+  },
+  "minio": {
+   "gia_tri": 21990232555520.0,
+   "ly_do": "MinIO: một máy 20 TiB dữ liệu hữu dụng"
+  },
+  "kafka": {
+   "gia_tri": 2199023255552.0,
+   "ly_do": "Một broker, đĩa 2 TiB"
+  },
+  "kafka_ghi_giay": {
+   "gia_tri": 20000,
+   "ly_do": "Bản ghi / giây một phân vùng-broker với acks=all, lô nhỏ"
+  },
+  "rabbit_msg_giay": {
+   "gia_tri": 2000,
+   "ly_do": "Tin / giây trên hàng đợi quorum một nút (có xác nhận + fsync)"
+  }
+ },
+ "do_byte_luc": "12/12/2026 20:15",
+ "ket_qua": {
+  "10000": {
+   "30": {
+    "kho": [
+     {
+      "kho": "PostgreSQL · project",
+      "byte": 503102666.6666667,
+      "tran": 536870912000.0,
+      "ty_le": 0.0009371017416318258
+     },
+     {
+      "kho": "PostgreSQL · ledger",
+      "byte": 144081722.2222222,
+      "tran": 536870912000.0,
+      "ty_le": 0.0002683731209900644
+     },
+     {
+      "kho": "PostgreSQL · notification",
+      "byte": 109222586.66666667,
+      "tran": 536870912000.0,
+      "ty_le": 0.00020344292124112448
+     },
+     {
+      "kho": "PostgreSQL · identity",
+      "byte": 30612333.333333332,
+      "tran": 536870912000.0,
+      "ty_le": 5.7019914189974465e-05
+     },
+     {
+      "kho": "PostgreSQL · quality",
+      "byte": 18822366.666666668,
+      "tran": 536870912000.0,
+      "ty_le": 3.505938996871313e-05
+     },
+     {
+      "kho": "PostgreSQL · reco",
+      "byte": 10934000.0,
+      "tran": 536870912000.0,
+      "ty_le": 2.0366162061691284e-05
+     },
+     {
+      "kho": "PostgreSQL · link",
+      "byte": 9146822.222222222,
+      "tran": 536870912000.0,
+      "ty_le": 1.7037284043100143e-05
+     },
+     {
+      "kho": "PostgreSQL · ml",
+      "byte": 5130000.0,
+      "tran": 536870912000.0,
+      "ty_le": 9.55536961555481e-06
+     },
+     {
+      "kho": "PostgreSQL · payment",
+      "byte": 2600288.888888889,
+      "tran": 536870912000.0,
+      "ty_le": 4.843415485488044e-06
+     },
+     {
+      "kho": "PostgreSQL · admin",
+      "byte": 1173552.2222222222,
+      "tran": 536870912000.0,
+      "ty_le": 2.1859113540914326e-06
+     },
+     {
+      "kho": "PostgreSQL · gate",
+      "byte": 672000.0,
+      "tran": 536870912000.0,
+      "ty_le": 1.2516975402832031e-06
+     },
+     {
+      "kho": "ClickHouse (mọi bảng)",
+      "byte": 1065479500.0,
+      "tran": 2199023255552.0,
+      "ty_le": 0.00048452398004883435
+     },
+     {
+      "kho": "Elasticsearch · log",
+      "byte": 327600000.0,
+      "tran": 1099511627776.0,
+      "ty_le": 0.0002979504643008113
+     },
+     {
+      "kho": "Elasticsearch · tìm kiếm",
+      "byte": 2594133.3333333335,
+      "tran": 26843545600.0,
+      "ty_le": 9.663899739583334e-05
+     },
+     {
+      "kho": "Redis · gate",
+      "byte": 701196373.3333334,
+      "tran": 25769803776.0,
+      "ty_le": 0.027210000488493178
+     },
+     {
+      "kho": "Redis · gateway",
+      "byte": 0.0,
+      "tran": 25769803776.0,
+      "ty_le": 0.0
+     },
+     {
+      "kho": "Redis · reco",
+      "byte": 87344444.44444445,
+      "tran": 25769803776.0,
+      "ty_le": 0.0033894105365982765
+     },
+     {
+      "kho": "MinIO (mọi bucket)",
+      "byte": 62178107883.33334,
+      "tran": 21990232555520.0,
+      "ty_le": 0.0028275329843078607
+     },
+     {
+      "kho": "Kafka (giữ 7 ngày)",
+      "byte": 895376999.9999999,
+      "tran": 2199023255552.0,
+      "ty_le": 0.00040717031879466953
+     }
+    ],
+    "toc_do": [
+     {
+      "chi_so": "PostgreSQL · project (dòng ghi / giây, đỉnh)",
+      "gia_tri": 4.217335390946502,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · ledger (dòng ghi / giây, đỉnh)",
+      "gia_tri": 3.6775334362139924,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · notification (dòng ghi / giây, đỉnh)",
+      "gia_tri": 0.7615740740740741,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · identity (dòng ghi / giây, đỉnh)",
+      "gia_tri": 0.4491126543209877,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · reco (dòng ghi / giây, đỉnh)",
+      "gia_tri": 0.3356481481481482,
+      "tran": 3000
+     },
+     {
+      "chi_so": "Elasticsearch · log (tài liệu / giây, đỉnh)",
+      "gia_tri": 6.944444444444445,
+      "tran": 5000
+     },
+     {
+      "chi_so": "Kafka · request-log (bản ghi / giây, đỉnh)",
+      "gia_tri": 14.166666666666668,
+      "tran": 20000
+     },
+     {
+      "chi_so": "RabbitMQ (tin / giây, đỉnh)",
+      "gia_tri": 1.3737139917695473,
+      "tran": 2000
+     }
+    ],
+    "postgres": {
+     "identity": [
+      {
+       "bang": "outbox",
+       "dong": 6162.333333333333,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 6162333.333333333,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "users",
+       "dong": 10000,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 7000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "login_sessions",
+       "dong": 15000.0,
+       "byte_dong": 450.0,
+       "nguon": "ước tính",
+       "byte": 6750000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "account_tokens",
+       "dong": 20000.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 8000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "identity_verifications",
+       "dong": 3000.0,
+       "byte_dong": 900.0,
+       "nguon": "ước tính",
+       "byte": 2700000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "project": [
+      {
+       "bang": "outbox",
+       "dong": 20541.11111111111,
+       "byte_dong": 1200.0,
+       "nguon": "ước tính",
+       "byte": 24649333.333333332,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 12600.0,
+       "byte_dong": 450.0,
+       "nguon": "ước tính",
+       "byte": 5670000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "projects",
+       "dong": 633.3333333333334,
+       "byte_dong": 1500.0,
+       "nguon": "ước tính",
+       "byte": 950000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "project_members",
+       "dong": 12666.666666666668,
+       "byte_dong": 200.0,
+       "nguon": "ước tính",
+       "byte": 2533333.3333333335,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "samples",
+       "dong": 190000.0,
+       "byte_dong": 900.0,
+       "nguon": "ước tính",
+       "byte": 171000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "sample_results",
+       "dong": 190000.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 76000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "attempts",
+       "dong": 57000.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 34200000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "annotations",
+       "dong": 570000.0,
+       "byte_dong": 330.0,
+       "nguon": "ước tính",
+       "byte": 188100000.0,
+       "ghi_chu": "HASH(project_id) × 64 phân vùng"
+      }
+     ],
+     "ledger": [
+      {
+       "bang": "outbox",
+       "dong": 10270.555555555555,
+       "byte_dong": 1300.0,
+       "nguon": "ước tính",
+       "byte": 13351722.222222222,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 12600.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 7560000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "transfers",
+       "dong": 341350.0,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 102405000.0,
+       "ghi_chu": "không chia phân vùng được (ràng buộc UNIQUE chống ghi trùng tiền)"
+      },
+      {
+       "bang": "accounts",
+       "dong": 20633.333333333332,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 6190000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "earnings",
+       "dong": 57000.0,
+       "byte_dong": 250.0,
+       "nguon": "ước tính",
+       "byte": 14250000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "withdrawals",
+       "dong": 300.0,
+       "byte_dong": 450.0,
+       "nguon": "ước tính",
+       "byte": 135000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "project_escrows",
+       "dong": 633.3333333333334,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 190000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "payment": [
+      {
+       "bang": "outbox",
+       "dong": 1643.288888888889,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 1643288.888888889,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 1680.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 672000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "payment_intents",
+       "dong": 150.0,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 105000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "payouts",
+       "dong": 300.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 180000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "quality": [
+      {
+       "bang": "outbox",
+       "dong": 1232.4666666666667,
+       "byte_dong": 1500.0,
+       "nguon": "ước tính",
+       "byte": 1848700.0,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 8400.0,
+       "byte_dong": 800.0,
+       "nguon": "ước tính",
+       "byte": 6720000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "project_gradings",
+       "dong": 633.3333333333334,
+       "byte_dong": 800.0,
+       "nguon": "ước tính",
+       "byte": 506666.6666666667,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "fraud_cases",
+       "dong": 57.0,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 57000.0,
+       "ghi_chu": "1 ca / 1000 bài"
+      },
+      {
+       "bang": "freetext_vectors",
+       "dong": 5700.0,
+       "byte_dong": 1700.0,
+       "nguon": "ước tính",
+       "byte": 9690000.0,
+       "ghi_chu": "vector 384 chiều, chưa có việc dọn"
+      }
+     ],
+     "admin": [
+      {
+       "bang": "outbox",
+       "dong": 410.82222222222225,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 410822.22222222225,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 1680.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 672000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "settings",
+       "dong": 211,
+       "byte_dong": 430.0,
+       "nguon": "ước tính",
+       "byte": 90730.0,
+       "ghi_chu": "hằng số"
+      }
+     ],
+     "link": [
+      {
+       "bang": "outbox",
+       "dong": 410.82222222222225,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 410822.22222222225,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 840.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 336000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "links",
+       "dong": 12500.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 7500000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "referrals",
+       "dong": 3000.0,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 900000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "notification": [
+      {
+       "bang": "outbox",
+       "dong": 410.82222222222225,
+       "byte_dong": 1200.0,
+       "nguon": "ước tính",
+       "byte": 492986.6666666667,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 31920.0,
+       "byte_dong": 380.0,
+       "nguon": "ước tính",
+       "byte": 12129600.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "notifications",
+       "dong": 120000.0,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 84000000.0,
+       "ghi_chu": "giữ 180 ngày"
+      },
+      {
+       "bang": "transactional_emails",
+       "dong": 9000.0,
+       "byte_dong": 1400.0,
+       "nguon": "ước tính",
+       "byte": 12600000.0,
+       "ghi_chu": "giữ 180 ngày"
+      }
+     ],
+     "reco": [
+      {
+       "bang": "processed_events",
+       "dong": 12600.0,
+       "byte_dong": 340.0,
+       "nguon": "ước tính",
+       "byte": 4284000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "labeler_profile",
+       "dong": 9500.0,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 6650000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "gate": [
+      {
+       "bang": "processed_events",
+       "dong": 1680.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 672000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      }
+     ],
+     "ml": [
+      {
+       "bang": "embedding_cache",
+       "dong": 2850.0,
+       "byte_dong": 1800.0,
+       "nguon": "ước tính",
+       "byte": 5130000.0,
+       "ghi_chu": "một nửa câu là mới, chưa có việc dọn"
+      }
+     ]
+    },
+    "clickhouse": [
+     {
+      "bang": "admin.request_log",
+      "dong": 3672000.0,
+      "byte_dong": 253.4,
+      "nguon": "ước tính",
+      "byte": 930484800.0,
+      "ghi_chu": "TTL 30 ngày"
+     },
+     {
+      "bang": "ledger.transfers",
+      "dong": 341350.0,
+      "byte_dong": 70.0,
+      "nguon": "ước tính",
+      "byte": 23894500.0,
+      "ghi_chu": "bản sao lịch sử, không TTL"
+     },
+     {
+      "bang": "ledger.so_du_ngay",
+      "dong": 45000.0,
+      "byte_dong": 50.0,
+      "nguon": "ước tính",
+      "byte": 2250000.0,
+      "ghi_chu": "số dư cuối ngày của tài khoản có biến động, không TTL"
+     },
+     {
+      "bang": "gate_db.click_events",
+      "dong": 225000.0,
+      "byte_dong": 80.0,
+      "nguon": "ước tính",
+      "byte": 18000000.0,
+      "ghi_chu": "TTL 13 tháng"
+     },
+     {
+      "bang": "reco.reco_events",
+      "dong": 1200000.0,
+      "byte_dong": 37.0,
+      "nguon": "ước tính",
+      "byte": 44400000.0,
+      "ghi_chu": "TTL 90 ngày"
+     },
+     {
+      "bang": "reco.feed_served",
+      "dong": 180000.0,
+      "byte_dong": 258.0,
+      "nguon": "ước tính",
+      "byte": 46440000.0,
+      "ghi_chu": "TTL 90 ngày"
+     },
+     {
+      "bang": "admin.thong_ke_ngay",
+      "dong": 30,
+      "byte_dong": 340.0,
+      "nguon": "ước tính",
+      "byte": 10200.0,
+      "ghi_chu": "một dòng mỗi ngày, không TTL"
+     }
+    ],
+    "minio": [
+     {
+      "bucket": "datasets",
+      "mo_ta": "mẫu của dự án (ảnh / văn bản) × byte / file đo được",
+      "byte": 11602449750.0
+     },
+     {
+      "bucket": "media",
+      "mo_ta": "video gốc",
+      "byte": 49807360000.00001
+     },
+     {
+      "bucket": "identity-docs",
+      "mo_ta": "ảnh CCCD (2 ảnh / hồ sơ)",
+      "byte": 40200000.0
+     },
+     {
+      "bucket": "avatars",
+      "mo_ta": "ảnh đại diện",
+      "byte": 64000000.0
+     },
+     {
+      "bucket": "exports",
+      "mo_ta": "file xuất kết quả",
+      "byte": 664098133.3333334
+     }
+    ],
+    "kafka": [
+     {
+      "topic": "request-log",
+      "msg_ngay": 122400.0,
+      "byte_msg": 1014.9999999999999,
+      "ngay_giu": 7,
+      "byte": 869651999.9999999,
+      "msg_giay_tb": 1.4166666666666667,
+      "ghi_chu": "mỗi request một message, giữ 7 ngày"
+     },
+     {
+      "topic": "gate.click-validated",
+      "msg_ngay": 7500.0,
+      "byte_msg": 244.99999999999997,
+      "ngay_giu": 7,
+      "byte": 12862499.999999998,
+      "msg_giay_tb": 0.08680555555555555,
+      "ghi_chu": "mỗi lượt vượt link hợp lệ một message"
+     },
+     {
+      "topic": "gate.solved",
+      "msg_ngay": 7500.0,
+      "byte_msg": 244.99999999999997,
+      "ngay_giu": 7,
+      "byte": 12862499.999999998,
+      "msg_giay_tb": 0.08680555555555555,
+      "ghi_chu": "mỗi lượt vượt link hợp lệ một message"
+     }
+    ],
+    "redis": {
+     "redis-reco": [
+      {
+       "khoan": "aff:{u} + ex/skip/evd (hồ sơ + bộ đệm mỗi người đang hoạt động)",
+       "byte": 4400000.0
+      },
+      {
+       "khoan": "feed:{u} + served:{u} (ảnh feed ~60 thẻ)",
+       "byte": 12000000.0
+      },
+      {
+       "khoan": "seen:{dự án} (không hạn, mỗi người xem 56 byte)",
+       "byte": 70933333.33333334
+      },
+      {
+       "khoan": "stream reco:events (chờ ghi xuống ClickHouse, ~vài chục giây)",
+       "byte": 11111.111111111111
+      }
+     ],
+     "redis-gate": [
+      {
+       "khoan": "phiên cổng link đang mở (10 phút × 2 KB)",
+       "byte": 1066666.6666666667
+      },
+      {
+       "khoan": "gate:issued + trạng thái dự án bật cổng link",
+       "byte": 129706.66666666669
+      },
+      {
+       "khoan": "stream gate:events khi relay chậm (trần 1.000.000 mục × 700 byte)",
+       "byte": 700000000.0
+      }
+     ],
+     "redis-gateway": [
+      {
+       "khoan": "khoá thu hồi phiên / giới hạn tần suất (hiện đo 0 khoá)",
+       "byte": 0.0
+      }
+     ]
+    },
+    "elasticsearch": {
+     "log_doc_ngay": 60000.0,
+     "log_byte": 327600000.0,
+     "log_doc_giay_tb": 0.6944444444444444,
+     "tim_kiem_doc": 633.3333333333334,
+     "tim_kiem_byte": 2594133.3333333335
+    },
+    "tan_suat_ngay": {
+     "dau": 1000.0,
+     "labeler": 950.0,
+     "chia_se": 250.0,
+     "bai": 1900.0,
+     "du_an": 21.11111111111111,
+     "click": 7500.0,
+     "request": 120000.0,
+     "chuyen_tien": 11378.333333333334,
+     "su_kien_phat": 5868.888888888889,
+     "su_kien_nhan": 6000.0
+    }
+   },
+   "365": {
+    "kho": [
+     {
+      "kho": "PostgreSQL · project",
+      "byte": 5782516555.555555,
+      "tran": 536870912000.0,
+      "ty_le": 0.010770776412553256
+     },
+     {
+      "kho": "PostgreSQL · ledger",
+      "byte": 1452480055.5555556,
+      "tran": 536870912000.0,
+      "ty_le": 0.0027054549298352664
+     },
+     {
+      "kho": "PostgreSQL · notification",
+      "byte": 592222586.6666666,
+      "tran": 536870912000.0,
+      "ty_le": 0.0011031005283196767
+     },
+     {
+      "kho": "PostgreSQL · quality",
+      "byte": 133321644.44444445,
+      "tran": 536870912000.0,
+      "ty_le": 0.0002483309143119388
+     },
+     {
+      "kho": "PostgreSQL · ml",
+      "byte": 62415000.0,
+      "tran": 536870912000.0,
+      "ty_le": 0.00011625699698925018
+     },
+     {
+      "kho": "PostgreSQL · identity",
+      "byte": 30612333.333333332,
+      "tran": 536870912000.0,
+      "ty_le": 5.7019914189974465e-05
+     },
+     {
+      "kho": "PostgreSQL · reco",
+      "byte": 10934000.0,
+      "tran": 536870912000.0,
+      "ty_le": 2.0366162061691284e-05
+     },
+     {
+      "kho": "PostgreSQL · link",
+      "byte": 9146822.222222222,
+      "tran": 536870912000.0,
+      "ty_le": 1.7037284043100143e-05
+     },
+     {
+      "kho": "PostgreSQL · payment",
+      "byte": 5782788.888888889,
+      "tran": 536870912000.0,
+      "ty_le": 1.0771283672915565e-05
+     },
+     {
+      "kho": "PostgreSQL · admin",
+      "byte": 1173552.2222222222,
+      "tran": 536870912000.0,
+      "ty_le": 2.1859113540914326e-06
+     },
+     {
+      "kho": "PostgreSQL · gate",
+      "byte": 672000.0,
+      "tran": 536870912000.0,
+      "ty_le": 1.2516975402832031e-06
+     },
+     {
+      "kho": "ClickHouse (mọi bảng)",
+      "byte": 1740220316.6666667,
+      "tran": 2199023255552.0,
+      "ty_le": 0.0007913605789629704
+     },
+     {
+      "kho": "Elasticsearch · log",
+      "byte": 327600000.0,
+      "tran": 1099511627776.0,
+      "ty_le": 0.0002979504643008113
+     },
+     {
+      "kho": "Elasticsearch · tìm kiếm",
+      "byte": 2594133.3333333335,
+      "tran": 26843545600.0,
+      "ty_le": 9.663899739583334e-05
+     },
+     {
+      "kho": "Redis · gate",
+      "byte": 701196373.3333334,
+      "tran": 25769803776.0,
+      "ty_le": 0.027210000488493178
+     },
+     {
+      "kho": "Redis · gateway",
+      "byte": 0.0,
+      "tran": 25769803776.0,
+      "ty_le": 0.0
+     },
+     {
+      "kho": "Redis · reco",
+      "byte": 87344444.44444445,
+      "tran": 25769803776.0,
+      "ty_le": 0.0033894105365982765
+     },
+     {
+      "kho": "MinIO (mọi bucket)",
+      "byte": 755336745913.8889,
+      "tran": 21990232555520.0,
+      "ty_le": 0.03434873842315432
+     },
+     {
+      "kho": "Kafka (giữ 7 ngày)",
+      "byte": 895376999.9999999,
+      "tran": 2199023255552.0,
+      "ty_le": 0.00040717031879466953
+     }
+    ],
+    "toc_do": [
+     {
+      "chi_so": "PostgreSQL · project (dòng ghi / giây, đỉnh)",
+      "gia_tri": 4.217335390946502,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · ledger (dòng ghi / giây, đỉnh)",
+      "gia_tri": 3.6775334362139924,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · notification (dòng ghi / giây, đỉnh)",
+      "gia_tri": 0.7615740740740741,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · identity (dòng ghi / giây, đỉnh)",
+      "gia_tri": 0.4491126543209877,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · reco (dòng ghi / giây, đỉnh)",
+      "gia_tri": 0.3356481481481482,
+      "tran": 3000
+     },
+     {
+      "chi_so": "Elasticsearch · log (tài liệu / giây, đỉnh)",
+      "gia_tri": 6.944444444444445,
+      "tran": 5000
+     },
+     {
+      "chi_so": "Kafka · request-log (bản ghi / giây, đỉnh)",
+      "gia_tri": 14.166666666666668,
+      "tran": 20000
+     },
+     {
+      "chi_so": "RabbitMQ (tin / giây, đỉnh)",
+      "gia_tri": 1.3737139917695473,
+      "tran": 2000
+     }
+    ],
+    "postgres": {
+     "identity": [
+      {
+       "bang": "outbox",
+       "dong": 6162.333333333333,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 6162333.333333333,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "users",
+       "dong": 10000,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 7000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "login_sessions",
+       "dong": 15000.0,
+       "byte_dong": 450.0,
+       "nguon": "ước tính",
+       "byte": 6750000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "account_tokens",
+       "dong": 20000.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 8000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "identity_verifications",
+       "dong": 3000.0,
+       "byte_dong": 900.0,
+       "nguon": "ước tính",
+       "byte": 2700000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "project": [
+      {
+       "bang": "outbox",
+       "dong": 20541.11111111111,
+       "byte_dong": 1200.0,
+       "nguon": "ước tính",
+       "byte": 24649333.333333332,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 12600.0,
+       "byte_dong": 450.0,
+       "nguon": "ước tính",
+       "byte": 5670000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "projects",
+       "dong": 7705.555555555556,
+       "byte_dong": 1500.0,
+       "nguon": "ước tính",
+       "byte": 11558333.333333334,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "project_members",
+       "dong": 154111.11111111112,
+       "byte_dong": 200.0,
+       "nguon": "ước tính",
+       "byte": 30822222.222222224,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "samples",
+       "dong": 2311666.6666666665,
+       "byte_dong": 900.0,
+       "nguon": "ước tính",
+       "byte": 2080499999.9999998,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "sample_results",
+       "dong": 2311666.6666666665,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 924666666.6666666,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "attempts",
+       "dong": 693500.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 416100000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "annotations",
+       "dong": 6935000.0,
+       "byte_dong": 330.0,
+       "nguon": "ước tính",
+       "byte": 2288550000.0,
+       "ghi_chu": "HASH(project_id) × 64 phân vùng"
+      }
+     ],
+     "ledger": [
+      {
+       "bang": "outbox",
+       "dong": 10270.555555555555,
+       "byte_dong": 1300.0,
+       "nguon": "ước tính",
+       "byte": 13351722.222222222,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 12600.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 7560000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "transfers",
+       "dong": 4153091.666666667,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 1245927500.0,
+       "ghi_chu": "không chia phân vùng được (ràng buộc UNIQUE chống ghi trùng tiền)"
+      },
+      {
+       "bang": "accounts",
+       "dong": 27705.555555555555,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 8311666.666666666,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "earnings",
+       "dong": 693500.0,
+       "byte_dong": 250.0,
+       "nguon": "ước tính",
+       "byte": 173375000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "withdrawals",
+       "dong": 3650.0,
+       "byte_dong": 450.0,
+       "nguon": "ước tính",
+       "byte": 1642500.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "project_escrows",
+       "dong": 7705.555555555556,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 2311666.6666666665,
+       "ghi_chu": ""
+      }
+     ],
+     "payment": [
+      {
+       "bang": "outbox",
+       "dong": 1643.288888888889,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 1643288.888888889,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 1680.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 672000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "payment_intents",
+       "dong": 1825.0,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 1277500.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "payouts",
+       "dong": 3650.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 2190000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "quality": [
+      {
+       "bang": "outbox",
+       "dong": 1232.4666666666667,
+       "byte_dong": 1500.0,
+       "nguon": "ước tính",
+       "byte": 1848700.0,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 8400.0,
+       "byte_dong": 800.0,
+       "nguon": "ước tính",
+       "byte": 6720000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "project_gradings",
+       "dong": 7705.555555555556,
+       "byte_dong": 800.0,
+       "nguon": "ước tính",
+       "byte": 6164444.444444445,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "fraud_cases",
+       "dong": 693.5,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 693500.0,
+       "ghi_chu": "1 ca / 1000 bài"
+      },
+      {
+       "bang": "freetext_vectors",
+       "dong": 69350.0,
+       "byte_dong": 1700.0,
+       "nguon": "ước tính",
+       "byte": 117895000.0,
+       "ghi_chu": "vector 384 chiều, chưa có việc dọn"
+      }
+     ],
+     "admin": [
+      {
+       "bang": "outbox",
+       "dong": 410.82222222222225,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 410822.22222222225,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 1680.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 672000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "settings",
+       "dong": 211,
+       "byte_dong": 430.0,
+       "nguon": "ước tính",
+       "byte": 90730.0,
+       "ghi_chu": "hằng số"
+      }
+     ],
+     "link": [
+      {
+       "bang": "outbox",
+       "dong": 410.82222222222225,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 410822.22222222225,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 840.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 336000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "links",
+       "dong": 12500.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 7500000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "referrals",
+       "dong": 3000.0,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 900000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "notification": [
+      {
+       "bang": "outbox",
+       "dong": 410.82222222222225,
+       "byte_dong": 1200.0,
+       "nguon": "ước tính",
+       "byte": 492986.6666666667,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 31920.0,
+       "byte_dong": 380.0,
+       "nguon": "ước tính",
+       "byte": 12129600.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "notifications",
+       "dong": 720000.0,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 504000000.0,
+       "ghi_chu": "giữ 180 ngày"
+      },
+      {
+       "bang": "transactional_emails",
+       "dong": 54000.0,
+       "byte_dong": 1400.0,
+       "nguon": "ước tính",
+       "byte": 75600000.0,
+       "ghi_chu": "giữ 180 ngày"
+      }
+     ],
+     "reco": [
+      {
+       "bang": "processed_events",
+       "dong": 12600.0,
+       "byte_dong": 340.0,
+       "nguon": "ước tính",
+       "byte": 4284000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "labeler_profile",
+       "dong": 9500.0,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 6650000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "gate": [
+      {
+       "bang": "processed_events",
+       "dong": 1680.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 672000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      }
+     ],
+     "ml": [
+      {
+       "bang": "embedding_cache",
+       "dong": 34675.0,
+       "byte_dong": 1800.0,
+       "nguon": "ước tính",
+       "byte": 62415000.0,
+       "ghi_chu": "một nửa câu là mới, chưa có việc dọn"
+      }
+     ]
+    },
+    "clickhouse": [
+     {
+      "bang": "admin.request_log",
+      "dong": 3672000.0,
+      "byte_dong": 253.4,
+      "nguon": "ước tính",
+      "byte": 930484800.0,
+      "ghi_chu": "TTL 30 ngày"
+     },
+     {
+      "bang": "ledger.transfers",
+      "dong": 4153091.666666667,
+      "byte_dong": 70.0,
+      "nguon": "ước tính",
+      "byte": 290716416.6666667,
+      "ghi_chu": "bản sao lịch sử, không TTL"
+     },
+     {
+      "bang": "ledger.so_du_ngay",
+      "dong": 547500.0,
+      "byte_dong": 50.0,
+      "nguon": "ước tính",
+      "byte": 27375000.0,
+      "ghi_chu": "số dư cuối ngày của tài khoản có biến động, không TTL"
+     },
+     {
+      "bang": "gate_db.click_events",
+      "dong": 2737500.0,
+      "byte_dong": 80.0,
+      "nguon": "ước tính",
+      "byte": 219000000.0,
+      "ghi_chu": "TTL 13 tháng"
+     },
+     {
+      "bang": "reco.reco_events",
+      "dong": 3600000.0,
+      "byte_dong": 37.0,
+      "nguon": "ước tính",
+      "byte": 133200000.0,
+      "ghi_chu": "TTL 90 ngày"
+     },
+     {
+      "bang": "reco.feed_served",
+      "dong": 540000.0,
+      "byte_dong": 258.0,
+      "nguon": "ước tính",
+      "byte": 139320000.0,
+      "ghi_chu": "TTL 90 ngày"
+     },
+     {
+      "bang": "admin.thong_ke_ngay",
+      "dong": 365,
+      "byte_dong": 340.0,
+      "nguon": "ước tính",
+      "byte": 124100.0,
+      "ghi_chu": "một dòng mỗi ngày, không TTL"
+     }
+    ],
+    "minio": [
+     {
+      "bucket": "datasets",
+      "mo_ta": "mẫu của dự án (ảnh / văn bản) × byte / file đo được",
+      "byte": 141163138624.99997
+     },
+     {
+      "bucket": "media",
+      "mo_ta": "video gốc",
+      "byte": 605989546666.6667
+     },
+     {
+      "bucket": "identity-docs",
+      "mo_ta": "ảnh CCCD (2 ảnh / hồ sơ)",
+      "byte": 40200000.0
+     },
+     {
+      "bucket": "avatars",
+      "mo_ta": "ảnh đại diện",
+      "byte": 64000000.0
+     },
+     {
+      "bucket": "exports",
+      "mo_ta": "file xuất kết quả",
+      "byte": 8079860622.222222
+     }
+    ],
+    "kafka": [
+     {
+      "topic": "request-log",
+      "msg_ngay": 122400.0,
+      "byte_msg": 1014.9999999999999,
+      "ngay_giu": 7,
+      "byte": 869651999.9999999,
+      "msg_giay_tb": 1.4166666666666667,
+      "ghi_chu": "mỗi request một message, giữ 7 ngày"
+     },
+     {
+      "topic": "gate.click-validated",
+      "msg_ngay": 7500.0,
+      "byte_msg": 244.99999999999997,
+      "ngay_giu": 7,
+      "byte": 12862499.999999998,
+      "msg_giay_tb": 0.08680555555555555,
+      "ghi_chu": "mỗi lượt vượt link hợp lệ một message"
+     },
+     {
+      "topic": "gate.solved",
+      "msg_ngay": 7500.0,
+      "byte_msg": 244.99999999999997,
+      "ngay_giu": 7,
+      "byte": 12862499.999999998,
+      "msg_giay_tb": 0.08680555555555555,
+      "ghi_chu": "mỗi lượt vượt link hợp lệ một message"
+     }
+    ],
+    "redis": {
+     "redis-reco": [
+      {
+       "khoan": "aff:{u} + ex/skip/evd (hồ sơ + bộ đệm mỗi người đang hoạt động)",
+       "byte": 4400000.0
+      },
+      {
+       "khoan": "feed:{u} + served:{u} (ảnh feed ~60 thẻ)",
+       "byte": 12000000.0
+      },
+      {
+       "khoan": "seen:{dự án} (không hạn, mỗi người xem 56 byte)",
+       "byte": 70933333.33333334
+      },
+      {
+       "khoan": "stream reco:events (chờ ghi xuống ClickHouse, ~vài chục giây)",
+       "byte": 11111.111111111111
+      }
+     ],
+     "redis-gate": [
+      {
+       "khoan": "phiên cổng link đang mở (10 phút × 2 KB)",
+       "byte": 1066666.6666666667
+      },
+      {
+       "khoan": "gate:issued + trạng thái dự án bật cổng link",
+       "byte": 129706.66666666669
+      },
+      {
+       "khoan": "stream gate:events khi relay chậm (trần 1.000.000 mục × 700 byte)",
+       "byte": 700000000.0
+      }
+     ],
+     "redis-gateway": [
+      {
+       "khoan": "khoá thu hồi phiên / giới hạn tần suất (hiện đo 0 khoá)",
+       "byte": 0.0
+      }
+     ]
+    },
+    "elasticsearch": {
+     "log_doc_ngay": 60000.0,
+     "log_byte": 327600000.0,
+     "log_doc_giay_tb": 0.6944444444444444,
+     "tim_kiem_doc": 633.3333333333334,
+     "tim_kiem_byte": 2594133.3333333335
+    },
+    "tan_suat_ngay": {
+     "dau": 1000.0,
+     "labeler": 950.0,
+     "chia_se": 250.0,
+     "bai": 1900.0,
+     "du_an": 21.11111111111111,
+     "click": 7500.0,
+     "request": 120000.0,
+     "chuyen_tien": 11378.333333333334,
+     "su_kien_phat": 5868.888888888889,
+     "su_kien_nhan": 6000.0
+    }
+   }
+  },
+  "100000": {
+   "30": {
+    "kho": [
+     {
+      "kho": "PostgreSQL · project",
+      "byte": 5031026666.666667,
+      "tran": 536870912000.0,
+      "ty_le": 0.009371017416318258
+     },
+     {
+      "kho": "PostgreSQL · ledger",
+      "byte": 1440817222.2222223,
+      "tran": 536870912000.0,
+      "ty_le": 0.002683731209900644
+     },
+     {
+      "kho": "PostgreSQL · notification",
+      "byte": 1092225866.6666667,
+      "tran": 536870912000.0,
+      "ty_le": 0.0020344292124112448
+     },
+     {
+      "kho": "PostgreSQL · identity",
+      "byte": 306123333.3333333,
+      "tran": 536870912000.0,
+      "ty_le": 0.0005701991418997446
+     },
+     {
+      "kho": "PostgreSQL · quality",
+      "byte": 188223666.66666666,
+      "tran": 536870912000.0,
+      "ty_le": 0.00035059389968713123
+     },
+     {
+      "kho": "PostgreSQL · reco",
+      "byte": 109340000.0,
+      "tran": 536870912000.0,
+      "ty_le": 0.00020366162061691284
+     },
+     {
+      "kho": "PostgreSQL · link",
+      "byte": 91468222.22222222,
+      "tran": 536870912000.0,
+      "ty_le": 0.00017037284043100145
+     },
+     {
+      "kho": "PostgreSQL · ml",
+      "byte": 51300000.0,
+      "tran": 536870912000.0,
+      "ty_le": 9.55536961555481e-05
+     },
+     {
+      "kho": "PostgreSQL · payment",
+      "byte": 26002888.888888888,
+      "tran": 536870912000.0,
+      "ty_le": 4.8434154854880435e-05
+     },
+     {
+      "kho": "PostgreSQL · admin",
+      "byte": 10918952.222222222,
+      "tran": 536870912000.0,
+      "ty_le": 2.03381333914068e-05
+     },
+     {
+      "kho": "PostgreSQL · gate",
+      "byte": 6720000.0,
+      "tran": 536870912000.0,
+      "ty_le": 1.2516975402832031e-05
+     },
+     {
+      "kho": "ClickHouse (mọi bảng)",
+      "byte": 10654703200.0,
+      "tran": 2199023255552.0,
+      "ty_le": 0.004845198054681532
+     },
+     {
+      "kho": "Elasticsearch · log",
+      "byte": 3276000000.0,
+      "tran": 1099511627776.0,
+      "ty_le": 0.002979504643008113
+     },
+     {
+      "kho": "Elasticsearch · tìm kiếm",
+      "byte": 25941333.333333332,
+      "tran": 26843545600.0,
+      "ty_le": 0.0009663899739583333
+     },
+     {
+      "kho": "Redis · gate",
+      "byte": 711963733.3333334,
+      "tran": 25769803776.0,
+      "ty_le": 0.027627829048368666
+     },
+     {
+      "kho": "Redis · gateway",
+      "byte": 0.0,
+      "tran": 25769803776.0,
+      "ty_le": 0.0
+     },
+     {
+      "kho": "Redis · reco",
+      "byte": 873444444.4444444,
+      "tran": 25769803776.0,
+      "ty_le": 0.03389410536598276
+     },
+     {
+      "kho": "MinIO (mọi bucket)",
+      "byte": 621781078833.3334,
+      "tran": 21990232555520.0,
+      "ty_le": 0.028275329843078605
+     },
+     {
+      "kho": "Kafka (giữ 7 ngày)",
+      "byte": 8953769999.999998,
+      "tran": 2199023255552.0,
+      "ty_le": 0.004071703187946695
+     }
+    ],
+    "toc_do": [
+     {
+      "chi_so": "PostgreSQL · project (dòng ghi / giây, đỉnh)",
+      "gia_tri": 42.17335390946502,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · ledger (dòng ghi / giây, đỉnh)",
+      "gia_tri": 36.775334362139915,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · notification (dòng ghi / giây, đỉnh)",
+      "gia_tri": 7.6157407407407405,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · identity (dòng ghi / giây, đỉnh)",
+      "gia_tri": 4.491126543209877,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · reco (dòng ghi / giây, đỉnh)",
+      "gia_tri": 3.3564814814814814,
+      "tran": 3000
+     },
+     {
+      "chi_so": "Elasticsearch · log (tài liệu / giây, đỉnh)",
+      "gia_tri": 69.44444444444444,
+      "tran": 5000
+     },
+     {
+      "chi_so": "Kafka · request-log (bản ghi / giây, đỉnh)",
+      "gia_tri": 141.66666666666666,
+      "tran": 20000
+     },
+     {
+      "chi_so": "RabbitMQ (tin / giây, đỉnh)",
+      "gia_tri": 13.737139917695472,
+      "tran": 2000
+     }
+    ],
+    "postgres": {
+     "identity": [
+      {
+       "bang": "outbox",
+       "dong": 61623.333333333336,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 61623333.333333336,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "users",
+       "dong": 100000,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 70000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "login_sessions",
+       "dong": 150000.0,
+       "byte_dong": 450.0,
+       "nguon": "ước tính",
+       "byte": 67500000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "account_tokens",
+       "dong": 200000.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 80000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "identity_verifications",
+       "dong": 30000.0,
+       "byte_dong": 900.0,
+       "nguon": "ước tính",
+       "byte": 27000000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "project": [
+      {
+       "bang": "outbox",
+       "dong": 205411.11111111112,
+       "byte_dong": 1200.0,
+       "nguon": "ước tính",
+       "byte": 246493333.33333334,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 126000.0,
+       "byte_dong": 450.0,
+       "nguon": "ước tính",
+       "byte": 56700000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "projects",
+       "dong": 6333.333333333333,
+       "byte_dong": 1500.0,
+       "nguon": "ước tính",
+       "byte": 9500000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "project_members",
+       "dong": 126666.66666666666,
+       "byte_dong": 200.0,
+       "nguon": "ước tính",
+       "byte": 25333333.333333332,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "samples",
+       "dong": 1900000.0,
+       "byte_dong": 900.0,
+       "nguon": "ước tính",
+       "byte": 1710000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "sample_results",
+       "dong": 1900000.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 760000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "attempts",
+       "dong": 570000.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 342000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "annotations",
+       "dong": 5700000.0,
+       "byte_dong": 330.0,
+       "nguon": "ước tính",
+       "byte": 1881000000.0,
+       "ghi_chu": "HASH(project_id) × 64 phân vùng"
+      }
+     ],
+     "ledger": [
+      {
+       "bang": "outbox",
+       "dong": 102705.55555555556,
+       "byte_dong": 1300.0,
+       "nguon": "ước tính",
+       "byte": 133517222.22222222,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 126000.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 75600000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "transfers",
+       "dong": 3413500.0,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 1024050000.0,
+       "ghi_chu": "không chia phân vùng được (ràng buộc UNIQUE chống ghi trùng tiền)"
+      },
+      {
+       "bang": "accounts",
+       "dong": 206333.33333333334,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 61900000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "earnings",
+       "dong": 570000.0,
+       "byte_dong": 250.0,
+       "nguon": "ước tính",
+       "byte": 142500000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "withdrawals",
+       "dong": 3000.0,
+       "byte_dong": 450.0,
+       "nguon": "ước tính",
+       "byte": 1350000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "project_escrows",
+       "dong": 6333.333333333333,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 1900000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "payment": [
+      {
+       "bang": "outbox",
+       "dong": 16432.88888888889,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 16432888.88888889,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 16800.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 6720000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "payment_intents",
+       "dong": 1500.0,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 1050000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "payouts",
+       "dong": 3000.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 1800000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "quality": [
+      {
+       "bang": "outbox",
+       "dong": 12324.666666666668,
+       "byte_dong": 1500.0,
+       "nguon": "ước tính",
+       "byte": 18487000.0,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 84000.0,
+       "byte_dong": 800.0,
+       "nguon": "ước tính",
+       "byte": 67200000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "project_gradings",
+       "dong": 6333.333333333333,
+       "byte_dong": 800.0,
+       "nguon": "ước tính",
+       "byte": 5066666.666666666,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "fraud_cases",
+       "dong": 570.0,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 570000.0,
+       "ghi_chu": "1 ca / 1000 bài"
+      },
+      {
+       "bang": "freetext_vectors",
+       "dong": 57000.0,
+       "byte_dong": 1700.0,
+       "nguon": "ước tính",
+       "byte": 96900000.0,
+       "ghi_chu": "vector 384 chiều, chưa có việc dọn"
+      }
+     ],
+     "admin": [
+      {
+       "bang": "outbox",
+       "dong": 4108.222222222223,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 4108222.2222222225,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 16800.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 6720000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "settings",
+       "dong": 211,
+       "byte_dong": 430.0,
+       "nguon": "ước tính",
+       "byte": 90730.0,
+       "ghi_chu": "hằng số"
+      }
+     ],
+     "link": [
+      {
+       "bang": "outbox",
+       "dong": 4108.222222222223,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 4108222.2222222225,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 8400.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 3360000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "links",
+       "dong": 125000.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 75000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "referrals",
+       "dong": 30000.0,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 9000000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "notification": [
+      {
+       "bang": "outbox",
+       "dong": 4108.222222222223,
+       "byte_dong": 1200.0,
+       "nguon": "ước tính",
+       "byte": 4929866.666666667,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 319200.0,
+       "byte_dong": 380.0,
+       "nguon": "ước tính",
+       "byte": 121296000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "notifications",
+       "dong": 1200000.0,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 840000000.0,
+       "ghi_chu": "giữ 180 ngày"
+      },
+      {
+       "bang": "transactional_emails",
+       "dong": 90000.0,
+       "byte_dong": 1400.0,
+       "nguon": "ước tính",
+       "byte": 126000000.0,
+       "ghi_chu": "giữ 180 ngày"
+      }
+     ],
+     "reco": [
+      {
+       "bang": "processed_events",
+       "dong": 126000.0,
+       "byte_dong": 340.0,
+       "nguon": "ước tính",
+       "byte": 42840000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "labeler_profile",
+       "dong": 95000.0,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 66500000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "gate": [
+      {
+       "bang": "processed_events",
+       "dong": 16800.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 6720000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      }
+     ],
+     "ml": [
+      {
+       "bang": "embedding_cache",
+       "dong": 28500.0,
+       "byte_dong": 1800.0,
+       "nguon": "ước tính",
+       "byte": 51300000.0,
+       "ghi_chu": "một nửa câu là mới, chưa có việc dọn"
+      }
+     ]
+    },
+    "clickhouse": [
+     {
+      "bang": "admin.request_log",
+      "dong": 36720000.0,
+      "byte_dong": 253.4,
+      "nguon": "ước tính",
+      "byte": 9304848000.0,
+      "ghi_chu": "TTL 30 ngày"
+     },
+     {
+      "bang": "ledger.transfers",
+      "dong": 3413500.0,
+      "byte_dong": 70.0,
+      "nguon": "ước tính",
+      "byte": 238945000.0,
+      "ghi_chu": "bản sao lịch sử, không TTL"
+     },
+     {
+      "bang": "ledger.so_du_ngay",
+      "dong": 450000.0,
+      "byte_dong": 50.0,
+      "nguon": "ước tính",
+      "byte": 22500000.0,
+      "ghi_chu": "số dư cuối ngày của tài khoản có biến động, không TTL"
+     },
+     {
+      "bang": "gate_db.click_events",
+      "dong": 2250000.0,
+      "byte_dong": 80.0,
+      "nguon": "ước tính",
+      "byte": 180000000.0,
+      "ghi_chu": "TTL 13 tháng"
+     },
+     {
+      "bang": "reco.reco_events",
+      "dong": 12000000.0,
+      "byte_dong": 37.0,
+      "nguon": "ước tính",
+      "byte": 444000000.0,
+      "ghi_chu": "TTL 90 ngày"
+     },
+     {
+      "bang": "reco.feed_served",
+      "dong": 1800000.0,
+      "byte_dong": 258.0,
+      "nguon": "ước tính",
+      "byte": 464400000.0,
+      "ghi_chu": "TTL 90 ngày"
+     },
+     {
+      "bang": "admin.thong_ke_ngay",
+      "dong": 30,
+      "byte_dong": 340.0,
+      "nguon": "ước tính",
+      "byte": 10200.0,
+      "ghi_chu": "một dòng mỗi ngày, không TTL"
+     }
+    ],
+    "minio": [
+     {
+      "bucket": "datasets",
+      "mo_ta": "mẫu của dự án (ảnh / văn bản) × byte / file đo được",
+      "byte": 116024497499.99998
+     },
+     {
+      "bucket": "media",
+      "mo_ta": "video gốc",
+      "byte": 498073600000.0
+     },
+     {
+      "bucket": "identity-docs",
+      "mo_ta": "ảnh CCCD (2 ảnh / hồ sơ)",
+      "byte": 402000000.0
+     },
+     {
+      "bucket": "avatars",
+      "mo_ta": "ảnh đại diện",
+      "byte": 640000000.0
+     },
+     {
+      "bucket": "exports",
+      "mo_ta": "file xuất kết quả",
+      "byte": 6640981333.333333
+     }
+    ],
+    "kafka": [
+     {
+      "topic": "request-log",
+      "msg_ngay": 1224000.0,
+      "byte_msg": 1014.9999999999999,
+      "ngay_giu": 7,
+      "byte": 8696519999.999998,
+      "msg_giay_tb": 14.166666666666666,
+      "ghi_chu": "mỗi request một message, giữ 7 ngày"
+     },
+     {
+      "topic": "gate.click-validated",
+      "msg_ngay": 75000.0,
+      "byte_msg": 244.99999999999997,
+      "ngay_giu": 7,
+      "byte": 128624999.99999999,
+      "msg_giay_tb": 0.8680555555555556,
+      "ghi_chu": "mỗi lượt vượt link hợp lệ một message"
+     },
+     {
+      "topic": "gate.solved",
+      "msg_ngay": 75000.0,
+      "byte_msg": 244.99999999999997,
+      "ngay_giu": 7,
+      "byte": 128624999.99999999,
+      "msg_giay_tb": 0.8680555555555556,
+      "ghi_chu": "mỗi lượt vượt link hợp lệ một message"
+     }
+    ],
+    "redis": {
+     "redis-reco": [
+      {
+       "khoan": "aff:{u} + ex/skip/evd (hồ sơ + bộ đệm mỗi người đang hoạt động)",
+       "byte": 44000000.0
+      },
+      {
+       "khoan": "feed:{u} + served:{u} (ảnh feed ~60 thẻ)",
+       "byte": 120000000.0
+      },
+      {
+       "khoan": "seen:{dự án} (không hạn, mỗi người xem 56 byte)",
+       "byte": 709333333.3333333
+      },
+      {
+       "khoan": "stream reco:events (chờ ghi xuống ClickHouse, ~vài chục giây)",
+       "byte": 111111.11111111111
+      }
+     ],
+     "redis-gate": [
+      {
+       "khoan": "phiên cổng link đang mở (10 phút × 2 KB)",
+       "byte": 10666666.666666666
+      },
+      {
+       "khoan": "gate:issued + trạng thái dự án bật cổng link",
+       "byte": 1297066.6666666667
+      },
+      {
+       "khoan": "stream gate:events khi relay chậm (trần 1.000.000 mục × 700 byte)",
+       "byte": 700000000.0
+      }
+     ],
+     "redis-gateway": [
+      {
+       "khoan": "khoá thu hồi phiên / giới hạn tần suất (hiện đo 0 khoá)",
+       "byte": 0.0
+      }
+     ]
+    },
+    "elasticsearch": {
+     "log_doc_ngay": 600000.0,
+     "log_byte": 3276000000.0,
+     "log_doc_giay_tb": 6.944444444444445,
+     "tim_kiem_doc": 6333.333333333333,
+     "tim_kiem_byte": 25941333.333333332
+    },
+    "tan_suat_ngay": {
+     "dau": 10000.0,
+     "labeler": 9500.0,
+     "chia_se": 2500.0,
+     "bai": 19000.0,
+     "du_an": 211.11111111111111,
+     "click": 75000.0,
+     "request": 1200000.0,
+     "chuyen_tien": 113783.33333333333,
+     "su_kien_phat": 58688.88888888889,
+     "su_kien_nhan": 60000.0
+    }
+   },
+   "365": {
+    "kho": [
+     {
+      "kho": "PostgreSQL · project",
+      "byte": 57825165555.55556,
+      "tran": 536870912000.0,
+      "ty_le": 0.10770776412553258
+     },
+     {
+      "kho": "PostgreSQL · ledger",
+      "byte": 14524800555.555555,
+      "tran": 536870912000.0,
+      "ty_le": 0.027054549298352666
+     },
+     {
+      "kho": "PostgreSQL · notification",
+      "byte": 5922225866.666667,
+      "tran": 536870912000.0,
+      "ty_le": 0.011031005283196768
+     },
+     {
+      "kho": "PostgreSQL · quality",
+      "byte": 1333216444.4444444,
+      "tran": 536870912000.0,
+      "ty_le": 0.0024833091431193883
+     },
+     {
+      "kho": "PostgreSQL · ml",
+      "byte": 624150000.0,
+      "tran": 536870912000.0,
+      "ty_le": 0.0011625699698925018
+     },
+     {
+      "kho": "PostgreSQL · identity",
+      "byte": 306123333.3333333,
+      "tran": 536870912000.0,
+      "ty_le": 0.0005701991418997446
+     },
+     {
+      "kho": "PostgreSQL · reco",
+      "byte": 109340000.0,
+      "tran": 536870912000.0,
+      "ty_le": 0.00020366162061691284
+     },
+     {
+      "kho": "PostgreSQL · link",
+      "byte": 91468222.22222222,
+      "tran": 536870912000.0,
+      "ty_le": 0.00017037284043100145
+     },
+     {
+      "kho": "PostgreSQL · payment",
+      "byte": 57827888.88888889,
+      "tran": 536870912000.0,
+      "ty_le": 0.00010771283672915565
+     },
+     {
+      "kho": "PostgreSQL · admin",
+      "byte": 10918952.222222222,
+      "tran": 536870912000.0,
+      "ty_le": 2.03381333914068e-05
+     },
+     {
+      "kho": "PostgreSQL · gate",
+      "byte": 6720000.0,
+      "tran": 536870912000.0,
+      "ty_le": 1.2516975402832031e-05
+     },
+     {
+      "kho": "ClickHouse (mọi bảng)",
+      "byte": 17401086266.666668,
+      "tran": 2199023255552.0,
+      "ty_le": 0.0079130978823135
+     },
+     {
+      "kho": "Elasticsearch · log",
+      "byte": 3276000000.0,
+      "tran": 1099511627776.0,
+      "ty_le": 0.002979504643008113
+     },
+     {
+      "kho": "Elasticsearch · tìm kiếm",
+      "byte": 25941333.333333332,
+      "tran": 26843545600.0,
+      "ty_le": 0.0009663899739583333
+     },
+     {
+      "kho": "Redis · gate",
+      "byte": 711963733.3333334,
+      "tran": 25769803776.0,
+      "ty_le": 0.027627829048368666
+     },
+     {
+      "kho": "Redis · gateway",
+      "byte": 0.0,
+      "tran": 25769803776.0,
+      "ty_le": 0.0
+     },
+     {
+      "kho": "Redis · reco",
+      "byte": 873444444.4444444,
+      "tran": 25769803776.0,
+      "ty_le": 0.03389410536598276
+     },
+     {
+      "kho": "MinIO (mọi bucket)",
+      "byte": 7553367459138.89,
+      "tran": 21990232555520.0,
+      "ty_le": 0.34348738423154324
+     },
+     {
+      "kho": "Kafka (giữ 7 ngày)",
+      "byte": 8953769999.999998,
+      "tran": 2199023255552.0,
+      "ty_le": 0.004071703187946695
+     }
+    ],
+    "toc_do": [
+     {
+      "chi_so": "PostgreSQL · project (dòng ghi / giây, đỉnh)",
+      "gia_tri": 42.17335390946502,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · ledger (dòng ghi / giây, đỉnh)",
+      "gia_tri": 36.775334362139915,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · notification (dòng ghi / giây, đỉnh)",
+      "gia_tri": 7.6157407407407405,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · identity (dòng ghi / giây, đỉnh)",
+      "gia_tri": 4.491126543209877,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · reco (dòng ghi / giây, đỉnh)",
+      "gia_tri": 3.3564814814814814,
+      "tran": 3000
+     },
+     {
+      "chi_so": "Elasticsearch · log (tài liệu / giây, đỉnh)",
+      "gia_tri": 69.44444444444444,
+      "tran": 5000
+     },
+     {
+      "chi_so": "Kafka · request-log (bản ghi / giây, đỉnh)",
+      "gia_tri": 141.66666666666666,
+      "tran": 20000
+     },
+     {
+      "chi_so": "RabbitMQ (tin / giây, đỉnh)",
+      "gia_tri": 13.737139917695472,
+      "tran": 2000
+     }
+    ],
+    "postgres": {
+     "identity": [
+      {
+       "bang": "outbox",
+       "dong": 61623.333333333336,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 61623333.333333336,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "users",
+       "dong": 100000,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 70000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "login_sessions",
+       "dong": 150000.0,
+       "byte_dong": 450.0,
+       "nguon": "ước tính",
+       "byte": 67500000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "account_tokens",
+       "dong": 200000.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 80000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "identity_verifications",
+       "dong": 30000.0,
+       "byte_dong": 900.0,
+       "nguon": "ước tính",
+       "byte": 27000000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "project": [
+      {
+       "bang": "outbox",
+       "dong": 205411.11111111112,
+       "byte_dong": 1200.0,
+       "nguon": "ước tính",
+       "byte": 246493333.33333334,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 126000.0,
+       "byte_dong": 450.0,
+       "nguon": "ước tính",
+       "byte": 56700000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "projects",
+       "dong": 77055.55555555556,
+       "byte_dong": 1500.0,
+       "nguon": "ước tính",
+       "byte": 115583333.33333334,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "project_members",
+       "dong": 1541111.1111111112,
+       "byte_dong": 200.0,
+       "nguon": "ước tính",
+       "byte": 308222222.22222227,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "samples",
+       "dong": 23116666.666666668,
+       "byte_dong": 900.0,
+       "nguon": "ước tính",
+       "byte": 20805000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "sample_results",
+       "dong": 23116666.666666668,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 9246666666.666668,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "attempts",
+       "dong": 6935000.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 4161000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "annotations",
+       "dong": 69350000.0,
+       "byte_dong": 330.0,
+       "nguon": "ước tính",
+       "byte": 22885500000.0,
+       "ghi_chu": "HASH(project_id) × 64 phân vùng"
+      }
+     ],
+     "ledger": [
+      {
+       "bang": "outbox",
+       "dong": 102705.55555555556,
+       "byte_dong": 1300.0,
+       "nguon": "ước tính",
+       "byte": 133517222.22222222,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 126000.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 75600000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "transfers",
+       "dong": 41530916.666666664,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 12459275000.0,
+       "ghi_chu": "không chia phân vùng được (ràng buộc UNIQUE chống ghi trùng tiền)"
+      },
+      {
+       "bang": "accounts",
+       "dong": 277055.55555555556,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 83116666.66666667,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "earnings",
+       "dong": 6935000.0,
+       "byte_dong": 250.0,
+       "nguon": "ước tính",
+       "byte": 1733750000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "withdrawals",
+       "dong": 36500.0,
+       "byte_dong": 450.0,
+       "nguon": "ước tính",
+       "byte": 16425000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "project_escrows",
+       "dong": 77055.55555555556,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 23116666.666666668,
+       "ghi_chu": ""
+      }
+     ],
+     "payment": [
+      {
+       "bang": "outbox",
+       "dong": 16432.88888888889,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 16432888.88888889,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 16800.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 6720000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "payment_intents",
+       "dong": 18250.0,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 12775000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "payouts",
+       "dong": 36500.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 21900000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "quality": [
+      {
+       "bang": "outbox",
+       "dong": 12324.666666666668,
+       "byte_dong": 1500.0,
+       "nguon": "ước tính",
+       "byte": 18487000.0,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 84000.0,
+       "byte_dong": 800.0,
+       "nguon": "ước tính",
+       "byte": 67200000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "project_gradings",
+       "dong": 77055.55555555556,
+       "byte_dong": 800.0,
+       "nguon": "ước tính",
+       "byte": 61644444.44444445,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "fraud_cases",
+       "dong": 6935.0,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 6935000.0,
+       "ghi_chu": "1 ca / 1000 bài"
+      },
+      {
+       "bang": "freetext_vectors",
+       "dong": 693500.0,
+       "byte_dong": 1700.0,
+       "nguon": "ước tính",
+       "byte": 1178950000.0,
+       "ghi_chu": "vector 384 chiều, chưa có việc dọn"
+      }
+     ],
+     "admin": [
+      {
+       "bang": "outbox",
+       "dong": 4108.222222222223,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 4108222.2222222225,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 16800.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 6720000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "settings",
+       "dong": 211,
+       "byte_dong": 430.0,
+       "nguon": "ước tính",
+       "byte": 90730.0,
+       "ghi_chu": "hằng số"
+      }
+     ],
+     "link": [
+      {
+       "bang": "outbox",
+       "dong": 4108.222222222223,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 4108222.2222222225,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 8400.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 3360000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "links",
+       "dong": 125000.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 75000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "referrals",
+       "dong": 30000.0,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 9000000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "notification": [
+      {
+       "bang": "outbox",
+       "dong": 4108.222222222223,
+       "byte_dong": 1200.0,
+       "nguon": "ước tính",
+       "byte": 4929866.666666667,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 319200.0,
+       "byte_dong": 380.0,
+       "nguon": "ước tính",
+       "byte": 121296000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "notifications",
+       "dong": 7200000.0,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 5040000000.0,
+       "ghi_chu": "giữ 180 ngày"
+      },
+      {
+       "bang": "transactional_emails",
+       "dong": 540000.0,
+       "byte_dong": 1400.0,
+       "nguon": "ước tính",
+       "byte": 756000000.0,
+       "ghi_chu": "giữ 180 ngày"
+      }
+     ],
+     "reco": [
+      {
+       "bang": "processed_events",
+       "dong": 126000.0,
+       "byte_dong": 340.0,
+       "nguon": "ước tính",
+       "byte": 42840000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "labeler_profile",
+       "dong": 95000.0,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 66500000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "gate": [
+      {
+       "bang": "processed_events",
+       "dong": 16800.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 6720000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      }
+     ],
+     "ml": [
+      {
+       "bang": "embedding_cache",
+       "dong": 346750.0,
+       "byte_dong": 1800.0,
+       "nguon": "ước tính",
+       "byte": 624150000.0,
+       "ghi_chu": "một nửa câu là mới, chưa có việc dọn"
+      }
+     ]
+    },
+    "clickhouse": [
+     {
+      "bang": "admin.request_log",
+      "dong": 36720000.0,
+      "byte_dong": 253.4,
+      "nguon": "ước tính",
+      "byte": 9304848000.0,
+      "ghi_chu": "TTL 30 ngày"
+     },
+     {
+      "bang": "ledger.transfers",
+      "dong": 41530916.666666664,
+      "byte_dong": 70.0,
+      "nguon": "ước tính",
+      "byte": 2907164166.6666665,
+      "ghi_chu": "bản sao lịch sử, không TTL"
+     },
+     {
+      "bang": "ledger.so_du_ngay",
+      "dong": 5475000.0,
+      "byte_dong": 50.0,
+      "nguon": "ước tính",
+      "byte": 273750000.0,
+      "ghi_chu": "số dư cuối ngày của tài khoản có biến động, không TTL"
+     },
+     {
+      "bang": "gate_db.click_events",
+      "dong": 27375000.0,
+      "byte_dong": 80.0,
+      "nguon": "ước tính",
+      "byte": 2190000000.0,
+      "ghi_chu": "TTL 13 tháng"
+     },
+     {
+      "bang": "reco.reco_events",
+      "dong": 36000000.0,
+      "byte_dong": 37.0,
+      "nguon": "ước tính",
+      "byte": 1332000000.0,
+      "ghi_chu": "TTL 90 ngày"
+     },
+     {
+      "bang": "reco.feed_served",
+      "dong": 5400000.0,
+      "byte_dong": 258.0,
+      "nguon": "ước tính",
+      "byte": 1393200000.0,
+      "ghi_chu": "TTL 90 ngày"
+     },
+     {
+      "bang": "admin.thong_ke_ngay",
+      "dong": 365,
+      "byte_dong": 340.0,
+      "nguon": "ước tính",
+      "byte": 124100.0,
+      "ghi_chu": "một dòng mỗi ngày, không TTL"
+     }
+    ],
+    "minio": [
+     {
+      "bucket": "datasets",
+      "mo_ta": "mẫu của dự án (ảnh / văn bản) × byte / file đo được",
+      "byte": 1411631386250.0002
+     },
+     {
+      "bucket": "media",
+      "mo_ta": "video gốc",
+      "byte": 6059895466666.667
+     },
+     {
+      "bucket": "identity-docs",
+      "mo_ta": "ảnh CCCD (2 ảnh / hồ sơ)",
+      "byte": 402000000.0
+     },
+     {
+      "bucket": "avatars",
+      "mo_ta": "ảnh đại diện",
+      "byte": 640000000.0
+     },
+     {
+      "bucket": "exports",
+      "mo_ta": "file xuất kết quả",
+      "byte": 80798606222.22223
+     }
+    ],
+    "kafka": [
+     {
+      "topic": "request-log",
+      "msg_ngay": 1224000.0,
+      "byte_msg": 1014.9999999999999,
+      "ngay_giu": 7,
+      "byte": 8696519999.999998,
+      "msg_giay_tb": 14.166666666666666,
+      "ghi_chu": "mỗi request một message, giữ 7 ngày"
+     },
+     {
+      "topic": "gate.click-validated",
+      "msg_ngay": 75000.0,
+      "byte_msg": 244.99999999999997,
+      "ngay_giu": 7,
+      "byte": 128624999.99999999,
+      "msg_giay_tb": 0.8680555555555556,
+      "ghi_chu": "mỗi lượt vượt link hợp lệ một message"
+     },
+     {
+      "topic": "gate.solved",
+      "msg_ngay": 75000.0,
+      "byte_msg": 244.99999999999997,
+      "ngay_giu": 7,
+      "byte": 128624999.99999999,
+      "msg_giay_tb": 0.8680555555555556,
+      "ghi_chu": "mỗi lượt vượt link hợp lệ một message"
+     }
+    ],
+    "redis": {
+     "redis-reco": [
+      {
+       "khoan": "aff:{u} + ex/skip/evd (hồ sơ + bộ đệm mỗi người đang hoạt động)",
+       "byte": 44000000.0
+      },
+      {
+       "khoan": "feed:{u} + served:{u} (ảnh feed ~60 thẻ)",
+       "byte": 120000000.0
+      },
+      {
+       "khoan": "seen:{dự án} (không hạn, mỗi người xem 56 byte)",
+       "byte": 709333333.3333333
+      },
+      {
+       "khoan": "stream reco:events (chờ ghi xuống ClickHouse, ~vài chục giây)",
+       "byte": 111111.11111111111
+      }
+     ],
+     "redis-gate": [
+      {
+       "khoan": "phiên cổng link đang mở (10 phút × 2 KB)",
+       "byte": 10666666.666666666
+      },
+      {
+       "khoan": "gate:issued + trạng thái dự án bật cổng link",
+       "byte": 1297066.6666666667
+      },
+      {
+       "khoan": "stream gate:events khi relay chậm (trần 1.000.000 mục × 700 byte)",
+       "byte": 700000000.0
+      }
+     ],
+     "redis-gateway": [
+      {
+       "khoan": "khoá thu hồi phiên / giới hạn tần suất (hiện đo 0 khoá)",
+       "byte": 0.0
+      }
+     ]
+    },
+    "elasticsearch": {
+     "log_doc_ngay": 600000.0,
+     "log_byte": 3276000000.0,
+     "log_doc_giay_tb": 6.944444444444445,
+     "tim_kiem_doc": 6333.333333333333,
+     "tim_kiem_byte": 25941333.333333332
+    },
+    "tan_suat_ngay": {
+     "dau": 10000.0,
+     "labeler": 9500.0,
+     "chia_se": 2500.0,
+     "bai": 19000.0,
+     "du_an": 211.11111111111111,
+     "click": 75000.0,
+     "request": 1200000.0,
+     "chuyen_tien": 113783.33333333333,
+     "su_kien_phat": 58688.88888888889,
+     "su_kien_nhan": 60000.0
+    }
+   }
+  },
+  "1000000": {
+   "30": {
+    "kho": [
+     {
+      "kho": "PostgreSQL · project",
+      "byte": 50310266666.66667,
+      "tran": 536870912000.0,
+      "ty_le": 0.09371017416318259
+     },
+     {
+      "kho": "PostgreSQL · ledger",
+      "byte": 14408172222.222221,
+      "tran": 536870912000.0,
+      "ty_le": 0.02683731209900644
+     },
+     {
+      "kho": "PostgreSQL · notification",
+      "byte": 10922258666.666666,
+      "tran": 536870912000.0,
+      "ty_le": 0.020344292124112446
+     },
+     {
+      "kho": "PostgreSQL · identity",
+      "byte": 3061233333.333333,
+      "tran": 536870912000.0,
+      "ty_le": 0.005701991418997446
+     },
+     {
+      "kho": "PostgreSQL · quality",
+      "byte": 1882236666.6666667,
+      "tran": 536870912000.0,
+      "ty_le": 0.0035059389968713126
+     },
+     {
+      "kho": "PostgreSQL · reco",
+      "byte": 1093400000.0,
+      "tran": 536870912000.0,
+      "ty_le": 0.0020366162061691284
+     },
+     {
+      "kho": "PostgreSQL · link",
+      "byte": 914682222.2222222,
+      "tran": 536870912000.0,
+      "ty_le": 0.0017037284043100146
+     },
+     {
+      "kho": "PostgreSQL · ml",
+      "byte": 513000000.0,
+      "tran": 536870912000.0,
+      "ty_le": 0.000955536961555481
+     },
+     {
+      "kho": "PostgreSQL · payment",
+      "byte": 260028888.88888887,
+      "tran": 536870912000.0,
+      "ty_le": 0.00048434154854880437
+     },
+     {
+      "kho": "PostgreSQL · admin",
+      "byte": 108372952.22222221,
+      "tran": 536870912000.0,
+      "ty_le": 0.00020186035376456047
+     },
+     {
+      "kho": "PostgreSQL · gate",
+      "byte": 67200000.0,
+      "tran": 536870912000.0,
+      "ty_le": 0.0001251697540283203
+     },
+     {
+      "kho": "ClickHouse (mọi bảng)",
+      "byte": 106546940200.0,
+      "tran": 2199023255552.0,
+      "ty_le": 0.04845193880100851
+     },
+     {
+      "kho": "Elasticsearch · log",
+      "byte": 32760000000.0,
+      "tran": 1099511627776.0,
+      "ty_le": 0.02979504643008113
+     },
+     {
+      "kho": "Elasticsearch · tìm kiếm",
+      "byte": 259413333.33333337,
+      "tran": 26843545600.0,
+      "ty_le": 0.009663899739583336
+     },
+     {
+      "kho": "Redis · gate",
+      "byte": 819637333.3333334,
+      "tran": 25769803776.0,
+      "ty_le": 0.03180611464712355
+     },
+     {
+      "kho": "Redis · gateway",
+      "byte": 0.0,
+      "tran": 25769803776.0,
+      "ty_le": 0.0
+     },
+     {
+      "kho": "Redis · reco",
+      "byte": 8734444444.444445,
+      "tran": 25769803776.0,
+      "ty_le": 0.33894105365982763
+     },
+     {
+      "kho": "MinIO (mọi bucket)",
+      "byte": 6217810788333.334,
+      "tran": 21990232555520.0,
+      "ty_le": 0.28275329843078606
+     },
+     {
+      "kho": "Kafka (giữ 7 ngày)",
+      "byte": 89537699999.99998,
+      "tran": 2199023255552.0,
+      "ty_le": 0.04071703187946695
+     }
+    ],
+    "toc_do": [
+     {
+      "chi_so": "PostgreSQL · project (dòng ghi / giây, đỉnh)",
+      "gia_tri": 421.7335390946502,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · ledger (dòng ghi / giây, đỉnh)",
+      "gia_tri": 367.75334362139915,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · notification (dòng ghi / giây, đỉnh)",
+      "gia_tri": 76.1574074074074,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · identity (dòng ghi / giây, đỉnh)",
+      "gia_tri": 44.911265432098766,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · reco (dòng ghi / giây, đỉnh)",
+      "gia_tri": 33.56481481481482,
+      "tran": 3000
+     },
+     {
+      "chi_so": "Elasticsearch · log (tài liệu / giây, đỉnh)",
+      "gia_tri": 694.4444444444445,
+      "tran": 5000
+     },
+     {
+      "chi_so": "Kafka · request-log (bản ghi / giây, đỉnh)",
+      "gia_tri": 1416.6666666666665,
+      "tran": 20000
+     },
+     {
+      "chi_so": "RabbitMQ (tin / giây, đỉnh)",
+      "gia_tri": 137.37139917695475,
+      "tran": 2000
+     }
+    ],
+    "postgres": {
+     "identity": [
+      {
+       "bang": "outbox",
+       "dong": 616233.3333333333,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 616233333.3333333,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "users",
+       "dong": 1000000,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 700000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "login_sessions",
+       "dong": 1500000.0,
+       "byte_dong": 450.0,
+       "nguon": "ước tính",
+       "byte": 675000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "account_tokens",
+       "dong": 2000000.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 800000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "identity_verifications",
+       "dong": 300000.0,
+       "byte_dong": 900.0,
+       "nguon": "ước tính",
+       "byte": 270000000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "project": [
+      {
+       "bang": "outbox",
+       "dong": 2054111.111111111,
+       "byte_dong": 1200.0,
+       "nguon": "ước tính",
+       "byte": 2464933333.333333,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 1260000.0,
+       "byte_dong": 450.0,
+       "nguon": "ước tính",
+       "byte": 567000000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "projects",
+       "dong": 63333.33333333334,
+       "byte_dong": 1500.0,
+       "nguon": "ước tính",
+       "byte": 95000000.00000001,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "project_members",
+       "dong": 1266666.666666667,
+       "byte_dong": 200.0,
+       "nguon": "ước tính",
+       "byte": 253333333.3333334,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "samples",
+       "dong": 19000000.000000004,
+       "byte_dong": 900.0,
+       "nguon": "ước tính",
+       "byte": 17100000000.000004,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "sample_results",
+       "dong": 19000000.000000004,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 7600000000.000002,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "attempts",
+       "dong": 5700000.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 3420000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "annotations",
+       "dong": 57000000.0,
+       "byte_dong": 330.0,
+       "nguon": "ước tính",
+       "byte": 18810000000.0,
+       "ghi_chu": "HASH(project_id) × 64 phân vùng"
+      }
+     ],
+     "ledger": [
+      {
+       "bang": "outbox",
+       "dong": 1027055.5555555555,
+       "byte_dong": 1300.0,
+       "nguon": "ước tính",
+       "byte": 1335172222.222222,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 1260000.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 756000000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "transfers",
+       "dong": 34135000.0,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 10240500000.0,
+       "ghi_chu": "không chia phân vùng được (ràng buộc UNIQUE chống ghi trùng tiền)"
+      },
+      {
+       "bang": "accounts",
+       "dong": 2063333.3333333333,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 619000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "earnings",
+       "dong": 5700000.0,
+       "byte_dong": 250.0,
+       "nguon": "ước tính",
+       "byte": 1425000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "withdrawals",
+       "dong": 30000.0,
+       "byte_dong": 450.0,
+       "nguon": "ước tính",
+       "byte": 13500000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "project_escrows",
+       "dong": 63333.33333333334,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 19000000.000000004,
+       "ghi_chu": ""
+      }
+     ],
+     "payment": [
+      {
+       "bang": "outbox",
+       "dong": 164328.88888888888,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 164328888.88888887,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 168000.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 67200000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "payment_intents",
+       "dong": 15000.0,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 10500000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "payouts",
+       "dong": 30000.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 18000000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "quality": [
+      {
+       "bang": "outbox",
+       "dong": 123246.66666666666,
+       "byte_dong": 1500.0,
+       "nguon": "ước tính",
+       "byte": 184870000.0,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 840000.0,
+       "byte_dong": 800.0,
+       "nguon": "ước tính",
+       "byte": 672000000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "project_gradings",
+       "dong": 63333.33333333334,
+       "byte_dong": 800.0,
+       "nguon": "ước tính",
+       "byte": 50666666.66666667,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "fraud_cases",
+       "dong": 5700.0,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 5700000.0,
+       "ghi_chu": "1 ca / 1000 bài"
+      },
+      {
+       "bang": "freetext_vectors",
+       "dong": 570000.0,
+       "byte_dong": 1700.0,
+       "nguon": "ước tính",
+       "byte": 969000000.0,
+       "ghi_chu": "vector 384 chiều, chưa có việc dọn"
+      }
+     ],
+     "admin": [
+      {
+       "bang": "outbox",
+       "dong": 41082.22222222222,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 41082222.22222222,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 168000.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 67200000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "settings",
+       "dong": 211,
+       "byte_dong": 430.0,
+       "nguon": "ước tính",
+       "byte": 90730.0,
+       "ghi_chu": "hằng số"
+      }
+     ],
+     "link": [
+      {
+       "bang": "outbox",
+       "dong": 41082.22222222222,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 41082222.22222222,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 84000.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 33600000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "links",
+       "dong": 1250000.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 750000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "referrals",
+       "dong": 300000.0,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 90000000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "notification": [
+      {
+       "bang": "outbox",
+       "dong": 41082.22222222222,
+       "byte_dong": 1200.0,
+       "nguon": "ước tính",
+       "byte": 49298666.666666664,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 3192000.0,
+       "byte_dong": 380.0,
+       "nguon": "ước tính",
+       "byte": 1212960000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "notifications",
+       "dong": 12000000.0,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 8400000000.0,
+       "ghi_chu": "giữ 180 ngày"
+      },
+      {
+       "bang": "transactional_emails",
+       "dong": 900000.0,
+       "byte_dong": 1400.0,
+       "nguon": "ước tính",
+       "byte": 1260000000.0,
+       "ghi_chu": "giữ 180 ngày"
+      }
+     ],
+     "reco": [
+      {
+       "bang": "processed_events",
+       "dong": 1260000.0,
+       "byte_dong": 340.0,
+       "nguon": "ước tính",
+       "byte": 428400000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "labeler_profile",
+       "dong": 950000.0,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 665000000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "gate": [
+      {
+       "bang": "processed_events",
+       "dong": 168000.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 67200000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      }
+     ],
+     "ml": [
+      {
+       "bang": "embedding_cache",
+       "dong": 285000.0,
+       "byte_dong": 1800.0,
+       "nguon": "ước tính",
+       "byte": 513000000.0,
+       "ghi_chu": "một nửa câu là mới, chưa có việc dọn"
+      }
+     ]
+    },
+    "clickhouse": [
+     {
+      "bang": "admin.request_log",
+      "dong": 367200000.0,
+      "byte_dong": 253.4,
+      "nguon": "ước tính",
+      "byte": 93048480000.0,
+      "ghi_chu": "TTL 30 ngày"
+     },
+     {
+      "bang": "ledger.transfers",
+      "dong": 34135000.0,
+      "byte_dong": 70.0,
+      "nguon": "ước tính",
+      "byte": 2389450000.0,
+      "ghi_chu": "bản sao lịch sử, không TTL"
+     },
+     {
+      "bang": "ledger.so_du_ngay",
+      "dong": 4500000.0,
+      "byte_dong": 50.0,
+      "nguon": "ước tính",
+      "byte": 225000000.0,
+      "ghi_chu": "số dư cuối ngày của tài khoản có biến động, không TTL"
+     },
+     {
+      "bang": "gate_db.click_events",
+      "dong": 22500000.0,
+      "byte_dong": 80.0,
+      "nguon": "ước tính",
+      "byte": 1800000000.0,
+      "ghi_chu": "TTL 13 tháng"
+     },
+     {
+      "bang": "reco.reco_events",
+      "dong": 120000000.0,
+      "byte_dong": 37.0,
+      "nguon": "ước tính",
+      "byte": 4440000000.0,
+      "ghi_chu": "TTL 90 ngày"
+     },
+     {
+      "bang": "reco.feed_served",
+      "dong": 18000000.0,
+      "byte_dong": 258.0,
+      "nguon": "ước tính",
+      "byte": 4644000000.0,
+      "ghi_chu": "TTL 90 ngày"
+     },
+     {
+      "bang": "admin.thong_ke_ngay",
+      "dong": 30,
+      "byte_dong": 340.0,
+      "nguon": "ước tính",
+      "byte": 10200.0,
+      "ghi_chu": "một dòng mỗi ngày, không TTL"
+     }
+    ],
+    "minio": [
+     {
+      "bucket": "datasets",
+      "mo_ta": "mẫu của dự án (ảnh / văn bản) × byte / file đo được",
+      "byte": 1160244975000.0
+     },
+     {
+      "bucket": "media",
+      "mo_ta": "video gốc",
+      "byte": 4980736000000.001
+     },
+     {
+      "bucket": "identity-docs",
+      "mo_ta": "ảnh CCCD (2 ảnh / hồ sơ)",
+      "byte": 4020000000.0
+     },
+     {
+      "bucket": "avatars",
+      "mo_ta": "ảnh đại diện",
+      "byte": 6400000000.0
+     },
+     {
+      "bucket": "exports",
+      "mo_ta": "file xuất kết quả",
+      "byte": 66409813333.33334
+     }
+    ],
+    "kafka": [
+     {
+      "topic": "request-log",
+      "msg_ngay": 12240000.0,
+      "byte_msg": 1014.9999999999999,
+      "ngay_giu": 7,
+      "byte": 86965199999.99998,
+      "msg_giay_tb": 141.66666666666666,
+      "ghi_chu": "mỗi request một message, giữ 7 ngày"
+     },
+     {
+      "topic": "gate.click-validated",
+      "msg_ngay": 750000.0,
+      "byte_msg": 244.99999999999997,
+      "ngay_giu": 7,
+      "byte": 1286249999.9999998,
+      "msg_giay_tb": 8.680555555555555,
+      "ghi_chu": "mỗi lượt vượt link hợp lệ một message"
+     },
+     {
+      "topic": "gate.solved",
+      "msg_ngay": 750000.0,
+      "byte_msg": 244.99999999999997,
+      "ngay_giu": 7,
+      "byte": 1286249999.9999998,
+      "msg_giay_tb": 8.680555555555555,
+      "ghi_chu": "mỗi lượt vượt link hợp lệ một message"
+     }
+    ],
+    "redis": {
+     "redis-reco": [
+      {
+       "khoan": "aff:{u} + ex/skip/evd (hồ sơ + bộ đệm mỗi người đang hoạt động)",
+       "byte": 440000000.0
+      },
+      {
+       "khoan": "feed:{u} + served:{u} (ảnh feed ~60 thẻ)",
+       "byte": 1200000000.0
+      },
+      {
+       "khoan": "seen:{dự án} (không hạn, mỗi người xem 56 byte)",
+       "byte": 7093333333.333334
+      },
+      {
+       "khoan": "stream reco:events (chờ ghi xuống ClickHouse, ~vài chục giây)",
+       "byte": 1111111.1111111112
+      }
+     ],
+     "redis-gate": [
+      {
+       "khoan": "phiên cổng link đang mở (10 phút × 2 KB)",
+       "byte": 106666666.66666667
+      },
+      {
+       "khoan": "gate:issued + trạng thái dự án bật cổng link",
+       "byte": 12970666.66666667
+      },
+      {
+       "khoan": "stream gate:events khi relay chậm (trần 1.000.000 mục × 700 byte)",
+       "byte": 700000000.0
+      }
+     ],
+     "redis-gateway": [
+      {
+       "khoan": "khoá thu hồi phiên / giới hạn tần suất (hiện đo 0 khoá)",
+       "byte": 0.0
+      }
+     ]
+    },
+    "elasticsearch": {
+     "log_doc_ngay": 6000000.0,
+     "log_byte": 32760000000.0,
+     "log_doc_giay_tb": 69.44444444444444,
+     "tim_kiem_doc": 63333.33333333334,
+     "tim_kiem_byte": 259413333.33333337
+    },
+    "tan_suat_ngay": {
+     "dau": 100000.0,
+     "labeler": 95000.0,
+     "chia_se": 25000.0,
+     "bai": 190000.0,
+     "du_an": 2111.1111111111113,
+     "click": 750000.0,
+     "request": 12000000.0,
+     "chuyen_tien": 1137833.3333333333,
+     "su_kien_phat": 586888.8888888889,
+     "su_kien_nhan": 600000.0
+    }
+   },
+   "365": {
+    "kho": [
+     {
+      "kho": "PostgreSQL · project",
+      "byte": 578251655555.5555,
+      "tran": 536870912000.0,
+      "ty_le": 1.0770776412553258
+     },
+     {
+      "kho": "PostgreSQL · ledger",
+      "byte": 145248005555.55554,
+      "tran": 536870912000.0,
+      "ty_le": 0.27054549298352665
+     },
+     {
+      "kho": "PostgreSQL · notification",
+      "byte": 59222258666.666664,
+      "tran": 536870912000.0,
+      "ty_le": 0.11031005283196767
+     },
+     {
+      "kho": "PostgreSQL · quality",
+      "byte": 13332164444.444445,
+      "tran": 536870912000.0,
+      "ty_le": 0.02483309143119388
+     },
+     {
+      "kho": "PostgreSQL · ml",
+      "byte": 6241500000.0,
+      "tran": 536870912000.0,
+      "ty_le": 0.011625699698925018
+     },
+     {
+      "kho": "PostgreSQL · identity",
+      "byte": 3061233333.333333,
+      "tran": 536870912000.0,
+      "ty_le": 0.005701991418997446
+     },
+     {
+      "kho": "PostgreSQL · reco",
+      "byte": 1093400000.0,
+      "tran": 536870912000.0,
+      "ty_le": 0.0020366162061691284
+     },
+     {
+      "kho": "PostgreSQL · link",
+      "byte": 914682222.2222222,
+      "tran": 536870912000.0,
+      "ty_le": 0.0017037284043100146
+     },
+     {
+      "kho": "PostgreSQL · payment",
+      "byte": 578278888.8888888,
+      "tran": 536870912000.0,
+      "ty_le": 0.0010771283672915564
+     },
+     {
+      "kho": "PostgreSQL · admin",
+      "byte": 108372952.22222221,
+      "tran": 536870912000.0,
+      "ty_le": 0.00020186035376456047
+     },
+     {
+      "kho": "PostgreSQL · gate",
+      "byte": 67200000.0,
+      "tran": 536870912000.0,
+      "ty_le": 0.0001251697540283203
+     },
+     {
+      "kho": "ClickHouse (mọi bảng)",
+      "byte": 174009745766.66666,
+      "tran": 2199023255552.0,
+      "ty_le": 0.07913047091581878
+     },
+     {
+      "kho": "Elasticsearch · log",
+      "byte": 32760000000.0,
+      "tran": 1099511627776.0,
+      "ty_le": 0.02979504643008113
+     },
+     {
+      "kho": "Elasticsearch · tìm kiếm",
+      "byte": 259413333.33333337,
+      "tran": 26843545600.0,
+      "ty_le": 0.009663899739583336
+     },
+     {
+      "kho": "Redis · gate",
+      "byte": 819637333.3333334,
+      "tran": 25769803776.0,
+      "ty_le": 0.03180611464712355
+     },
+     {
+      "kho": "Redis · gateway",
+      "byte": 0.0,
+      "tran": 25769803776.0,
+      "ty_le": 0.0
+     },
+     {
+      "kho": "Redis · reco",
+      "byte": 8734444444.444445,
+      "tran": 25769803776.0,
+      "ty_le": 0.33894105365982763
+     },
+     {
+      "kho": "MinIO (mọi bucket)",
+      "byte": 75533674591388.89,
+      "tran": 21990232555520.0,
+      "ty_le": 3.434873842315432
+     },
+     {
+      "kho": "Kafka (giữ 7 ngày)",
+      "byte": 89537699999.99998,
+      "tran": 2199023255552.0,
+      "ty_le": 0.04071703187946695
+     }
+    ],
+    "toc_do": [
+     {
+      "chi_so": "PostgreSQL · project (dòng ghi / giây, đỉnh)",
+      "gia_tri": 421.7335390946502,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · ledger (dòng ghi / giây, đỉnh)",
+      "gia_tri": 367.75334362139915,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · notification (dòng ghi / giây, đỉnh)",
+      "gia_tri": 76.1574074074074,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · identity (dòng ghi / giây, đỉnh)",
+      "gia_tri": 44.911265432098766,
+      "tran": 3000
+     },
+     {
+      "chi_so": "PostgreSQL · reco (dòng ghi / giây, đỉnh)",
+      "gia_tri": 33.56481481481482,
+      "tran": 3000
+     },
+     {
+      "chi_so": "Elasticsearch · log (tài liệu / giây, đỉnh)",
+      "gia_tri": 694.4444444444445,
+      "tran": 5000
+     },
+     {
+      "chi_so": "Kafka · request-log (bản ghi / giây, đỉnh)",
+      "gia_tri": 1416.6666666666665,
+      "tran": 20000
+     },
+     {
+      "chi_so": "RabbitMQ (tin / giây, đỉnh)",
+      "gia_tri": 137.37139917695475,
+      "tran": 2000
+     }
+    ],
+    "postgres": {
+     "identity": [
+      {
+       "bang": "outbox",
+       "dong": 616233.3333333333,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 616233333.3333333,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "users",
+       "dong": 1000000,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 700000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "login_sessions",
+       "dong": 1500000.0,
+       "byte_dong": 450.0,
+       "nguon": "ước tính",
+       "byte": 675000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "account_tokens",
+       "dong": 2000000.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 800000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "identity_verifications",
+       "dong": 300000.0,
+       "byte_dong": 900.0,
+       "nguon": "ước tính",
+       "byte": 270000000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "project": [
+      {
+       "bang": "outbox",
+       "dong": 2054111.111111111,
+       "byte_dong": 1200.0,
+       "nguon": "ước tính",
+       "byte": 2464933333.333333,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 1260000.0,
+       "byte_dong": 450.0,
+       "nguon": "ước tính",
+       "byte": 567000000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "projects",
+       "dong": 770555.5555555556,
+       "byte_dong": 1500.0,
+       "nguon": "ước tính",
+       "byte": 1155833333.3333335,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "project_members",
+       "dong": 15411111.111111112,
+       "byte_dong": 200.0,
+       "nguon": "ước tính",
+       "byte": 3082222222.2222223,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "samples",
+       "dong": 231166666.6666667,
+       "byte_dong": 900.0,
+       "nguon": "ước tính",
+       "byte": 208050000000.00003,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "sample_results",
+       "dong": 231166666.6666667,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 92466666666.66667,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "attempts",
+       "dong": 69350000.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 41610000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "annotations",
+       "dong": 693500000.0,
+       "byte_dong": 330.0,
+       "nguon": "ước tính",
+       "byte": 228855000000.0,
+       "ghi_chu": "HASH(project_id) × 64 phân vùng"
+      }
+     ],
+     "ledger": [
+      {
+       "bang": "outbox",
+       "dong": 1027055.5555555555,
+       "byte_dong": 1300.0,
+       "nguon": "ước tính",
+       "byte": 1335172222.222222,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 1260000.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 756000000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "transfers",
+       "dong": 415309166.6666666,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 124592749999.99998,
+       "ghi_chu": "không chia phân vùng được (ràng buộc UNIQUE chống ghi trùng tiền)"
+      },
+      {
+       "bang": "accounts",
+       "dong": 2770555.5555555555,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 831166666.6666666,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "earnings",
+       "dong": 69350000.0,
+       "byte_dong": 250.0,
+       "nguon": "ước tính",
+       "byte": 17337500000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "withdrawals",
+       "dong": 365000.0,
+       "byte_dong": 450.0,
+       "nguon": "ước tính",
+       "byte": 164250000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "project_escrows",
+       "dong": 770555.5555555556,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 231166666.6666667,
+       "ghi_chu": ""
+      }
+     ],
+     "payment": [
+      {
+       "bang": "outbox",
+       "dong": 164328.88888888888,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 164328888.88888887,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 168000.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 67200000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "payment_intents",
+       "dong": 182500.0,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 127750000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "payouts",
+       "dong": 365000.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 219000000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "quality": [
+      {
+       "bang": "outbox",
+       "dong": 123246.66666666666,
+       "byte_dong": 1500.0,
+       "nguon": "ước tính",
+       "byte": 184870000.0,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 840000.0,
+       "byte_dong": 800.0,
+       "nguon": "ước tính",
+       "byte": 672000000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "project_gradings",
+       "dong": 770555.5555555556,
+       "byte_dong": 800.0,
+       "nguon": "ước tính",
+       "byte": 616444444.4444445,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "fraud_cases",
+       "dong": 69350.0,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 69350000.0,
+       "ghi_chu": "1 ca / 1000 bài"
+      },
+      {
+       "bang": "freetext_vectors",
+       "dong": 6935000.0,
+       "byte_dong": 1700.0,
+       "nguon": "ước tính",
+       "byte": 11789500000.0,
+       "ghi_chu": "vector 384 chiều, chưa có việc dọn"
+      }
+     ],
+     "admin": [
+      {
+       "bang": "outbox",
+       "dong": 41082.22222222222,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 41082222.22222222,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 168000.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 67200000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "settings",
+       "dong": 211,
+       "byte_dong": 430.0,
+       "nguon": "ước tính",
+       "byte": 90730.0,
+       "ghi_chu": "hằng số"
+      }
+     ],
+     "link": [
+      {
+       "bang": "outbox",
+       "dong": 41082.22222222222,
+       "byte_dong": 1000.0,
+       "nguon": "ước tính",
+       "byte": 41082222.22222222,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 84000.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 33600000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "links",
+       "dong": 1250000.0,
+       "byte_dong": 600.0,
+       "nguon": "ước tính",
+       "byte": 750000000.0,
+       "ghi_chu": ""
+      },
+      {
+       "bang": "referrals",
+       "dong": 300000.0,
+       "byte_dong": 300.0,
+       "nguon": "ước tính",
+       "byte": 90000000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "notification": [
+      {
+       "bang": "outbox",
+       "dong": 41082.22222222222,
+       "byte_dong": 1200.0,
+       "nguon": "ước tính",
+       "byte": 49298666.666666664,
+       "ghi_chu": "event đã gửi giữ 7 ngày"
+      },
+      {
+       "bang": "processed_events",
+       "dong": 3192000.0,
+       "byte_dong": 380.0,
+       "nguon": "ước tính",
+       "byte": 1212960000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "notifications",
+       "dong": 72000000.0,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 50400000000.0,
+       "ghi_chu": "giữ 180 ngày"
+      },
+      {
+       "bang": "transactional_emails",
+       "dong": 5400000.0,
+       "byte_dong": 1400.0,
+       "nguon": "ước tính",
+       "byte": 7560000000.0,
+       "ghi_chu": "giữ 180 ngày"
+      }
+     ],
+     "reco": [
+      {
+       "bang": "processed_events",
+       "dong": 1260000.0,
+       "byte_dong": 340.0,
+       "nguon": "ước tính",
+       "byte": 428400000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      },
+      {
+       "bang": "labeler_profile",
+       "dong": 950000.0,
+       "byte_dong": 700.0,
+       "nguon": "ước tính",
+       "byte": 665000000.0,
+       "ghi_chu": ""
+      }
+     ],
+     "gate": [
+      {
+       "bang": "processed_events",
+       "dong": 168000.0,
+       "byte_dong": 400.0,
+       "nguon": "ước tính",
+       "byte": 67200000.0,
+       "ghi_chu": "dấu chống trùng giữ 14 ngày"
+      }
+     ],
+     "ml": [
+      {
+       "bang": "embedding_cache",
+       "dong": 3467500.0,
+       "byte_dong": 1800.0,
+       "nguon": "ước tính",
+       "byte": 6241500000.0,
+       "ghi_chu": "một nửa câu là mới, chưa có việc dọn"
+      }
+     ]
+    },
+    "clickhouse": [
+     {
+      "bang": "admin.request_log",
+      "dong": 367200000.0,
+      "byte_dong": 253.4,
+      "nguon": "ước tính",
+      "byte": 93048480000.0,
+      "ghi_chu": "TTL 30 ngày"
+     },
+     {
+      "bang": "ledger.transfers",
+      "dong": 415309166.6666666,
+      "byte_dong": 70.0,
+      "nguon": "ước tính",
+      "byte": 29071641666.666664,
+      "ghi_chu": "bản sao lịch sử, không TTL"
+     },
+     {
+      "bang": "ledger.so_du_ngay",
+      "dong": 54750000.0,
+      "byte_dong": 50.0,
+      "nguon": "ước tính",
+      "byte": 2737500000.0,
+      "ghi_chu": "số dư cuối ngày của tài khoản có biến động, không TTL"
+     },
+     {
+      "bang": "gate_db.click_events",
+      "dong": 273750000.0,
+      "byte_dong": 80.0,
+      "nguon": "ước tính",
+      "byte": 21900000000.0,
+      "ghi_chu": "TTL 13 tháng"
+     },
+     {
+      "bang": "reco.reco_events",
+      "dong": 360000000.0,
+      "byte_dong": 37.0,
+      "nguon": "ước tính",
+      "byte": 13320000000.0,
+      "ghi_chu": "TTL 90 ngày"
+     },
+     {
+      "bang": "reco.feed_served",
+      "dong": 54000000.0,
+      "byte_dong": 258.0,
+      "nguon": "ước tính",
+      "byte": 13932000000.0,
+      "ghi_chu": "TTL 90 ngày"
+     },
+     {
+      "bang": "admin.thong_ke_ngay",
+      "dong": 365,
+      "byte_dong": 340.0,
+      "nguon": "ước tính",
+      "byte": 124100.0,
+      "ghi_chu": "một dòng mỗi ngày, không TTL"
+     }
+    ],
+    "minio": [
+     {
+      "bucket": "datasets",
+      "mo_ta": "mẫu của dự án (ảnh / văn bản) × byte / file đo được",
+      "byte": 14116313862499.998
+     },
+     {
+      "bucket": "media",
+      "mo_ta": "video gốc",
+      "byte": 60598954666666.67
+     },
+     {
+      "bucket": "identity-docs",
+      "mo_ta": "ảnh CCCD (2 ảnh / hồ sơ)",
+      "byte": 4020000000.0
+     },
+     {
+      "bucket": "avatars",
+      "mo_ta": "ảnh đại diện",
+      "byte": 6400000000.0
+     },
+     {
+      "bucket": "exports",
+      "mo_ta": "file xuất kết quả",
+      "byte": 807986062222.2223
+     }
+    ],
+    "kafka": [
+     {
+      "topic": "request-log",
+      "msg_ngay": 12240000.0,
+      "byte_msg": 1014.9999999999999,
+      "ngay_giu": 7,
+      "byte": 86965199999.99998,
+      "msg_giay_tb": 141.66666666666666,
+      "ghi_chu": "mỗi request một message, giữ 7 ngày"
+     },
+     {
+      "topic": "gate.click-validated",
+      "msg_ngay": 750000.0,
+      "byte_msg": 244.99999999999997,
+      "ngay_giu": 7,
+      "byte": 1286249999.9999998,
+      "msg_giay_tb": 8.680555555555555,
+      "ghi_chu": "mỗi lượt vượt link hợp lệ một message"
+     },
+     {
+      "topic": "gate.solved",
+      "msg_ngay": 750000.0,
+      "byte_msg": 244.99999999999997,
+      "ngay_giu": 7,
+      "byte": 1286249999.9999998,
+      "msg_giay_tb": 8.680555555555555,
+      "ghi_chu": "mỗi lượt vượt link hợp lệ một message"
+     }
+    ],
+    "redis": {
+     "redis-reco": [
+      {
+       "khoan": "aff:{u} + ex/skip/evd (hồ sơ + bộ đệm mỗi người đang hoạt động)",
+       "byte": 440000000.0
+      },
+      {
+       "khoan": "feed:{u} + served:{u} (ảnh feed ~60 thẻ)",
+       "byte": 1200000000.0
+      },
+      {
+       "khoan": "seen:{dự án} (không hạn, mỗi người xem 56 byte)",
+       "byte": 7093333333.333334
+      },
+      {
+       "khoan": "stream reco:events (chờ ghi xuống ClickHouse, ~vài chục giây)",
+       "byte": 1111111.1111111112
+      }
+     ],
+     "redis-gate": [
+      {
+       "khoan": "phiên cổng link đang mở (10 phút × 2 KB)",
+       "byte": 106666666.66666667
+      },
+      {
+       "khoan": "gate:issued + trạng thái dự án bật cổng link",
+       "byte": 12970666.66666667
+      },
+      {
+       "khoan": "stream gate:events khi relay chậm (trần 1.000.000 mục × 700 byte)",
+       "byte": 700000000.0
+      }
+     ],
+     "redis-gateway": [
+      {
+       "khoan": "khoá thu hồi phiên / giới hạn tần suất (hiện đo 0 khoá)",
+       "byte": 0.0
+      }
+     ]
+    },
+    "elasticsearch": {
+     "log_doc_ngay": 6000000.0,
+     "log_byte": 32760000000.0,
+     "log_doc_giay_tb": 69.44444444444444,
+     "tim_kiem_doc": 63333.33333333334,
+     "tim_kiem_byte": 259413333.33333337
+    },
+    "tan_suat_ngay": {
+     "dau": 100000.0,
+     "labeler": 95000.0,
+     "chia_se": 25000.0,
+     "bai": 190000.0,
+     "du_an": 2111.1111111111113,
+     "click": 750000.0,
+     "request": 12000000.0,
+     "chuyen_tien": 1137833.3333333333,
+     "su_kien_phat": 586888.8888888889,
+     "su_kien_nhan": 600000.0
+    }
+   }
+  }
+ },
+ "tran_nguoi_dung": [
+  {
+   "kho": "MinIO (mọi bucket)",
+   "kieu": "dung lượng",
+   "nmax": 291130.79869321466,
+   "ty_le_1m": 3.434873842315432,
+   "mo_rong": "dễ (thêm nút)"
+  },
+  {
+   "kho": "PostgreSQL · project",
+   "kieu": "dung lượng",
+   "nmax": 928438.103827677,
+   "ty_le_1m": 1.0770776412553258,
+   "mo_rong": "khó (chia khoá, đổi truy vấn)"
+  },
+  {
+   "kho": "Redis · reco",
+   "kieu": "dung lượng",
+   "nmax": 2950367.476178442,
+   "ty_le_1m": 0.33894105365982763,
+   "mo_rong": "vừa (chia cụm theo khoá)"
+  },
+  {
+   "kho": "PostgreSQL · ledger",
+   "kieu": "dung lượng",
+   "nmax": 3696238.7302313177,
+   "ty_le_1m": 0.27054549298352665,
+   "mo_rong": "khó (chia khoá, đổi truy vấn)"
+  },
+  {
+   "kho": "PostgreSQL · project (dòng ghi / giây, đỉnh)",
+   "kieu": "tốc độ",
+   "nmax": 7113502.484789915,
+   "ty_le_1m": 0.1405778463648834,
+   "mo_rong": "khó (chia khoá, đổi truy vấn)"
+  },
+  {
+   "kho": "Elasticsearch · log (tài liệu / giây, đỉnh)",
+   "kieu": "tốc độ",
+   "nmax": 7200006.200006199,
+   "ty_le_1m": 0.1388888888888889,
+   "mo_rong": "dễ (thêm nút)"
+  },
+  {
+   "kho": "PostgreSQL · ledger (dòng ghi / giây, đỉnh)",
+   "kieu": "tốc độ",
+   "nmax": 8157648.827083897,
+   "ty_le_1m": 0.12258444787379971,
+   "mo_rong": "khó (chia khoá, đổi truy vấn)"
+  },
+  {
+   "kho": "PostgreSQL · notification",
+   "kieu": "dung lượng",
+   "nmax": 9065364.978241025,
+   "ty_le_1m": 0.11031005283196767,
+   "mo_rong": "khó (chia khoá, đổi truy vấn)"
+  },
+  {
+   "kho": "ClickHouse (mọi bảng)",
+   "kieu": "dung lượng",
+   "nmax": 12637376.803680398,
+   "ty_le_1m": 0.07913047091581878,
+   "mo_rong": "dễ (thêm nút)"
+  },
+  {
+   "kho": "Kafka · request-log (bản ghi / giây, đỉnh)",
+   "kieu": "tốc độ",
+   "nmax": 14117660.17648371,
+   "ty_le_1m": 0.07083333333333333,
+   "mo_rong": "dễ (thêm nút)"
+  },
+  {
+   "kho": "RabbitMQ (tin / giây, đỉnh)",
+   "kieu": "tốc độ",
+   "nmax": 14559084.894040894,
+   "ty_le_1m": 0.06868569958847738,
+   "mo_rong": "dễ (thêm nút)"
+  },
+  {
+   "kho": "Kafka (giữ 7 ngày)",
+   "kieu": "dung lượng",
+   "nmax": 24559770.521687128,
+   "ty_le_1m": 0.04071703187946695,
+   "mo_rong": "dễ (thêm nút)"
+  },
+  {
+   "kho": "Elasticsearch · log",
+   "kieu": "dung lượng",
+   "nmax": 33562658.56314696,
+   "ty_le_1m": 0.02979504643008113,
+   "mo_rong": "dễ (thêm nút)"
+  },
+  {
+   "kho": "PostgreSQL · notification (dòng ghi / giây, đỉnh)",
+   "kieu": "tốc độ",
+   "nmax": 39392135.65657335,
+   "ty_le_1m": 0.025385802469135802,
+   "mo_rong": "khó (chia khoá, đổi truy vấn)"
+  },
+  {
+   "kho": "PostgreSQL · quality",
+   "kieu": "dung lượng",
+   "nmax": 40268887.9046183,
+   "ty_le_1m": 0.02483309143119388,
+   "mo_rong": "khó (chia khoá, đổi truy vấn)"
+  },
+  {
+   "kho": "PostgreSQL · identity (dòng ghi / giây, đỉnh)",
+   "kieu": "tốc độ",
+   "nmax": 66798450.81692002,
+   "ty_le_1m": 0.014970421810699588,
+   "mo_rong": "khó (chia khoá, đổi truy vấn)"
+  },
+  {
+   "kho": "PostgreSQL · ml",
+   "kieu": "dung lượng",
+   "nmax": 86016413.14266485,
+   "ty_le_1m": 0.011625699698925018,
+   "mo_rong": "khó (chia khoá, đổi truy vấn)"
+  },
+  {
+   "kho": "PostgreSQL · reco (dòng ghi / giây, đỉnh)",
+   "kieu": "tốc độ",
+   "nmax": 89379398.72422631,
+   "ty_le_1m": 0.011188271604938273,
+   "mo_rong": "khó (chia khoá, đổi truy vấn)"
+  },
+  {
+   "kho": "Elasticsearch · tìm kiếm",
+   "kieu": "dung lượng",
+   "nmax": 103477997.2148393,
+   "ty_le_1m": 0.009663899739583336,
+   "mo_rong": "dễ (thêm nút)"
+  },
+  {
+   "kho": "PostgreSQL · identity",
+   "kieu": "dung lượng",
+   "nmax": 175377498.98522788,
+   "ty_le_1m": 0.005701991418997446,
+   "mo_rong": "khó (chia khoá, đổi truy vấn)"
+  },
+  {
+   "kho": "Redis · gate",
+   "kieu": "dung lượng",
+   "nmax": 209548541.6441192,
+   "ty_le_1m": 0.03180611464712355,
+   "mo_rong": "vừa (chia cụm theo khoá)"
+  },
+  {
+   "kho": "PostgreSQL · reco",
+   "kieu": "dung lượng",
+   "nmax": 491011018.63732195,
+   "ty_le_1m": 0.0020366162061691284,
+   "mo_rong": "khó (chia khoá, đổi truy vấn)"
+  },
+  {
+   "kho": "PostgreSQL · link",
+   "kieu": "dung lượng",
+   "nmax": 586948598.0086457,
+   "ty_le_1m": 0.0017037284043100146,
+   "mo_rong": "khó (chia khoá, đổi truy vấn)"
+  },
+  {
+   "kho": "PostgreSQL · payment",
+   "kieu": "dung lượng",
+   "nmax": 928395379.130509,
+   "ty_le_1m": 0.0010771283672915564,
+   "mo_rong": "khó (chia khoá, đổi truy vấn)"
+  },
+  {
+   "kho": "PostgreSQL · admin",
+   "kieu": "dung lượng",
+   "nmax": 4958074806.88087,
+   "ty_le_1m": 0.00020186035376456047,
+   "mo_rong": "khó (chia khoá, đổi truy vấn)"
+  },
+  {
+   "kho": "PostgreSQL · gate",
+   "kieu": "dung lượng",
+   "nmax": 7989158464.348941,
+   "ty_le_1m": 0.0001251697540283203,
+   "mo_rong": "khó (chia khoá, đổi truy vấn)"
+  }
+ ],
+ "do_nhay": [
+  {
+   "kich_ban": "Cơ sở (bảng giả định gốc)",
+   "cao_nhat": [
+    {
+     "kho": "MinIO (mọi bucket)",
+     "ty_le": 3.434873842315432
+    },
+    {
+     "kho": "PostgreSQL · project",
+     "ty_le": 1.0770776412553258
+    },
+    {
+     "kho": "Redis · reco",
+     "ty_le": 0.33894105365982763
+    }
+   ]
+  },
+  {
+   "kich_ban": "DAU 30 % thay vì 10 %",
+   "cao_nhat": [
+    {
+     "kho": "MinIO (mọi bucket)",
+     "ty_le": 10.303673833467048
+    },
+    {
+     "kho": "PostgreSQL · project",
+     "ty_le": 3.2312329237659774
+    },
+    {
+     "kho": "Redis · reco",
+     "ty_le": 1.0168231609794829
+    }
+   ]
+  },
+  {
+   "kich_ban": "Dòng lịch sử request gấp 4 lần (thân request lớn)",
+   "cao_nhat": [
+    {
+     "kho": "MinIO (mọi bucket)",
+     "ty_le": 3.434873842315432
+    },
+    {
+     "kho": "PostgreSQL · project",
+     "ty_le": 1.0770776412553258
+    },
+    {
+     "kho": "Redis · reco",
+     "ty_le": 0.33894105365982763
+    }
+   ]
+  },
+  {
+   "kich_ban": "Mỗi labeler nộp 6 bài / ngày thay vì 2",
+   "cao_nhat": [
+    {
+     "kho": "MinIO (mọi bucket)",
+     "ty_le": 10.303673833467048
+    },
+    {
+     "kho": "PostgreSQL · project",
+     "ty_le": 3.2291206841667495
+    },
+    {
+     "kho": "Redis · reco",
+     "ty_le": 0.8894561755436438
+    }
+   ]
+  },
+  {
+   "kich_ban": "Mỗi người tạo link có 100 lượt click / ngày thay vì 30",
+   "cao_nhat": [
+    {
+     "kho": "MinIO (mọi bucket)",
+     "ty_le": 3.434873842315432
+    },
+    {
+     "kho": "PostgreSQL · project",
+     "ty_le": 1.0770776412553258
+    },
+    {
+     "kho": "PostgreSQL · ledger",
+     "ty_le": 0.6274748697049087
+    }
+   ]
+  }
+ ]
+}
