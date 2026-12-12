@@ -102,6 +102,9 @@ namespace Crowd.Payment.Infrastructure.Persistence
 
                 // Lich su lenh "khong chuyen duoc" cho admin (moi nhat truoc) — khong quet bang.
                 b.HasIndex(x => x.CompletedAt, "ix_payouts_khong_chuyen").HasFilter("status = 'Failed'");
+
+                // Loc lenh chi theo nguoi rut (bo loc "chi tai khoan bi khoa": labeler_id IN (...) va trang thai).
+                b.HasIndex(x => new { x.LabelerId, x.Status }, "ix_payouts_nguoi_rut");
             });
 
             modelBuilder.Entity<DoiSoatCongNgay>(b =>

@@ -16,7 +16,7 @@ KHOI = [
     ("b", "Khả năng phục hồi: một dịch vụ gặp sự cố chỉ làm suy giảm một phần chức năng thay vì làm sập toàn bộ ứng dụng."),
     ("p", "Trong đồ án, kiến trúc microservice được áp dụng theo sáu nguyên tắc: mỗi dịch vụ một máy chủ cơ sở dữ liệu riêng; không "
           "gọi đồng bộ giữa các dịch vụ trên đường xử lý nóng; tiền không bao giờ đi qua giao dịch phân tán; đường ghi nóng phải mỏng, "
-          "việc nặng đẩy sang tiến trình nền; học máy chỉ gợi ý, không tự quyết định nhãn cuối; mọi sự kiện đi qua outbox và mọi "
+          "việc nặng đẩy sang tiến trình nền; học máy chỉ gợi ý, không tự quyết định nhãn cuối; mọi sự kiện được giao ít nhất một lần và mọi "
           "consumer đều idempotent."),
 
     ("h3", "2.1.2. Các thành phần và mẫu thiết kế microservice sử dụng trong hệ thống"),
@@ -68,52 +68,157 @@ KHOI = [
           "(ví dụ project-svc), gateway ánh xạ tên này qua cấu hình DownstreamHosts. Khi triển khai lên Kubernetes, vai trò này do "
           "Service và DNS của cụm đảm nhận mà không phải sửa mã nguồn."),
 
-    ("h3", "2.1.3. Giao tiếp giữa các thành phần trong kiến trúc microservice"),
-    ("lb", "a) Giao tiếp đồng bộ"),
-    ("p", "Giao tiếp đồng bộ xảy ra khi một bên gửi yêu cầu và chờ phản hồi trước khi xử lý tiếp. Hệ thống dùng hai phương thức "
-          "đồng bộ:"),
-    ("d", "**HTTP/REST**: là kiến trúc phổ biến để xây dựng dịch vụ web dựa trên giao thức HTTP. Mọi API mà frontend gọi đều là "
-          "REST qua API Gateway, dữ liệu trao đổi dạng JSON, lỗi trả về theo chuẩn ProblemDetails kèm mã lỗi."),
-    ("li", "Đặc điểm chính:"),
-    ("b", "Stateless: mỗi yêu cầu mang đủ thông tin (kèm access token), máy chủ không giữ trạng thái phiên của client."),
-    ("b", "Resource-based: dữ liệu và chức năng được tổ chức thành tài nguyên định danh bằng URI, ví dụ /projects/{id}/samples."),
-    ("b", "HTTP methods: dùng GET, POST, PUT, PATCH, DELETE cho các thao tác trên tài nguyên."),
-    ("d", "**gRPC** [9]: là framework gọi thủ tục từ xa hiệu năng cao, chạy trên HTTP/2 và dùng Protocol Buffers để tuần tự hoá dữ "
-          "liệu. Hệ thống dùng gRPC cho các lời gọi nội bộ giữa dịch vụ ở việc chạy nền, ví dụ quality-svc (Python) đọc đề bài, bài "
-          "nộp và nhãn của project-svc (C#) khi chấm {H:grpc}; mỗi lời gọi mang khoá nội bộ trong metadata."),
-    ("li", "Đặc điểm chính:"),
-    ("b", "Hiệu năng cao: HTTP/2 hỗ trợ nhiều luồng trên một kết nối, dữ liệu nhị phân gọn hơn JSON."),
-    ("b", "Hợp đồng chặt: giao diện khai báo trong file .proto, sinh mã cho cả C# và Python, sai kiểu là lỗi biên dịch."),
-    ("b", "Hỗ trợ streaming: dùng để trả toàn bộ nhãn của một dự án theo luồng mà không giữ hết trong bộ nhớ."),
+    ("h2", "2.2. Giao tiếp giữa các dịch vụ"),
+    ("p", "Mục 2.1 đã nêu nguyên tắc mỗi dịch vụ sở hữu dữ liệu riêng. Hệ quả là mọi phối hợp giữa các dịch vụ đều phải đi qua mạng, "
+          "và chọn kênh giao tiếp cho từng cặp dịch vụ là một trong những quyết định ảnh hưởng nhiều nhất tới độ tin cậy và khả năng "
+          "mở rộng của hệ thống. Mục này trình bày cơ sở lý thuyết của các kênh được dùng (REST, gRPC, RabbitMQ, Kafka, Redis Stream), "
+          "rồi so sánh và nêu tiêu chí chọn kênh."),
+
+    ("h3", "2.2.1. Giao tiếp đồng bộ, bất đồng bộ và mức đảm bảo giao nhận"),
+    ("p", "Giao tiếp **đồng bộ** xảy ra khi bên gọi gửi yêu cầu rồi chờ phản hồi mới làm tiếp. Cách này đơn giản và trả kết quả ngay, "
+          "nhưng tạo ra **phụ thuộc thời gian**: bên được gọi chậm hoặc tắt thì bên gọi cũng chậm hoặc lỗi theo. Nếu một yêu cầu của "
+          "người dùng phải đi qua chuỗi n dịch vụ, mỗi dịch vụ sẵn sàng 99,9 % thời gian, thì cả chuỗi chỉ sẵn sàng khoảng 0,999ⁿ "
+          "(n = 5 còn 99,5 %, tức gần 44 giờ gián đoạn mỗi năm thay vì 9 giờ). Giao tiếp **bất đồng bộ** tách hai bên qua một kênh trung "
+          "gian: bên gửi ghi thông điệp vào broker rồi làm tiếp; bên nhận xử lý khi sẵn sàng. Bên nhận tắt thì thông điệp nằm chờ, và "
+          "mỗi bên được mở rộng theo tải của riêng nó. Đổi lại, kết quả đến sau (nhất quán sau một khoảng thời gian – eventual "
+          "consistency) và hệ thống phải xử lý thông điệp trùng, đến lệch thứ tự hoặc xử lý mãi không được [35]."),
+    ("p", "Khi truyền thông điệp qua mạng, bên gửi không thể phân biệt \"thông điệp bị mất\" với \"thông điệp đã tới nhưng xác nhận bị "
+          "mất\". Vì vậy có ba mức đảm bảo giao nhận:"),
+    ("b", "**Nhiều nhất một lần** (at-most-once): gửi một lần, không gửi lại. Không trùng nhưng có thể mất – chỉ hợp với dữ liệu mất vài "
+          "bản ghi cũng không sao."),
+    ("b", "**Ít nhất một lần** (at-least-once): gửi lại cho tới khi nhận được xác nhận. Không mất nhưng có thể trùng."),
+    ("b", "**Đúng một lần** (exactly-once): về lý thuyết không đạt được ở tầng truyền tin giữa hai hệ độc lập. Trong thực tế, \"đúng một "
+          "lần\" đạt được ở **tầng xử lý** bằng cách ghép ít nhất một lần với bên nhận idempotent: xử lý lại cùng thông điệp cho cùng "
+          "kết quả."),
+    ("p", "Hệ thống chọn ít nhất một lần cho mọi sự kiện nghiệp vụ và dựng \"đúng một lần ở tầng xử lý\" bằng hai mẫu đã trình bày ở "
+          "2.1.2: Transactional Outbox (sự kiện được ghi cùng giao dịch với dữ liệu nên không bao giờ mất) và Idempotent Consumer (bên "
+          "nhận ghi mã sự kiện vào bảng processed_events cùng giao dịch xử lý, gặp lại mã cũ thì bỏ qua). Với tiền, lớp chống trùng "
+          "thứ hai là khoá duy nhất trên bút toán (ví dụ mỗi lượt vượt link một mã clickId), nên dù sự kiện được giao mười lần, ví "
+          "người nhận chỉ được cộng một lần. Hai sự kiện của cổng link (click.validated, gate.solved) không đi qua bảng outbox: nguồn bền "
+          "của chúng là Redis Stream, tiến trình relay chỉ xác nhận (XACK) mục stream sau khi Kafka đã xác nhận bản ghi, nên gửi lại "
+          "được và cũng không mất; bên nhận Kafka vẫn là Idempotent Consumer."),
+
+    ("h3", "2.2.2. REST"),
+    ("p", "REST (Representational State Transfer) là kiểu kiến trúc dịch vụ web dựa trên HTTP: dữ liệu và chức năng được tổ chức thành "
+          "**tài nguyên** định danh bằng URI, thao tác bằng các phương thức HTTP, mỗi yêu cầu mang đủ thông tin để máy chủ xử lý "
+          "(stateless). Ngữ nghĩa phương thức quyết định việc gửi lại có an toàn không: GET, PUT, DELETE là **idempotent** (gửi lại cho "
+          "cùng kết quả), POST thì không – vì vậy các lệnh tạo tiền của hệ thống (nạp tiền, rút tiền) nhận thêm khoá chống trùng do "
+          "client sinh. Mã trạng thái HTTP mang ý nghĩa chung cho mọi client: 2xx thành công, 4xx lỗi phía người gọi (400 dữ liệu sai, "
+          "401 chưa đăng nhập, 403 không có quyền, 404 không có, 409 xung đột trạng thái, 429 gọi quá nhanh), 5xx lỗi phía máy chủ."),
+    ("p", "Trong hệ thống, REST là kênh duy nhất giữa frontend và backend: mọi yêu cầu đi qua API Gateway, dữ liệu dạng JSON, lỗi trả theo "
+          "chuẩn ProblemDetails (RFC 9457) kèm mã lỗi ổn định để giao diện dịch sang lời dễ hiểu. Giữa các dịch vụ backend, REST chỉ "
+          "dùng cho webhook của cổng thanh toán bên ngoài gọi vào payment-svc."),
+
+    ("h3", "2.2.3. gRPC"),
+    ("p", "gRPC [9] là framework gọi thủ tục từ xa (RPC): bên gọi gọi một hàm như gọi hàm cục bộ, thư viện lo tuần tự hoá và truyền qua "
+          "mạng. gRPC chạy trên **HTTP/2** – nhiều lời gọi song song chia sẻ một kết nối TCP (multiplexing), header được nén – và dùng "
+          "**Protocol Buffers** để mô tả giao diện và tuần tự hoá dữ liệu. Giao diện khai báo trong file .proto; trình sinh mã tạo lớp "
+          "cho mọi ngôn ngữ, nên một dịch vụ C# và một dịch vụ Python dùng chung đúng một hợp đồng, sai kiểu là lỗi biên dịch. Bản tin "
+          "nhị phân gọn và nhanh hơn JSON nhiều lần; mỗi trường có số hiệu cố định nên thêm trường mới không làm hỏng bên cũ (tương "
+          "thích xuôi và ngược)."),
+    ("li", "gRPC có bốn kiểu gọi:"),
+    ("b", "**Unary**: một yêu cầu, một phản hồi – giống một lời gọi hàm thường."),
+    ("b", "**Server streaming**: một yêu cầu, máy chủ trả một dòng nhiều bản tin – dùng khi kết quả lớn, bên nhận xử lý dần mà không "
+          "giữ hết trong bộ nhớ."),
+    ("b", "**Client streaming**: client gửi một dòng bản tin, máy chủ trả một phản hồi – ví dụ tải lên theo khúc."),
+    ("b", "**Bidirectional streaming**: hai bên gửi dòng bản tin độc lập trên cùng một kết nối."),
+    ("p", "Mỗi lời gọi gRPC mang **deadline**: quá hạn thì cả hai phía đều huỷ việc đang làm, tránh việc yêu cầu đã bị bỏ vẫn chiếm tài "
+          "nguyên ở phía sau. Hệ thống có sáu giao diện gRPC nội bộ, tất cả phục vụ việc chạy nền chứ không nằm trên đường xử lý nóng: "
+          "QualityData (quality-svc đọc đề bài, bài nộp và dùng server streaming để đọc toàn bộ nhãn của một dự án từ project-svc khi "
+          "chấm) {H:grpc}, LabelAggregation (project-svc nhờ quality-svc gộp nhãn – thuật toán gộp chỉ viết một lần ở Python), "
+          "LabelerStatsData, IdentityData, LedgerData và StatsSource (admin-svc lấy số liệu chốt theo ngày). Mỗi lời gọi kèm khoá nội "
+          "bộ trong metadata và deadline vài giây; chủ dữ liệu không trả lời kịp thì bên gọi thử lại ở vòng sau thay vì treo."),
     ("img", "h2_5_grpc.png", 6.0, "grpc", "Lời gọi gRPC nội bộ giữa quality-svc và project-svc"),
 
-    ("lb", "b) Giao tiếp bất đồng bộ"),
-    ("p", "Giao tiếp bất đồng bộ xảy ra khi một dịch vụ gửi thông điệp mà không chờ phản hồi. Cách này giảm phụ thuộc thời gian giữa "
-          "các dịch vụ: dịch vụ nhận đang tắt thì thông điệp vẫn nằm trong hàng đợi và được xử lý khi nó khởi động lại. Hai hình thức "
-          "thường gặp là hàng đợi thông điệp (message queue) và kiến trúc hướng sự kiện (event-driven), trong đó dịch vụ phát ra sự "
-          "kiện \"điều gì đã xảy ra\" và các dịch vụ quan tâm tự đăng ký lắng nghe."),
-    ("lbi", "- Giới thiệu RabbitMQ:"),
-    ("p", "RabbitMQ [10] là message broker mã nguồn mở triển khai giao thức AMQP. Producer gửi thông điệp tới exchange; exchange định "
-          "tuyến thông điệp vào các hàng đợi theo quy tắc binding; consumer nhận thông điệp từ hàng đợi và xác nhận (ack) sau khi xử "
-          "lý xong. Hệ thống dùng một exchange kiểu topic tên datn.events; mỗi dịch vụ quan tâm tới một sự kiện có hàng đợi riêng tên "
-          "dạng <dịch vụ>.<sự kiện>, thông điệp lỗi lặp lại được chuyển sang hàng đợi lỗi (dead-letter queue) {H:rabbitmq}."),
-    ("li", "RabbitMQ bao gồm các thành phần chính:"),
-    ("b", "Producer: thành phần gửi thông điệp, trong hệ thống là tiến trình OutboxPublisher của mỗi dịch vụ."),
-    ("b", "Exchange: nhận thông điệp và định tuyến tới các hàng đợi; exchange kiểu topic định tuyến theo khoá (routing key) là tên sự kiện."),
-    ("b", "Queue và Binding: hàng đợi lưu thông điệp cho tới khi được tiêu thụ; binding nối exchange với hàng đợi theo khoá định tuyến."),
-    ("b", "Consumer: thành phần nhận và xử lý thông điệp, xác nhận sau khi giao dịch xử lý đã commit."),
+    ("h3", "2.2.4. RabbitMQ"),
+    ("p", "RabbitMQ [10] là message broker triển khai giao thức AMQP 0-9-1. Producer không gửi thẳng vào hàng đợi mà gửi tới một "
+          "**exchange** kèm khoá định tuyến (routing key); exchange chép thông điệp vào các **hàng đợi** có binding khớp; consumer lấy "
+          "thông điệp từ hàng đợi. Thông điệp bị xoá khỏi hàng đợi khi consumer xác nhận đã xử lý xong."),
+    ("li", "Bốn loại exchange:"),
+    ("b", "**Direct**: chép vào hàng đợi có khoá binding trùng khớp khoá định tuyến."),
+    ("b", "**Fanout**: chép vào mọi hàng đợi gắn với nó, bỏ qua khoá."),
+    ("b", "**Topic**: khoá dạng các từ ngăn bằng dấu chấm, binding dùng ký tự đại diện (∗ thay cho một từ, # thay cho nhiều từ) – ví dụ binding "
+          "\"escrow.∗\" nhận cả escrow.reserved và escrow.rejected."),
+    ("b", "**Headers**: định tuyến theo các trường header thay vì khoá."),
+    ("p", "**Xác nhận và nhận trước.** Consumer gửi ack khi xử lý xong, nack khi lỗi (kèm lựa chọn đưa lại vào hàng đợi). Kết nối đứt "
+          "trước khi ack thì broker giao lại thông điệp cho consumer khác – đây chính là \"ít nhất một lần\". Tham số prefetch giới hạn "
+          "số thông điệp đã giao mà chưa ack trên một kênh: quá nhỏ thì consumer chờ mạng giữa các thông điệp, quá lớn thì một consumer "
+          "ôm nhiều việc trong khi consumer khác rảnh (hệ thống đặt 10, quản trị viên chỉnh được)."),
+    ("p", "**Quorum queue.** Hàng đợi kiểu quorum sao chép nội dung lên nhiều nút bằng thuật toán đồng thuận Raft: một thông điệp chỉ "
+          "được xác nhận với producer khi đa số nút đã ghi xuống đĩa, nên mất một nút không mất thông điệp. Quorum queue còn đếm số lần "
+          "giao thất bại của từng thông điệp (header x-delivery-count) và tự chuyển thông điệp sang **dead-letter exchange** khi vượt "
+          "giới hạn (x-delivery-limit). Hàng đợi chứa các thông điệp đó gọi là dead-letter queue (DLQ)."),
+    ("p", "Hệ thống dùng một exchange kiểu topic tên datn.events, khoá định tuyến là tên sự kiện; mỗi cặp (dịch vụ, sự kiện) có một quorum "
+          "queue riêng tên dạng <dịch vụ>.<sự kiện> kèm một DLQ {H:rabbitmq}. Nhờ vậy một dịch vụ xử lý chậm một loại sự kiện không làm "
+          "nghẽn sự kiện khác, và thêm một dịch vụ quan tâm tới sự kiện có sẵn chỉ là thêm một hàng đợi, bên phát không phải sửa. Khi "
+          "xử lý một sự kiện, consumer phân ba loại kết quả: **bỏ qua** (ca nghiệp vụ bình thường, ví dụ sự kiện đến sau khi dự án đã "
+          "xoá – ack, không thử lại), **cần người xem** (không phải lỗi kỹ thuật nhưng để lại hậu quả, ví dụ khoản thưởng không chi "
+          "được – ghi nhận một lần rồi ack) và **lỗi kỹ thuật** (thử lại giãn cách 1 s, 3 s, 9 s, 27 s; hết lượt thì broker chuyển vào "
+          "DLQ và đội kỹ thuật được báo). Chỉ loại thứ ba nằm trong DLQ, nên số thông điệp trong DLQ là tín hiệu cảnh báo đáng tin."),
     ("img", "h2_4_rabbitmq.png", 6.3, "rabbitmq", "Định tuyến sự kiện qua exchange datn.events của RabbitMQ"),
-    ("lbi", "- Giới thiệu Apache Kafka:"),
-    ("p", "Apache Kafka [34] là nền tảng lưu và truyền dòng sự kiện phân tán. Khác với RabbitMQ (thông điệp bị xoá khỏi hàng đợi khi "
-          "consumer đã xác nhận), Kafka ghi thông điệp nối đuôi vào log trên đĩa, chia thành nhiều phân vùng (partition) và giữ trong "
-          "một khoảng thời gian cấu hình; mỗi nhóm consumer tự ghi nhớ vị trí đã đọc (offset), nên consumer dừng rồi chạy lại vẫn đọc "
-          "tiếp đúng chỗ. Hệ thống dùng Kafka cho một việc có khối lượng rất lớn là lịch sử request: gateway và các dịch vụ gọi ra bên "
-          "ngoài ghi mỗi lần trao đổi vào topic request-log mà không chờ; admin-svc đọc topic theo lô và chỉ xác nhận offset sau khi "
-          "đã ghi vào ClickHouse, nên ClickHouse tạm dừng thì bản ghi nằm lại ở Kafka chứ không mất. Sự kiện nghiệp vụ cần định "
-          "tuyến tới từng dịch vụ vẫn đi qua RabbitMQ."),
 
-    ("h2", "2.2. Ngôn ngữ và framework sử dụng xây dựng Frontend"),
-    ("h3", "2.2.1. Giới thiệu về HTML, CSS và Tailwind CSS"),
+    ("h3", "2.2.5. Apache Kafka"),
+    ("p", "Apache Kafka [34] là nền tảng lưu và truyền dòng sự kiện phân tán, xây dựng quanh khái niệm **log**: một dãy bản ghi chỉ nối "
+          "thêm vào cuối, mỗi bản ghi có số thứ tự tăng dần gọi là **offset**. Một topic được chia thành nhiều **phân vùng** "
+          "(partition), mỗi phân vùng là một log riêng; producer chọn phân vùng theo băm của khoá bản ghi, nên mọi bản ghi cùng khoá "
+          "nằm cùng phân vùng và giữ đúng thứ tự. Khác RabbitMQ, đọc không xoá bản ghi: bản ghi được giữ theo thời hạn hoặc dung lượng "
+          "cấu hình (retention), nhiều nhóm đọc độc lập cùng đọc một topic, và một nhóm có thể đọc lại từ đầu."),
+    ("p", "**Consumer group.** Các consumer cùng nhóm chia nhau các phân vùng – mỗi phân vùng chỉ giao cho một consumer trong nhóm – nên "
+          "số phân vùng là trần song song của một nhóm. Nhóm tự lưu offset đã xử lý (commit offset); consumer chết thì phân vùng của nó "
+          "được giao lại và consumer mới đọc tiếp từ offset đã commit. Commit offset **sau** khi ghi xong kết quả cho ít nhất một lần; "
+          "commit trước cho nhiều nhất một lần."),
+    ("p", "**Sao chép và độ bền.** Mỗi phân vùng có một bản leader và các bản follower trên các broker khác; tập bản sao đang theo kịp "
+          "leader gọi là ISR (in-sync replicas). Producer đặt acks=all thì chỉ nhận xác nhận khi mọi bản trong ISR đã ghi; kết hợp "
+          "min.insync.replicas ≥ 2, mất một broker không mất bản ghi đã xác nhận. Producer **idempotent** gắn mã producer và số thứ tự "
+          "cho từng bản ghi để broker loại bản gửi lại do mạng chập chờn, nên gửi lại không sinh bản trùng trong log."),
+    ("p", "Kafka hợp với dòng sự kiện khối lượng lớn, cần giữ thứ tự theo khoá và cần đọc lại; RabbitMQ hợp với định tuyến linh hoạt tới "
+          "từng dịch vụ, mỗi thông điệp là một việc riêng có ack và DLQ riêng. Hệ thống dùng Kafka cho hai luồng: (1) lịch sử request – "
+          "gateway và các dịch vụ gọi ra bên ngoài ghi mỗi lần trao đổi vào topic request-log mà không chờ, admin-svc đọc theo lô và chỉ "
+          "commit offset sau khi đã ghi vào ClickHouse; (2) hai sự kiện có khối lượng lớn nhất của cổng link: lượt vượt link được ghi "
+          "nhận (click.validated, khoá theo người chia sẻ link) và câu trả lời được ghi nhận (gate.solved, khoá theo dự án). Hai sự kiện "
+          "này phát sinh theo từng lượt truy cập của người ngoài nên khối lượng có thể gấp hàng trăm lần mọi sự kiện khác; phần phân "
+          "tích chọn kênh cho từng luồng được trình bày ở 2.2.7 và đo trước / sau ở Chương 3."),
+
+    ("h3", "2.2.6. Redis Stream"),
+    ("p", "Redis Stream là cấu trúc log chỉ nối thêm nằm trong Redis [24]: lệnh XADD thêm một mục và trả mã mục tăng dần; nhóm đọc "
+          "(consumer group) dùng XREADGROUP để nhận các mục chưa giao, XACK để xác nhận. Mục đã giao mà chưa xác nhận nằm trong danh "
+          "sách chờ (PEL – pending entries list) của nhóm; consumer chết thì consumer khác dùng XAUTOCLAIM nhận lại các mục đã chờ quá "
+          "lâu. Như vậy Redis Stream cho mô hình \"ít nhất một lần\" giống Kafka nhưng chạy trong bộ nhớ: ghi mất dưới một mili giây, "
+          "phù hợp làm **bộ đệm ghi** ngay trên đường xử lý nóng; đổi lại độ bền phụ thuộc cấu hình lưu đĩa của Redis và dung lượng "
+          "bị giới hạn bởi RAM, nên stream luôn có giới hạn độ dài và chỉ giữ dữ liệu trong thời gian ngắn."),
+    ("p", "Hệ thống dùng Redis Stream ở hai nơi cần nhận dữ liệu với tần suất rất cao mà không chạm cơ sở dữ liệu trên đường request: "
+          "gate-svc ghi mỗi lượt nộp đáp án ở cổng link vào stream gate:events bằng một script nguyên tử, rồi các tiến trình relay đọc "
+          "theo nhóm để chuyển tiếp (sang Kafka, sang ClickHouse); reco-svc ghi các lượt hiển thị, mở, bỏ qua dự án của người gán nhãn "
+          "vào stream rồi relay cộng dồn vào hồ sơ sở thích theo lô."),
+
+    ("h3", "2.2.7. So sánh và tiêu chí chọn kênh giao tiếp"),
+    ("tbl", "bang_so_sanh_kenh", "So sánh các kênh giao tiếp sử dụng trong hệ thống",
+     ["Tiêu chí", "REST", "gRPC", "RabbitMQ", "Kafka", "Redis Stream"], [
+        ["Kiểu", "Đồng bộ", "Đồng bộ (có streaming)", "Bất đồng bộ, hàng đợi", "Bất đồng bộ, log", "Bất đồng bộ, log trong RAM"],
+        ["Bên nhận tắt", "Bên gọi lỗi", "Bên gọi lỗi", "Thông điệp chờ", "Bản ghi chờ", "Mục chờ (giới hạn RAM)"],
+        ["Thứ tự", "–", "Trong một luồng", "Theo hàng đợi, mất khi giao lại", "Theo phân vùng (khoá)", "Theo stream"],
+        ["Đọc lại", "Không", "Không", "Không (đã ack là xoá)", "Có (trong retention)", "Có (trong giới hạn độ dài)"],
+        ["Thông điệp lỗi", "Mã lỗi HTTP", "Mã trạng thái gRPC", "DLQ tự động", "Tự làm (topic .dlt)", "Tự làm (stream riêng)"],
+        ["Thông lượng một nút", "Thấp – vừa", "Vừa – cao", "Vừa", "Rất cao", "Rất cao"],
+        ["Dùng trong hệ thống", "Frontend → backend, webhook", "Đọc dữ liệu chủ sở hữu khi chạy nền",
+         "Sự kiện nghiệp vụ giữa dịch vụ", "Lịch sử request; vượt link, câu trả lời ở cổng link", "Bộ đệm ghi của gate, reco"],
+    ], [1500, 1500, 1600, 1700, 1700, 1600]),
+    ("li", "Từ các đặc điểm trên, hệ thống chọn kênh cho mỗi cặp dịch vụ theo bốn câu hỏi, xét lần lượt:"),
+    ("b", "**Người dùng có đang chờ kết quả không?** Có, và kết quả nằm trọn trong một dịch vụ → REST tới dịch vụ đó. Không → bất đồng "
+          "bộ. Đường xử lý nóng không bao giờ gọi đồng bộ sang dịch vụ khác, vì khi đó độ sẵn sàng nhân với nhau như đã tính ở 2.2.1."),
+    ("b", "**Việc nền có cần đọc dữ liệu của dịch vụ khác không?** Có, ít khi, và cần câu trả lời ngay để làm tiếp → gRPC kèm deadline "
+          "(ví dụ quality-svc đọc nhãn để chấm). Đọc nhiều và thường xuyên → chủ dữ liệu mở view chỉ đọc, bên đọc nạp vào bộ nhớ."),
+    ("b", "**Đây là \"điều đã xảy ra\" mà dịch vụ khác cần phản ứng?** → sự kiện qua outbox. Mỗi thông điệp là một việc riêng, cần định "
+          "tuyến tới vài dịch vụ, cần DLQ để khoanh lỗi → RabbitMQ."),
+    ("b", "**Khối lượng có tỉ lệ thuận với lượt truy cập của người ngoài, hoặc cần giữ thứ tự theo khoá, hoặc cần đọc lại?** → Kafka. "
+          "Cần ghi ngay trên đường nóng mà không chạm cơ sở dữ liệu → Redis Stream làm bộ đệm trước."),
+    ("p", "Áp dụng vào luồng cổng link: một lượt vượt link đi qua Redis Stream (ghi dưới một mili giây trên đường request), relay chuyển "
+          "sang Kafka (giữ thứ tự theo người chia sẻ, chịu được khối lượng lớn), ledger-svc và project-svc đọc Kafka, ghi cơ sở dữ liệu "
+          "xong mới commit offset và chống trùng theo clickId. Các sự kiện còn lại (đăng dự án, ký quỹ, chấm bài, rút tiền…) có khối "
+          "lượng tỉ lệ với số dự án và số bài nộp, cần định tuyến tới nhiều dịch vụ và cần DLQ nên giữ ở RabbitMQ."),
+
+    ("h2", "2.3. Ngôn ngữ và framework sử dụng xây dựng Frontend"),
+    ("h3", "2.3.1. Giới thiệu về HTML, CSS và Tailwind CSS"),
     ("p", "HTML (HyperText Markup Language) là ngôn ngữ đánh dấu dùng để tạo và cấu trúc nội dung trang web; CSS (Cascading Style "
           "Sheets) mô tả cách hiển thị các phần tử HTML như màu sắc, font chữ, bố cục. Tailwind CSS [14] là framework CSS theo hướng "
           "utility-first: thay vì viết lớp CSS riêng cho từng thành phần, lập trình viên ghép các lớp tiện ích nhỏ (ví dụ flex, gap-4, "
@@ -122,7 +227,7 @@ KHOI = [
     ("b", "Giao diện nhất quán nhờ hệ thống khoảng cách, màu sắc, cỡ chữ được định nghĩa sẵn."),
     ("b", "Chỉ sinh CSS cho các lớp thực sự được dùng, file CSS cuối cùng nhỏ."),
     ("b", "Hỗ trợ responsive và chế độ tối (dark mode) bằng tiền tố, ví dụ md:grid-cols-2, dark:bg-muted."),
-    ("h3", "2.2.2. Giới thiệu về TypeScript"),
+    ("h3", "2.3.2. Giới thiệu về TypeScript"),
     ("p", "TypeScript [11] là ngôn ngữ lập trình mã nguồn mở do Microsoft phát triển, là tập cha của JavaScript có bổ sung hệ thống "
           "kiểu tĩnh. Mã TypeScript được biên dịch sang JavaScript để chạy trên trình duyệt. Trong đồ án, toàn bộ frontend viết bằng "
           "TypeScript, các kiểu dữ liệu trao đổi với backend (dự án, bài làm, tập nhãn) được khai báo thành type để trình biên dịch "
@@ -131,7 +236,7 @@ KHOI = [
     ("b", "Kiểm tra kiểu tĩnh cho biến, tham số, giá trị trả về; hỗ trợ kiểu hợp (union), kiểu tổng quát (generic)."),
     ("b", "Hỗ trợ lớp, interface, mô-đun và các tính năng ECMAScript mới nhất."),
     ("b", "Gợi ý mã và tái cấu trúc an toàn trong trình soạn thảo nhờ thông tin kiểu."),
-    ("h3", "2.2.3. Giới thiệu về thư viện ReactJS"),
+    ("h3", "2.3.3. Giới thiệu về thư viện ReactJS"),
     ("p", "React [12] là thư viện JavaScript mã nguồn mở do Meta phát triển, dùng để xây dựng giao diện người dùng theo mô hình thành "
           "phần (component). Đồ án dùng React 19."),
     ("li", "Các đặc điểm chính của React:"),
@@ -139,7 +244,7 @@ KHOI = [
     ("b", "Virtual DOM: React so sánh cây giao diện mới với cây cũ và chỉ cập nhật phần thay đổi trên DOM thật."),
     ("b", "Luồng dữ liệu một chiều: dữ liệu truyền từ component cha xuống con qua props, giúp dễ theo dõi trạng thái."),
     ("b", "Hooks (useState, useEffect, useMemo...) để quản lý trạng thái và vòng đời trong component dạng hàm."),
-    ("h3", "2.2.4. Giới thiệu về framework NextJS"),
+    ("h3", "2.3.4. Giới thiệu về framework NextJS"),
     ("p", "Next.js [13] là framework dựa trên React do Vercel phát triển, cung cấp sẵn định tuyến, render phía máy chủ và tối ưu hoá "
           "build. Đồ án dùng Next.js 16 với App Router: mỗi thư mục trong src/app là một route, ví dụ /du-an/[id] là trang chi tiết dự "
           "án, /lam-viec/[id] là trang làm bài."),
@@ -148,32 +253,31 @@ KHOI = [
     ("b", "Server-Side Rendering và Static Site Generation cho trang cần tải nhanh, kết hợp component phía client cho trang tương tác."),
     ("b", "Tự động chia mã (code splitting): mỗi trang chỉ tải phần JavaScript cần thiết."),
     ("b", "Hot Module Replacement và trình biên dịch Turbopack giúp phát triển nhanh."),
-    ("h3", "2.2.5. Thư viện giao diện shadcn/ui và Radix UI"),
+    ("h3", "2.3.5. Thư viện giao diện shadcn/ui và Radix UI"),
     ("p", "shadcn/ui [15] là bộ thành phần giao diện được sao chép trực tiếp vào mã nguồn dự án thay vì cài như một thư viện đóng gói; "
           "các thành phần được xây dựng trên Radix UI – thư viện thành phần không định kiểu, bảo đảm khả năng truy cập (accessibility) "
           "và điều khiển bằng bàn phím – và được định kiểu bằng Tailwind CSS. Nhờ đó giao diện của hệ thống (hộp thoại, bảng, menu, "
           "tab, thông báo) thống nhất mà vẫn tuỳ biến được hoàn toàn."),
-    ("h3", "2.2.6. Một số thư viện hỗ trợ giao diện gán nhãn"),
+    ("h3", "2.3.6. Một số thư viện hỗ trợ giao diện gán nhãn"),
     ("b", "*Konva và react-konva* [16]: thư viện vẽ trên canvas HTML5, dùng cho công cụ gán nhãn ảnh: vẽ khung bao (kể cả khung xoay), "
           "đa giác, đường gấp khúc, điểm mốc, mặt nạ; hỗ trợ phóng to, kéo thả và chọn đối tượng."),
-    ("b", "*hls.js*: phát video theo chuẩn HLS trên trình duyệt; video mẫu được phát theo từng đoạn có watermark do media-svc chuẩn bị."),
     ("b", "*TanStack Query*: quản lý dữ liệu lấy từ server (cache, tải lại, đồng bộ trạng thái) cho các trang danh sách và chi tiết."),
     ("b", "*Recharts*: vẽ biểu đồ tiến độ, chất lượng, doanh thu; *dnd-kit*: kéo thả cho công cụ xếp hạng."),
 
-    ("h2", "2.3. Ngôn ngữ và framework sử dụng xây dựng Backend"),
-    ("h3", "2.3.1. Ngôn ngữ C# và nền tảng .NET 10"),
+    ("h2", "2.4. Ngôn ngữ và framework sử dụng xây dựng Backend"),
+    ("h3", "2.4.1. Ngôn ngữ C# và nền tảng .NET 10"),
     ("p", "C# là ngôn ngữ lập trình hướng đối tượng, kiểu tĩnh do Microsoft phát triển; .NET là nền tảng mã nguồn mở, đa nền tảng để "
           "chạy ứng dụng C#. ASP.NET Core [17] là framework xây dựng ứng dụng web và API trên .NET. Đồ án dùng .NET 10 (bản hỗ trợ dài "
           "hạn) cho API Gateway và chín dịch vụ nghiệp vụ, tổ chức API theo kiểu Controller."),
     ("li", "Các đặc điểm chính của ASP.NET Core:"),
     ("b", "Dependency Injection có sẵn: các service, DbContext, client gRPC được đăng ký tập trung trong Program.cs và tiêm vào controller."),
     ("b", "Pipeline middleware: xác thực, phân quyền, xử lý lỗi được ghép thành chuỗi xử lý yêu cầu."),
-    ("b", "Hosted service (BackgroundService) để chạy tiến trình nền: gửi outbox, nhận sự kiện RabbitMQ, worker chấm điểm, dọn dữ liệu."),
+    ("b", "Hosted service (BackgroundService) để chạy tiến trình nền: gửi outbox, nhận sự kiện từ RabbitMQ và Kafka, worker chấm điểm, dọn dữ liệu."),
     ("b", "Hiệu năng cao với máy chủ Kestrel tích hợp, hỗ trợ gRPC trên cùng tiến trình."),
     ("p", "Dịch vụ có quy tắc nghiệp vụ phức tạp (project, ledger, payment, gate) được tách thành bốn project: Api, Domain, "
           "Infrastructure và Tests theo thiết kế hướng miền; Domain không tham chiếu thư viện hạ tầng nào nên kiểm thử được mà không "
           "cần cơ sở dữ liệu. Dịch vụ chủ yếu là CRUD tổ chức theo lớp Controllers – Services – Helpers."),
-    ("h3", "2.3.2. Entity Framework Core"),
+    ("h3", "2.4.2. Entity Framework Core"),
     ("p", "Entity Framework Core [18] là ORM của .NET, ánh xạ lớp C# thành bảng cơ sở dữ liệu, sinh câu SQL từ truy vấn LINQ và quản lý "
           "thay đổi lược đồ bằng migration. Hệ thống dùng EF Core với Npgsql cho PostgreSQL."),
     ("li", "Các đặc điểm chính của Entity Framework Core được sử dụng trong đề tài:"),
@@ -181,11 +285,11 @@ KHOI = [
     ("b", "Change tracking và Unit of Work: SaveChanges ghi mọi thay đổi (kể cả dòng outbox) trong một giao dịch."),
     ("b", "Khoá lạc quan bằng cột hệ thống xmin của PostgreSQL để chống ghi đè đồng thời; truy vấn SQL thô cho khoá dòng FOR UPDATE."),
     ("b", "Ánh xạ cột JSONB cho tập nhãn và nhãn đa hình."),
-    ("h3", "2.3.3. Ocelot"),
+    ("h3", "2.4.3. Ocelot"),
     ("p", "Ocelot [6] là thư viện API Gateway mã nguồn mở cho .NET. Bảng định tuyến được khai báo trong file ocelot.json (đường dẫn "
           "ngoài, dịch vụ đích, phương thức, yêu cầu xác thực); Ocelot tích hợp với cơ chế xác thực của ASP.NET Core để kiểm tra JWT "
           "trước khi chuyển tiếp, và cho phép chèn middleware riêng của hệ thống (giới hạn tần suất, thu hồi phiên) vào pipeline."),
-    ("h3", "2.3.4. Xác thực và phân quyền bằng JWT"),
+    ("h3", "2.4.4. Xác thực và phân quyền bằng JWT"),
     ("p", "JSON Web Token [19] là chuẩn mở để truyền thông tin xác thực dưới dạng chuỗi JSON đã ký số. Hệ thống phát access token "
           "sống 15 phút ký bằng thuật toán RS256: khoá riêng chỉ nằm ở identity-svc, khoá công khai được công bố qua tài liệu JWKS "
           "nên mọi dịch vụ tự kiểm tra chữ ký mà không phải hỏi lại identity-svc. Refresh token được xoay vòng mỗi lần làm mới; dùng "
@@ -194,22 +298,22 @@ KHOI = [
     ("b", "Xác thực (Authentication): đăng nhập bằng email hoặc username, xác thực hai lớp bằng mã TOTP, khoá ký RSA."),
     ("b", "Phân quyền dọc (RBAC): vai trò người thuê, người gán nhãn, người chia sẻ link, quản trị viên nằm trong claim role."),
     ("b", "Phân quyền ngang: quyền trên từng dự án kiểm tra theo bảng thành viên dự án, chống truy cập trái phép dữ liệu của người khác (BOLA)."),
-    ("h3", "2.3.5. Ngôn ngữ Python và framework FastAPI"),
+    ("h3", "2.4.5. Ngôn ngữ Python và framework FastAPI"),
     ("p", "Python là ngôn ngữ có hệ sinh thái mạnh nhất cho xử lý dữ liệu và học máy. FastAPI [20] là framework xây dựng API hiệu năng "
           "cao trên chuẩn ASGI, khai báo kiểu dữ liệu bằng Pydantic và hỗ trợ lập trình bất đồng bộ (async/await). Đồ án dùng Python "
           "3.12 và FastAPI cho ba dịch vụ: quality-svc (chấm bài, uy tín, gian lận), ml-svc (nhúng câu, học mô hình gợi ý) và "
-          "media-svc (phát file mẫu có watermark)."),
+          "media-svc (phát file mẫu, tạo bản xem trước dùng chung)."),
     ("li", "Các đặc điểm chính của FastAPI:"),
     ("b", "Kiểm tra dữ liệu vào ra tự động theo kiểu khai báo, sinh tài liệu OpenAPI."),
     ("b", "Hỗ trợ bất đồng bộ đầy đủ, phù hợp với các worker đọc RabbitMQ (aio-pika) và cơ sở dữ liệu (SQLAlchemy, asyncpg)."),
-    ("h3", "2.3.6. Các thư viện xử lý dữ liệu và học máy"),
+    ("h3", "2.4.6. Các thư viện xử lý dữ liệu và học máy"),
     ("b", "*NumPy và scikit-learn*: tính toán hình học cho thuật toán gộp nhãn (IoU đa giác, bỏ phiếu từng điểm ảnh của mặt nạ); mô hình hồi quy logistic cho gợi ý dự án."),
     ("b", "*LightGBM* [21]: mô hình cây tăng cường gradient học xác suất người gán nhãn bắt đầu và làm đạt một dự án, dùng xếp hạng chợ dự án."),
     ("b", "*fastembed*: chạy mô hình nhúng câu đa ngôn ngữ trên CPU để chấm câu trả lời mở theo nghĩa."),
-    ("b", "*OpenCV, Pillow, PyAV*: xử lý ảnh, video và âm thanh để gắn watermark nổi và watermark chìm."),
+    ("b", "*OpenCV và ffmpeg*: tạo ảnh thu nhỏ và clip 15 giây làm bản xem trước dùng chung trên chợ dự án."),
 
-    ("h2", "2.4. Cơ sở dữ liệu và lưu trữ"),
-    ("h3", "2.4.1. PostgreSQL"),
+    ("h2", "2.5. Cơ sở dữ liệu và lưu trữ"),
+    ("h3", "2.5.1. PostgreSQL"),
     ("p", "PostgreSQL [23] là hệ quản trị cơ sở dữ liệu quan hệ mã nguồn mở, tuân thủ chuẩn SQL và nổi tiếng về độ tin cậy. Hệ thống "
           "dùng PostgreSQL 16 làm kho dữ liệu chính của mười một dịch vụ, mỗi dịch vụ một container riêng."),
     ("li", "Các đặc điểm chính của PostgreSQL được khai thác trong đề tài:"),
@@ -217,12 +321,12 @@ KHOI = [
     ("b", "Kiểu JSONB lưu tập nhãn và nhãn đa hình; phân vùng HASH bảng mẫu và bảng nhãn theo dự án."),
     ("b", "Trigger chặn sửa, xoá lịch sử chuyển tiền của sổ cái; view kèm vai trò chỉ đọc để dịch vụ khác đọc dữ liệu được phép."),
     ("b", "Phần mở rộng pgvector lưu vector nhúng câu của ml-svc."),
-    ("h3", "2.4.2. Redis"),
+    ("h3", "2.5.2. Redis"),
     ("p", "Redis [24] là kho dữ liệu khoá–giá trị lưu trên bộ nhớ, tốc độ truy xuất rất nhanh, hỗ trợ nhiều cấu trúc dữ liệu (string, "
           "hash, set, sorted set, stream, HyperLogLog) và thời gian sống cho từng khoá. Hệ thống dùng ba instance Redis tách biệt: bộ "
           "đếm giới hạn tần suất của gateway; phiên vượt link, mã token dùng một lần và chống trùng IP của gate-svc; bộ nhớ đệm feed "
           "gợi ý và hành vi người dùng của reco-svc."),
-    ("h3", "2.4.3. ClickHouse"),
+    ("h3", "2.5.3. ClickHouse"),
     ("p", "ClickHouse [25] là hệ quản trị cơ sở dữ liệu hướng cột, tối ưu cho truy vấn phân tích trên lượng dữ liệu lớn. Bảng lượt "
           "click của cổng vượt link chỉ ghi thêm hàng triệu dòng mỗi ngày và mọi truy vấn đều là thống kê theo thời gian, nên hệ thống "
           "lưu ở ClickHouse (bảng ReplacingMergeTree phân vùng theo tháng) thay vì PostgreSQL; hành vi người dùng trên chợ dự án dùng "
@@ -230,33 +334,33 @@ KHOI = [
           "bên ngoài, giữ nguyên nội dung làm bằng chứng) và bảng thống kê theo ngày đã chốt cũng nằm ở đây. Hai bảng này chỉ được thêm: "
           "ClickHouse không có trigger, nên tài khoản của ứng dụng chỉ được cấp quyền đọc và thêm dòng, mọi lệnh sửa, xoá đều bị từ "
           "chối; lịch sử request tự hết hạn sau 30 ngày nhờ TTL của bảng, ClickHouse bỏ nguyên phần dữ liệu quá hạn chứ không xoá từng dòng."),
-    ("h3", "2.4.4. MinIO"),
+    ("h3", "2.5.4. MinIO"),
     ("p", "MinIO [26] là hệ thống lưu trữ đối tượng mã nguồn mở tương thích giao diện Amazon S3. Hệ thống lưu file mẫu (ảnh, âm thanh, "
           "video), file kết quả xuất, ảnh giấy tờ xác minh danh tính, ảnh đại diện và file mô hình học máy trong các bucket riêng. "
           "Client tải file lên thẳng MinIO bằng đường dẫn ký sẵn (presigned URL) nên dữ liệu lớn không đi qua các dịch vụ."),
 
-    ("h2", "2.5. Công nghệ triển khai và vận hành"),
-    ("h3", "2.5.1. Docker và Docker Compose"),
+    ("h2", "2.6. Công nghệ triển khai và vận hành"),
+    ("h3", "2.6.1. Docker và Docker Compose"),
     ("p", "Docker [27] đóng gói ứng dụng cùng toàn bộ phụ thuộc thành image chạy được ở mọi môi trường; Docker Compose mô tả và khởi "
           "động một hệ thống nhiều container bằng một file cấu hình. Toàn bộ nền tảng – mười ba dịch vụ ứng dụng cùng PostgreSQL, "
           "Redis, ClickHouse, RabbitMQ, Kafka, MinIO, Mailpit và bộ ELK – được dựng bằng một lệnh docker compose. Một Dockerfile chung build "
           "mọi dịch vụ .NET trong một bước, các dịch vụ Python có Dockerfile riêng."),
-    ("h3", "2.5.2. GitHub Actions"),
+    ("h3", "2.6.2. GitHub Actions"),
     ("p", "GitHub Actions [28] là dịch vụ tích hợp liên tục (CI) của GitHub. Mỗi lần đẩy mã, pipeline của đồ án build và chạy toàn bộ "
           "kiểm thử đơn vị .NET và Python, chạy bộ kiểm chứng mô hình TLA+, sau đó dựng cả hệ thống bằng Docker Compose và chạy toàn "
           "bộ kiểm thử đầu-cuối qua API thật; kết quả và log được lưu lại dưới dạng artifact."),
-    ("h3", "2.5.3. Bộ công cụ ELK"),
+    ("h3", "2.6.3. Bộ công cụ ELK"),
     ("p", "Bộ công cụ Elastic [29] gồm Filebeat thu thập log từ các container, Elasticsearch lưu trữ và đánh chỉ mục, Kibana tìm kiếm và "
           "trực quan hoá. Mọi dịch vụ ghi log dạng JSON có kèm correlation ID, nhờ đó có thể lần theo một yêu cầu hoặc một sự kiện lỗi "
           "đi qua nhiều dịch vụ; thông điệp rơi vào hàng đợi lỗi cũng được ghi log mức Error để đội kỹ thuật tra cứu."),
-    ("h3", "2.5.4. TLA+"),
+    ("h3", "2.6.4. TLA+"),
     ("p", "TLA+ [30] là ngôn ngữ đặc tả hình thức do Leslie Lamport phát triển, dùng để mô tả và kiểm chứng các hệ thống đồng thời, phân "
           "tán; bộ kiểm chứng mô hình TLC duyệt mọi trạng thái có thể xảy ra để tìm vi phạm bất biến. Đồ án đặc tả dòng tiền khi đóng "
           "dự án bằng TLA+, nhờ đó phát hiện một kịch bản sự kiện đến lệch thứ tự khiến người gán nhãn có thể không được trả tiền và "
           "bổ sung trạng thái ký quỹ \"đang đóng\" để khắc phục."),
 
-    ("h2", "2.6. Cơ sở lý thuyết về đảm bảo chất lượng nhãn"),
-    ("h3", "2.6.1. Gộp nhãn theo đa số và câu hỏi vàng"),
+    ("h2", "2.7. Cơ sở lý thuyết về đảm bảo chất lượng nhãn"),
+    ("h3", "2.7.1. Gộp nhãn theo đa số và câu hỏi vàng"),
     ("p", "Khi một mẫu được nhiều người gán nhãn độc lập, nhãn cuối được chọn theo đa số (majority vote): với công cụ phân loại là lớp "
           "được quá nửa số người chọn; với công cụ hình học, các khung hoặc đa giác của nhiều người được ghép cặp theo IoU rồi lấy kết "
           "quả đại diện; với chép lời, độ giống được đo bằng tỉ lệ lỗi ký tự CER; với câu trả lời mở, độ giống được đo bằng cosine giữa "
@@ -265,7 +369,7 @@ KHOI = [
     ("p", "Hệ thống chấm mỗi bài làm theo công thức: tỉ lệ giống = ⌊100 × số câu giống đa số / số câu so được⌋; bài **đạt** khi tỉ lệ "
           "giống không nhỏ hơn ngưỡng t do người thuê chọn và trả lời đúng hết câu vàng kiểm tra. Khi dự án có ít hơn ba bài nộp, "
           "khái niệm đa số không còn ý nghĩa thống kê nên chỉ xét câu vàng."),
-    ("h3", "2.6.2. Điểm uy tín của người gán nhãn"),
+    ("h3", "2.7.2. Điểm uy tín của người gán nhãn"),
     ("p", "Mỗi người gán nhãn có một điểm uy tín thang 0–100, cập nhật dần sau mỗi bài được chấm bằng trung bình trượt có hệ số "
           "(exponential moving average). Trước hết tính điểm của riêng bài vừa chấm từ hai nguồn bằng chứng: tỉ lệ đúng câu vàng "
           "(đo trực tiếp) và tỉ lệ câu giống đa số; điểm bài = 100 × (w × tỉ lệ câu vàng + (1 − w) × tỉ lệ giống đa số) với w = 0,6, "
@@ -275,7 +379,7 @@ KHOI = [
           "câu cho kết quả kém tin cậy nên chỉ kéo điểm một chút; bài nhiều câu kéo mạnh hơn; bài gần đây nặng hơn bài cũ nên điểm phản "
           "ánh phong độ hiện tại. Cách cập nhật này chỉ cần điểm cũ và kết quả của bài vừa chấm, không phải đọc lại toàn bộ lịch sử bài "
           "làm. Trọng số w, điểm khởi đầu, ba hệ số α và hai mốc số câu là cài đặt hệ thống quản trị viên chỉnh được."),
-    ("h3", "2.6.3. Các mô hình đã cân nhắc nhưng không dùng"),
+    ("h3", "2.7.3. Các mô hình đã cân nhắc nhưng không dùng"),
     ("p", "Mô hình Dawid–Skene [31] ước lượng đồng thời nhãn đúng của từng mẫu và ma trận nhầm lẫn của từng người gán nhãn bằng thuật "
           "toán Expectation–Maximization; thư viện Crowd-Kit [22] có sẵn cài đặt. Hệ số Krippendorff's alpha [32] α = 1 − Do / De đo mức "
           "đồng thuận đã trừ phần trùng hợp ngẫu nhiên. Đồ án đã cài đặt thử cả hai cùng Fleiss' kappa và STAPLE, sau đó bỏ khỏi bản "
@@ -283,15 +387,105 @@ KHOI = [
           "một giá trị và cần mỗi người có đủ nhãn mới ước lượng ổn định, trong khi một bài làm thường ngắn; (3) các con số này khó "
           "giải thích cho người thuê và người gán nhãn so với tỉ lệ câu có đa số, tỉ lệ đúng câu vàng và tỉ lệ giống đa số."),
 
-    ("h2", "2.7. Kết luận chương"),
+    ("h2", "2.8. Cơ sở lý thuyết về hệ gợi ý"),
+    ("p", "Chợ dự án của nền tảng có thể có hàng nghìn dự án đang mở cùng lúc, trong khi mỗi người gán nhãn chỉ lướt qua vài chục "
+          "thẻ trong một lần mở ứng dụng. Hệ gợi ý (recommender system) [36] có nhiệm vụ chọn và xếp thứ tự những dự án mà người đó "
+          "nhiều khả năng muốn làm và làm được nhất. Mục này trình bày các khái niệm nền mà thiết kế ở Chương 3 dựa vào."),
+
+    ("h3", "2.8.1. Kiến trúc nhiều tầng của hệ gợi ý"),
+    ("p", "Các hệ gợi ý lớn (video, thương mại điện tử, mạng xã hội) đều tổ chức theo nhiều tầng có chi phí tăng dần và số ứng viên "
+          "giảm dần [37]:"),
+    ("b", "**Lấy ứng viên** (candidate generation): từ hàng triệu mục chọn nhanh vài trăm mục có liên quan bằng các phép rẻ – lọc theo "
+          "điều kiện, chỉ mục ngược, tìm láng giềng gần trên vector nhúng."),
+    ("b", "**Xếp hạng** (ranking): với từng ứng viên tính một vector đặc trưng của cặp (người, mục) và cho mô hình dự đoán xác suất "
+          "người đó sẽ tương tác; mỗi ứng viên tốn vài micro giây đến vài mili giây."),
+    ("b", "**Xếp lại** (re-ranking): áp các luật về sự đa dạng, công bằng giữa các bên cung cấp, chèn mục khám phá, loại mục trùng."),
+    ("p", "Với vài nghìn dự án đang mở, tầng lấy ứng viên chỉ cần lọc theo điều kiện trên dữ liệu đã nạp sẵn trong bộ nhớ; khi số dự "
+          "án mở tăng lên hàng chục nghìn, tầng này mới cần chỉ mục hoặc tìm láng giềng gần."),
+
+    ("h3", "2.8.2. Lọc theo nội dung, lọc cộng tác và lai"),
+    ("p", "**Lọc theo nội dung** (content-based filtering) mô tả mỗi mục bằng thuộc tính (ở đây là lĩnh vực, ngôn ngữ, loại dữ liệu, "
+          "loại công cụ) và mỗi người bằng mức ưa thích từng thuộc tính học từ hành vi; mục mới có thuộc tính là gợi ý được ngay. "
+          "**Lọc cộng tác** (collaborative filtering) dựa vào ma trận tương tác người × mục: hai người từng thích giống nhau thì "
+          "mục người này thích được gợi ý cho người kia; phương pháp phổ biến là phân rã ma trận thành hai ma trận nhân tố ẩn. "
+          "**Lai** (hybrid) kết hợp cả hai."),
+    ("p", "Lọc cộng tác không hợp với chợ dự án gán nhãn vì ba lý do: (1) **mục sống ngắn** – một dự án chỉ mở vài ngày đến vài tuần "
+          "rồi đóng, nên phần lớn thời gian sống của nó rơi vào giai đoạn chưa có tương tác (khởi đầu lạnh – cold start); (2) **mỗi "
+          "người làm một dự án nhiều nhất một lần**, nên không thể gợi ý lại mục đã tương tác như video hay bài hát; (3) ma trận rất "
+          "thưa. Thuộc tính của dự án thì luôn có từ lúc tạo. Vì vậy hệ thống dùng lọc theo nội dung, thêm các tín hiệu về chính dự án "
+          "(thưởng, số suất, độ cạnh tranh, tỉ lệ người thấy rồi bắt đầu làm)."),
+
+    ("h3", "2.8.3. Mô hình Beta–Bernoulli và quên dần"),
+    ("p", "Mức ưa thích một thuộc tính được mô hình hoá như xác suất θ để người đó phản hồi tích cực khi gặp mục có thuộc tính ấy – "
+          "một phép thử Bernoulli. Phân phối Beta(α, β) là tiên nghiệm liên hợp của Bernoulli: quan sát thêm s lần tích cực và f lần "
+          "tiêu cực thì hậu nghiệm là Beta(α + s, β + f), nên cập nhật chỉ là cộng hai bộ đếm. Kỳ vọng hậu nghiệm"),
+    ("ct", "E[θ] = (α + s) / (α + β + s + f)"),
+    ("p", "là ước lượng mức ưa thích. Với tiên nghiệm Beta(1, 1) (phân phối đều), thuộc tính chưa có tín hiệu nào có mức ưa thích 0,5; "
+          "thuộc tính có 3 tín hiệu tích cực, 0 tiêu cực có mức (1 + 3) / (2 + 3) = 0,8 – thấp hơn 1,0 vì ba lần quan sát chưa đủ chắc "
+          "chắn. Tín hiệu không nhất thiết là số nguyên: hành vi yếu (lướt qua một thẻ) cộng một lượng nhỏ, hành vi mạnh (làm đạt một "
+          "bài) cộng một lượng lớn."),
+    ("p", "Sở thích thay đổi theo thời gian, nên tín hiệu cũ phải nhẹ dần. **Quên dần theo chu kỳ bán rã** (exponential decay) nhân "
+          "mọi bộ đếm với 0,5^(Δt / T) trước mỗi lần cộng, với Δt là thời gian từ lần cập nhật trước và T là chu kỳ bán rã: tín hiệu "
+          "cách đây T ngày nặng bằng một nửa tín hiệu hôm nay. Vì phép nhân này đều trên mọi bộ đếm của một người, chỉ cần lưu **một** "
+          "mốc cập nhật cho cả hồ sơ thay vì một mốc cho mỗi thuộc tính."),
+
+    ("h3", "2.8.4. Xếp theo giá trị kỳ vọng"),
+    ("p", "Xếp theo xác suất bấm (click-through rate) thuần tuý dễ đẩy lên các mục hấp dẫn nhưng ít giá trị. Trong chợ lao động, "
+          "điều người làm thật sự quan tâm là **thu nhập kỳ vọng trên mỗi phút công sức**. Nếu một dự án trả thưởng R cho bài đạt, "
+          "người làm đạt với xác suất P(đạt), lọt vào số suất thưởng còn lại với xác suất P(lọt suất) và mất khoảng m phút, thì "
+          "giá trị kỳ vọng của một phút làm là R × P(đạt) × P(lọt suất) / m. Nhân thêm P(bắt đầu | thấy thẻ) để ưu tiên dự án người "
+          "đó thật sự muốn làm, ta được một điểm xếp hạng có ý nghĩa kinh tế rõ ràng và giải thích được cho người dùng (\"kiếm tốt\", "
+          "\"hợp sở thích\", \"hay đạt\", \"làm nhanh\")."),
+
+    ("h3", "2.8.5. Hồi quy logistic, LightGBM và độ đo AUC"),
+    ("p", "Hai xác suất P(bắt đầu | thấy) và P(đạt | đã bắt đầu) là bài toán phân loại nhị phân trên vector đặc trưng x. **Hồi quy "
+          "logistic** dự đoán P = σ(w·x + b) với σ(z) = 1 / (1 + e^(−z)); mô hình ít tham số, học nhanh, ổn định khi ít dữ liệu và "
+          "trọng số đọc được (dấu hiệu nào làm tăng, dấu hiệu nào làm giảm xác suất). **Gradient boosting trên cây quyết định** cộng "
+          "dồn nhiều cây nhỏ, mỗi cây sửa phần sai của các cây trước; LightGBM [21] là cài đặt nhanh nhờ chia giá trị đặc trưng thành "
+          "các ô (histogram) và mọc cây theo lá. Cây bắt được tương tác phi tuyến giữa đặc trưng (ví dụ thưởng cao chỉ hấp dẫn khi số "
+          "câu vừa phải) nhưng cần nhiều dữ liệu hơn và dễ học thuộc khi dữ liệu ít."),
+    ("p", "Mô hình được so bằng **AUC** – diện tích dưới đường ROC [40], bằng xác suất mô hình cho một mẫu dương ngẫu nhiên điểm cao "
+          "hơn một mẫu âm ngẫu nhiên. AUC = 0,5 là đoán ngẫu nhiên, 1,0 là xếp đúng hoàn toàn. AUC chỉ phụ thuộc thứ tự, không phụ "
+          "thuộc tỉ lệ mẫu dương, nên hợp với dữ liệu lệch như \"thấy → bắt đầu\" (thường chỉ vài phần trăm). Dữ liệu kiểm tra phải "
+          "chia **theo thời gian** (học trên quá khứ, kiểm trên giai đoạn sau) để không lấy thông tin tương lai."),
+
+    ("h3", "2.8.6. Khai thác và khám phá"),
+    ("p", "Một hệ chỉ gợi ý mục có điểm cao nhất (khai thác – exploitation) sẽ không bao giờ thu được tín hiệu về mục mới hoặc loại "
+          "việc người đó chưa thử, nên điểm của chúng mãi thấp – vòng lặp tự củng cố. Bài toán cân bằng với **khám phá** (exploration) "
+          "được nghiên cứu dưới dạng multi-armed bandit; các chiến lược phổ biến là ε-greedy (một tỉ lệ ε lượt chọn ngẫu nhiên), UCB "
+          "(cộng thêm một khoảng tin cậy cho mục ít quan sát) và Thompson sampling (rút ngẫu nhiên từ hậu nghiệm Beta). Hệ thống dùng "
+          "biến thể đơn giản của ε-greedy có kiểm soát vị trí: cứ K thẻ có một thẻ khám phá, cộng hệ số ưu tiên cho dự án mới tới khi "
+          "đủ số người đã thấy."),
+
+    ("h3", "2.8.7. Thử nghiệm A/B và kiểm định hai tỉ lệ"),
+    ("p", "Một mô hình tốt hơn trên dữ liệu cũ chưa chắc tốt hơn khi chạy thật, vì dữ liệu cũ được sinh ra bởi chính cách xếp cũ. "
+          "Thử nghiệm A/B [39] chia ngẫu nhiên người dùng thành nhóm đối chứng (cách cũ) và nhóm thử (cách mới), rồi so một chỉ số "
+          "mục tiêu – ở đây là tỉ lệ \"thấy thẻ → bắt đầu làm trong 24 giờ\". Với n₁, n₂ lượt thấy và tỉ lệ p₁, p₂, kiểm định z hai "
+          "tỉ lệ dùng tỉ lệ gộp p̂ = (x₁ + x₂) / (n₁ + n₂):"),
+    ("ct", "z = (p₂ − p₁) / √( p̂ (1 − p̂) (1/n₁ + 1/n₂) )"),
+    ("p", "|z| > 1,96 nghĩa là chênh lệch có ý nghĩa ở mức 5 %. Chia nhóm bằng băm mã người dùng giữ mỗi người luôn ở một nhóm, "
+          "tránh trải nghiệm đổi qua đổi lại."),
+
+    ("h3", "2.8.8. HyperLogLog và kho đặc trưng"),
+    ("p", "Để biết một dự án đã được bao nhiêu người **khác nhau** thấy, đếm chính xác cần lưu tập mã người – bộ nhớ tăng theo số "
+          "người. **HyperLogLog** [38] ước lượng số phần tử khác nhau bằng cách băm từng phần tử và ghi nhận độ dài dãy bit 0 đầu "
+          "tiên dài nhất trong mỗi ô; với 12 KB bộ nhớ, sai số chuẩn khoảng 0,81 % bất kể có bao nhiêu phần tử. Redis có sẵn cấu "
+          "trúc này (PFADD, PFCOUNT)."),
+    ("p", "**Kho đặc trưng** (feature store) là tầng lưu các đặc trưng đã tính sẵn của từng thực thể để mô hình đọc khi phục vụ, theo "
+          "nguyên tắc đọc một khoá trả đủ dữ liệu cần thiết. Hồ sơ sở thích của mỗi người gán nhãn được lưu theo đúng nguyên tắc "
+          "này: một dòng duy nhất mỗi người, các bộ đếm đóng gói nhị phân, cache trong Redis dưới dạng một chuỗi byte."),
+
+    ("h2", "2.9. Kết luận chương"),
     ("p", "Chương 2 đã trình bày các cơ sở lý thuyết và công nghệ để xây dựng nền tảng gán nhãn dữ liệu cộng đồng theo kiến trúc "
           "microservice. Đầu tiên là kiến trúc microservice cùng các thành phần và mẫu thiết kế được áp dụng: API Gateway, cơ sở dữ "
-          "liệu riêng cho từng dịch vụ, Transactional Outbox, Idempotent Consumer, Saga và khám phá dịch vụ; các phương thức giao tiếp "
-          "đồng bộ (REST, gRPC) và bất đồng bộ qua RabbitMQ và Kafka."),
+          "liệu riêng cho từng dịch vụ, Transactional Outbox, Idempotent Consumer, Saga và khám phá dịch vụ. Tiếp đó là cơ sở lý thuyết "
+          "về giao tiếp giữa các dịch vụ: đồng bộ và bất đồng bộ, ba mức đảm bảo giao nhận, các kênh REST, gRPC, RabbitMQ, Kafka, Redis "
+          "Stream cùng bảng so sánh và bốn câu hỏi dùng để chọn kênh cho từng cặp dịch vụ."),
     ("p", "Tiếp theo, chương đã giới thiệu các công nghệ frontend (HTML, CSS, Tailwind CSS, TypeScript, React, Next.js, shadcn/ui, Konva) "
           "và backend (C#, .NET 10, ASP.NET Core, Entity Framework Core, Ocelot, JWT, Python, FastAPI cùng các thư viện học máy). So với "
           "một hệ thống thông thường, đồ án sử dụng thêm nhiều loại kho dữ liệu theo đúng đặc điểm truy cập (PostgreSQL, Redis, "
           "ClickHouse, MinIO), các công cụ triển khai và vận hành (Docker, GitHub Actions, ELK) và kiểm chứng hình thức bằng TLA+. "
-          "Cuối cùng là cơ sở lý thuyết về đảm bảo chất lượng nhãn: gộp đa số, câu hỏi vàng, điểm uy tín trung bình trượt và các mô "
-          "hình đã cân nhắc. Đây là nền tảng để phân tích, thiết kế và cài đặt hệ thống ở chương tiếp theo."),
+          "Cuối cùng là cơ sở lý thuyết về đảm bảo chất lượng nhãn (gộp đa số, câu hỏi vàng, điểm uy tín trung bình trượt, các mô "
+          "hình đã cân nhắc) và về hệ gợi ý (kiến trúc nhiều tầng, lọc theo nội dung, Beta–Bernoulli và quên dần, xếp theo giá trị "
+          "kỳ vọng, logistic / LightGBM / AUC, khai thác – khám phá, A/B, HyperLogLog). Đây là nền tảng để phân tích, thiết kế và cài đặt hệ thống ở chương tiếp theo."),
 ]

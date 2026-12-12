@@ -170,7 +170,7 @@ namespace Crowd.Notification.Tests
         }
 
         [Fact]
-        public void Bai_truot_neu_dung_ly_do_va_cho_khieu_nai()
+        public void Bai_truot_neu_dung_ly_do_va_noi_ket_qua_la_cuoi_cung()
         {
             Guid b = Guid.NewGuid();
             NoiDung thieuDaSo = NoiDungThongBao.BaiTruot(b, 55, 80, 2, 2, true);
@@ -181,16 +181,19 @@ namespace Crowd.Notification.Tests
             Assert.DoesNotContain("câu kiểm tra", thieuDaSo.NoiDungChinh, StringComparison.Ordinal);
             Assert.Contains("đúng 1/2 câu kiểm tra", saiVang.NoiDungChinh, StringComparison.Ordinal);
             Assert.DoesNotContain("đa số", saiVang.NoiDungChinh, StringComparison.Ordinal);
-            Assert.Contains("khiếu nại", saiVang.NoiDungChinh, StringComparison.Ordinal);
+            // Khong con khieu nai (12/2026): thong bao khong moi labeler khieu nai, noi ro ket qua la cuoi cung.
+            Assert.DoesNotContain("khiếu nại", saiVang.NoiDungChinh, StringComparison.Ordinal);
+            Assert.Contains("kết quả cuối cùng", saiVang.NoiDungChinh, StringComparison.Ordinal);
+            Assert.DoesNotContain("appeal", saiVang.NoiDungChinhEn ?? string.Empty, StringComparison.OrdinalIgnoreCase);
         }
 
         [Fact]
-        public void Ket_qua_khieu_nai_chap_nhan_va_bac()
+        public void Du_an_da_cham_noi_ky_quy_du_hoan_ngay_khong_cho_han_khieu_nai()
         {
-            Guid b = Guid.NewGuid();
+            NoiDung n = NoiDungThongBao.DuAnDaCham(Guid.NewGuid(), 2, 1, 3);
 
-            Assert.Equal("Khiếu nại được chấp nhận", NoiDungThongBao.KetQuaKhieuNai(b, true, true, null).TieuDe);
-            Assert.EndsWith("Ghi chú: Giu nguyen.", NoiDungThongBao.KetQuaKhieuNai(b, false, false, "Giu nguyen").NoiDungChinh, StringComparison.Ordinal);
+            Assert.DoesNotContain("khiếu nại", n.NoiDungChinh, StringComparison.Ordinal);
+            Assert.Contains("hoàn về ví ngay", n.NoiDungChinh, StringComparison.Ordinal);
         }
     }
 
@@ -272,9 +275,10 @@ namespace Crowd.Notification.Tests
                 NoiDungThongBao.TaiKhoanBiKhoa(null),
                 NoiDungThongBao.TaiKhoanMoKhoa(), NoiDungThongBao.NapTienThanhCong(1000), NoiDungThongBao.DuAnDangChay(p),
                 NoiDungThongBao.DuAnThieuKyQuy(p, "x"), NoiDungThongBao.DuAnBiHuy(p, "x"), NoiDungThongBao.HoanKyQuy(p, 1),
+                NoiDungThongBao.DuAnBiTuChoi(p, "x"), NoiDungThongBao.DuAnChoDuyetQuaHan(p),
                 NoiDungThongBao.BaiDat(p, 90, 80, true, true), NoiDungThongBao.BaiDat(p, 90, 80, true, false), NoiDungThongBao.BaiTruot(p, 50, 80, 0, 1, true), NoiDungThongBao.TienKhaDung(1, 1),
                 NoiDungThongBao.RutThanhCong(1), NoiDungThongBao.RutThatBai("x"), NoiDungThongBao.RutBiTuChoi(1, "x"),
-                NoiDungThongBao.KetQuaKhieuNai(p, true, true, "x"), NoiDungThongBao.KetQuaKhieuNai(p, true, false, "x"), NoiDungThongBao.DuAnDaCham(p, 1, 1, 2), NoiDungThongBao.CapDoMoi(2),
+                NoiDungThongBao.DuAnDaCham(p, 1, 1, 2), NoiDungThongBao.CapDoMoi(2),
                 NoiDungThongBao.HuyHieuMoi("x"), NoiDungThongBao.DuocThemVaoDuAn(p, "x"), NoiDungThongBao.DonThamGiaMoi(p, "x", null),
                 NoiDungThongBao.KetQuaDonThamGia(p, "x", false, "het_han"), NoiDungThongBao.LoiMoiDuAn(p, "x", true, DateTimeOffset.UnixEpoch), NoiDungThongBao.DuAnDaThichSapHetHan(p, "x", DateTimeOffset.UnixEpoch),
                 NoiDungThongBao.EmailLoiMoiNguoiMoi("x", "http://l", DateTimeOffset.UnixEpoch), NoiDungThongBao.HaiLopThayDoi(false, "disabled"),

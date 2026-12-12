@@ -26,8 +26,8 @@ namespace Crowd.Project.Api.Consumers
     // GIAO KEO: KHONG SaveChanges — IdempotencyGuard luu + ghi processed_events + commit MOT lan.
 
     /// <summary>
-    /// project.graded (quality-svc): ghi ket qua tung bai, chot nhan (dat → Accepted, truot → Excluded), mo han
-    /// khieu nai; han 0 thi chot luon (du an Hoan thanh, phat project.completed).
+    /// project.graded (quality-svc): ghi ket qua tung bai, chot nhan (dat → Accepted, truot → Excluded) va CHOT NGAY
+    /// trong cung buoc (du an Hoan thanh, phat project.completed) — ket qua cham la cuoi cung, khong con khieu nai.
     /// </summary>
     public sealed class ProjectGradedProcessor : IEventProcessor<ProjectGraded>
     {

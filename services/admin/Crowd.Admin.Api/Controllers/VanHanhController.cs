@@ -1,103 +1,32 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Crowd.Admin.Api.Dtos;
 using Crowd.Admin.Api.Services;
-using Crowd.Admin.Api.Workers;
 using Crowd.BuildingBlocks.Auth.Http;
 using Crowd.BuildingBlocks.Auth.Jwt;
 using Crowd.BuildingBlocks.Messaging;
-using Crowd.BuildingBlocks.Settings;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Crowd.Admin.Api.Controllers
 {
-    /// <summary>Hang doi duyet chung (ca viec can xu ly tay), tinh trang he thong, mau bai toan (FM-03). Chi admin.</summary>
+    /// <summary>Mau bai toan (FM-03). Chi admin.</summary>
     [ApiController]
     [Route("admin")]
     [Authorize(Roles = CrowdRoles.Admin)]
     public sealed class VanHanhController : ControllerBase
     {
         private readonly MauBaiToanService _mau;
-        private readonly ViecTayService _viecTay;
-        private readonly TrangThaiDlq _dlq;
-        private readonly ISettings _settings;
-        private readonly TimeProvider _clock;
 
-        public VanHanhController(MauBaiToanService mau, ViecTayService viecTay, TrangThaiDlq dlq, ISettings settings, TimeProvider clock)
+        public VanHanhController(MauBaiToanService mau)
         {
-            if (viecTay == null)
-            {
-                throw new ArgumentNullException(nameof(viecTay));
-            }
-
-            if (dlq == null)
-            {
-                throw new ArgumentNullException(nameof(dlq));
-            }
-
-            if (settings == null)
-            {
-                throw new ArgumentNullException(nameof(settings));
-            }
-
             if (mau == null)
             {
                 throw new ArgumentNullException(nameof(mau));
             }
 
-            if (clock == null)
-            {
-                throw new ArgumentNullException(nameof(clock));
-            }
-
             _mau = mau;
-            _viecTay = viecTay;
-            _dlq = dlq;
-            _settings = settings;
-            _clock = clock;
-        }
-
-        // ---- Viec can xu ly tay (3.29; hang doi duyet chung da bo o 3.33) ----
-
-        /// <summary>GET /admin/manual-actions?status=pending|resolved|all&amp;page=&amp;pageSize=</summary>
-        [HttpGet("manual-actions")]
-        public async Task<IActionResult> ViecTay([FromQuery] string? status, [FromQuery] int page, [FromQuery] int pageSize, CancellationToken ct)
-        {
-            return Ok(await _viecTay.DanhSachAsync(status, page, pageSize, ct));
-        }
-
-        /// <summary>POST /admin/manual-actions/{actionId}/resolve — admin da xu ly xong (kem ghi chu).</summary>
-        [HttpPost("manual-actions/{actionId:guid}/resolve")]
-        public async Task<IActionResult> XuLyXong(Guid actionId, [FromBody] ResolveManualRequest body, CancellationToken ct)
-        {
-            Caller caller = Caller.TuHttp(HttpContext, ActorRole.Admin);
-            await _viecTay.DanhDauDaXuLyAsync(actionId, body == null ? null : body.Note, caller.LayUserId(), caller.CorrelationId, ct);
-            return NoContent();
-        }
-
-        /// <summary>
-        /// GET /admin/system-health — the "Tinh trang he thong": so viec he thong khong tu xu ly duoc (loi ky thuat,
-        /// tong message trong DLQ o lan kiem tra gan nhat cua DlqMonitorWorker). Khong lo ten hang doi.
-        /// </summary>
-        [HttpGet("system-health")]
-        public IActionResult TinhTrang()
-        {
-            var doc = _dlq.Doc();
-            long tong = doc.HangDoi.Sum(q => q.Value);
-            int soNoi = doc.HangDoi.Count(q => q.Value > 0);
-            string trangThai = !doc.DocDuoc || doc.Luc == null ? "khong_ro" : tong > 0 ? "co_loi" : "ok";
-            return Ok(new SystemHealthResponse
-            {
-                Status = trangThai,
-                FailedCount = tong,
-                AffectedAreas = soNoi,
-                CheckedAt = doc.Luc,
-                TechTeamNotified = _settings.Chuoi(SettingKeys.OpsAlertEmail).Trim().Length > 0,
-            });
         }
 
         // ---- Mau bai toan ----
@@ -115,7 +44,7 @@ namespace Crowd.Admin.Api.Controllers
             return Ok(await _mau.LayAsync(id, true, ct));
         }
 
-        /// <summary>POST /admin/templates { code, name, description, labelSchema, suggestedUnitPriceVnd, suggestedRedundancy }</summary>
+        /// <summary>POST /admin/templates { name, description, labelSchema, suggestedUnitPriceVnd, suggestedRedundancy } — ma (code) he thong sinh tu ten.</summary>
         [HttpPost("templates")]
         public async Task<IActionResult> TaoMau([FromBody] TemplateRequest body, CancellationToken ct)
         {

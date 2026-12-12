@@ -17,8 +17,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Crowd.Project.Api.Services
 {
     /// <summary>
-    /// Kien truc 3.40: nho media-svc tao SAN ban xem truoc DUNG CHUNG cho the cho du an (anh thu nho / clip 15 giay, chu
-    /// "nguồn: &lt;nguoi thue&gt; - &lt;domain&gt;"). Goi khi du an bat dau chay (duyet / tu duyet) va khi nguoi thue bat
+    /// Kien truc 3.40: nho media-svc tao SAN ban xem truoc DUNG CHUNG cho the cho du an (anh thu nho / clip 15 giay, khong in
+    /// chu — C23). Goi khi du an bat dau chay (duyet / tu duyet) va khi nguoi thue bat
     /// lai xem truoc luc dang chay. Mau = CUNG luat voi view v_reco_preview_samples (mau that nap som nhat, khong phai cau
     /// vang). KHONG SaveChanges — event vao outbox cung transaction cua noi goi. media-svc chua kip tao thi tu tao luc phat.
     /// </summary>
@@ -26,10 +26,8 @@ namespace Crowd.Project.Api.Services
     {
         private readonly ProjectDbContext _db;
         private readonly ProjectEventPublisher _events;
-        private readonly IMediaLinks _media;
-        private readonly ISettings _settings;
 
-        public YeuCauXemTruoc(ProjectDbContext db, ProjectEventPublisher events, IMediaLinks media, ISettings settings)
+        public YeuCauXemTruoc(ProjectDbContext db, ProjectEventPublisher events)
         {
             if (db == null)
             {
@@ -41,21 +39,8 @@ namespace Crowd.Project.Api.Services
                 throw new ArgumentNullException(nameof(events));
             }
 
-            if (media == null)
-            {
-                throw new ArgumentNullException(nameof(media));
-            }
-
-
-            if (settings == null)
-            {
-                throw new ArgumentNullException(nameof(settings));
-            }
-
             _db = db;
             _events = events;
-            _media = media;
-            _settings = settings;
         }
 
         /// <summary>Phat project.preview_requested neu du an hien mau va mau co file. Tra true neu da phat.</summary>
@@ -88,12 +73,6 @@ namespace Crowd.Project.Api.Services
 
             SampleMetadata md = SampleMetadata.Tu(mau.Metadata);
             double? ketThuc = md.SegmentEnd ?? md.DurationSec;
-            string? chu = null;
-            if (_settings.DungSai(SettingKeys.MediaWatermarkEnabled) && mau.Modality != Modalities.Audio)
-            {
-                chu = _media.ChuDungChung();
-            }
-
             _events.Phat(caller, new ProjectPreviewRequested
             {
                 ProjectId = projectId,
@@ -102,7 +81,6 @@ namespace Crowd.Project.Api.Services
                 StorageKey = mau.StorageKey,
                 SegmentStartMs = md.SegmentStart.HasValue ? (long)Math.Round(md.SegmentStart.Value * 1000) : null,
                 SegmentEndMs = ketThuc.HasValue ? (long)Math.Round(ketThuc.Value * 1000) : null,
-                WatermarkText = chu,
             });
             return true;
         }

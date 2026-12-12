@@ -23,8 +23,8 @@ namespace Crowd.Ledger.Api.Helpers
     }
 
     /// <summary>
-    /// Hoi identity-svc nguoi mua (ho ten, email) luc XUAT hoa don — thao tac hiem, khong tren duong nong; ket qua
-    /// duoc CHUP vao hoa don. Loi / het gio → DichVuKhongSanSangException (503): khong lay duoc nguoi mua thi khong xuat.
+    /// Hoi identity-svc ho ten + email nguoi thue luc XUAT ban ke chi tieu (C30) — thao tac hiem, khong tren duong nong; ket qua
+    /// chi in len ban ke, khong luu. Loi / het gio → DichVuKhongSanSangException (503): khong lay duoc thi khong xuat.
     /// </summary>
     public sealed class IdentityClient
     {

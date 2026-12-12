@@ -30,11 +30,17 @@ namespace Crowd.Payment.Api.Controllers
             _service = service;
         }
 
-        /// <summary>GET /payments/admin/payouts?status=requested&amp;page=&amp;pageSize= — mac dinh lenh cho chi, cu nhat truoc.</summary>
+        /// <summary>
+        /// GET /payments/admin/payouts?status=requested&amp;lockedOnly=true&amp;page=&amp;pageSize= — mac dinh lenh cho chi, cu nhat truoc.
+        /// Moi dong kem accountLocked / accountLockReason (trang thai khoa tai khoan nguoi rut; null neu khong doc duoc).
+        /// lockedOnly=true: chi lenh cua nguoi dang bi khoa.
+        /// id={withdrawalId}: dung mot lenh (khoa chinh), bo qua status / lockedOnly — de mo thang tu thong bao "lenh rut chua duoc chuyen".
+        /// </summary>
         [HttpGet]
-        public async Task<IActionResult> DanhSach([FromQuery] PayoutStatus? status, [FromQuery] int page, [FromQuery] int pageSize, CancellationToken ct)
+        public async Task<IActionResult> DanhSach(
+            [FromQuery] PayoutStatus? status, [FromQuery] bool lockedOnly, [FromQuery] Guid? id, [FromQuery] int page, [FromQuery] int pageSize, CancellationToken ct)
         {
-            return Ok(await _service.DanhSachAsync(status, page, pageSize, ct));
+            return Ok(await _service.DanhSachAsync(status, lockedOnly, id, page, pageSize, ct));
         }
 
         /// <summary>POST /payments/admin/payouts/{id}/paid {"bankTxnRef": "..."} — da chuyen khoan cho nguoi nhan.</summary>

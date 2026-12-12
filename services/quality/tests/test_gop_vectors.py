@@ -46,7 +46,9 @@ def test_gop_tung_cong_cu_khop_ket_qua_cua_csharp(vi_du):
                 assert gop.gop_cong_cu(tool, ket_qua) is None
             continue
 
-        thuc = gop.gop_cong_cu(tool, ket_qua, vi_du["metadata"], None, vi_du["minF1"])
+        # "thresholds" / "numberTolerancePercent": thong so cham da chot trong du an (cong cu khong con tu khai).
+        thuc = gop.gop_cong_cu(tool, ket_qua, vi_du["metadata"], vi_du.get("thresholds", {}).get(tool["kind"]), vi_du["minF1"],
+                               vi_du.get("numberTolerancePercent", 0))
         for truong in ("final", "agrees", "disputed", "supports", "scores"):
             assert giong_nhau(thuc.get(truong), mong.get(truong)), f"{ten}.{truong}: thuc {thuc.get(truong)} != mong {mong.get(truong)}"
 
@@ -54,7 +56,8 @@ def test_gop_tung_cong_cu_khop_ket_qua_cua_csharp(vi_du):
 @pytest.mark.parametrize("vi_du", VI_DU, ids=[v["name"] for v in VI_DU])
 def test_gop_mau_ra_dung_hinh_dang_giao_doanh_nghiep(vi_du):
     """gop_mau (gRPC LabelAggregation) ra DUNG object "expected": ca method / votes / kind, cung thu tu khoa."""
-    thuc = gop.gop_mau(vi_du["schema"], vi_du["labels"], vi_du["metadata"], None, vi_du["minF1"])
+    thuc = gop.gop_mau(vi_du["schema"], vi_du["labels"], vi_du["metadata"], vi_du.get("thresholds"), vi_du["minF1"],
+                       vi_du.get("numberTolerancePercent", 0))
     for tool in vi_du["schema"]["tools"]:
         ten = tool["name"]
         mong = vi_du["expected"][ten]
@@ -79,7 +82,9 @@ def _so_nguyen_gon(v: Any) -> Any:
 def test_dong_thuan_ca_task_nhat_quan_voi_tung_cong_cu(vi_du):
     """danh_gia (ca task) phai chot dung ket qua tung cong cu va cham khop tung nhan theo do."""
     nhan = [Nhan(f"a{i}", f"l{i}", du_lieu) for i, du_lieu in enumerate(vi_du["labels"])]
-    kq = danh_gia(vi_du["schema"], nhan, tham_so=ThamSoGop(mau=vi_du["metadata"], f1_toi_thieu=vi_du["minF1"]))
+    kq = danh_gia(vi_du["schema"], nhan, tham_so=ThamSoGop(
+        mau=vi_du["metadata"], nguong=vi_du.get("thresholds", {}), f1_toi_thieu=vi_du["minF1"],
+        sai_lech_so_phan_tram=vi_du.get("numberTolerancePercent", 0)))
 
     co_gop = {t["name"]: vi_du["expected"][t["name"]] for t in vi_du["schema"]["tools"]
               if vi_du["expected"][t["name"]]["method"] != "none"}

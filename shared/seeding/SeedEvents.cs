@@ -68,6 +68,9 @@ namespace Crowd.Seeding
             return new ProjectPublishRequested
             {
                 ProjectId = p.Id,
+
+                // Du an seed chi gui duyet MOT lan (ProjectSeeder: YeuCauPublish dung mot lan → SubmissionRound = 1).
+                SubmissionRound = 1,
                 OwnerId = p.OwnerId,
                 EscrowAmountVnd = p.EscrowVnd,
                 ProjectName = p.Name,

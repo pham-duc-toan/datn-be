@@ -12,11 +12,20 @@ namespace Crowd.Gate.Domain
     /// <summary>
     /// Du an dang len cong link — doc tu view v_gate_projects cua project-svc (kien truc 3.32), KHONG luu o gate.
     /// Luat "du an nao len cong" (da publish, bat cong, chua dong) nam trong view; tap nhan co hop voi khach vang lai
-    /// khong thi GateCatalog kiem luc nap (LuatCongLink).
+    /// khong thi GateCatalog kiem luc nap (LuatCongLink). Cach cham cau vang (nguong khop theo loai cong cu + lech cong cu so)
+    /// la ban DA CHOT trong du an luc dang (kien truc 3.70 / 3.74), doc cung view — khong doc setting luc cham.
     /// </summary>
     public sealed class DuAnCong
     {
-        public DuAnCong(Guid projectId, Guid ownerId, string modality, string labelSchemaJson, long unitPriceVnd, long platformFeeVnd, TrangThaiDuAnCong status)
+        public DuAnCong(
+            Guid projectId,
+            Guid ownerId,
+            string modality,
+            string labelSchemaJson,
+            long unitPriceVnd,
+            long platformFeeVnd,
+            TrangThaiDuAnCong status,
+            NguongKhop? nguongKhop = null)
         {
             if (modality == null)
             {
@@ -35,6 +44,7 @@ namespace Crowd.Gate.Domain
             UnitPriceVnd = unitPriceVnd;
             PlatformFeeVnd = platformFeeVnd;
             Status = status;
+            NguongKhop = nguongKhop ?? Crowd.Labeling.NguongKhop.CuaThuVien;
         }
 
         public Guid ProjectId { get; }
@@ -51,6 +61,9 @@ namespace Crowd.Gate.Domain
         public long PlatformFeeVnd { get; }
 
         public TrangThaiDuAnCong Status { get; }
+
+        /// <summary>Nguong khop + lech so DA CHOT cua du an — cham cau vang cua khach vang lai theo day.</summary>
+        public NguongKhop NguongKhop { get; }
     }
 
     /// <summary>Mau cua du an len cong — doc tu view v_gate_samples (mot lan moi du an: sau publish mau khong doi).</summary>

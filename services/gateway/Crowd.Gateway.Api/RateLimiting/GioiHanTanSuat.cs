@@ -22,7 +22,8 @@ namespace Crowd.Gateway.Api.RateLimiting
     ///   - xac thuc: dang nhap / dang ky / quen / dat lai mat khau / xac thuc email / ma 2FA — theo IP
     ///     (chong do mat khau, do ma OTP, spam email). Ma 2FA con bi gioi han them o identity: moi
     ///     lan dang nhap chi duoc sai identity.two_factor_max_attempts lan;
-    ///   - tien: tao lenh nap / rut — theo nguoi dung.
+    ///   - tien: tao lenh nap / rut — theo nguoi dung;
+    ///   - xuat: xuat ban ke chi tieu cua nguoi thue (GET /ledger/me/spending/statement, C30) — theo nguoi dung.
     /// Mot request co the bi tinh o hai tang (vd dang nhap: chung + xac thuc). Vuot → 429
     /// qua_nhieu_yeu_cau kem Retry-After.
     ///
@@ -111,6 +112,11 @@ namespace Crowd.Gateway.Api.RateLimiting
                 ds.Add(new KeyValuePair<string, int>("tien:" + NguoiHoacIp(ctx), settings.SoNguyen(SettingKeys.GatewayRateLimitMoneyPerMinute)));
             }
 
+            if (LaXuatBangKeChiTieu(ctx.Request))
+            {
+                ds.Add(new KeyValuePair<string, int>("xuat:" + NguoiHoacIp(ctx), settings.SoNguyen(SettingKeys.GatewayRateLimitExportPerMinute)));
+            }
+
             return ds;
         }
 
@@ -168,6 +174,18 @@ namespace Crowd.Gateway.Api.RateLimiting
             return duong.Equals("/payments/deposits", StringComparison.OrdinalIgnoreCase)
                 || duong.Equals("/payments/deposits/manual", StringComparison.OrdinalIgnoreCase)
                 || duong.Equals("/ledger/withdrawals", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>Nút "Xuất hoá đơn" của màn Thống kê chi tiêu (C30): mỗi lần bấm dựng một bản kê, nên có tầng đếm riêng theo người dùng.</summary>
+        public static bool LaXuatBangKeChiTieu(HttpRequest request)
+        {
+            if (!HttpMethods.IsGet(request.Method))
+            {
+                return false;
+            }
+
+            string duong = (request.Path.Value ?? string.Empty).TrimEnd('/');
+            return duong.Equals("/ledger/me/spending/statement", StringComparison.OrdinalIgnoreCase);
         }
 
         private static string NguoiHoacIp(HttpContext ctx)

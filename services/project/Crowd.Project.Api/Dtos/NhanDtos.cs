@@ -19,13 +19,10 @@ namespace Crowd.Project.Api.Dtos
         public required LabelSource Source { get; init; }
 
         /// <summary>
-        /// Link xem / nghe file cua mau, co han vai phut (S-07). null voi text / pair. Labeler xem video: danh sach phat
-        /// HLS chi doan cua mau (moc 0 = dau mau); chu du an / admin: file goc.
+        /// Link xem / nghe file cua mau, co han vai phut (S-07). null voi text / pair. Moi vai tro deu nhan file goc
+        /// (video cat doan: frontend phat dung doan trong metadata).
         /// </summary>
         public string? FileUrl { get; init; }
-
-        /// <summary>Video ban watermark: chu noi frontend ve de len trinh phat. null voi ban goc / loai khac.</summary>
-        public string? WatermarkText { get; init; }
 
         /// <summary>Noi dung text / pair cua mau. null voi du lieu file.</summary>
         public RawJson? SampleContent { get; init; }
@@ -49,7 +46,7 @@ namespace Crowd.Project.Api.Dtos
         /// <summary>Bai lam chua nhan nay (cong link: id tat dinh (phien, mau)).</summary>
         public required Guid AttemptId { get; init; }
 
-        /// <summary>Luc chot vao / loai khoi ket qua: phan xu khieu nai neu co, khong thi luc cham (attempts).</summary>
+        /// <summary>Luc chot vao / loai khoi ket qua = luc cham (attempts).</summary>
         public DateTimeOffset? DecidedAt { get; init; }
     }
 
@@ -136,7 +133,7 @@ namespace Crowd.Project.Api.Dtos
 
         public required DateTimeOffset EditedAt { get; init; }
 
-        /// <summary>Ket qua so dong cua cac cong cu da sua da doi sau luc sua (vd khieu nai duoc chap nhan) — nen xem lai.</summary>
+        /// <summary>Ket qua so dong cua cac cong cu da sua da doi sau luc sua — nen xem lai.</summary>
         public required bool ConsensusChanged { get; init; }
     }
 

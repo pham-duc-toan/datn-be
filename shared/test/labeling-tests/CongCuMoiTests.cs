@@ -1,11 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Crowd.Labeling.Tests
 {
     /// <summary>
-    /// Cac cong cu them sau: freeText, number, keypoint, polyline, mask, track, relation, ranking
+    /// Cac cong cu them sau: freeText, number, keypoint, polyline, mask, track, ranking
     /// va THUOC TINH cua tung doi tuong — kiem dinh dang, chuan hoa, cham dap an.
     /// </summary>
     public sealed class CongCuMoiTests
@@ -28,9 +29,7 @@ namespace Crowd.Labeling.Tests
         [InlineData("{\"modality\":\"text\",\"tools\":[{\"name\":\"k\",\"kind\":\"keypoint\",\"classes\":[\"a\"]}]}", "tap_nhan_khong_hop_le")]      // keypoint chi cho anh
         [InlineData("{\"modality\":\"image\",\"tools\":[{\"name\":\"k\",\"kind\":\"ranking\"}]}", "tap_nhan_khong_hop_le")]                             // ranking chi cho list
         [InlineData("{\"modality\":\"image\",\"tools\":[{\"name\":\"k\",\"kind\":\"track\",\"classes\":[\"a\"]}]}", "tap_nhan_khong_hop_le")]          // track chi cho video
-        [InlineData("{\"modality\":\"text\",\"tools\":[{\"name\":\"q\",\"kind\":\"relation\",\"classes\":[\"a\"],\"spanTool\":\"khong_co\"}]}", "tap_nhan_khong_hop_le")]   // spanTool khong ton tai
-        [InlineData("{\"modality\":\"text\",\"tools\":[{\"name\":\"l\",\"kind\":\"classification\",\"classes\":[\"a\",\"b\"]},{\"name\":\"q\",\"kind\":\"relation\",\"classes\":[\"a\"],\"spanTool\":\"l\"}]}", "tap_nhan_khong_hop_le")] // spanTool khong phai span
-        [InlineData("{\"modality\":\"text\",\"tools\":[{\"name\":\"q\",\"kind\":\"relation\",\"classes\":[\"a\"]}]}", "tap_nhan_sai_dinh_dang")]         // relation thieu spanTool
+        [InlineData("{\"modality\":\"text\",\"tools\":[{\"name\":\"q\",\"kind\":\"relation\",\"classes\":[\"a\"],\"spanTool\":\"ner\"}]}", "cong_cu_da_bo")]   // Quan he giua doan da bo
         [InlineData("{\"modality\":\"image\",\"tools\":[{\"name\":\"n\",\"kind\":\"number\",\"min\":5,\"max\":1}]}", "tap_nhan_khong_hop_le")]           // min > max
         [InlineData("{\"modality\":\"image\",\"tools\":[{\"name\":\"n\",\"kind\":\"number\",\"integer\":true,\"min\":0.5}]}", "tap_nhan_khong_hop_le")]  // so nguyen ma min le
         [InlineData("{\"modality\":\"image\",\"tools\":[{\"name\":\"n\",\"kind\":\"number\",\"classes\":[\"a\"]}]}", "tap_nhan_sai_dinh_dang")]          // number khong co lop
@@ -57,7 +56,7 @@ namespace Crowd.Labeling.Tests
                 "{\"modality\":\"image\",\"tools\":[" +
                 "{\"attributes\":[{\"maxLength\":500,\"name\":\"noi_dung\",\"required\":false,\"type\":\"text\"},{\"name\":\"mau\",\"options\":[\"do\",\"xanh\"],\"required\":true,\"type\":\"choice\"}]," +
                 "\"classes\":[\"dong\"],\"kind\":\"bbox\",\"maxItems\":1000,\"minItems\":0,\"name\":\"chu\",\"required\":true}," +
-                "{\"integer\":true,\"kind\":\"number\",\"max\":5,\"min\":1,\"name\":\"diem\",\"required\":true,\"tolerance\":0}," +
+                "{\"integer\":true,\"kind\":\"number\",\"max\":5,\"min\":1,\"name\":\"diem\",\"required\":true}," +
                 "{\"kind\":\"freeText\",\"maxLength\":5000,\"name\":\"mo_ta\",\"required\":false}]}",
                 s.ToRawJson().Json);
             Assert.Equal(s.ToRawJson(), LabelSchema.Doc(s.ToRawJson()).ToRawJson());
@@ -150,9 +149,11 @@ namespace Crowd.Labeling.Tests
         }
 
         [Fact]
-        public void So_kiem_gioi_han_so_nguyen_va_cham_theo_sai_so()
+        public void So_kiem_gioi_han_so_nguyen_va_cham_theo_sai_so_la_phan_tram_khoang_cua_thong_so_cham()
         {
-            LabelSchema diem = Mot("pair", "{\"name\":\"diem\",\"kind\":\"number\",\"integer\":true,\"min\":1,\"max\":5,\"tolerance\":1}");
+            // "tolerance" nguoi thue tung nhap: van nhan (client cu) nhung BO QUA, khong luu.
+            LabelSchema diem = Mot("pair", "{\"name\":\"diem\",\"kind\":\"number\",\"integer\":true,\"min\":1,\"max\":5,\"tolerance\":3}");
+            Assert.DoesNotContain("tolerance", diem.ToRawJson().Json, StringComparison.Ordinal);
 
             Assert.Equal("{\"diem\":{\"value\":4}}", LabelPayload.Tao(diem, "{\"diem\":{\"value\":4.0}}", null).DataJson);
             Assert.Equal("nhan_khong_hop_le", Code(() => LabelPayload.Tao(diem, "{\"diem\":{\"value\":4.5}}", null)));
@@ -161,9 +162,48 @@ namespace Crowd.Labeling.Tests
             Assert.Equal("nhan_sai_dinh_dang", Code(() => LabelPayload.Tao(diem, "{\"diem\":{\"value\":\"4\"}}", null)));
 
             LabelPayload dapAn = LabelPayload.Tao(diem, "{\"diem\":{\"value\":4}}", null);
-            Assert.True(LabelPayload.Tao(diem, "{\"diem\":{\"value\":5}}", null).KhopDapAn(diem, dapAn));
-            Assert.True(LabelPayload.Tao(diem, "{\"diem\":{\"value\":3}}", null).KhopDapAn(diem, dapAn));
-            Assert.False(LabelPayload.Tao(diem, "{\"diem\":{\"value\":2}}", null).KhopDapAn(diem, dapAn));
+            LabelPayload nam = LabelPayload.Tao(diem, "{\"diem\":{\"value\":5}}", null);
+            LabelPayload ba = LabelPayload.Tao(diem, "{\"diem\":{\"value\":3}}", null);
+            LabelPayload hai = LabelPayload.Tao(diem, "{\"diem\":{\"value\":2}}", null);
+
+            // Mac dinh (thu vien) khong cho lech.
+            Assert.True(dapAn.KhopDapAn(diem, dapAn));
+            Assert.False(nam.KhopDapAn(diem, dapAn));
+            Assert.False(ba.KhopDapAn(diem, dapAn));
+
+            // 25% khoang [1, 5] (rong 4) = lech 1: 5 va 3 khop 4, 2 thi khong.
+            NguongKhop haiNamPhanTram = new NguongKhop(new Dictionary<string, double>(), 25);
+            Assert.True(nam.KhopDapAn(diem, dapAn, haiNamPhanTram));
+            Assert.True(ba.KhopDapAn(diem, dapAn, haiNamPhanTram));
+            Assert.False(hai.KhopDapAn(diem, dapAn, haiNamPhanTram));
+        }
+
+        [Fact]
+        public void So_khong_khai_du_min_max_thi_khong_co_khoang_de_lay_phan_tram_va_phai_bang_nhau()
+        {
+            LabelSchema chiMin = Mot("pair", "{\"name\":\"diem\",\"kind\":\"number\",\"min\":0}");
+            NguongKhop nam = new NguongKhop(new Dictionary<string, double>(), 50);
+            LabelPayload a = LabelPayload.Tao(chiMin, "{\"diem\":{\"value\":10}}", null);
+            LabelPayload b = LabelPayload.Tao(chiMin, "{\"diem\":{\"value\":10.5}}", null);
+
+            Assert.True(a.KhopDapAn(chiMin, a, nam));
+            Assert.False(b.KhopDapAn(chiMin, a, nam));
+        }
+
+        [Fact]
+        public void Nguong_khop_trong_tung_cong_cu_bi_bo_qua_chi_thong_so_cua_du_an_co_hieu_luc()
+        {
+            LabelSchema khung = Mot("image", "{\"name\":\"v\",\"kind\":\"bbox\",\"classes\":[\"xe\"],\"matchThreshold\":0.99}");
+            Assert.DoesNotContain("matchThreshold", khung.ToRawJson().Json, StringComparison.Ordinal);
+
+            LabelPayload dapAn = LabelPayload.Tao(khung, "{\"v\":[{\"labelId\":\"xe\",\"x\":0,\"y\":0,\"w\":10,\"h\":10}]}", Anh100x50);
+            // Lech 1 px: IoU = 81 / 119 = 0,68 → khop voi nguong 0,5 (mac dinh), du schema cu ghi 0,99.
+            LabelPayload lech = LabelPayload.Tao(khung, "{\"v\":[{\"labelId\":\"xe\",\"x\":1,\"y\":1,\"w\":10,\"h\":10}]}", Anh100x50);
+
+            Assert.True(lech.KhopDapAn(khung, dapAn));
+            // Nguong da chot cua du an nang len 0,9 thi khong khop nua.
+            NguongKhop chat = new NguongKhop(new Dictionary<string, double> { { "bbox", 0.9 } }, 0);
+            Assert.False(lech.KhopDapAn(khung, dapAn, chat));
         }
 
         // ---------------------------------------------------------------- keypoint, polyline
@@ -289,82 +329,37 @@ namespace Crowd.Labeling.Tests
             Assert.False(LabelPayload.Tao(TheoDoi, Chuoi(Moc(0, 100) + "," + Moc(4, 0)), Video).KhopDapAn(TheoDoi, dapAn));
         }
 
-        // ---------------------------------------------------------------- relation
+        // ---------------------------------------------------------------- kiem mot phan (nguoi thue sua ket qua)
 
-        private static readonly LabelSchema QuanHe = LabelSchema.Doc(
+        private static readonly LabelSchema DoanVaLoai = LabelSchema.Doc(
             "{\"modality\":\"text\",\"tools\":[" +
             "{\"name\":\"ner\",\"kind\":\"span\",\"classes\":[\"PER\",\"ORG\"]}," +
-            "{\"name\":\"qh\",\"kind\":\"relation\",\"classes\":[\"lam_tai\"],\"spanTool\":\"ner\",\"required\":false}]}");
+            "{\"name\":\"loai\",\"kind\":\"classification\",\"classes\":[\"a\",\"b\"]}]}");
 
         private static readonly SampleMetadata Van30 = new SampleMetadata { Length = 30 };
 
-        private const string HaiDoan = "\"ner\":[{\"labelId\":\"PER\",\"start\":0,\"end\":5},{\"labelId\":\"ORG\",\"start\":18,\"end\":24}]";
-
-        [Fact]
-        public void Quan_he_chi_noi_cac_doan_da_danh_dau()
-        {
-            LabelPayload p = LabelPayload.Tao(QuanHe,
-                "{" + HaiDoan + ",\"qh\":[{\"labelId\":\"lam_tai\",\"from\":{\"start\":0,\"end\":5},\"to\":{\"start\":18,\"end\":24}}]}", Van30);
-            Assert.Contains("\"qh\":[{\"from\":{\"end\":5,\"start\":0},\"labelId\":\"lam_tai\",\"to\":{\"end\":24,\"start\":18}}]", p.DataJson, StringComparison.Ordinal);
-
-            // Dau tro toi vi tri khong phai mot doan.
-            Assert.Equal("nhan_khong_hop_le", Code(() => LabelPayload.Tao(QuanHe,
-                "{" + HaiDoan + ",\"qh\":[{\"labelId\":\"lam_tai\",\"from\":{\"start\":0,\"end\":5},\"to\":{\"start\":18,\"end\":25}}]}", Van30)));
-            // Noi mot doan voi chinh no.
-            Assert.Equal("nhan_khong_hop_le", Code(() => LabelPayload.Tao(QuanHe,
-                "{" + HaiDoan + ",\"qh\":[{\"labelId\":\"lam_tai\",\"from\":{\"start\":0,\"end\":5},\"to\":{\"start\":0,\"end\":5}}]}", Van30)));
-            // Ghi trung.
-            Assert.Equal("nhan_khong_hop_le", Code(() => LabelPayload.Tao(QuanHe,
-                "{" + HaiDoan + ",\"qh\":[{\"labelId\":\"lam_tai\",\"from\":{\"start\":0,\"end\":5},\"to\":{\"start\":18,\"end\":24}}," +
-                "{\"labelId\":\"lam_tai\",\"from\":{\"start\":0,\"end\":5},\"to\":{\"start\":18,\"end\":24}}]}", Van30)));
-        }
-
-        // ---------------------------------------------------------------- kiem mot phan (nguoi thue sua ket qua)
-
-        private static string MotPhan(LabelSchema tapNhan, string duLieu, SampleMetadata mau, JsonObject? ngoaiCanh)
+        private static string MotPhan(LabelSchema tapNhan, string duLieu, SampleMetadata mau)
         {
             using (JsonDocument d = JsonDocument.Parse(duLieu))
             {
-                return LabelPayload.ChuanHoaMotPhan(tapNhan, d.RootElement, mau, ngoaiCanh);
+                return LabelPayload.ChuanHoaMotPhan(tapNhan, d.RootElement, mau);
             }
         }
 
         [Fact]
         public void Kiem_mot_phan_khong_doi_cong_cu_bat_buoc_nhung_van_kiem_hinh_dang_va_ngu_nghia()
         {
-            // "ner" bat buoc nhung khong gui — van hop le, va chuan hoa nhu nhan that.
-            JsonObject ngoaiCanh = (JsonObject)JsonNode.Parse("{" + HaiDoan + "}")!;
-            string ra = MotPhan(QuanHe, "{\"qh\":[{\"labelId\":\"lam_tai\",\"from\":{\"start\":0,\"end\":5},\"to\":{\"start\":18,\"end\":24}}]}", Van30, ngoaiCanh);
-            Assert.Equal("{\"qh\":[{\"from\":{\"end\":5,\"start\":0},\"labelId\":\"lam_tai\",\"to\":{\"end\":24,\"start\":18}}]}", ra);
+            // "loai" bat buoc nhung khong gui — van hop le, va chuan hoa nhu nhan that.
+            string ra = MotPhan(DoanVaLoai, "{\"ner\":[{\"labelId\":\"ORG\",\"start\":18,\"end\":24},{\"labelId\":\"PER\",\"start\":0,\"end\":5}]}", Van30);
+            Assert.Equal("{\"ner\":[{\"end\":5,\"labelId\":\"PER\",\"start\":0},{\"end\":24,\"labelId\":\"ORG\",\"start\":18}]}", ra);
 
-            // Quan he tro toi doan khong co trong ket qua hien tai (ngoai canh) lan ban sua.
-            Assert.Equal("nhan_khong_hop_le", Code(() => MotPhan(QuanHe,
-                "{\"qh\":[{\"labelId\":\"lam_tai\",\"from\":{\"start\":0,\"end\":5},\"to\":{\"start\":18,\"end\":24}}]}", Van30, null)));
-
-            // Sua ca doan: quan he kiem theo doan vua sua, khong theo ngoai canh.
-            Assert.Equal("nhan_khong_hop_le", Code(() => MotPhan(QuanHe,
-                "{\"ner\":[{\"labelId\":\"PER\",\"start\":0,\"end\":5}],\"qh\":[{\"labelId\":\"lam_tai\",\"from\":{\"start\":0,\"end\":5},\"to\":{\"start\":18,\"end\":24}}]}", Van30, ngoaiCanh)));
-
-            // Cong cu la, sai hinh dang, lop khong co trong tap nhan, rong.
-            Assert.Equal("nhan_sai_dinh_dang", Code(() => MotPhan(QuanHe, "{\"khong_co\":[]}", Van30, null)));
-            Assert.Equal("nhan_sai_dinh_dang", Code(() => MotPhan(QuanHe, "{\"ner\":{\"start\":0}}", Van30, null)));
-            Assert.Equal("nhan_khong_hop_le", Code(() => MotPhan(QuanHe, "{\"ner\":[{\"labelId\":\"LOC\",\"start\":0,\"end\":5}]}", Van30, null)));
-            Assert.Equal("nhan_sai_dinh_dang", Code(() => MotPhan(QuanHe, "{}", Van30, null)));
-            Assert.Equal("nhan_sai_dinh_dang", Code(() => MotPhan(QuanHe, "[]", Van30, null)));
-        }
-
-        [Fact]
-        public void Quan_he_co_huong_va_cham_bang_F1()
-        {
-            LabelPayload dapAn = LabelPayload.Tao(QuanHe,
-                "{" + HaiDoan + ",\"qh\":[{\"labelId\":\"lam_tai\",\"from\":{\"start\":0,\"end\":5},\"to\":{\"start\":18,\"end\":24}}]}", Van30);
-            LabelPayload nguoc = LabelPayload.Tao(QuanHe,
-                "{" + HaiDoan + ",\"qh\":[{\"labelId\":\"lam_tai\",\"from\":{\"start\":18,\"end\":24},\"to\":{\"start\":0,\"end\":5}}]}", Van30);
-            LabelPayload thieu = LabelPayload.Tao(QuanHe, "{" + HaiDoan + ",\"qh\":[]}", Van30);
-
-            Assert.True(dapAn.KhopDapAn(QuanHe, dapAn));
-            Assert.False(nguoc.KhopDapAn(QuanHe, dapAn));
-            Assert.False(thieu.KhopDapAn(QuanHe, dapAn));
+            // Doan vuot do dai van ban, cong cu la, sai hinh dang, lop khong co trong tap nhan, rong.
+            Assert.Equal("nhan_khong_hop_le", Code(() => MotPhan(DoanVaLoai, "{\"ner\":[{\"labelId\":\"PER\",\"start\":0,\"end\":31}]}", Van30)));
+            Assert.Equal("nhan_sai_dinh_dang", Code(() => MotPhan(DoanVaLoai, "{\"khong_co\":[]}", Van30)));
+            Assert.Equal("nhan_sai_dinh_dang", Code(() => MotPhan(DoanVaLoai, "{\"ner\":{\"start\":0}}", Van30)));
+            Assert.Equal("nhan_khong_hop_le", Code(() => MotPhan(DoanVaLoai, "{\"ner\":[{\"labelId\":\"LOC\",\"start\":0,\"end\":5}]}", Van30)));
+            Assert.Equal("nhan_sai_dinh_dang", Code(() => MotPhan(DoanVaLoai, "{}", Van30)));
+            Assert.Equal("nhan_sai_dinh_dang", Code(() => MotPhan(DoanVaLoai, "[]", Van30)));
         }
 
         // ---------------------------------------------------------------- ranking

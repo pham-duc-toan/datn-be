@@ -6,18 +6,28 @@ GIA THUYET
   H2: batched day duoc diem bao hoa len nhieu lan: duong nong chi con INSERT mot dong, but
       toan viet mot lan cho ca lo. Doi lai, do tre tien vao vi tang them ~ chu ky gop.
 
+LUONG EVENT (kien truc 3.75, G4): click.validated KHONG con qua RabbitMQ — gate gui thang Kafka (topic gate.click-validated,
+  khoa phan vung = sharerId, 6 phan vung), ledger doc bang consumer group "ledger-svc.click-validated" (ghi DB xong moi commit
+  offset). Script nay phat click.validated THANG vao Kafka (confluent-kafka producer, key = sharerId) — dung duong that cua gate;
+  chi chuoi khoi tao (deposit / publish) van di RabbitMQ vhost "bench". So instance ledger toi da 6 (= so phan vung).
+
 MOI TRUONG CO LAP (khong dung du lieu dev):
-  vhost RabbitMQ "bench", database "ledger_bench", MOT instance ledger-svc rieng (cong 8195).
-  Chuoi khoi tao di DUNG duong event that: deposit.confirmed → project.publish_requested →
-  project.published — ledger tu ghi so, khong chen tay vao bang nao (tru setting).
+  vhost RabbitMQ "bench", database "ledger_bench", MOT (hoac nhieu) instance ledger-svc rieng (cong 8195...).
+  Setting: bang bench_settings + view v_settings trong chinh ledger_bench (SettingsRead tro vao do) — khong con settings_replica (3.32).
+  Kafka: cum infra (docker-compose.infra.yml, localhost:9092). Moi lan chay XOA va TAO LAI topic gate.click-validated + xoa nhom
+  doc ledger-svc.click-validated (nen PHAI tat ledger dev dang chay, va KHONG chay tren stack demo).
+  Chuoi khoi tao di DUNG duong event that: deposit.confirmed → project.publish_requested (v2) →
+  project.published (v2) — ledger tu ghi so, khong chen tay vao bang nao (tru setting).
 
 DO
   - do tre moi luot: luc tien vao vi (earnings.earned_at / gate_clicks.settled_at) − luc gate xac nhan;
   - thong luong: so luot chi xong / giay trong khoang tai;
-  - do sau hang doi ledger-svc.click-validated (RabbitMQ management API) moi 0.5 giay;
+  - do lag consumer group ledger-svc.click-validated tren Kafka (log-end − offset da commit, cong 6 phan vung) moi 0.5 giay
+    (thay cho do sau hang doi RabbitMQ; truong ket qua van ten "hang_doi_*" de khop file ket qua cu);
   - so phien Postgres dang cho KHOA (pg_stat_activity.wait_event_type = 'Lock').
 
 Chay:  ../.venv/Scripts/python ledger_cpm.py --mode perClick --mode batched
+Can them thu vien:  ../.venv/Scripts/python -m pip install confluent-kafka
 """
 
 import argparse
@@ -37,6 +47,11 @@ import aio_pika
 import httpx
 import psycopg
 
+try:
+    from confluent_kafka import Consumer, Producer, TopicPartition
+except ImportError:  # pragma: no cover
+    sys.exit("Thieu thu vien: ../.venv/Scripts/python -m pip install confluent-kafka")
+
 GOC = Path(__file__).resolve().parents[2]
 KET_QUA = Path(__file__).resolve().parent / "ket-qua"
 VHOST = "bench"
@@ -46,6 +61,12 @@ PG = f"host=localhost port=5405 dbname={DB} user=ledger_user password=dev_ledger
 RABBIT = f"amqp://datn:dev_rabbit_pw@localhost:5672/{VHOST}"
 MGMT = "http://localhost:15672/api"
 AUTH = ("datn", "dev_rabbit_pw")
+KAFKA = "localhost:9092"                      # cum infra (nguoi dung may)
+KAFKA_CONTAINER = "datn-kafka"                # container infra: tao / xoa topic (listener trong: kafka:29092)
+KAFKA_BIN = "/opt/kafka/bin/"
+TOPIC_CLICK = "gate.click-validated"
+NHOM_LEDGER = "ledger-svc.click-validated"
+PHAN_VUNG = 6
 
 
 def uuid7() -> uuid.UUID:
@@ -59,9 +80,9 @@ def bay_gio() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def phong_bi(event_type: str, payload: dict) -> bytes:
+def phong_bi(event_type: str, payload: dict, version: int = 1) -> bytes:
     return json.dumps({
-        "eventId": str(uuid7()), "eventType": event_type, "version": 1, "occurredAt": bay_gio(),
+        "eventId": str(uuid7()), "eventType": event_type, "version": version, "occurredAt": bay_gio(),
         "producer": "bench", "correlationId": str(uuid7()), "causationId": None, "actor": None, "payload": payload,
     }).encode()
 
@@ -78,6 +99,17 @@ def chuan_bi_moi_truong() -> None:
     # Xoa queue cu cua vhost bench (tin con sot tu lan chay truoc).
     for q in httpx.get(f"{MGMT}/queues/{VHOST}", auth=AUTH).json():
         httpx.delete(f"{MGMT}/queues/{VHOST}/{q['name']}", auth=AUTH)
+    # Setting cua instance bench: ledger doc view v_settings (3.32); o day la view tren bang bench_settings cua chinh ledger_bench.
+    with psycopg.connect(PG, autocommit=True) as c:
+        c.execute("CREATE TABLE IF NOT EXISTS bench_settings (key text PRIMARY KEY, value jsonb NOT NULL, version bigint NOT NULL)")
+        c.execute("CREATE OR REPLACE VIEW v_settings AS SELECT key, value, version FROM bench_settings")
+    # Kafka: xoa nhom doc + topic cu (con ban ghi / offset tu lan truoc), tao lai 6 phan vung giong kafka-init.
+    kb = ["docker", "exec", KAFKA_CONTAINER]
+    sh(kb + [KAFKA_BIN + "kafka-consumer-groups.sh", "--bootstrap-server", "kafka:29092", "--delete", "--group", NHOM_LEDGER])
+    sh(kb + [KAFKA_BIN + "kafka-topics.sh", "--bootstrap-server", "kafka:29092", "--delete", "--topic", TOPIC_CLICK])
+    time.sleep(3)
+    sh(kb + [KAFKA_BIN + "kafka-topics.sh", "--bootstrap-server", "kafka:29092", "--create", "--if-not-exists", "--topic", TOPIC_CLICK,
+             "--partitions", str(PHAN_VUNG), "--replication-factor", "1"])
 
 
 def bat_ledger(log: Path, cong: int = CONG) -> subprocess.Popen:
@@ -86,6 +118,8 @@ def bat_ledger(log: Path, cong: int = CONG) -> subprocess.Popen:
         "ASPNETCORE_ENVIRONMENT": "Development",
         "ConnectionStrings__LedgerDb": f"Host=localhost;Port=5405;Database={DB};Username=ledger_user;Password=dev_ledger_pw;Maximum Pool Size=10",
         "RabbitMq__VirtualHost": VHOST,
+        "ConnectionStrings__SettingsRead": f"Host=localhost;Port=5405;Database={DB};Username=ledger_user;Password=dev_ledger_pw;Maximum Pool Size=3",
+        "KafkaEvents__Bootstrap": KAFKA,
         "Seed__Enabled": "false",
         "Logging__LogLevel__Default": "Warning",
     })
@@ -96,9 +130,21 @@ def bat_ledger(log: Path, cong: int = CONG) -> subprocess.Popen:
 
 def dat_setting(conn, key: str, value, version: int) -> None:
     conn.execute(
-        "INSERT INTO settings_replica (key, value, version, updated_at) VALUES (%s, %s::jsonb, %s, now()) "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, version = EXCLUDED.version, updated_at = now()",
+        "INSERT INTO bench_settings (key, value, version) VALUES (%s, %s::jsonb, %s) "
+        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, version = EXCLUDED.version",
         (key, json.dumps(value), version))
+
+
+def lag_kafka(consumer: Consumer) -> int:
+    """Tong lag cua nhom ledger tren topic click.validated: log-end − offset da commit (chua commit → tinh tu dau topic).
+    Consumer chi doc offset, KHONG subscribe nen khong gay can bang lai nhom."""
+    tong = 0
+    for p in range(PHAN_VUNG):
+        tp = TopicPartition(TOPIC_CLICK, p)
+        thap, cao = consumer.get_watermark_offsets(tp, timeout=3)
+        da_commit = consumer.committed([tp], timeout=3)[0].offset
+        tong += max(0, cao - (thap if da_commit < 0 else da_commit))
+    return tong
 
 
 async def cho(f, giay: float, buoc: float = 0.5):
@@ -137,9 +183,14 @@ async def chay_che_do(mode: str, toc_do: list[int], giay_moi_muc: int, chu_ky_lo
         kenh = await ket_noi.channel(publisher_confirms=False)
         ex = await kenh.declare_exchange("datn.events", aio_pika.ExchangeType.TOPIC, durable=True)
 
-        async def phat(event_type: str, payload: dict) -> None:
-            await ex.publish(aio_pika.Message(phong_bi(event_type, payload), content_type="application/json",
+        async def phat(event_type: str, payload: dict, version: int = 1) -> None:
+            await ex.publish(aio_pika.Message(phong_bi(event_type, payload, version), content_type="application/json",
                                               delivery_mode=aio_pika.DeliveryMode.PERSISTENT), routing_key=event_type)
+
+        # click.validated: THANG vao Kafka (kien truc 3.75) — producer idempotent + acks=all giong gate; khoa phan vung = sharerId.
+        producer = Producer({"bootstrap.servers": KAFKA, "enable.idempotence": True, "acks": "all", "linger.ms": 5,
+                             "compression.type": "lz4", "client.id": "ledger-cpm-bench"})
+        thuoc_lag = Consumer({"bootstrap.servers": KAFKA, "group.id": NHOM_LEDGER, "enable.auto.commit": False})
 
         # ---- Khoi tao qua DUNG duong event: nap tien → ky quy → publish ----
         biz, du_an = uuid7(), uuid7()
@@ -149,24 +200,28 @@ async def chay_che_do(mode: str, toc_do: list[int], giay_moi_muc: int, chu_ky_lo
         await phat("deposit.confirmed", {"intentId": str(uuid7()), "businessId": str(biz), "amountVnd": ngan_sach,
                                          "provider": "bench", "providerTxnId": "bench-" + uuid7().hex})
         await cho(lambda: mot(conn, "SELECT balance FROM accounts WHERE code=%s", f"business:{biz}:available") == ngan_sach, 30)
-        await phat("project.publish_requested", {"projectId": str(du_an), "ownerId": str(biz), "escrowAmountVnd": ngan_sach})
+        await phat("project.publish_requested", {"projectId": str(du_an), "submissionRound": 1, "ownerId": str(biz),
+                                                  "escrowAmountVnd": ngan_sach}, version=2)
         await cho(lambda: mot(conn, "SELECT count(*) FROM project_escrows WHERE project_id=%s", du_an) == 1, 30)
         await phat("project.published", {
             "projectId": str(du_an), "ownerId": str(biz), "modality": "text",
             "labelSchema": {"modality": "text", "tools": [{"name": "loai", "kind": "classification", "classes": ["a", "b"]}]},
-            "unitPriceVnd": 1000, "platformFeeVnd": 300, "redundancy": 1, "maxRedundancy": 1, "goldCheckPercent": 0,
+            "rewardVnd": 10000, "platformFeeVnd": 1500, "slots": 3, "passThresholdPercent": 60, "questionCount": 3,
             "deadline": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat(), "allowProfessional": True,
-            "allowLinkGateway": True, "allowCollaborative": False, "isPrivate": False, "minLevel": None, "minReputation": None,
-            "requireEntranceTest": False, "sampleCount": 1})
+            "allowLinkGateway": True, "allowCollaborative": False, "gateUnitPriceVnd": 1000, "gatePlatformFeeVnd": 300,
+            "gateBudgetVnd": ngan_sach // 2, "isPrivate": False, "minLevel": None, "minReputation": None,
+            "requireEntranceTest": False, "sampleCount": 3, "fillSlotsMinPercent": None, "sensitiveContent": None}, version=2)
         await cho(lambda: mot(conn, "SELECT allow_link_gateway FROM project_escrows WHERE project_id=%s", du_an) is True, 30)
 
         sharer = [uuid7() for _ in range(2000)]
         link = {s: uuid7() for s in sharer}
         muc = []
         for r in toc_do:
-            muc.append(await chay_muc(conn, phat, du_an, sharer, link, r, giay_moi_muc, mode))
+            muc.append(await chay_muc(conn, producer, thuoc_lag, du_an, sharer, link, r, giay_moi_muc, mode))
             print(f"  {mode} x{so_instance} {r}/s: {muc[-1]['tom_tat']}", flush=True)
         await ket_noi.close()
+        producer.flush(10)
+        thuoc_lag.close()
         conn.close()
         return {"mode": mode, "chu_ky_lo": chu_ky_lo, "so_instance": so_instance, "muc": muc}
     finally:
@@ -177,12 +232,12 @@ async def chay_che_do(mode: str, toc_do: list[int], giay_moi_muc: int, chu_ky_lo
 def _co_bang() -> bool:
     try:
         with psycopg.connect(PG, autocommit=True, connect_timeout=2) as c:
-            return mot(c, "SELECT count(*) FROM pg_tables WHERE tablename IN ('gate_clicks','earnings','settings_replica')") == 3
+            return mot(c, "SELECT count(*) FROM pg_tables WHERE tablename IN ('gate_clicks','earnings','processed_events')") == 3
     except psycopg.Error:
         return False
 
 
-async def chay_muc(conn, phat, du_an, sharer, link, toc_do: int, giay: int, mode: str) -> dict:
+async def chay_muc(conn, producer, thuoc_lag, du_an, sharer, link, toc_do: int, giay: int, mode: str) -> dict:
     """Tai mo (open-loop): phat dung toc_do luot/giay trong `giay` giay, do toi khi chi het."""
     ids: list[str] = []
     mau_hang_doi: list[tuple[float, int]] = []
@@ -190,15 +245,14 @@ async def chay_muc(conn, phat, du_an, sharer, link, toc_do: int, giay: int, mode
     dung = asyncio.Event()
 
     async def lay_mau() -> None:
-        async with httpx.AsyncClient(auth=AUTH, timeout=2) as c:
-            while not dung.is_set():
-                try:
-                    q = (await c.get(f"{MGMT}/queues/{VHOST}/ledger-svc.click-validated")).json()
-                    mau_hang_doi.append((time.time(), q.get("messages", 0)))
-                except Exception:  # noqa: BLE001
-                    pass
-                mau_khoa.append(mot(conn, "SELECT count(*) FROM pg_stat_activity WHERE datname=%s AND wait_event_type='Lock'", DB))
-                await asyncio.sleep(0.5)
+        while not dung.is_set():
+            try:
+                # Lag consumer group tren Kafka (thay cho do sau queue RabbitMQ): chay tren luong rieng vi goi mang dong bo.
+                mau_hang_doi.append((time.time(), await asyncio.to_thread(lag_kafka, thuoc_lag)))
+            except Exception:  # noqa: BLE001
+                pass
+            mau_khoa.append(mot(conn, "SELECT count(*) FROM pg_stat_activity WHERE datname=%s AND wait_event_type='Lock'", DB))
+            await asyncio.sleep(0.5)
 
     task_mau = asyncio.create_task(lay_mau())
     t0 = time.time()
@@ -211,9 +265,11 @@ async def chay_muc(conn, phat, du_an, sharer, link, toc_do: int, giay: int, mode
         s = random.choice(sharer)
         cid = str(uuid7())
         ids.append(cid)
-        await phat("click.validated", {
+        producer.produce(TOPIC_CLICK, key=str(s), value=phong_bi("click.validated", {
             "clickId": cid, "linkId": str(link[s]), "sharerId": str(s), "projectId": str(du_an), "labelCount": 2,
-            "sharerAmountVnd": 1400, "platformAmountVnd": 1200, "validatedAt": bay_gio()})
+            "sharerAmountVnd": 1400, "platformAmountVnd": 1200, "validatedAt": bay_gio()}))
+        producer.poll(0)
+    producer.flush(30)
     t_phat = time.time() - t0
 
     bang = "earnings" if mode == "perClick" else "gate_clicks"

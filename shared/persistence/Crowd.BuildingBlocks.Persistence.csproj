@@ -2,7 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../building-blocks/Crowd.BuildingBlocks.csproj" />
-    <!-- EventConsumer phat manual_action.required (viec can admin xu ly tay, kien truc 3.29). -->
+    <!-- EventConsumer phat ops.technical_alert (ca du lieu hong / code loi, kien truc 3.29 + 3.74). -->
     <ProjectReference Include="../contracts/Crowd.Contracts.csproj" />
   </ItemGroup>
 

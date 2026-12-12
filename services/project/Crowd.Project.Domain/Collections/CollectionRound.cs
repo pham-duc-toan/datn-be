@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Crowd.Project.Domain.Attempts;
 using Crowd.Project.Domain.Common;
 using Crowd.Project.Domain.Projects;
 
@@ -6,7 +8,7 @@ namespace Crowd.Project.Domain.Collections
 {
     /// <summary>
     /// DOT THU BAI cua mot du an da duyet (bang project_collections, 1-1 voi projects) — phan trang thai CHI
-    /// co tu luc labeler bat dau lam bai: ly do dong thu bai, moc cham / khieu nai / chot.
+    /// co tu luc labeler bat dau lam bai: ly do dong thu bai, moc cham / chot.
     /// Cau hinh (tap nhan, thuong, so suat, han chot...) KHONG chep vao day — doc thang tu LabelingProject.
     ///
     /// KHONG GIOI HAN NGUOI LAM (kien truc 3.38): thu bai chi dong khi HET HAN CHOT hoac CHU DU AN KET THUC SOM.
@@ -35,10 +37,7 @@ namespace Crowd.Project.Domain.Collections
         /// <summary>Luc quality-svc cham xong (project.graded).</summary>
         public DateTimeOffset? GradedAt { get; private set; }
 
-        /// <summary>Han khieu nai = luc cham + task.appeal_window.</summary>
-        public DateTimeOffset? AppealDeadline { get; private set; }
-
-        /// <summary>Luc chot so bai duoc thuong (het han khieu nai, khong con khieu nai mo) → du an Hoan thanh.</summary>
+        /// <summary>Luc chot so bai duoc thuong → du an Hoan thanh. Cham xong la chot NGAY (khong con khieu nai): ngay sau GradedAt, cung buoc nhan project.graded.</summary>
         public DateTimeOffset? SettledAt { get; private set; }
 
         /// <summary>So bai DUOC THUONG luc chot — ledger tra du so nay roi hoan phan ky quy con lai.</summary>
@@ -109,8 +108,8 @@ namespace Crowd.Project.Domain.Collections
             return true;
         }
 
-        /// <summary>project.graded: mo han khieu nai. Giao lai → giu moc cu.</summary>
-        public bool GhiDaCham(DateTimeOffset luc, TimeSpan hanKhieuNai)
+        /// <summary>project.graded: ghi moc cham xong. Giao lai → giu moc cu, tra false (noi goi dung lai, khong ghi / chot lan nua).</summary>
+        public bool GhiDaCham(DateTimeOffset luc)
         {
             if (GradedAt.HasValue)
             {
@@ -118,11 +117,10 @@ namespace Crowd.Project.Domain.Collections
             }
 
             GradedAt = luc;
-            AppealDeadline = luc + hanKhieuNai;
             return true;
         }
 
-        /// <summary>Chot so bai duoc thuong (het han khieu nai, khong con khieu nai mo). Mot lan.</summary>
+        /// <summary>Chot so bai duoc thuong. Phai cham xong truoc. Mot lan.</summary>
         public bool Chot(int soNguoiDat, DateTimeOffset luc)
         {
             if (SettledAt.HasValue || !GradedAt.HasValue)
@@ -133,6 +131,50 @@ namespace Crowd.Project.Domain.Collections
             SettledAt = luc;
             PassedCount = soNguoiDat;
             return true;
+        }
+
+        /// <summary>
+        /// project.graded da ghi het ket qua vao cac bai → CHOT NGAY trong cung buoc (cham xong la ket qua cuoi cung, khong con
+        /// khieu nai): dem so bai DUOC THUONG, chot dot thu bai, du an Dang cham → Hoan thanh. Ledger tra du so bai duoc thuong roi
+        /// hoan phan ky quy con lai khi nhan project.completed (NC-B-01). Da chot roi / chua cham → null, khong doi gi.
+        /// </summary>
+        /// <param name="baiDaNop">Moi bai DA NOP cua du an (ket qua vua ghi tren entity, chua can luu).</param>
+        public KetQuaChot? ChotSauCham(LabelingProject duAn, IEnumerable<Attempt> baiDaNop, DateTimeOffset luc)
+        {
+            if (duAn == null)
+            {
+                throw new ArgumentNullException(nameof(duAn));
+            }
+
+            if (baiDaNop == null)
+            {
+                throw new ArgumentNullException(nameof(baiDaNop));
+            }
+
+            int soThuong = 0;
+            int soDat = 0;
+            int soNop = 0;
+            foreach (Attempt a in baiDaNop)
+            {
+                soNop++;
+                if (a.DuocThuong)
+                {
+                    soThuong++;
+                }
+
+                if (a.DatCuoiCung)
+                {
+                    soDat++;
+                }
+            }
+
+            if (!Chot(soThuong, luc))
+            {
+                return null;
+            }
+
+            bool vuaHoanThanh = duAn.HoanThanh(luc);
+            return new KetQuaChot(soThuong, soDat, soNop, vuaHoanThanh);
         }
 
         /// <summary>Chup tien do cuoi — chi du an DA DONG, va chi mot lan (lan sau giu ban dau).</summary>
@@ -189,17 +231,12 @@ namespace Crowd.Project.Domain.Collections
                    && (!duAn.Deadline.HasValue || luc < duAn.Deadline.Value);
         }
 
-        /// <summary>open | finished | graded | settled — giai doan hien cho labeler va chu du an.</summary>
+        /// <summary>open | finished | settled — giai doan hien cho labeler va chu du an (cham xong la chot ngay: khong con "graded").</summary>
         public string GiaiDoan()
         {
             if (SettledAt.HasValue)
             {
                 return "settled";
-            }
-
-            if (GradedAt.HasValue)
-            {
-                return "graded";
             }
 
             if (DaDongThuBai)
@@ -209,5 +246,27 @@ namespace Crowd.Project.Domain.Collections
 
             return "open";
         }
+    }
+
+    /// <summary>Ket qua mot lan chot sau cham (CollectionRound.ChotSauCham).</summary>
+    public sealed class KetQuaChot
+    {
+        public KetQuaChot(int soNguoiDuocThuong, int soBaiDat, int soBaiNop, bool duAnVuaHoanThanh)
+        {
+            SoNguoiDuocThuong = soNguoiDuocThuong;
+            SoBaiDat = soBaiDat;
+            SoBaiNop = soBaiNop;
+            DuAnVuaHoanThanh = duAnVuaHoanThanh;
+        }
+
+        /// <summary>So bai DUOC THUONG (toi da so suat) — ledger tra du so nay roi hoan ky quy con lai.</summary>
+        public int SoNguoiDuocThuong { get; }
+
+        public int SoBaiDat { get; }
+
+        public int SoBaiNop { get; }
+
+        /// <summary>false = du an da Hoan thanh tu truoc (giao lai) → khong phat project.completed lan nua.</summary>
+        public bool DuAnVuaHoanThanh { get; }
     }
 }

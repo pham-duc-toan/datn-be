@@ -19,7 +19,7 @@ Quy uoc: `<aggregate>.<qua_khu>`. Tat ca boc trong `envelope.schema.json`.
 | `user.sessions_revoked` | gateway | S-11: `{userId, revokedAt, reason}` — gateway chan moi access token cua user co `iat < revokedAt` (doi / dat lai mat khau, dang xuat moi noi, bi khoa). Gateway mat event (khoi dong lai) thi nap lai qua `GET /internal/session-revocations` cua identity |
 | `user.blocked` | project, notification (du kien: gate, link) | project: huy bai dang lam + chan mo bai (`labeler_cache`); ledger KHONG nghe — hoi identity ngay luc rut tien; bao + email (bat buoc) kem ly do. Phat khi admin khoa (FM-01) hoac khi admin xac nhan ho so gian lan co khoa tai khoan (FM-07) |
 | `user.unblocked` | notification | Bao + email "da mo khoa". project KHONG nghe nua (3.24): mo bai hoi identity qua gRPC `IdentityData` |
-| `level.changed` | notification | FL-12: identity tinh lai cap tu so cau duoc chap nhan (doc qua gRPC `LabelerStatsData` tu `project.attempts`, sau `project.grading_applied` / khieu nai chap nhan) + uy tin (`identity.level_rules`). project KHONG nghe nua (3.24, bo `labeler_cache`) |
+| `level.changed` | notification | FL-12: identity tinh lai cap tu so cau duoc chap nhan (doc qua gRPC `LabelerStatsData` tu `project.attempts`, sau `project.grading_applied`) + uy tin (`identity.level_rules`). project KHONG nghe nua (3.24, bo `labeler_cache`) |
 | `badge.awarded` | notification | FL-12: huy hieu moi (moc 100 / 1000 / 10000 nhan, uy tin cao) |
 | `business.kyb_submitted` | admin | Ho so cho duyet (admin ghi audit; duyet o `GET /kyb/admin` — hang doi duyet chung da bo, 3.33) |
 | `business.verified` | notification | Bao + email "da xac minh". project KHONG con nghe: quyen publish doc claim `kyb_verified` trong access token (KYB chi chan publish, khong chan nap tien) |
@@ -33,20 +33,20 @@ Quy uoc: `<aggregate>.<qua_khu>`. Tat ca boc trong `envelope.schema.json`.
 
 | Event | Consumer | Muc dich |
 |---|---|---|
-| `project.publish_requested` | ledger, admin | **Saga buoc 1** — yeu cau ky quy (2.11). `projectName`: admin dat lam tieu de muc cho duyet; ledger KHONG chep nua (3.24) — hoi ten qua gRPC `LedgerData` luc xuat hoa don. admin: muc `project` trang thai `waiting` (cho ky quy) |
+| `project.returned_to_draft` | ledger, notification | **C15 / C16 (kien truc 3.71)**: du an tu Cho ky quy / Cho duyet VE NHAP (khong dong han nen KHONG dung `project.cancelled` — reco, gate, tim kiem, quality, thong bao hieu cancelled la dong han). `{projectId, ownerId, submissionRound, by, reason?}`, `by` = `admin_rejected` (admin tu choi, kem ly do) / `owner_withdrew` (nguoi thue "Huy gui duyet") / `approval_expired` (qua `project.approval_timeout`). ledger tra ky quy cua DUNG lan gui ve vi kha dung (idempotent, dung o moi thu tu toi so voi yeu cau ky quy: lan chua co dong thi ghi "bia mo" Returned, yeu cau toi sau bi bo qua); KHONG phat `refund.issued`. notification bao + email nguoi thue khi admin tu choi / qua han ("Du an bi tu choi: ... — da ve Nhap, tien ky quy da hoan"); nguoi thue tu huy thi khong bao |
+| `project.publish_requested` **v2** | ledger, admin | **Saga buoc 1** — yeu cau ky quy (2.11). v2 them `submissionRound` (lan gui duyet 1, 2, 3...; ledger ky quy theo (du an, lan gui), ma giao dich `escrow:{du an}:{lan}`). `projectName`: admin dat lam tieu de muc cho duyet; ledger KHONG chep nua (3.24) — hoi ten qua gRPC `LedgerData` luc xuat hoa don. admin: muc `project` trang thai `waiting` (cho ky quy) |
 | `project.published` **v2** | ledger, notification, ml, reco | Du an lam trung tam (kien truc 3.18): `RewardVnd` / `PlatformFeeVnd` MOI SUAT, `Slots`, `PassThresholdPercent` (t), `FillSlotsMinPercent` (lap suat trong, khong bat buoc), `QuestionCount`, kenh, `GateUnitPriceVnd` / `GatePlatformFeeVnd` / `GateBudgetVnd` (cong link). project-svc mo dot thu bai ngay trong transaction duyet (khong qua event); ledger: chot dieu khoan tra thuong (chan vuot so suat). gate KHONG nghe nua (3.32): doc view `v_gate_projects`. quality KHONG nghe nua (3.22): tap nhan / nguong doc qua gRPC `QualityData.GetProject` luc cham |
 | ~~`project.finish_requested`~~ | — | **DA BO (gop service)**: ket thuc som dong thu bai ngay trong project-svc, phat thang `project.collection_finished` (`ket_thuc_som`) |
 | `project.paused` / `project.resumed` | (admin ghi audit), reco | gate KHONG nghe nua (3.32): trang thai doc qua view `v_gate_projects`. Phan lam bai ghi ngay trong project-svc (`project_collections.paused_at`, chay tiep thi cong bu thoi gian cho bai dang lam) |
-| `project.cancelled` **v2** | ledger, quality, notification | Chi khi CHUA co bai nop (khong con `ApprovedAnnotationCount`) — huy bai dang lam + hoan TOAN BO ky quy; bao doanh nghiep neu da ky quy. quality: moc bat dau dem `project.closed_data_retention` (don du lieu van hanh). gate tu bo du an khoi bo nho khi view khong con tra ve |
+| `project.cancelled` **v2** | ledger, quality, notification | DONG HAN du an — tu Nhap hoac Tam dung (khong con tu Cho duyet: admin tu choi / nguoi thue huy gui duyet / qua han di qua `project.returned_to_draft`, 3.71). Chi khi CHUA co bai nop (khong con `ApprovedAnnotationCount`) — huy bai dang lam + hoan TOAN BO ky quy; bao doanh nghiep neu da ky quy. quality: moc bat dau dem `project.closed_data_retention` (don du lieu van hanh). gate tu bo du an khoi bo nho khi view khong con tra ve |
 | `project.grading_applied` | identity | 3.24: project-svc DA GHI ket qua cham (`project.graded`) vao bai lam — `ApprovedLabelerIds` = labeler co bai dat. identity xep vao hang cho `level_dirty`, worker doc so cau qua gRPC roi tinh cap. Tach khoi `project.graded` vi luc quality phat event do project-svc co the chua ghi, tong doc ve se thieu du an vua cham |
-| `project.completed` **v2** | ledger, quality, notification | `PassedAttemptCount` = so bai dat cuoi cung: ledger tra du so bai do roi hoan phan con lai (con thieu → `Closing`, NC-B-01). quality: moc bat dau dem `project.closed_data_retention`. gate tu bo du an khoi bo nho khi view khong con tra ve |
-| `samples.ingested` v2 | media | media cat san HLS tung doan mau cua video (chi phat cho video; moi event la MOT file + cac doan cat cua no; `watermarkText` = chu dung chung in phan giua, 3.37) (ghi MinIO). gate KHONG nghe: doc mau + cau vang qua view `v_gate_samples` / `v_gate_gold` cua project (3.32) |
+| `project.completed` **v2** | ledger, quality, notification | `PassedAttemptCount` = so bai DUOC THUONG cuoi cung (cham xong la chot NGAY — project-svc phat event nay cung transaction voi luc ghi ket qua cham, khong con cho han khieu nai): ledger tra du so bai do roi hoan phan con lai (con thieu → `Closing`, NC-B-01). quality: moc bat dau dem `project.closed_data_retention`. gate tu bo du an khoi bo nho khi view khong con tra ve |
 | ~~`gold_set.updated`~~ | — | **DA BO (3.23)**: chi gate nghe; gate keo cau vang qua gRPC luc publish (cau vang khoa tu luc roi Draft) |
 | ~~`export.requested`~~ | — | **DA BO (3.46)**: chi project-svc tu nghe chinh no. Tao file ket qua gio la mot dong `jobs` (kind `export`) — bo chay viec nen dung chung `JobWorker` doc bang voi `FOR UPDATE SKIP LOCKED`, thu lai co gian cach, het `jobs.max_attempts` thi `failed`. Khong con queue `project-svc.export-requested` |
-| `video.prepared` (media phat) | project | media-svc cat xong HLS moi doan mau cua mot FILE video (`succeeded`, `error`). project ghi `samples.media_state`; con video dang chuan bi thi chua publish / duyet |
 | `member.added` / `member.blocked` / `member.unblocked` / `member.removed` | admin (audit), reco | Phan lam bai / nhan doc thang `project_members` (cung database) nen khong con ban sao `*_members_cache`; event van phat de audit. reco-svc (3.39): cap nhat tap loai tru / du an rieng tu duoc thay cua labeler trong Redis |
-| `owner_blocklist.changed` | reco | 3.39: doanh nghiep chan / bo chan labeler O CAP DOANH NGHIEP (ap ca du an labeler chua tham gia nen khong co `member.blocked`) → reco an / hien moi du an cua doanh nghiep do voi labeler |
+| `owner_blocklist.changed` | reco, notification | 3.39: doanh nghiep chan / bo chan labeler O CAP DOANH NGHIEP (ap ca du an labeler chua tham gia nen khong co `member.blocked`) → reco an / hien moi du an cua doanh nghiep do voi labeler. Kien truc 3.74: them `projectCount` / `voidedSubmittedCount` (khong bat buoc, phat o cuoi lenh chan: so du an vua chan + so bai da nop bi huy) → **notification** gui MOT thong bao gop cho labeler (chi khi vua chan va `projectCount > 0`) |
 | `member.added` (them `via`, `projectName`, khong bat buoc) | notification | `via = owner_invite`: bao nguoi duoc chu du an moi. Cac duong khac (`invite_code`, `join`, `entrance_test`, `join_request`) khong bao — nguoi do tu bam, don duoc duyet bao qua `join_request.decided`. Ban tin cu khong co `via` → khong bao |
+| `member.blocked` (them `via`, `projectName`, `voidedSubmittedCount`, khong bat buoc) | notification | 3.68: `via = project` (chu du an chan rieng trong du an) → bao labeler "ban da bi chu du an chan khoi du an …", kem cau "bai da nop khong duoc tinh" khi `voidedSubmittedCount > 0`. `via = owner_list` (chan theo danh sach chan cua nguoi thue) khong bao. Chan luc du an Dang chay / Tam dung huy ca bai DA NOP (`attempts.state = VoidedByOwner`) |
 | `project.invitation_created` | notification | Loi moi vao du an: `userId` co → thong bao + email theo tuy chon; `userId` null (email chua co tai khoan) → email giao dich kem link dang ky `…/dang-ky?email=&invitation=` |
 | `join_request.decided` (`reason = "het_han"`) | notification | Don xin tham gia qua `project.join_request_ttl` tu het han — bao labeler "don da het han" |
 | `project.published` (`sensitiveContent`, khong bat buoc) | — | Muc 2.9: project-svc tra `sensitiveContent` trong bai lam (frontend che mau toi khi bam hien). Ep nghi giai lao da bo (3.18) |
@@ -60,24 +60,23 @@ Quy uoc: `<aggregate>.<qua_khu>`. Tat ca boc trong `envelope.schema.json`.
 | `attempt.started` | reco | 3.39: labeler BAT DAU mot bai moi (mo lai bai dang lam khong phat). reco: hanh vi "bat dau" (a + 0,2) + nhan "co bat dau" cho mo hinh P(bat dau \| thay the) |
 | `attempt.abandoned` | reco | 3.39: bai dang lam ket thuc khong nop do CHINH labeler — `tu_bo` hoac `het_gio` (bai huy vi du an dong / bi chan KHONG phat). reco: b + 0,5 |
 | `attempt.submitted` **v2** | quality, reco | 3.18: labeler nop CA BAI; nhan `submitted` da ghi cung transaction trong project-svc. **v2 (3.22): chi la TIN HIEU** — bo `Answers` (cau tra loi + noi dung mau), them `AnsweredCount`; cau vang chi mang `GoldCorrect` / `GoldTotal`. quality: xep bai vao `pending_attempts`, worker doc bai + nhan qua gRPC de chong gian lan (FM-07: giay / cau, chuoi cung lop, chung IP / thiet bi) va nhung cau tra loi mo. reco (3.39): loai du an khoi feed cua nguoi nop + hanh vi "nop" (a + 0,5) |
-| `project.preview_requested` | media | 3.40: du an bat dau chay (duyet / tu duyet) hoac doanh nghiep bat lai xem truoc → media-svc tao SAN ban xem truoc DUNG CHUNG (anh 1080 / clip 15 giay, chu "nguồn: <doanh nghiep> - <domain>") luu MinIO `_preview/v1/`. Chi mau co file |
+| `project.preview_requested` | media | 3.40: du an bat dau chay (duyet / tu duyet) hoac doanh nghiep bat lai xem truoc → media-svc tao SAN ban xem truoc DUNG CHUNG (anh 1080 / clip 15 giay) luu MinIO `_preview/v2/` (khong in chu, C23). Chi mau co file |
 | `project.collection_finished` | quality, reco | 3.18: dong thu bai (`het_han` / `ket_thuc_som`; `du_suat` da bo — 3.38), danh sach bai phai cham + cau bi loai (bao loi duoc chap nhan). Running → Grading cung transaction. quality (3.22): ghi yeu cau cham roi doc de bai / bai nop / nhan qua gRPC — moi bai da commit truoc event nay; project-svc khong tra loi thi worker cham lai |
-| `attempt.appeal_opened` | admin | 3.18: labeler truot khieu nai CA BAI (admin ghi audit; phan xu o `GET /tasks/admin/appeals` — 3.33) |
-| `attempt.appeal_resolved` | ledger, identity, notification, admin | Admin phan xu. `Accepted`: nhan cua bai vao ket qua (ngay trong project-svc), tra thuong, cong cap do (`AnsweredCount`); dong muc hang doi |
-| ~~`project.settled`~~ | — | **DA BO (gop service)**: het han khieu nai → project-svc chot va chuyen Completed cung transaction, phat thang `project.completed` |
+| ~~`attempt.appeal_opened`~~, ~~`attempt.appeal_resolved`~~ | — | **DA BO (12/2026, C20 — bo khieu nai ket qua bai)**: cham xong la ket qua cuoi cung, khong con labeler khieu nai / admin phan xu. Cac consumer `ledger-svc.attempt-appeal-resolved`, `identity-svc.attempt-appeal-resolved`, `notification-svc.attempt-appeal-resolved` da go |
+| ~~`project.settled`~~ | — | **DA BO (gop service)**: project-svc chot va chuyen Completed cung transaction voi luc ghi ket qua cham (truoc 12/2026: sau het han khieu nai), phat thang `project.completed` |
 | ~~`assignment.submitted`~~, ~~`task.leased`~~, ~~`task.lease_expired`~~, ~~`task.redundancy_reached`~~, ~~`task.redundancy_changed`~~, ~~`gold.answered`~~ | — | **DA BO (3.18)**: khong con lease / redundancy / cau vang tron trong luong task |
 
 ## project-svc — phan nhan (truoc la annotation-svc)
 
 | Event | Consumer | Muc dich |
 |---|---|---|
-| ~~`annotation.submitted`~~, ~~`annotation.approved`~~, ~~`annotation.rejected`~~, ~~`appeal.opened`~~, ~~`appeal.resolved`~~ | — | **DA BO (3.18)**: khong con duyet / khieu nai tung nhan. Nhan duoc LUU luc nop bai va CHOT vao ket qua theo `project.graded` / phan xu khieu nai; khong phat event nghiep vu nao |
+| ~~`annotation.submitted`~~, ~~`annotation.approved`~~, ~~`annotation.rejected`~~, ~~`appeal.opened`~~, ~~`appeal.resolved`~~ | — | **DA BO (3.18)**: khong con duyet / khieu nai tung nhan. Nhan duoc LUU luc nop bai va CHOT vao ket qua theo `project.graded`; khong phat event nghiep vu nao |
 
 ## quality-svc  *(Python)*
 
 | Event | Consumer | Muc dich |
 |---|---|---|
-| `project.graded` **v2** | project, ledger, notification, reco | 3.18: cham MOT lan ca du an. v2 them `OwnerId` (notification bao chu du an ma khong can ban sao). Moi bai: `ComparableCount`, `MatchedCount`, `AgreementPercent`, cau vang, `Passed` (= % >= t VA dung het cau vang), `AnsweredCount`; `MajorityUsed = false` khi < 3 bai (chi xet cau vang). ledger: tra thuong bai dat; project: ghi ket qua bai + nhan Accepted / Excluded. reco (3.39): dat / truot cong vao so thich + bo dem dat theo cong cu (nhan P(dat) cho mo hinh) |
+| `project.graded` **v2** | project, ledger, notification, reco | 3.18: cham MOT lan ca du an. v2 them `OwnerId` (notification bao chu du an ma khong can ban sao). Moi bai: `ComparableCount`, `MatchedCount`, `AgreementPercent`, cau vang, `Passed` (= % >= t VA dung het cau vang), `AnsweredCount`; `MajorityUsed = false` khi < 3 bai (chi xet cau vang). ledger: tra thuong bai dat; project: ghi ket qua bai + nhan Accepted / Excluded va chot NGAY (du an Hoan thanh, phat `project.completed`). reco (3.39): dat / truot cong vao so thich + bo dem dat theo cong cu (nhan P(dat) cho mo hinh) |
 | ~~`consensus.reached`~~, ~~`redundancy.increase_requested`~~ | — | **DA BO (3.18)**: khong con dong thuan theo task / redundancy thich ung |
 | `reputation.changed` | identity | Uy tin 0-100, cap nhat dan theo tung bai da cham (3.43): diem moi = (1 - alpha) x diem cu + alpha x diem bai (cau vang + ti le giong da so cua bai), alpha theo so cau cua bai. Chi phat khi diem lam tron doi. Tu 3.32 identity chi dung lam TIN HIEU tinh lai cap — diem doc view `v_reputations` cua quality |
 | `dispute.detected` | project, admin | *(chua lam)* Day len reviewer cap cao |
@@ -124,13 +123,14 @@ MinIO, khong phai event.
 
 | Event | Consumer | Muc dich |
 |---|---|---|
-| `escrow.reserved` | project | **Saga buoc 2** — du tien, cho phep publish |
-| `escrow.rejected` **v2** | project, notification | Thieu tien -> tra ve Nhap; bao "Du an chua publish duoc". v2 them `OwnerId` (notification khong can ban sao chu du an) |
+| `escrow.reserved` **v2** | project | **Saga buoc 2** — du tien, cho phep publish. v2 them `submissionRound`: project chi nhan khi dung lan dang cho ky quy, lan cu (da rut ve Nhap) bi bo qua — ledger tu hoan qua `project.returned_to_draft` |
+| `escrow.rejected` **v3** | project, notification | Thieu tien -> tra ve Nhap; bao "Du an chua publish duoc". v2 them `OwnerId` (notification khong can ban sao chu du an); v3 them `submissionRound` (loi cua lan cu khong keo lan moi ve Nhap) |
 | `escrow.released` | notification | Bao doanh nghiep phan ky quy con du da ve vi |
 | `funds.earned` | notification, admin (dem) | Mot khoan thu da VAO VI KHA DUNG (khong treo — kien truc 3.52): `Kind` = projectReward (thuong bai dat) / gateClick (doanh thu cong link) / referral (hoa hong). `SourceId` = id bai lam / luot click. notification gop thong bao (sharer: moi luot click mot khoan) |
 | `payout.requested` | payment | Lenh rut DA DUYET (tu duyet theo nguong hoac admin duyet) -> chuyen sang tich hop ngoai. Lenh cho duyet KHONG phat |
 | `withdrawal.rejected` | notification | Admin tu choi lenh rut cho duyet; tien da ve vi kha dung. Bao + email (bat buoc) kem ly do |
 | `withdrawal.review_requested` | admin | Lenh rut cho admin duyet (khong tu duyet) — trang rut tien; dong boi `payout.requested` / `withdrawal.rejected` |
+| `withdrawal.payout_overdue` | notification | Lenh rut DA DUYET qua `ledger.stuck_payout_after` (1 ngay) ma chua chuyen khoan (C17). ledger-svc phat **mot lan moi lenh** (danh dau ben tren lenh); notification tao **mot thong bao cho vai tro admin** (mot dong, moi admin doc chung) kem link `/admin/chi-tien?id={withdrawalId}`. `{withdrawalId, userId, amountVnd, approvedAt}`. Thay viec tay `rut_tien_treo` (da bo) |
 | `refund.issued` | notification | Hoan ky quy (huy / dong du an) |
 | ~~`dispute.opened`~~, ~~`dispute.resolved`~~ | — | **DA BO (3.18)**: khong con tranh chap nhan da duyet (khong con duyet tung nhan) |
 
@@ -152,14 +152,21 @@ MinIO, khong phai event.
 | `referral.registered` | (admin ghi audit) | Quan he gioi thieu (FS-08). Tu 3.32 ledger KHONG nghe: doc view `v_referrals` cua link (chi quan he active) luc chi hoa hong tu phan nen tang |
 | `referral.flagged` | admin | Gioi thieu co dau hieu lam dung (`reasons`: trung_ip_nguoi_gioi_thieu, nhieu_tai_khoan_cung_ip, dot_bien) — CHUA phat `referral.registered` (chua tinh hoa hong) toi khi admin chap nhan |
 | `referral.rejected` | admin | Admin bac gioi thieu nghi ngo — khong bao gio tinh hoa hong |
-| `link.review_requested` / `link.review_dismissed` | admin | Link vuot nguong bao cao (`link.report_review_threshold`) vao hang doi kiem duyet / admin bo qua bao cao |
 
 ## gate-svc
 
-| Event | Consumer | Muc dich |
-|---|---|---|
-| `gate.solved` | project | Nhan cau THAT cua khach da qua cau vang, nguon `linkGateway`, khong thuoc bai lam nao |
-| `click.validated` | ledger | Luot vuot hop le: ky quy → sharer (vi kha dung, 3.52) + nen tang |
+**Hai event nay di bang KAFKA, khong qua RabbitMQ / outbox (kien truc 3.75).** Relay nhom "outbox" cua gate doc Redis Stream
+`gate:events` va gui THANG Kafka (producer idempotent, `acks=all`), chi XACK muc stream sau khi Kafka xac nhan. Payload + version
+khong doi; `eventId` tat dinh theo (`click_id`, loai event) nen muc giao lai khong tao event "moi". Ben nhan la consumer group
+rieng cua tung service (`enable.auto.commit=false`): ghi CSDL xong (cung `processed_events`) moi commit offset. Ban ghi khong
+xu ly duoc → topic `<topic>.dlt` kem header ly do + email doi ky thuat (`ops.technical_alert`).
+
+| Event | Kenh | Topic | Khoa phan vung | Consumer (group) | Muc dich |
+|---|---|---|---|---|---|
+| `gate.solved` | Kafka | `gate.solved` (6 phan vung, loi: `gate.solved.dlt`) | `projectId` | project (`project-svc.gate-solved`) | Nhan cau THAT cua khach da qua cau vang, nguon `linkGateway`, khong thuoc bai lam nao |
+| `click.validated` | Kafka | `gate.click-validated` (6 phan vung, loi: `gate.click-validated.dlt`) | `sharerId` | ledger (`ledger-svc.click-validated`) | Luot vuot hop le: ky quy → sharer (vi kha dung, 3.52) + nen tang |
+
+Queue RabbitMQ `ledger-svc.click-validated` va `project-svc.gate-solved` (+ `.dlq`) da bo khoi khai bao.
 
 ## collab-svc  *(Node)*
 
@@ -172,9 +179,8 @@ MinIO, khong phai event.
 
 ## media-svc  *(Python)*
 
-Khong phat event nghiep vu: chi phat file mau qua token (FP-03) va gan watermark (FP-02: anh / video chu noi, video
-HLS theo doan mau; am thanh watermark chim — 3.37). Doc view `v_settings` cua admin_db (bat / tat watermark) nhu moi
-service (3.32). Cac service phat
+Khong phat event nghiep vu: chi phat file mau qua token (FP-03; MOT kieu duy nhat — file goc qua proxy co Range, tu C23 khong con
+watermark / HLS) va tao ban xem truoc dung chung. Doc view `v_settings` cua admin_db nhu moi service (3.32). Cac service phat
 link (project, gate) tu ky token bang khoa dung chung — khong goi media-svc.
 
 *Da bo (2026-10-13):* che PII tu dong (`pii.scrubbed`) — xung dot voi du an gan nhan chinh khuon mat / bien
@@ -186,16 +192,15 @@ so; nhat ky tung luot xem (`media.accessed`) — phinh theo luu luong ma khong d
 bang API cua chinh service chu (project, identity, link); service chu phat event ket qua (`project.published`,
 `business.verified`, `link.disabled`...).
 
-admin-svc nghe **moi** event (routing key `#`, queue `admin-svc.audit`): ghi nhat ky audit, dem thong ke ngay, va dung
-bang **viec can xu ly tay** (`manual_actions`) tu `manual_action.required` / `.resolved`. Hang doi duyet chung (`approval_requests`) da bo (3.33).
+admin-svc **khong con nghe event nao** (nhat ky audit bo o 3.56; bang `manual_actions` va trang "Viec can xu ly tay" bo o 3.74 —
+ca du lieu hong / code loi nay di theo `ops.technical_alert` toi email doi ky thuat). Hang doi duyet chung (`approval_requests`) da bo (3.33).
 
 | Event | Consumer | Muc dich |
 |---|---|---|
 | `system.announcement` | notification | FM-09: thong bao toan he thong theo doi tuong (`all` / `labeler` / `business`), tuy chon gui email. Kien truc 3.55: notification ghi MOT dong phat chung (`user_id` = ma danh rieng cua doi tuong), email gui theo dot co gioi han toc do; `audience` la → DLQ |
-| `manual_action.required` | admin | Kien truc 3.29 (loai 2): EventConsumer dung chung phat thay handler nem `CanXuLyTayException` — `{actionId, kind, title, description, projectId?, userId?, amountVnd?, sourceEventType, sourceEventId}`; admin dua vao hang doi duyet kind `manual`. Producer = service cua consumer. **gate-svc** cung phat (kien truc 3.54): luot vuot link co nhan / tien ma relay de rieng sang `gate:events:dead` — kind `luot_vuot_link_khong_ghi_duoc`, `actionId` co dinh theo id muc stream, `sourceEventType = gate.events` |
-| `manual_action.resolved` | admin (audit) | Admin bam "Da xu ly" (`POST /admin/manual-actions/{id}/resolve`) — `{actionId, note}`, actor = admin |
 | `ops.dlq_alert` | notification | VD-D-06 / D-12, kien truc 3.29 (loai 3): DLQ vuot `ops.dlq_alert_threshold` (admin-svc doc RabbitMQ management API) — email toi `ops.alert_email` (doi ky thuat). Nay DLQ chi con loi ky thuat |
-| `ops.reconciliation_alert` | notification | Kien truc 3.48 (loai 3): job doi soat cua **ledger-svc** (so du lech lich su, tai khoan am, chep sang ClickHouse loi, lich su ngay cu bi sua) hoac **payment-svc** (khong lay duoc bao cao cua cong) — `{area, day, kind, count, summary}`; email toi `ops.alert_email`. Producer = ledger-svc / payment-svc (dat o day vi cung nhom canh bao van hanh) |
+| `ops.reconciliation_alert` | notification | Kien truc 3.48 (loai 3; lech tung giao dich voi cong di theo `ops.technical_alert`): job doi soat cua **ledger-svc** (so du lech lich su, tai khoan am, chep sang ClickHouse loi, lich su ngay cu bi sua) hoac **payment-svc** (khong lay duoc bao cao cua cong) — `{area, day, kind, count, summary}`; email toi `ops.alert_email`. Ledger chong bao trung **ben** (bang `reconciliation_alerts`): cung mot (ngay, loai) con loi thi nhac lai toi da mot lan moi 24 gio (C12). Producer = ledger-svc / payment-svc (dat o day vi cung nhom canh bao van hanh) |
+| `ops.technical_alert` | notification | Kien truc 3.74 (thay `manual_action.required` / `.resolved`): MOT ca du lieu hong / code loi do kiem tra chay nen phat hien — `{caseKey, source, kind, title, description, projectId?, userId?, amountVnd?, sourceEventType?, sourceEventId?}`; email toi `ops.alert_email`, MOT lan cho moi ca (notification dung id email = ma tat dinh tu `caseKey` nen phat lai khong gui trung). Producer: EventConsumer dung chung khi handler nem `CaKyThuatException` (`caseKey = queue:eventId`), **ledger-svc** (doi soat `ky_quy_con_tien`), **payment-svc** (doi soat cong `doi_soat_cong`), **gate-svc** (luot vuot link co nhan / tien relay de rieng sang `gate:events:dead`, kind `luot_vuot_link_khong_ghi_duoc`, `caseKey` theo id muc stream) |
 | `setting.changed` | (admin ghi audit) | Admin doi mot setting: `{key, value, settingVersion, changedBy, changedAt}`. Tu 3.32 khong ai dong bo theo event nay: moi service doc view `v_settings` moi `settings.reload_interval` |
 | ~~`settings.snapshot`~~ | — | **DA BO (3.32)**: moi service doc thang view `v_settings` cua admin_db vao bo nho |
 | ~~`settings.snapshot_requested`~~ | — | **DA BO (3.32)** |

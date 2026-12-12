@@ -154,7 +154,7 @@ try:
          and sql("identity", "select count(*) from information_schema.tables where table_name='labeler_daily_stats'") == "0")
     u = ba[0]
     tong = sql("project", "select coalesce(sum(answered_count), 0) from attempts "
-                          f"where labeler_id = '{u['id']}' and (passed = true or appeal_state = 'Accepted')")
+                          f"where labeler_id = '{u['id']}' and passed = true")
     lv = cho(lambda: (lambda j: j if j.get("approvedCount") == int(tong) else None)(
         requests.get(G + "/me/level", headers=u["h"]).json()), 40)
     kiem(f"/me/level approvedCount = tong answered_count bai dat tren project ({tong})", lv is not None,

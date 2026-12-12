@@ -113,6 +113,20 @@ namespace Crowd.Gateway.Tests
             Assert.Equal(mongDoi, GioiHanTanSuat.LaTaoLenhTien(ctx.Request));
         }
 
+        [Theory]
+        [InlineData("GET", "/ledger/me/spending/statement", true)]
+        [InlineData("GET", "/ledger/me/spending/statement/", true)]
+        [InlineData("GET", "/ledger/me/spending/summary", false)]
+        [InlineData("POST", "/ledger/me/spending/statement", false)]
+        public void Phan_loai_duong_xuat_ban_ke_chi_tieu(string method, string path, bool mongDoi)
+        {
+            DefaultHttpContext ctx = new DefaultHttpContext();
+            ctx.Request.Method = method;
+            ctx.Request.Path = path;
+
+            Assert.Equal(mongDoi, GioiHanTanSuat.LaXuatBangKeChiTieu(ctx.Request));
+        }
+
         /// <summary>Setting = gia tri mac dinh trong catalog.</summary>
         private sealed class SettingMacDinh : ISettings
         {

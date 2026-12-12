@@ -21,39 +21,13 @@ using Microsoft.Extensions.Options;
 
 namespace Crowd.Admin.Api.Workers
 {
-    /// <summary>Lan doc gan nhat — controller /admin/ops/queues tra ve, khong goi RabbitMQ moi request.</summary>
-    public sealed class TrangThaiDlq
-    {
-        private readonly object _khoa = new object();
-        private IReadOnlyList<KeyValuePair<string, long>> _hangDoi = new List<KeyValuePair<string, long>>();
-        private bool _docDuoc;
-        private DateTimeOffset? _luc;
-
-        public void Ghi(bool docDuoc, IReadOnlyList<KeyValuePair<string, long>> hangDoi, DateTimeOffset luc)
-        {
-            lock (_khoa)
-            {
-                _docDuoc = docDuoc;
-                _hangDoi = hangDoi;
-                _luc = luc;
-            }
-        }
-
-        public (bool DocDuoc, IReadOnlyList<KeyValuePair<string, long>> HangDoi, DateTimeOffset? Luc) Doc()
-        {
-            lock (_khoa)
-            {
-                return (_docDuoc, _hangDoi, _luc);
-            }
-        }
-    }
-
     /// <summary>
     /// Canh bao do sau DLQ (VD-D-06, dieu kien bat buoc cua VD-D-12): moi ops.dlq_check_interval doc so message
     /// cua moi queue qua RabbitMQ management API; DLQ (ten ket thuc ".dlq") co tu ops.dlq_alert_threshold
     /// message → log Warning + phat ops.dlq_alert (notification-svc gui email toi ops.alert_email). Nhac lai
     /// sau ops.alert_repeat neu van chua xu ly; DLQ ve 0 thi quen trang thai. Khong doc duoc management API
-    /// thi log Error (RabbitMQ sap thi moi service khac cung dang bao loi).
+    /// thi log Error (RabbitMQ sap thi moi service khac cung dang bao loi). Khong con API / the "Tinh trang he thong"
+    /// cho admin (kien truc 3.74): doi ky thuat nhan email va xem chi tiet o RabbitMQ management / Kibana.
     /// </summary>
     public sealed class DlqMonitorWorker : BackgroundService
     {
@@ -62,7 +36,6 @@ namespace Crowd.Admin.Api.Workers
         private readonly RabbitMqOptions _rabbit;
         private readonly string _url;
         private readonly ISettings _settings;
-        private readonly TrangThaiDlq _trangThai;
         private readonly TimeProvider _clock;
         private readonly ILogger<DlqMonitorWorker> _logger;
         private readonly Dictionary<string, DateTimeOffset> _daBao = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
@@ -73,7 +46,6 @@ namespace Crowd.Admin.Api.Workers
             IOptions<RabbitMqOptions> rabbit,
             IConfiguration configuration,
             ISettings settings,
-            TrangThaiDlq trangThai,
             TimeProvider clock,
             ILogger<DlqMonitorWorker> logger)
         {
@@ -102,11 +74,6 @@ namespace Crowd.Admin.Api.Workers
                 throw new ArgumentNullException(nameof(settings));
             }
 
-            if (trangThai == null)
-            {
-                throw new ArgumentNullException(nameof(trangThai));
-            }
-
             if (clock == null)
             {
                 throw new ArgumentNullException(nameof(clock));
@@ -122,7 +89,6 @@ namespace Crowd.Admin.Api.Workers
             _rabbit = rabbit.Value;
             _url = configuration["RabbitMqManagement:Url"] ?? ("http://" + _rabbit.Host + ":15672");
             _settings = settings;
-            _trangThai = trangThai;
             _clock = clock;
             _logger = logger;
         }
@@ -141,7 +107,6 @@ namespace Crowd.Admin.Api.Workers
                 }
                 catch (Exception ex)
                 {
-                    _trangThai.Ghi(false, new List<KeyValuePair<string, long>>(), _clock.GetUtcNow());
                     _logger.LogError(ex, "Khong doc duoc RabbitMQ management API ({Url}) — khong biet DLQ co message hay khong", _url);
                 }
 
@@ -169,7 +134,6 @@ namespace Crowd.Admin.Api.Workers
                     r.EnsureSuccessStatusCode();
                     List<KeyValuePair<string, long>> dlq = DocDlq(await r.Content.ReadAsStringAsync(ct));
                     DateTimeOffset bayGio = _clock.GetUtcNow();
-                    _trangThai.Ghi(true, dlq, bayGio);
                     await CanhBaoAsync(dlq, bayGio, ct);
                 }
             }

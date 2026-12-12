@@ -71,11 +71,8 @@ namespace Crowd.Project.Api.Dtos
         /// <summary>So suat (so nguoi lam bai), trong [project.min_slots, project.max_slots].</summary>
         public int Slots { get; init; }
 
-        /// <summary>t — % cau giong da so toi thieu de dat, trong [x, y] admin dat.</summary>
-        public int PassThresholdPercent { get; init; }
-
-        /// <summary>Lap suat trong bang bai giong da so nhieu nhat (tu muc % nay). null = khong lap.</summary>
-        public int? FillSlotsMinPercent { get; init; }
+        // KHONG con passThresholdPercent / fillSlotsMinPercent (kien truc 3.70): nguong dat va lap suat trong la setting chung
+        // cua admin, chot vao du an luc dang du an. Client cu van gui hai truong nay thi bi bo qua (khong loi).
 
         public DateTimeOffset? Deadline { get; init; }
     }
@@ -140,10 +137,13 @@ namespace Crowd.Project.Api.Dtos
         /// <summary>So suat (so nguoi lam bai).</summary>
         public required int Slots { get; init; }
 
-        /// <summary>t — % cau giong da so toi thieu de dat (kem: khong sai cau vang nao).</summary>
+        /// <summary>
+        /// t — % cau giong da so toi thieu de dat (kem: khong sai cau vang nao). Chi doc: setting chung, da chot luc dang du an
+        /// (du an con Nhap: theo setting luc nay).
+        /// </summary>
         public required int PassThresholdPercent { get; init; }
 
-        /// <summary>Lap suat trong: muc giong da so toi thieu; null = khong lap.</summary>
+        /// <summary>Lap suat trong: muc giong da so toi thieu; null = khong lap. Chi doc, chot nhu PassThresholdPercent.</summary>
         public int? FillSlotsMinPercent { get; init; }
 
         /// <summary>So cau that cua de (chot luc publish; nhap thi la so mau hien co tru cau vang).</summary>
@@ -232,7 +232,21 @@ namespace Crowd.Project.Api.Dtos
 
         public int? PlatformFeePercent { get; init; }
 
+        /// <summary>
+        /// Ly do cua lan chuyen trang thai gan nhat. Du an dang o Nhap sau khi bi rut ve: ly do admin tu choi
+        /// (returnedBy = admin_rejected) — giao dien hien to o dau trang "Admin từ chối: …, sửa rồi gửi duyệt lại".
+        /// Xoa khi publish lai.
+        /// </summary>
         public string? StatusReason { get; init; }
+
+        /// <summary>
+        /// Chi khi du an dang o Nhap vi bi rut ve: admin_rejected | owner_withdrew | approval_expired | escrow_rejected.
+        /// null = Nhap binh thuong. Xoa khi publish lai.
+        /// </summary>
+        public string? ReturnedBy { get; init; }
+
+        /// <summary>Lan gui duyet (1, 2, 3...); 0 = chua tung publish. Chi chu du an.</summary>
+        public int? SubmissionRound { get; init; }
 
         public DateTimeOffset? CreatedAt { get; init; }
 
@@ -275,6 +289,9 @@ namespace Crowd.Project.Api.Dtos
 
         public required ThaoTacResponse Publish { get; init; }
 
+        /// <summary>Nut "Huỷ gửi duyệt": mở khi Chờ ký quỹ / Chờ duyệt (về Nháp + hoàn ký quỹ). Khác Cancel ("Huỷ dự án", đóng hẳn).</summary>
+        public required ThaoTacResponse WithdrawSubmission { get; init; }
+
         public required ThaoTacResponse EditTags { get; init; }
 
         public required ThaoTacResponse EditPreview { get; init; }
@@ -292,6 +309,9 @@ namespace Crowd.Project.Api.Dtos
         public required ThaoTacResponse Delete { get; init; }
 
         public required ThaoTacResponse AddMembers { get; init; }
+
+        /// <summary>Nut "Chan" nguoi lam: tat khi du an Dang cham (kien truc 3.68, ma dang_cham_khong_chan_duoc).</summary>
+        public required ThaoTacResponse BlockMember { get; init; }
     }
 
     public sealed class ProjectListItem
@@ -361,12 +381,6 @@ namespace Crowd.Project.Api.Dtos
 
         public required int SampleCount { get; init; }
 
-        /// <summary>So file video media-svc dang chuan bi (chua cho publish / duyet).</summary>
-        public required int VideoPreparingCount { get; init; }
-
-        /// <summary>So file video media-svc khong chuan bi duoc (file hong) — canh bao, khong chan.</summary>
-        public required int VideoFailedCount { get; init; }
-
         /// <summary>So cau that (mau khong phai cau vang) — moi labeler lam het chung nay.</summary>
         public required int QuestionCount { get; init; }
 
@@ -393,12 +407,6 @@ namespace Crowd.Project.Api.Dtos
     /// <summary>Gioi han admin dat (setting) — frontend gioi han o nhap lieu.</summary>
     public sealed class ProjectLimits
     {
-        /// <summary>x — nguong dat thap nhat nguoi thue duoc chon.</summary>
-        public required int PassThresholdMin { get; init; }
-
-        /// <summary>y — nguong dat cao nhat.</summary>
-        public required int PassThresholdMax { get; init; }
-
         public required int MinSlots { get; init; }
 
         public required int MaxSlots { get; init; }
@@ -410,11 +418,8 @@ namespace Crowd.Project.Api.Dtos
 
         public required long MinRewardVnd { get; init; }
 
-        /// <summary>
-        /// Nguong khop mac dinh theo loai cong cu (setting labeling.threshold.*) — frontend dien san vao o
-        /// "Ngưỡng khớp" de nguoi thue thay gia tri that thay vi o trong.
-        /// </summary>
-        public required IReadOnlyDictionary<string, double> MatchThresholds { get; init; }
+        // KHONG con passThresholdMin / passThresholdMax / matchThresholds (kien truc 3.70): nguoi thue khong chon nguong dat
+        // va khong thay / chinh nguong khop — cach cham la setting chung cua admin.
     }
 
 }

@@ -1,4 +1,4 @@
-"""Ham thuan cua views: doc header Range (tua am thanh), quyen tai danh sach phat / mang HLS theo han token."""
+"""Phat file goc qua /media/v/{token} (C23: MOT kieu duy nhat): doc header Range, token ma hoa + het han, loi."""
 
 import base64
 import json
@@ -6,13 +6,20 @@ import os
 import time
 import uuid
 
+import httpx
 import pytest
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from fastapi import FastAPI
 
+from app import views
+from app.api import router
 from app.config import settings
-from app.errors import LoiApi
+from app.errors import LoiApi, xu_ly_loi_api
 from app.grant import AAD, doc_khoa
-from app.views import _doc_range, _quyen_hls, chu_cua
+from app.storage import KhongCoFile, ThongTin
+from app.views import _doc_range
+
+NOI_DUNG = bytes(range(200))
 
 
 def test_doc_range():
@@ -29,55 +36,110 @@ def test_doc_range():
 def _token(**them) -> str:
     bay_gio = int(time.time())
     nd = {"v": 1, "g": str(uuid.uuid4()), "s": str(uuid.uuid4()), "p": str(uuid.uuid4()), "k": "p/a.mp4", "mo": "video",
-          "u": str(uuid.uuid4()), "gs": None, "r": "labeler", "m": "watermarked", "iat": bay_gio, "exp": bay_gio + 300,
-          "a": 0.0, "b": 30.0}
+          "u": str(uuid.uuid4()), "gs": None, "r": "labeler", "iat": bay_gio, "exp": bay_gio + 300, "a": 0.0, "b": 30.0}
     nd.update(them)
     nonce = os.urandom(12)
     du = nonce + AESGCM(doc_khoa(settings().grant_key)).encrypt(nonce, json.dumps(nd).encode(), AAD)
     return base64.urlsafe_b64encode(du).decode().rstrip("=")
 
 
-def test_danh_sach_phat_can_token_con_han_mang_duoc_gia_han():
-    bay_gio = int(time.time())
-    con_han = _token()
-    vua_het = _token(exp=bay_gio - 60)
-    het_qua_gia_han = _token(exp=bay_gio - settings().hls_grace_seconds - 60)
+class KhoGia:
+    """Kho MinIO gia: chi co file p/a.mp4 (NOI_DUNG)."""
 
-    assert _quyen_hls(con_han, cho_gia_han=False).ket_thuc == 30.0
-    with pytest.raises(LoiApi) as e:
-        _quyen_hls(vua_het, cho_gia_han=False)
-    assert e.value.status == 410
-    # Mang trong danh sach phat: tai tiep duoc trong thoi gian gia han (labeler tam dung roi xem tiep).
-    assert _quyen_hls(vua_het, cho_gia_han=True) is not None
-    with pytest.raises(LoiApi):
-        _quyen_hls(het_qua_gia_han, cho_gia_han=True)
+    def thong_tin(self, key: str) -> ThongTin:
+        if key != "p/a.mp4":
+            raise KhongCoFile(key)
+        return ThongTin(size=len(NOI_DUNG), content_type="video/mp4")
+
+    def luong(self, key: str, bat_dau: int, do_dai: int):
+        yield NOI_DUNG[bat_dau:bat_dau + do_dai]
 
 
-def test_hls_chi_cho_video_co_watermark_va_co_doan():
-    for sai in (_token(mo="image"), _token(m="original")):
-        with pytest.raises(LoiApi) as e:
-            _quyen_hls(sai, cho_gia_han=False)
-        assert e.value.status == 404
-    with pytest.raises(LoiApi) as e:
-        _quyen_hls(_token(a=None, b=None), cho_gia_han=False)
-    assert e.value.status == 409
+@pytest.fixture
+def khach(monkeypatch) -> httpx.AsyncClient:
+    monkeypatch.setattr(views, "kho", lambda: KhoGia())
+    app = FastAPI()
+    app.add_exception_handler(LoiApi, xu_ly_loi_api)
+    app.include_router(router)
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://media.test")
 
 
-def test_chu_cua_nguoi_xem():
-    from app.grant import giai_ma
-    q = giai_ma(doc_khoa(settings().grant_key), _token(wt="nguồn: x - Công ty A - gannhan.vn"))
-    assert chu_cua(q) == "nguồn: x - Công ty A - gannhan.vn"
-    q = giai_ma(doc_khoa(settings().grant_key), _token())
-    assert chu_cua(q) == f"nguồn: {q.user_id}"
+async def test_phat_ca_file_goc_khong_luu_dia(khach):
+    r = await khach.get(f"/media/v/{_token()}")
+    assert r.status_code == 200
+    assert r.content == NOI_DUNG
+    assert r.headers["content-type"] == "video/mp4"
+    assert r.headers["accept-ranges"] == "bytes"
+    assert r.headers["cache-control"] == "private, no-store, max-age=0"
+    assert r.headers["content-disposition"] == "inline"
 
 
-def test_token_xem_truoc_khong_dung_duoc_o_link_xem_mau():
-    # Ban xem truoc dung chung khong gan nguoi xem — dung o /media/v thi se lay duoc file khong mang ma ai.
-    from app.views import doc_quyen
+async def test_phat_dung_khoang_range_de_tua_video(khach):
+    r = await khach.get(f"/media/v/{_token()}", headers={"Range": "bytes=10-19"})
+    assert r.status_code == 206
+    assert r.content == NOI_DUNG[10:20]
+    assert r.headers["content-range"] == "bytes 10-19/200"
+    assert r.headers["content-length"] == "10"
 
-    with pytest.raises(LoiApi) as e:
-        doc_quyen(_token(xt=1, u=None, r="preview"))
-    assert e.value.status == 403
-    with pytest.raises(LoiApi):
-        _quyen_hls(_token(xt=1), cho_gia_han=False)
-    assert doc_quyen(_token()).xem_truoc is False
+    r = await khach.get(f"/media/v/{_token()}", headers={"Range": "bytes=-5"})
+    assert r.status_code == 206 and r.content == NOI_DUNG[-5:]
+
+    r = await khach.get(f"/media/v/{_token()}", headers={"Range": "bytes=190-"})
+    assert r.status_code == 206 and r.content == NOI_DUNG[190:] and r.headers["content-range"] == "bytes 190-199/200"
+
+
+async def test_range_sai_thi_phat_ca_file(khach):
+    r = await khach.get(f"/media/v/{_token()}", headers={"Range": "bytes=500-600"})
+    assert r.status_code == 200 and r.content == NOI_DUNG
+
+
+async def test_moi_vai_tro_deu_nhan_file_goc_nhu_nhau(khach):
+    # Khong con nhanh "watermarked": labeler, reviewer, khach cong link, chu du an cung nhan nguyen file.
+    for vai_tro, u, gs in (("labeler", str(uuid.uuid4()), None), ("reviewer", str(uuid.uuid4()), None),
+                           ("guest", None, str(uuid.uuid4())), ("owner", str(uuid.uuid4()), None)):
+        r = await khach.get(f"/media/v/{_token(r=vai_tro, u=u, gs=gs)}")
+        assert r.status_code == 200 and r.content == NOI_DUNG, vai_tro
+
+
+async def test_token_cu_con_truong_watermark_van_phat_file_goc(khach):
+    # Token tao truoc C23 con song vai phut (co "m", "wt", "ws") — phat file goc, khong in chu.
+    cu = _token(m="watermarked", wt="nguồn: x - gannhan.vn", ws="nguồn: gannhan.vn")
+    r = await khach.get(f"/media/v/{cu}")
+    assert r.status_code == 200 and r.content == NOI_DUNG
+
+
+async def test_token_het_han_thi_410_va_khong_cho_gia_han(khach):
+    het = _token(exp=int(time.time()) - 1)
+    r = await khach.get(f"/media/v/{het}")
+    assert r.status_code == 410
+    assert r.json()["code"] == "link_het_han"
+    # Het han la het han: khong co thoi gian gia han nhu HLS truoc day — doi link moi tu API.
+    r = await khach.get(f"/media/v/{_token(exp=int(time.time()) - 3600)}", headers={"Range": "bytes=0-9"})
+    assert r.status_code == 410
+
+
+async def test_token_sai_hoac_bi_sua_thi_403(khach):
+    token = _token()
+    sua = token[:40] + ("B" if token[40] == "A" else "A") + token[41:]
+    for sai in (sua, "khong-phai-token"):
+        r = await khach.get(f"/media/v/{sai}")
+        assert r.status_code == 403 and r.json()["code"] == "link_khong_hop_le"
+
+
+async def test_token_xem_truoc_dung_chung_khong_dung_duoc_o_link_xem_mau(khach):
+    # Ban xem truoc dung chung khong gan nguoi xem — khong cho lay file goc bang token nay.
+    r = await khach.get(f"/media/v/{_token(xt=1, u=None, r='preview')}")
+    assert r.status_code == 403
+
+
+async def test_file_khong_con_thi_404(khach):
+    r = await khach.get(f"/media/v/{_token(k='p/da-xoa.mp4')}")
+    assert r.status_code == 404 and r.json()["code"] == "khong_co_file"
+
+
+async def test_khong_con_duong_hls_va_giai_ma_watermark(khach):
+    token = _token()
+    assert (await khach.get(f"/media/v/{token}/index.m3u8")).status_code == 404
+    assert (await khach.get(f"/media/v/{token}/c/1.ts")).status_code == 404
+    assert (await khach.get(f"/media/v/{token}/p/dau.ts")).status_code == 404
+    assert (await khach.post("/media/admin/watermark/decode", files={"file": ("x.flac", b"x")})).status_code == 404

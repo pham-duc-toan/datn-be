@@ -59,7 +59,6 @@ class CollectionRound {
   -PausedAt: DateTimeOffset?
   -FinishReason: string?
   -GradedAt: DateTimeOffset?
-  -AppealDeadline: DateTimeOffset?
   -SettledAt: DateTimeOffset?
   -PassedCount: int?
   --
@@ -67,7 +66,7 @@ class CollectionRound {
   +ConNhanBai()
   +DongThuBai()
   +GhiDaCham()
-  +Chot()
+  +ChotSauCham()
 }
 class Attempt {
   -Id: Guid
@@ -81,13 +80,12 @@ class Attempt {
   -ComparableCount, MatchedCount: int?
   -AgreementPercent: int?
   -Passed, Rewarded: bool?
-  -AppealState: AppealState
   --
   +BatDau()
   +Nop()
   +HetHan() / Huy()
   +GhiKetQua()
-  +KhieuNai() / PhanXu()
+  +HuyDoChuChan()
 }
 class LabelAnnotation {
   -ProjectId: Guid

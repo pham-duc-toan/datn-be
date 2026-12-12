@@ -58,7 +58,7 @@ KHOI = [
     ("img", "ss11_cho_ct.png", 6.3, "ss_cho_ct", "Giao diện Chi tiết dự án phía người gán nhãn"),
     ("d", "Với dự án yêu cầu kiểm tra đầu vào, người gán nhãn phải làm bài kiểm tra và đạt ngưỡng mới được tham gia:"),
     ("img", "ss12_bai_test.png", 6.3, "ss_bai_test", "Giao diện Bài kiểm tra đầu vào"),
-    ("d", "Giao diện làm bài với dự án phân loại ảnh: ảnh hiển thị có watermark, công cụ phân loại nằm bên cạnh, thanh câu hỏi cho biết "
+    ("d", "Giao diện làm bài với dự án phân loại ảnh: ảnh được vẽ trên canvas có phủ mờ mã người xem, công cụ phân loại nằm bên cạnh, thanh câu hỏi cho biết "
           "tiến độ và các câu đã trả lời:"),
     ("img", "ss13_lam_anh.png", 6.3, "ss_lam_anh", "Giao diện Làm bài phân loại ảnh"),
     ("d", "Với dữ liệu văn bản, người gán nhãn chọn cảm xúc và bôi đen các thực thể (tên người, địa danh, tổ chức) ngay trên tiêu đề báo:"),
@@ -96,7 +96,7 @@ KHOI = [
     ("h3", "3.4.6. Kiểm thử hệ thống"),
     ("p", "Hệ thống được kiểm thử ở ba mức. Kiểm thử đơn vị kiểm tra các quy tắc nghiệp vụ không cần cơ sở dữ liệu (máy trạng thái dự án, "
           "công thức ký quỹ, ghi kép, kiểm tra nhãn theo tập nhãn, thuật toán chấm và gộp nhãn). Kiểm thử đầu-cuối gọi API thật qua gateway "
-          "trên hệ thống chạy bằng Docker Compose với cơ sở dữ liệu, RabbitMQ, MinIO thật. Ngoài ra, dòng tiền khi đóng dự án được kiểm "
+          "trên hệ thống chạy bằng Docker Compose với cơ sở dữ liệu, RabbitMQ, Kafka, MinIO thật. Ngoài ra, dòng tiền khi đóng dự án được kiểm "
           "chứng hình thức bằng TLA+."),
     ("tbl", "bang_kiem_thu", "Tổng hợp kết quả kiểm thử tự động", ["Loại kiểm thử", "Phạm vi", "Kết quả"], KQ.get("tong_hop", [
         ["Kiểm thử đơn vị .NET", "Các project *.Tests", "(chưa cập nhật)"],
@@ -126,12 +126,12 @@ KHOI = [
           "cơ sở dữ liệu riêng cho từng dịch vụ, Transactional Outbox, Idempotent Consumer, Saga, giao tiếp gRPC và RabbitMQ."),
     ("b", "Xây dựng thành công nền tảng gán nhãn dữ liệu cộng đồng gồm API Gateway và mười hai dịch vụ (chín dịch vụ C#, ba dịch vụ Python), "
           "giao diện web Next.js cho người thuê, người gán nhãn, người chia sẻ link và quản trị viên, đáp ứng các mục tiêu đặt ra ban đầu."),
-    ("b", "Hỗ trợ sáu loại dữ liệu và mười lăm công cụ gán nhãn; tự động chấm bài theo đa số kết hợp câu hỏi vàng, tính uy tín từ "
+    ("b", "Hỗ trợ sáu loại dữ liệu và mười bốn công cụ gán nhãn; tự động chấm bài theo đa số kết hợp câu hỏi vàng, tính uy tín từ "
           "câu vàng và tỉ lệ giống đa số, chấm câu trả lời mở theo nghĩa, phát hiện gian lận."),
     ("b", "Quản lý tiền bằng sổ cái ghi kép bất biến và đối soát; ký quỹ theo dự án, trả thưởng tự động, hoàn tiền, rút tiền "
-          "về ngân hàng, xuất hoá đơn phí dịch vụ; tích hợp cổng thanh toán VNPay, MoMo, ZaloPay ở môi trường thử nghiệm."),
-    ("b", "Mở thêm kênh thu thập nhãn qua cổng vượt link với kho dữ liệu riêng (Redis, ClickHouse); bảo vệ dữ liệu bằng watermark nổi và "
-          "watermark chìm; bảo mật tài khoản bằng JWT RS256, xác thực hai lớp, thu hồi phiên tức thì và giới hạn tần suất."),
+          "về ngân hàng, thống kê chi tiêu kèm bảng kê PDF; tích hợp cổng thanh toán VNPay, MoMo, ZaloPay ở môi trường thử nghiệm."),
+    ("b", "Mở thêm kênh thu thập nhãn qua cổng vượt link với kho dữ liệu riêng (Redis, ClickHouse); bảo vệ dữ liệu bằng chế độ làm bài "
+          "phủ mã người xem; bảo mật tài khoản bằng JWT RS256, xác thực hai lớp, thu hồi phiên tức thì và giới hạn tần suất."),
     ("b", "Xây dựng quy trình kiểm thử và vận hành: kiểm thử đơn vị, kiểm thử đầu-cuối trên hệ thống thật, kiểm chứng hình thức bằng TLA+, "
           "tích hợp liên tục bằng GitHub Actions, log tập trung bằng ELK; dữ liệu mẫu là dữ liệu thật từ các bộ dữ liệu công khai."),
     ("lb", "Các hạn chế"),
@@ -199,5 +199,14 @@ KHOI = [
         "(https://huggingface.co/datasets/doof-ferb/vlsp2020_vinai_100h); Vietnamese newspaper titles sentimental labeled; "
         "Vietnamese electronics product reviews; Intel, orca_dpo_pairs (https://huggingface.co/datasets/Intel/orca_dpo_pairs).",
         "Apache Kafka Documentation. https://kafka.apache.org/documentation/",
+        "M. Kleppmann (2017), Designing Data-Intensive Applications, O'Reilly Media.",
+        "F. Ricci, L. Rokach, B. Shapira (eds.) (2022), Recommender Systems Handbook, 3rd ed., Springer.",
+        "P. Covington, J. Adams, E. Sargin (2016), Deep Neural Networks for YouTube Recommendations, Proceedings of the 10th "
+        "ACM Conference on Recommender Systems (RecSys '16), 191–198.",
+        "P. Flajolet, É. Fusy, O. Gandouet, F. Meunier (2007), HyperLogLog: the analysis of a near-optimal cardinality estimation "
+        "algorithm, Discrete Mathematics and Theoretical Computer Science Proceedings, AofA 2007, 137–156.",
+        "R. Kohavi, D. Tang, Y. Xu (2020), Trustworthy Online Controlled Experiments: A Practical Guide to A/B Testing, Cambridge "
+        "University Press.",
+        "T. Fawcett (2006), An introduction to ROC analysis, Pattern Recognition Letters, 27(8), 861–874.",
     ]),
 ]

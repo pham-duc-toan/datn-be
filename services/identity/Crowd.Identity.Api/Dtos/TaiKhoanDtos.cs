@@ -67,6 +67,12 @@ namespace Crowd.Identity.Api.Dtos
         public required IReadOnlyList<string> Roles { get; init; }
 
         public required DateTimeOffset CreatedAt { get; init; }
+
+        /// <summary>
+        /// Ma nguoi xem 8 ky tu (A-Z va 2-9, vd "K7QM2XPD") — frontend ve chu noi mo len anh / video / van ban cua cau de
+        /// anh lo ra ngoai tra duoc ve tai khoan nay (C24). Co dinh suot doi tai khoan.
+        /// </summary>
+        public string? ViewerCode { get; init; }
     }
 
     public sealed class UpdateProfileRequest

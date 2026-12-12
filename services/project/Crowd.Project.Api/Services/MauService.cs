@@ -403,15 +403,16 @@ namespace Crowd.Project.Api.Services
         /// ids (tuy chon, toi da 100): chi lay cac mau nay — trang ket qua / duyet hien ten file goc va
         /// anh xem truoc cho dung cac mau dang hien, khong phai tai het du an.
         ///
-        /// Thay CA mau chua nap xong / bi loi (kem ly do) de chu du an theo doi tien trinh. trangThai (tuy chon):
-        /// "dang_xu_ly" (queued + processing) | "loi" | "san_sang".
+        /// Thay CA mau chua nap xong / bi loi (kem ly do) de chu du an theo doi tien trinh. state (tuy chon, mac dinh "all"):
+        /// "ready" | "failed" | "processing" (queued + processing) | "all". Cho nao chi can cau DUNG DUOC (chon cau vang, bai
+        /// test, xem truoc) thi goi state=ready — man Du lieu moi can thay ca cau loi.
         /// </summary>
         public async Task<PagedResponse<SampleResponse>> DanhSachMauAsync(
-            Guid projectId, int page, int pageSize, IReadOnlyList<Guid>? ids, string? trangThai, Caller caller, CancellationToken ct)
+            Guid projectId, int page, int pageSize, IReadOnlyList<Guid>? ids, string? state, string? trangThai, Caller caller, CancellationToken ct)
         {
             await _access.LayDeQuanLyAsync(projectId, caller, ct);
 
-            // Chu du an / admin: ban goc khong watermark (du lieu cua ho) — van qua media-svc (khong lo khoa MinIO).
+            // Chu du an / admin: file goc (du lieu cua ho) — van qua media-svc (khong lo khoa MinIO).
             Guid uid = caller.LayUserId();
             NguoiXem nguoi = caller.IsAdmin ? NguoiXem.Admin(uid) : NguoiXem.ChuDuAn(uid);
 
@@ -438,21 +439,20 @@ namespace Crowd.Project.Api.Services
                 pageSize = 100;
             }
 
-            if (trangThai == "dang_xu_ly")
+            // state = ready | failed | processing | all (mac dinh all). trangThai la ten cu cua cung bo loc (san_sang | loi |
+            // dang_xu_ly) — con nhan de khong vo cho da goi.
+            string loc = ChuanHoaBoLocTrangThai(state, trangThai);
+            if (loc == "processing")
             {
                 q = q.Where(s => s.IngestState == TrangThaiNap.ChoXuLy || s.IngestState == TrangThaiNap.DangXuLy);
             }
-            else if (trangThai == "loi")
+            else if (loc == "failed")
             {
                 q = q.Where(s => s.IngestState == TrangThaiNap.Loi);
             }
-            else if (trangThai == "san_sang")
+            else if (loc == "ready")
             {
                 q = q.Where(s => s.IngestState == TrangThaiNap.SanSang);
-            }
-            else if (!string.IsNullOrEmpty(trangThai))
-            {
-                throw new InvalidValueException("trang_thai_khong_hop_le", "trangThai: dang_xu_ly | loi | san_sang.");
             }
 
             int tong = await q.CountAsync(ct);
@@ -473,14 +473,12 @@ namespace Crowd.Project.Api.Services
                     Modality = s.Modality,
                     OriginalName = s.OriginalName,
                     SizeBytes = s.SizeBytes,
-                    FileUrl = sanSang && s.StorageKey != null ? _media.TaoLink(MauXem(s), nguoi, CheDoXem.Goc) : null,
+                    FileUrl = sanSang && s.StorageKey != null ? _media.TaoLink(MauXem(s), nguoi) : null,
                     Content = s.Content,
                     Question = s.Question,
                     Metadata = s.Metadata,
                     IngestState = s.IngestState,
                     IngestError = s.IngestError,
-                    MediaState = s.MediaState,
-                    MediaError = s.MediaError,
                 });
             }
 
@@ -491,6 +489,36 @@ namespace Crowd.Project.Api.Services
                 PageSize = pageSize,
                 Total = tong,
             };
+        }
+
+        /// <summary>
+        /// Bo loc tien trinh nap cua danh sach cau: state moi (ready | failed | processing | all) hoac trangThai cu
+        /// (san_sang | loi | dang_xu_ly). Hai tham so khac nhau → state thang. Tra ve ten moi; "all" = khong loc.
+        /// </summary>
+        public static string ChuanHoaBoLocTrangThai(string? state, string? trangThai)
+        {
+            string? dau = string.IsNullOrWhiteSpace(state) ? trangThai : state;
+            if (string.IsNullOrWhiteSpace(dau))
+            {
+                return "all";
+            }
+
+            switch (dau.Trim().ToLowerInvariant())
+            {
+                case "ready":
+                case "san_sang":
+                    return "ready";
+                case "failed":
+                case "loi":
+                    return "failed";
+                case "processing":
+                case "dang_xu_ly":
+                    return "processing";
+                case "all":
+                    return "all";
+                default:
+                    throw new InvalidValueException("trang_thai_khong_hop_le", "state: ready | failed | processing | all.");
+            }
         }
 
         /// <summary>
@@ -580,12 +608,6 @@ namespace Crowd.Project.Api.Services
                 return m == null ? 0 : m.So;
             }
 
-            int video = await _db.Samples.AsNoTracking()
-                .Where(s => s.ProjectId == projectId && s.MediaState == TrangThaiMedia.DangChuanBi)
-                .Select(s => s.StorageKey)
-                .Distinct()
-                .CountAsync(ct);
-
             // ZIP anh (3.41): moi file ZIP mot viec nen — giao dien hien "dang giai nen x file", xong / loi kem ly do.
             List<BackgroundJob> zip = await _db.Jobs.AsNoTracking()
                 .Where(z => z.ProjectId == projectId && z.Kind == ViecZip.Loai)
@@ -593,13 +615,18 @@ namespace Crowd.Project.Api.Services
                 .Take(20)
                 .ToListAsync(ct);
 
+            int trung = await _db.DuplicateCounters.AsNoTracking()
+                .Where(c => c.ProjectId == projectId)
+                .Select(c => c.SkippedCount)
+                .FirstOrDefaultAsync(ct);
+
             return new TrangThaiNapResponse
             {
                 Queued = Dem(TrangThaiNap.ChoXuLy),
                 Processing = Dem(TrangThaiNap.DangXuLy),
                 Ready = Dem(TrangThaiNap.SanSang),
                 Failed = Dem(TrangThaiNap.Loi),
-                PreparingVideo = video,
+                SkippedDuplicates = trung,
                 ZipImports = zip.Select(ZipResponse).ToList(),
             };
         }

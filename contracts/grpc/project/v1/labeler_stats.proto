@@ -1,14 +1,13 @@
 // project-svc phuc vu identity-svc qua gRPC (noi bo, cong 9102 HTTP/2, metadata x-internal-key).
 //
-// VI SAO (kien truc 3.24): "so cau duoc chap nhan" cua labeler = tong answered_count tren cac bai DAT (ke ca
-// khieu nai duoc chap nhan) — du lieu nam tren project.attempts. identity truoc day giu bo dem cong don
-// (labeler_stats.approved_count, labeler_daily_stats) tu project.graded / attempt.appeal_resolved: lech mot
+// VI SAO (kien truc 3.24): "so cau duoc chap nhan" cua labeler = tong answered_count tren cac bai DAT
+// — du lieu nam tren project.attempts. identity truoc day giu bo dem cong don
+// (labeler_stats.approved_count, labeler_daily_stats) tu project.graded (va khieu nai, da bo 12/2026): lech mot
 // event la lech mai, khong co gi doi soat. Nay identity hoi tong qua RPC nay khi tinh cap / huy hieu, va lay
 // bang xep hang (co bo nho dem trong identity — doc nhieu, doi it).
 //
 // Mot bai "duoc chap nhan" tai:
-//   graded_at            neu passed = true (cham dat);
-//   appeal_resolved_at   neu khieu nai duoc chap nhan (bai truot thanh dat).
+//   graded_at            neu passed = true (cham dat).
 //
 // C# sinh luc build (Grpc.Tools): project-svc GrpcServices="Server", identity-svc GrpcServices="Client".
 

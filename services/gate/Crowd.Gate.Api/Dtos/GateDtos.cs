@@ -89,18 +89,16 @@ namespace Crowd.Gate.Api.Dtos
 
         public int? FailLimit { get; init; }
 
-        /// <summary>Truot du so lan → IP bi chan toi BlockedUntil. Khong co link khac, khong lam lai.</summary>
+        /// <summary>
+        /// Truot (chua bi chan): con bao nhieu lan thu truoc khi IP bi chan tam (= FailLimit − FailCount). Khach bam
+        /// "Lam bai khac" → mo phien moi CUNG link (POST /g/{code}/sessions), bo cau hoi khac. 0 khi da bi chan.
+        /// </summary>
+        public int? AttemptsLeft { get; init; }
+
+        /// <summary>Truot du so lan → IP bi chan toi BlockedUntil: khong mo duoc phien moi cho toi luc do.</summary>
         public bool Blocked { get; init; }
 
         public DateTimeOffset? BlockedUntil { get; init; }
-
-        /// <summary>
-        /// Truot (chua bi chan): LINK KHAC de lam bo cau hoi moi — khong bat lam lai link cu (link cu bi khoa voi IP nay).
-        /// null = hien chua co link nao khac phuc vu duoc.
-        /// </summary>
-        public string? NextLinkCode { get; init; }
-
-        public string? NextLinkUrl { get; init; }
     }
 
     public sealed class DailyStatResponse

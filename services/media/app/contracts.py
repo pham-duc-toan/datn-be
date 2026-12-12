@@ -1,13 +1,14 @@
-"""Payload cac event media-svc nhan va phat: video vua nap (samples.ingested → video.prepared).
+"""Payload event media-svc nhan: project.preview_requested (tao ban xem truoc dung chung tren the cho du an).
 
 PHAI khop tung truong voi record C# trong shared/contracts (anh chup: contracts/payloads.snapshot.txt).
 Ben C# them truong ma ben nay chua khai thi message bi tu choi → DLQ: lech hop dong phai lo ra ngay.
+
+C23: da bo samples.ingested / video.prepared (cat san HLS) va truong watermark_text — media-svc khong con ve chu.
 """
 
 import uuid
-from typing import Any
 
-from app.messaging.envelope import HopDong, Payload
+from app.messaging.envelope import Payload
 
 # =====================================================================
 # SETTING (admin-svc)
@@ -15,38 +16,6 @@ from app.messaging.envelope import HopDong, Payload
 
 
 # Kien truc 3.32: media-svc khong nghe setting.changed / settings.snapshot nua — doc view v_settings (settings_sync.py).
-
-
-# =====================================================================
-# DU LIEU (project-svc) — cat san HLS video vua nap (ban_chuan.py)
-# =====================================================================
-
-
-class IngestedSample(HopDong):
-    sample_id: uuid.UUID
-    modality: str
-    storage_key: str | None
-    content: Any | None
-    metadata: Any
-
-
-class SamplesIngested(Payload):
-    EVENT_TYPE = "samples.ingested"
-    VERSION = 2
-
-    project_id: uuid.UUID
-    samples: list[IngestedSample]
-    # Chu watermark noi in vao phan giua video (dung chung moi nguoi xem) — project-svc dung san.
-    watermark_text: str
-
-
-class VideoPrepared(Payload):
-    EVENT_TYPE = "video.prepared"
-
-    project_id: uuid.UUID
-    storage_key: str
-    succeeded: bool
-    error: str | None
 
 
 # =====================================================================
@@ -63,5 +32,3 @@ class ProjectPreviewRequested(Payload):
     storage_key: str
     segment_start_ms: int | None
     segment_end_ms: int | None
-    # Chu DUNG CHUNG "nguồn: <nguoi thue> - <domain>"; None = admin tat watermark.
-    watermark_text: str | None

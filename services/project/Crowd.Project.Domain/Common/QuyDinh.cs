@@ -14,10 +14,11 @@ namespace Crowd.Project.Domain.Common
 
         public required int DoDaiMoTaToiDa { get; init; }
 
-        /// <summary>x, y — khoang nguoi thue duoc chon nguong dat t (project.pass_threshold_min / _max).</summary>
-        public required int NguongDatToiThieu { get; init; }
-
-        public required int NguongDatToiDa { get; init; }
+        /// <summary>
+        /// Thong so cham theo setting CHUNG luc nay (nguong dat t, lap suat trong, nguong khop, lech cong cu so). Du an chot
+        /// ban nay luc nguoi thue dang du an (LabelingProject.YeuCauPublish) — nguoi thue khong chon (kien truc 3.70).
+        /// </summary>
+        public required ThongSoCham ThongSoChamHienHanh { get; init; }
 
         /// <summary>So cau that toi da cua mot du an (project.max_questions).</summary>
         public required int SoCauToiDa { get; init; }
@@ -86,8 +87,6 @@ namespace Crowd.Project.Domain.Common
         public const int TenMau = 500;
         public const int CanhBaoNoiDung = 1000;
         public const int VanBanNda = 20000;
-
-        public const int LoiMedia = 500;
 
         /// <summary>samples.question — cau hoi rieng cua mau (bang tran "question" trong label-schema.schema.json).</summary>
         public const int CauHoiMau = 1000;

@@ -46,26 +46,22 @@ rectangle "Module Quản trị hệ thống" {
   usecase "Duyệt dự án trước khi chạy" as A1
   usecase "Duyệt xác minh danh tính" as A3
   usecase "Khoá / mở tài khoản, gỡ 2FA" as A4
-  usecase "Phân xử khiếu nại bài làm" as A5
   usecase "Xử lý hồ sơ nghi gian lận" as A6
   usecase "Quản lý cài đặt hệ thống" as A7
   usecase "Quản lý mẫu bài toán và thẻ" as A8
-  usecase "Xử lý việc cần làm tay" as A9
   usecase "Xem lịch sử request, thống kê" as A10
   usecase "Gửi thông báo toàn hệ thống" as A11
-  usecase "Kiểm duyệt link, tên miền cấm" as A12
-  usecase "Giải mã watermark tìm nguồn rò rỉ" as A13
+  usecase "Chặn tên miền,\nvô hiệu hoá link" as A12
+  usecase "Tra mã người xem\ntrên ảnh bị lộ" as A13
 }
 AD --> QT
 QT ..> DNH : <<include>>
 A1 ..> QT : <<extend>>
 A3 ..> QT : <<extend>>
 A4 ..> QT : <<extend>>
-A5 ..> QT : <<extend>>
 A6 ..> QT : <<extend>>
 A7 ..> QT : <<extend>>
 A8 ..> QT : <<extend>>
-A9 ..> QT : <<extend>>
 A10 ..> QT : <<extend>>
 A11 ..> QT : <<extend>>
 A12 ..> QT : <<extend>>

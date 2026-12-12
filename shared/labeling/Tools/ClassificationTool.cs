@@ -36,7 +36,7 @@ namespace Crowd.Labeling.Tools
             return TaoKetQua(lop);
         }
 
-        public bool Khop(JsonNode nop, JsonNode dapAn, ToolDefinition tool, double? nguongMacDinh, SampleMetadata mau)
+        public bool Khop(JsonNode nop, JsonNode dapAn, ToolDefinition tool, NguongKhop nguong, SampleMetadata mau)
         {
             HashSet<string> a = new HashSet<string>(DocLop(nop), StringComparer.Ordinal);
             return a.SetEquals(DocLop(dapAn));

@@ -23,8 +23,8 @@ Mục lục:
 13. [Người thuê xác minh danh tính trước khi publish](#13-người-thuê-xác-minh-danh-tính-trước-khi-publish-kiến-trúc-350)
 14. [Thông báo trong ứng dụng và email](#14-thông-báo-trong-ứng-dụng-và-email)
 15. [Hồ sơ, kỹ năng, cấp độ, bảng xếp hạng](#15-hồ-sơ-kỹ-năng-cấp-độ-bảng-xếp-hạng)
-16. [Bảo vệ dữ liệu: link xem file, watermark](#16-bảo-vệ-dữ-liệu-link-xem-file-watermark)
-17. [Bổ sung đợt hoàn thiện 10/2026](#17-bổ-sung-đợt-hoàn-thiện-102026) — 2FA, xác minh danh tính, VNPay / MoMo, hoá đơn, bảo vệ dự án, lời mời, công cụ / định dạng xuất mới, chỉ số chất lượng, watermark âm thanh / video, thông báo realtime + ngôn ngữ, hàng đợi duyệt chung, mẫu bài toán
+16. [Bảo vệ dữ liệu: link xem file, mã người xem](#16-bảo-vệ-dữ-liệu-link-xem-file-mã-người-xem)
+17. [Bổ sung đợt hoàn thiện 10/2026](#17-bổ-sung-đợt-hoàn-thiện-102026) — 2FA, xác minh danh tính, VNPay / MoMo, thống kê chi tiêu (thay hoá đơn), bảo vệ dự án, lời mời, công cụ / định dạng xuất mới, chỉ số chất lượng, watermark âm thanh / video, thông báo realtime + ngôn ngữ, hàng đợi duyệt chung, mẫu bài toán
 
 ---
 
@@ -207,7 +207,7 @@ Lưu ý: mốc thu hồi tính theo **giây** — token cấp trong cùng giây 
 | | Checklist + publish | `GET /projects/{id}/readiness`, `POST /projects/{id}/publish` |
 | | Kiểm soát chất lượng | `PUT /projects/{id}/quality-control`, `GET /quality/projects/{id}/summary`, `GET /quality/projects/{id}/labelers` |
 | | Theo dõi dự án, chi phí, ETA | `GET /projects/{id}`, `GET /tasks/projects/{id}/progress`, `GET /ledger/projects/{id}/cost`, `POST /projects/{id}/pause` / `resume` / `complete` / `cancel` |
-| | Task bị labeler báo lỗi | `GET /tasks/projects/{id}/reports`, `POST /tasks/reports/{id}/resolve` (mục 4.13) |
+| | Câu bị labeler báo lỗi | `GET /tasks/projects/{id}/reports`, `POST /tasks/projects/{id}/samples/{sampleId}/reports/resolve` (mục 4.13) |
 | | Tranh chấp nhãn đã duyệt | `POST /ledger/disputes`, `GET /ledger/disputes/mine` (mục 4.14) |
 | | Thành viên, mời, mã mời, đơn xin tham gia | `GET/POST /projects/{id}/members`, `POST /projects/{id}/members/batch`, `.../block`, `.../unblock`, `DELETE .../members/{userId}`, `GET/POST /projects/{id}/invite-codes`, `DELETE .../invite-codes/{codeId}`, `GET /projects/{id}/join-requests`, `POST .../join-requests/{requestId}/approve` / `reject` (mục 4.9) |
 | | Duyệt nhãn | `GET /annotations/projects/{id}?status=pendingReview`, `POST /annotations/{id}/approve` / `reject`, `POST /annotations/projects/{id}/approve-agreed`, `GET /annotations/{id}/history` |
@@ -227,17 +227,17 @@ Lưu ý: mốc thu hồi tính theo **giây** — token cấp trong cùng giây 
 | | Quản lý tài khoản, khoá / mở khoá | `GET /users/admin`, `POST /users/admin/{userId}/block` / `unblock` (mục 7.4) |
 | | Duyệt dự án | `GET /projects/pending-approval`, `POST /projects/{id}/approve` / `reject` |
 | | Khiếu nại | `GET /annotations/appeals`, `POST /annotations/{id}/appeal/resolve` |
-| | Đối soát sổ cái | `GET /ledger/admin/reconciliation` |
+| | ~~Đối soát sổ cái~~ (màn đã bỏ, C12) | `GET /ledger/admin/reconciliation` giữ cho đội kỹ thuật / E2E; admin không còn trang `admin/doi-soat`, mục menu và thẻ ở Tổng quan. Lệch sổ cái → email cho đội kỹ thuật (`ops.alert_email`), không hiện cho admin |
 | | Setting hệ thống (phí, tự duyệt, hạn mức…) | `GET /admin/settings`, `PUT /admin/settings/{key}`, `GET /admin/settings/{key}/history` |
 | | Duyệt rút tiền | `GET /ledger/admin/withdrawals`, `POST /ledger/admin/withdrawals/{id}/approve` / `reject` |
 | | Đối chiếu nạp chuyển khoản | `GET /payments/admin/deposits`, `POST /payments/admin/deposits/{id}/approve` / `reject` |
 | | Chi tiền rút | `GET /payments/admin/payouts`, `POST /payments/admin/payouts/{id}/paid` / `fail` |
-| | Kiểm duyệt link | `GET /links/admin/review-queue`, `POST /links/admin/{id}/disable` / `dismiss-reports`, `GET/POST/DELETE /links/admin/blocked-domains` |
+| | Kiểm duyệt link | `GET /links/admin/by-code/{code}`, `POST /links/admin/{id}/disable`, `GET/POST/DELETE /links/admin/blocked-domains` |
 | | Phân xử tranh chấp | `GET /ledger/admin/disputes`, `POST /ledger/admin/disputes/{id}/resolve` (mục 7.5) |
 | | Hồ sơ nghi gian lận | `GET /quality/admin/fraud-cases`, `GET /quality/admin/fraud-cases/{id}`, `POST /quality/admin/fraud-cases/{id}/resolve` (mục 7.6) |
 | | Lịch sử request, báo cáo tổng quan | `GET /admin/requests[/{id}]`, `GET /admin/stats/overview` (mục 7.7) |
 | | Thông báo toàn hệ thống | `POST /admin/announcements`, `GET /admin/announcements` (mục 7.8) |
-| | Truy người làm lộ ảnh | `POST /media/admin/watermark/decode` (mục 16.2) |
+| | Tra mã người xem (thay "Truy người làm lộ dữ liệu") | `GET /users/admin/viewer-code/{code}` (mục 16.2) |
 
 ---
 
@@ -299,15 +299,25 @@ POST /payments/deposits/{intentId}/transferred        ← người dùng bấm "
 
 ```
 draft ──publish──► pendingEscrow ──ledger giữ tiền──► pendingApproval ──admin duyệt──► running ◄──► paused
-  ▲                     │ thiếu tiền                         │ admin từ chối / quá 72 giờ      │
-  └─────────────────────┘ (statusReason ghi lý do)           ▼                                 ▼
-                                                        cancelled                    completed / cancelled
+  ▲  │                  │ thiếu tiền                         │                                │
+  │  │                  │                                    │ admin từ chối / người thuê     ▼
+  │  │                  │                                    │ huỷ gửi duyệt / quá 72 giờ   completed / cancelled
+  ◄──┴──────────────────┴────────────────────────────────────┘ → về draft (không đóng hẳn)
+  └──"Huỷ dự án" (chỉ draft / paused) ──► cancelled
 ```
+
+**Từ chối / huỷ gửi duyệt về Nháp (C15, C16 — kiến trúc 3.71).** Admin từ chối, người thuê bấm **"Huỷ gửi duyệt"**, hoặc quá hạn chờ duyệt → dự án về `draft`, ký quỹ **hoàn đủ** về ví khả dụng, người thuê sửa rồi publish lại (lần gửi duyệt mới, ký quỹ mới). Dự án **không** thành `cancelled`.
+- `GET /projects/{id}` (chủ dự án) có thêm `returnedBy` (`admin_rejected` | `owner_withdrew` | `approval_expired` | `escrow_rejected` | null), `statusReason` (lý do) và `submissionRound` (lần gửi duyệt, 0 = chưa publish). Hai trường đầu **xoá khi publish lại**.
+- Dải chữ to ở đầu trang dự án khi `status = draft`: `returnedBy = admin_rejected` → **"Admin từ chối: {statusReason}, sửa rồi gửi duyệt lại"**; `approval_expired` → "Dự án chờ duyệt quá hạn — đã về Nháp, tiền ký quỹ đã hoàn"; `escrow_rejected` → hiện `statusReason` (thiếu tiền ký quỹ); `owner_withdrew` / null → không dải.
+- Nút **"Huỷ gửi duyệt"** hiện ở `pendingEscrow` / `pendingApproval` theo cờ `can.withdrawSubmission.allowed`: `POST /projects/{id}/withdraw-submission` (không body) → 200 `ProjectResponse` ở `draft`; thành công thì hiện thông báo nhanh "Đã huỷ gửi duyệt — tiền ký quỹ đã hoàn" (backend **không** gửi thông báo trong ứng dụng cho việc này). Chờ duyệt mà admin vừa duyệt cùng lúc → 409, tải lại trang.
+- Nút **"Huỷ dự án"** (đóng hẳn, `POST /projects/{id}/cancel`) chỉ còn ở `draft` / `paused` theo `can.cancel`. Ở `pendingEscrow` / `pendingApproval` `can.cancel.allowed = false` với mã `dang_gui_duyet_dung_huy_gui_duyet`; gọi `cancel` lúc đó → 409 cùng mã.
+- Người thuê nhận thông báo + email khi bị từ chối ("Dự án bị từ chối: {lý do} — đã về Nháp, tiền ký quỹ đã hoàn") và khi quá hạn chờ duyệt ("Dự án chờ duyệt quá hạn — đã về Nháp, tiền ký quỹ đã hoàn"), link `/projects/{id}`.
+- Ví: số dư khả dụng tăng lại đúng số đã ký quỹ vài trăm ms sau khi về Nháp (event giữa các service) — hỏi lại `GET /ledger/me/balance`; lịch sử ví có hai dòng (giữ ký quỹ, hoàn ký quỹ).
 
 - Chỉ `draft` mới sửa được cấu hình (tập nhãn, giá, dữ liệu…). Câu vàng sửa được khi `draft` hoặc `paused`.
 - Admin bật `project.auto_approve` (mục 7.1) thì dự án đi thẳng `pendingEscrow → running`, không dừng ở `pendingApproval`. Frontend cứ hỏi lại `GET /projects/{id}` đến khi khác `pendingEscrow`, rồi hiện đúng trạng thái nhận được. "Quá 72 giờ" cũng là setting (`project.approval_timeout`).
 - `pendingEscrow` thường chỉ kéo dài vài giây. Thiếu tiền thì dự án **quay về `draft`** và `statusReason` ghi rõ, ví dụ `"So du kha dung 0d, can ky quy 100000d. Hay nap them tien."`.
-- Kết thúc (`completed` / `cancelled`): phần ký quỹ chưa dùng tự trả về ví người thuê.
+- Kết thúc (`completed` / `cancelled`): phần ký quỹ chưa dùng tự trả về ví người thuê. Về `draft` (từ chối / huỷ gửi duyệt / quá hạn): hoàn đủ ký quỹ lần gửi đó.
 
 ### 4.3 Tạo dự án
 
@@ -379,13 +389,12 @@ PATCH /projects/{id}
 | `classes` | Danh sách lớp (1–50 ký tự mỗi lớp, tối đa 100 lớp, không trùng). Bắt buộc với công cụ **chọn lớp** (`classification` và mọi công cụ dạng danh sách); **không được khai** với `transcription`, `freeText`, `number`, `pairwise`, `ranking`. Phân loại cần ≥ 2 lớp |
 | `allowMultiple` | Chỉ `classification`: cho chọn nhiều lớp (mặc định `false`) |
 | `required` | Mặc định `true`. `false` = labeler được bỏ trống công cụ này |
-| `minItems`, `maxItems` | Công cụ dạng danh sách (`bbox`, `polygon`, `keypoint`, `polyline`, `mask`, `span`, `relation`, `temporalSegment`, `track`): số mục tối thiểu / tối đa (mặc định 0 / 1000) |
+| `minItems`, `maxItems` | Công cụ dạng danh sách (`bbox`, `polygon`, `keypoint`, `polyline`, `mask`, `span`, `temporalSegment`, `track`): số mục tối thiểu / tối đa (mặc định 0 / 1000) |
 | `maxLength` | Chỉ `transcription`, `freeText`: độ dài tối đa (mặc định 5000) |
 | `allowTie` | Chỉ `pairwise`: cho chọn "ngang nhau". **Mặc định `true`**; khai `false` để bắt buộc chọn một bên |
-| `matchThreshold` | Ngưỡng 0–1 để chấm câu vàng **và** ghép đối tượng khi gộp nhãn nhiều người (mục 6.5, 4.11). Bỏ trống = mặc định của loại công cụ. Không dùng cho `classification`, `pairwise`, `freeText`, `number` |
-| `attributes` | Công cụ dạng danh sách (trừ `relation`): **thuộc tính của từng đối tượng**, tối đa 20. Mỗi thuộc tính `{ "name", "type": "choice" \| "boolean" \| "text" \| "number", "required"?: false, "options"?: [...] (bắt buộc với `choice`, 2–50 lựa chọn), "maxLength"?: 500 (chỉ `text`) }`. Xem mục 6.3 |
-| `spanTool` | Chỉ `relation`, bắt buộc: `name` của công cụ `span` trong cùng tập nhãn mà hai đầu quan hệ trỏ tới |
-| `min`, `max`, `integer`, `tolerance` | Chỉ `number`: giới hạn giá trị (bỏ trống = không giới hạn), chỉ nhận số nguyên (`integer`, mặc định `false`), và mức lệch vẫn tính là khớp khi chấm / gộp (`tolerance`, mặc định 0) |
+| ~~`matchThreshold`~~ | **Đã bỏ** (kiến trúc 3.70): ngưỡng khớp theo loại công cụ là setting chung của admin (`labeling.threshold.*`), chốt vào dự án lúc đăng. Gửi lên vẫn được nhận nhưng **bị bỏ qua và không lưu / không trả lại**. FE bỏ ô "Ngưỡng khớp" |
+| `attributes` | Công cụ dạng danh sách: **thuộc tính của từng đối tượng**, tối đa 20. Mỗi thuộc tính `{ "name", "type": "choice" \| "boolean" \| "text" \| "number", "required"?: false, "options"?: [...] (bắt buộc với `choice`, 2–50 lựa chọn), "maxLength"?: 500 (chỉ `text`) }`. Xem mục 6.3 |
+| `min`, `max`, `integer` | Chỉ `number`: giới hạn giá trị (bỏ trống = không giới hạn) và chỉ nhận số nguyên (`integer`, mặc định `false`). **`tolerance` đã bỏ** (3.70): mức lệch vẫn tính là khớp là setting chung `labeling.number_tolerance_percent` = % của khoảng `max − min` (công cụ thiếu `min` hoặc `max` thì phải bằng nhau — nên khuyến khích người thuê đặt đủ hai đầu cho thang điểm). Gửi `tolerance` lên được nhận nhưng bị bỏ qua. FE bỏ ô "Lệch cho phép" |
 
 Công cụ nào dùng được với loại dữ liệu nào:
 
@@ -400,7 +409,6 @@ Công cụ nào dùng được với loại dữ liệu nào:
 | `polyline` | ✔ | | | | | | Đường gấp khúc không khép kín (làn đường) |
 | `mask` | ✔ | | | | | | Mặt nạ phân vùng tô bằng cọ |
 | `span` | | ✔ | | | | | Đoạn văn bản (NER) |
-| `relation` | | ✔ | | | | | Quan hệ có hướng giữa hai đoạn của một công cụ `span` |
 | `transcription` | ✔ | | ✔ | ✔ | | | Chép lại nội dung **có sẵn**: lời nói, chữ trong ảnh |
 | `temporalSegment` | | | ✔ | ✔ | | | Đoạn thời gian |
 | `track` | | | | ✔ | | | Theo dõi đối tượng qua các khung hình |
@@ -453,7 +461,7 @@ queued ──(worker nhận)──► processing ──► ready      (vào bài
   │                          └────────► failed      (kèm ingestError)
 ```
 
-Giao diện hiển thị cho từng file: **đang upload (%) → đã upload, chờ xử lý → đang xử lý file → đã xử lý** (hoặc **lỗi** kèm lý do). Video còn thêm bước "đang chuẩn bị video" (`mediaState: preparing`) sau khi đã xử lý. Chỉ mẫu `ready` mới tính vào số mẫu của dự án, vào bài làm và gate.
+Giao diện hiển thị cho từng file: **đang upload (%) → đã upload, chờ xử lý → đang xử lý file → đã xử lý** (hoặc **lỗi** kèm lý do). (Từ C23 video không còn bước "đang chuẩn bị video": nạp xong là dùng được.) Chỉ mẫu `ready` mới tính vào số mẫu của dự án, vào bài làm và gate.
 
 **Đường A — ZIP ảnh (chỉ dự án `image`, file ≤ `dataset.zip_max_bytes` = 200 MB, giải nén CHẠY NỀN — kiến trúc 3.41):**
 
@@ -515,16 +523,17 @@ xhr.send(file);           // KHÔNG gắn header Authorization — link đã đ�
 ④ GET /projects/{id}/samples?ids=<id1>,<id2>,...
 → { "items": [ { "id", "modality", "originalName", "ingestState": "processing", "ingestError": null,
                  "fileUrl": null,           // chỉ có khi ingestState = ready
-                 "mediaState": null, ... } ] }
+                 ... } ] }
 
 GET /projects/{id}/samples/status
-→ { "queued": 2, "processing": 1, "ready": 40, "failed": 1, "preparingVideo": 0 }
+→ { "queued": 2, "processing": 1, "ready": 40, "failed": 1 }
 ```
 
 - Hỏi lại mỗi 1–2 giây khi còn `queued` / `processing`; rời trang rồi quay lại vẫn thấy (`/status` cho tổng, `GET /samples` cho từng mẫu — mẫu mới nhất ở đầu).
-- Mẫu **lỗi không làm hỏng các file khác**: ở lại danh sách với `ingestState: "failed"` + `ingestError`. Lý do thường gặp: file chưa upload xong / không tồn tại, nội dung không đúng loại (ảnh giả, file âm thanh không có hình khi nạp vào dự án video), ảnh quá lớn, không đọc được thời lượng, **trùng nội dung** với mẫu đã có. `DELETE /projects/{id}/samples/failed` xoá các mẫu lỗi (chỉ khi dự án còn Nháp) để nạp lại.
+- Mẫu **lỗi không làm hỏng các file khác**: ở lại danh sách với `ingestState: "failed"` + `ingestError`. Lý do thường gặp: file chưa upload xong / không tồn tại, nội dung không đúng loại (ảnh giả, file âm thanh không có hình khi nạp vào dự án video), ảnh quá lớn, không đọc được thời lượng.
+- File **trùng nội dung** (và câu hỏi) với mẫu đã có **không** thành mẫu lỗi: mẫu đó bị xoá hẳn khỏi danh sách (kể cả file trên kho). `GET .../samples/status` trả `skippedDuplicates` = tổng số file đã bỏ vì trùng của dự án → hiện "Đã bỏ qua N file trùng". `DELETE /projects/{id}/samples/failed` xoá các mẫu lỗi (chỉ khi dự án còn Nháp) để nạp lại.
 - Còn mẫu `queued` / `processing` thì **chưa publish được** (readiness báo "đang xử lý dữ liệu").
-- Lọc: `GET .../samples?trangThai=dang_xu_ly|loi|san_sang` (bỏ trống = tất cả).
+- Lọc: `GET .../samples?state=ready|failed|processing|all` (mặc định `all` — màn Dữ liệu). Chọn câu vàng, bài test, xem trước thì gọi `state=ready`. `trangThai=san_sang|loi|dang_xu_ly` là tên cũ, vẫn nhận. Chọn câu vàng là mẫu chưa sẵn sàng → 400 `mau_chua_san_sang`.
 
 **Đường C — dòng JSON (văn bản, cặp, danh sách; xử lý ngay):**
 
@@ -609,7 +618,7 @@ Sau đó hỏi lại `GET /projects/{id}` mỗi 1–2 giây trong tối đa ~30 
 `DELETE /projects/{id}` → 204, cho dự án **Nháp**, **Hoàn thành** hoặc **Đã huỷ**; dự án chưa kết thúc (chờ ký quỹ / chờ duyệt / đang chạy / tạm dừng / đang chấm) → 409 `khong_the_xoa_du_an` (hãy huỷ / kết thúc trước). Với người thuê, dự án biến mất như nhau (khỏi danh sách, mở theo id → 404), nhưng backend làm khác nhau (kiến trúc 3.36):
 
 - **Nháp** (hoặc huỷ khi chưa từng publish): xoá hẳn kèm mẫu, file, câu vàng, thành viên — không khôi phục được.
-- **Đã kết thúc sau publish**: chỉ ẩn với chủ dự án; ký quỹ, hoá đơn, bài làm, nhãn của các bên giữ nguyên. Hộp thoại nên nói "xoá khỏi tài khoản của bạn, lịch sử thanh toán và hoá đơn vẫn được giữ"; nhắc tải kết quả về trước.
+- **Đã kết thúc sau publish**: chỉ ẩn với chủ dự án; ký quỹ, sổ cái, bài làm, nhãn của các bên giữ nguyên. Hộp thoại nên nói "xoá khỏi tài khoản của bạn, lịch sử thanh toán vẫn được giữ"; nhắc tải kết quả về trước.
 
 Luôn hỏi xác nhận. Nút ở danh sách dự án (hàng nháp / hoàn thành / đã huỷ) và ở tab Tổng quan. Admin vẫn mở được dự án đã ẩn; `GET /projects/{id}` trả thêm `hiddenByOwnerAt` (chỉ admin).
 
@@ -721,7 +730,20 @@ POST /projects/{id}/join-requests/{requestId}/reject  { "reason": "Du an da du n
 - Đơn sinh từ bài test có `scorePercent` + `entranceAttemptId`.
 - Có đơn mới → chủ dự án nhận thông báo `don_tham_gia` (mặc định không gửi email).
 
-Chặn labeler thì lượt task họ đang giữ bị thu hồi ngay.
+**Chặn labeler (`POST /projects/{id}/members/{userId}/block`, kiến trúc 3.68, C26).** Có hiệu lực ngay, theo trạng thái dự án lúc bấm:
+
+| Trạng thái dự án | Kết quả |
+|---|---|
+| `running` / `paused` | Huỷ **mọi bài** của người đó — đang làm **và đã nộp** (`state = "voidedByOwner"`). Bài đã nộp **không được tính**: không gửi đi chấm, không vào kết quả / file xuất, không được thưởng |
+| `grading` | **409** `dang_cham_khong_chan_duoc` — "Dự án đang chấm — chặn sau khi chấm xong (bài đã nộp sẽ được tính)". Không đổi gì |
+| `completed` / `cancelled` | Chỉ chặn (người đó không còn thấy / vào lại dự án); không đổi bài nào, kết quả và tiền đã trả giữ nguyên |
+
+- **Nút Chặn đọc cờ** `can.blockMember` của `GET /projects/{id}` (chủ dự án nhận khối `can`, nay có **20 cờ**: thêm `withdrawSubmission`, mục 4.2): `{ "allowed": false, "code": "dang_cham_khong_chan_duoc", "reason": "Dự án đang chấm — chặn sau khi chấm xong (bài đã nộp sẽ được tính)." }` khi dự án đang chấm → tắt nút, hiện `reason` làm chú thích.
+- **Hộp thoại xác nhận chặn** ghi rõ: *"Bài đã nộp của người này sẽ bị huỷ và không được tính."* (chỉ dự án đang chạy / tạm dừng; dự án đã kết thúc thì hộp thoại cũ, không có câu này).
+- Bỏ chặn (`unblock`) **không** khôi phục bài đã huỷ; người được bỏ chặn muốn làm lại thì mở bài mới.
+- Bài ở trạng thái `voidedByOwner` (xem `AttemptSummary.state`): hiện nhãn "Bị huỷ do chủ dự án chặn"; `GET /tasks/attempts/{id}` của bài đó trả **403** `bai_bi_huy_do_chan` (không còn xem được nội dung); lịch sử bài (`GET /annotations/attempts/{id}/history`) có thêm sự kiện `voided_by_owner`. Lỡ nộp đúng lúc bị chặn → 409 `bai_bi_huy_do_chan`.
+- Người bị chặn nhận **một** thông báo loại `thanh_vien`, link `/viec-cua-toi`: "Bạn đã bị chủ dự án chặn khỏi dự án “…”; bài đã nộp không được tính." (bỏ vế sau nếu người đó không có bài đã nộp nào bị huỷ). Chặn theo danh sách chặn của người thuê (mục `labeler-lists`) đã **cùng luật** từ 3.74 — xem bên dưới; không thông báo từng dự án.
+- Người đã bị chặn **không còn thấy** dự án đó ở `GET /projects` và mở `GET /projects/{id}` nhận **404** (kể cả dự án đang chạy công khai).
 
 ### 4.10 Duyệt nhãn
 
@@ -813,9 +835,9 @@ GET /annotations/projects/{id}/results
   | `bbox`, `keypoint`, `temporalSegment` | `cluster` | Ghép các đối tượng "cùng một vật" của những người khác nhau thành cụm (cùng lớp, độ giống ≥ ngưỡng); giữ cụm có hơn một nửa số người; đối tượng gộp = **trung vị** từng toạ độ | F1 với các đối tượng đã gộp ≥ 0,8 |
   | `polygon`, `polyline`, `track` | `cluster` | Như trên; đối tượng gộp = bản **"ở giữa"** của cụm (giống các bản khác nhất) | như trên |
   | `mask` | `cluster` | Như trên; mặt nạ gộp = **bỏ phiếu từng pixel** trong cụm | như trên |
-  | `span`, `relation` | `majority` | Giữ đoạn / quan hệ được hơn một nửa số người ghi **y hệt** | như trên |
+  | `span` | `majority` | Giữ đoạn được hơn một nửa số người ghi **y hệt** | như trên |
   | `transcription` | `medoid` | Bản chép "ở giữa" (tổng độ lệch tới các bản khác nhỏ nhất) | CER so với bản đó ≤ 0,1 |
-  | `number` | `median` | Trung vị | Lệch trung vị ≤ `tolerance` |
+  | `number` | `median` | Trung vị | Lệch trung vị ≤ `labeling.number_tolerance_percent` % khoảng `min`–`max` (setting chung) |
   | `ranking` | `borda` | Mục đứng thứ k (từ 0) trong m mục được m−1−k điểm; cộng điểm rồi xếp giảm dần | Tỉ lệ cặp mục xếp cùng chiều (Kendall) ≥ 0,8 |
 
   Với mọi công cụ trừ phân loại / cặp, **không quá một nửa số người khớp** thì công cụ đó tranh chấp (`final: null`). Thuộc tính của đối tượng được gộp theo từng thuộc tính: `choice` / `boolean` lấy giá trị quá bán (không có thì bỏ), `number` lấy trung vị, `text` lấy bản ở giữa; một đối tượng chỉ được tính là khớp khi khớp cả các thuộc tính **có trong kết quả gộp**.
@@ -828,7 +850,7 @@ GET /annotations/projects/{id}/results
              "final": [ { "labelId": "nguoi", "x": 121, "y": 21, "w": 20, "h": 59 }, { "labelId": "xe", "x": 10, "y": 10, "w": 50, "h": 30 } ],
              "supports": [2, 3], "agrees": [true, true, false], "disputed": false } }
   ```
-- Ngưỡng ghép đối tượng: `matchThreshold` của công cụ, không có thì setting `labeling.threshold.<loại>` (mục 6.5). Mức F1 để tính là khớp: setting `quality.consensus_min_f1`.
+- Ngưỡng ghép đối tượng: setting `labeling.threshold.<loại>` đã **chốt vào dự án lúc đăng** (mục 6.5, kiến trúc 3.70); công cụ không tự khai ngưỡng. Mức F1 để tính là khớp: setting `quality.consensus_min_f1`.
 - `labelDistribution`: số lần mỗi lớp xuất hiện, theo từng công cụ **có lớp** (phân loại, cặp, và các công cụ dạng danh sách — đếm trên nhãn đã duyệt). Dùng cho biểu đồ cảnh báo lệch lớp.
 - `imbalanceWarnings` (FB-24): cảnh báo lệch lớp, cùng hình dạng với API `distribution` dưới đây.
 - `samples[].consensusStatus` (`agreed` | `disputed` | `notApplicable` | `null`) và `consensusFinal` (`{ "<tên công cụ>": <final> \| null }`): kết quả đồng thuận của quality-svc tính trên **mọi** nhãn đã nộp (kể cả chưa duyệt, bằng đúng thuật toán trên), khác với `tools` chỉ tính trên nhãn đã duyệt. `notApplicable` = tập nhãn chỉ có `freeText`.
@@ -924,20 +946,27 @@ GET /quality/projects/{id}/labelers
 
 Báo cáo không có chỉ số độ tin cậy (Krippendorff alpha / Fleiss kappa / Dawid–Skene / STAPLE): đã bỏ ở kiến trúc 3.42. Mức tin cậy của dự án đọc từ `agreed` / `disputed` và `goldAccuracyPercent`.
 
-### 4.13 Task bị labeler báo lỗi (FL-07)
+### 4.13 Câu bị labeler báo lỗi (FL-07)
 
-Labeler báo một mẫu hỏng / không phù hợp / khó hiểu (mục 5.4). Đủ 3 người báo (`task.report_auto_exclude`) thì task **tự huỷ** nếu không ai đang làm; còn lại chủ dự án tự quyết.
+Labeler báo một câu trong bài đang làm là hỏng / không phù hợp / khó hiểu (`POST /tasks/attempts/{attemptId}/reports`), rồi làm tiếp bài. **Chỉ người thuê quyết định** loại câu — không còn tự loại khi đủ người báo (kiến trúc 3.65).
 
 ```http
-GET  /tasks/projects/{id}/reports?status=open|dismissed|excluded|all       (mặc định open)
-→ [ { "id", "taskId", "sampleId", "labelerId", "reason": "broken", "note": "Anh den thui",
-      "state": "open", "createdAt", "resolvedAt": null, "reportsOnTask": 2 } ]
+GET /tasks/projects/{id}/reports?status=open|dismissed|excluded|all&page=1&pageSize=20     (mặc định open)
+→ { "items": [ { "sampleId", "sampleName": "anh_017.jpg", "modality": "image",
+                 "fileUrl": "https://...", "content": null, "question": null, "metadata": {...},
+                 "reportCount": 3,
+                 "reasons": [ { "reason": "broken", "count": 2 }, { "reason": "unclear", "count": 1 } ],
+                 "lastReportedAt", "status": "open" } ],
+    "page": 1, "pageSize": 20, "total": 2, "totalReports": 5 }
 
-POST /tasks/reports/{reportId}/resolve   { "action": "dismiss" | "exclude" }   → báo cáo sau khi xử lý
+POST /tasks/projects/{id}/samples/{sampleId}/reports/resolve   { "action": "dismiss" | "exclude" }
+→ { "sampleId", "status": "dismissed" | "excluded", "closedReports": 3 }
 ```
 
-- `dismiss`: mẫu không sao (chỉ đóng báo cáo này; người báo vẫn không được giao lại mẫu đó).
-- `exclude`: loại mẫu — task bị huỷ, **mọi** báo cáo của task thành `excluded`, task tính vào `cancelledTasks`. Đang có người giữ task → 409 `con_nguoi_dang_lam`, thử lại sau (tối đa 15 phút).
+- Mỗi **câu** một dòng, gộp mọi lượt báo; **không có** id / tên người báo. Phần xem câu (`modality`, `fileUrl` bản gốc hết hạn sau vài phút, `content` với text / cặp / danh sách, `question`, `metadata`) cùng định dạng với `GET /projects/{id}/samples`.
+- `total` = số câu khớp bộ lọc, `totalReports` = tổng lượt báo của các câu đó (hiện "5 lượt báo trên 2 câu"). Câu còn lượt chưa xử lý xếp trước, rồi nhiều lượt báo trước.
+- `status` của câu: `open` còn lượt báo chưa xử lý; `dismissed` mọi lượt đã bỏ qua; `excluded` câu đã bị loại.
+- `dismiss`: câu không sao — đóng mọi lượt báo đang mở của câu. `exclude`: loại câu — câu không vào bài mới, bị bỏ khỏi chấm và **khỏi file kết quả**; mọi lượt báo đóng. Gọi lại khi đã xử lý thì không đổi gì. Câu chưa có lượt báo nào → 404. `action` khác → 400 `hanh_dong_khong_hop_le`.
 - `reason`: `broken` (hỏng, không mở được), `inappropriate` (nội dung không phù hợp), `unclear` (không rõ cách gán), `other` (bắt buộc kèm `note`).
 
 ### 4.14 Tranh chấp nhãn đã duyệt (FM-06)
@@ -978,10 +1007,10 @@ PUT|DELETE /reco/likes/{projectId}?sessionId=   thích / bỏ thích → { proje
 POST /reco/events  { events: [{ eventId, at, kind: "impression"|"open"|"not_interested", projectId, position, requestId, sessionId }] }
 ```
 
-- `FeedCard`: `name`, `description`, `modality`, `rewardVnd`, `slots`, `questionCount`, `estimatedMinutes`, `deadline`, `toolKinds`, `domains`, `languages`, cờ điều kiện, `isNew`, `explore` (thẻ khám phá 1 / 10), `position`, `reasons` (`kiem_tot | hop_so_thich | hay_dat | lam_nhanh | moi | kham_pha`), `tools` (TOÀN BỘ công cụ: `name`, `kind`, `question`, `classes`), `previews` (tối đa 1 mẫu hệ thống tự lấy: `fileUrl` qua media-svc có watermark, `content` / `snippet` văn bản; rỗng khi người thuê tắt / NDA / nhạy cảm / riêng tư). **Không có số người đang làm / đã nộp.**
+- `FeedCard`: `name`, `description`, `modality`, `rewardVnd`, `slots`, `questionCount`, `estimatedMinutes`, `deadline`, `toolKinds`, `domains`, `languages`, cờ điều kiện, `isNew`, `explore` (thẻ khám phá 1 / 10), `position`, `reasons` (`kiem_tot | hop_so_thich | hay_dat | lam_nhanh | moi | kham_pha`), `tools` (TOÀN BỘ công cụ: `name`, `kind`, `question`, `classes`), `previews` (tối đa 1 mẫu hệ thống tự lấy: `fileUrl` qua media-svc (bản xem trước dùng chung, không in chữ), `content` / `snippet` văn bản; rỗng khi người thuê tắt / NDA / nhạy cảm / riêng tư). **Không có số người đang làm / đã nộp.**
 - Danh sách của một lượt không đổi; dự án vừa mở tự chen vào đầu trang KẾ TIẾP (không có thông báo "có dự án mới"). Thẻ đã hiện mà dự án vừa đóng thì vẫn hiện — bấm vào mới báo ngừng nhận bài. Frontend lọc trùng id lần cuối.
 - Lượt hiện: IntersectionObserver ≥ 60 %, một lần mỗi dự án mỗi phiên. Hàng đợi lưu localStorage (mỗi tài khoản một khoá) kèm `eventId` (UUID) + `at`; gửi **mỗi 1 phút** (≤ 100 lượt / request), khi đủ 100, khi rời trang (fetch keepalive), trước khi tải trang đầu của lượt lướt mới (bộ gợi ý biết dự án vừa lướt qua — phạt mềm, 3.40). Server bỏ trùng theo `eventId`. "Không quan tâm" gửi ngay; dự án biến khỏi các trang sau.
-- `FeedCard.liked`: tim đỏ. Bản xem trước ảnh / video là bản DÙNG CHUNG (`fileUrl` `/media/xt/…`, trình duyệt cache được), chữ "nguồn: người thuê - domain" in sẵn trong file; `watermarkText` = null (không vẽ đè).
+- `FeedCard.liked`: tim đỏ. Bản xem trước ảnh / video là bản DÙNG CHUNG (`fileUrl` `/media/xt/…`, trình duyệt cache được), không in chữ gì lên file (C23); không có `watermarkText`.
 - Bố cục F3 kiểu TikTok, CẢ HAI tab: mỗi dự án một màn (scroll-snap dọc, phím ↑ ↓ / J K). Khung sáng chứa 1 mẫu + toàn bộ câu hỏi, công cụ; khung hẹp thêm hàng nút dọc (Bỏ qua, Chi tiết) và thông tin gọn, khung rộng hiện toàn bộ thông tin bên phải.
 - "Dành cho bạn" lỗi (5xx / 503 khi reco đang nạp) → mời chuyển tab "Mới nhất"; "Mới nhất" lỗi → dự phòng `GET /projects/market` (project-svc) hiện cùng kiểu thẻ nhưng không có mẫu / câu hỏi.
 
@@ -1195,7 +1224,7 @@ GET /ledger/me/earnings?from=2026-10-01&to=2026-10-31&groupBy=day|project
 | Trường | Ý nghĩa |
 |---|---|
 | `modality` | Chọn khung hiển thị mẫu: ảnh, văn bản, player âm thanh, player video, hai cột A/B, danh sách mục |
-| `fileUrl` | Link xem / nghe file qua media-svc, sống 5 phút. `null` với text / pair. Ảnh labeler nhận có **watermark chìm** mang mã của chính họ (không nhìn thấy, không đổi kích thước — mục 16). Hết hạn khi đang làm thì gọi lại `next` (trả lại đúng task, kèm link mới) |
+| `fileUrl` | Link xem / nghe file qua media-svc, sống 5 phút. `null` với text / pair. Là **file gốc** (mọi vai trò như nhau, C23); video cắt đoạn thì tự phát đúng đoạn `[segmentStart, segmentEnd]` trong `metadata` (mục 16). Chữ truy vết do frontend vẽ bằng mã người xem (mục 16.2). Hết hạn khi đang làm thì gọi lại `next` (trả lại đúng task, kèm link mới) |
 | `content` | Nội dung text (`{"text"}`), pair (`{"a", "b"}`) hoặc list (`{"items": [...]}`). `null` với dữ liệu file |
 | `question` | Ngữ cảnh / câu hỏi riêng của mẫu (tuỳ chọn, `null` = không có). Hiện ở đầu câu; câu hỏi bắt buộc nằm ở từng công cụ `labelSchema.tools[].question` (mục 22) |
 | `metadata` | Thông tin mẫu, chỉ có những trường liên quan: `width`, `height` (ảnh, video), `durationSec`, `segmentStart`, `segmentEnd`, `sourceDurationSec` (audio, video), `length` (text), `itemCount` (list) |
@@ -1319,12 +1348,6 @@ function giaiMaRle(rle) {                         // để vẽ lại mặt nạ
 - Gửi: `[ { "labelId": "xe", "keyframes": [ { "t": 0, "x": 10, "y": 20, "w": 60, "h": 60 }, { "t": 3.5, "x": 110, "y": 30, "w": 60, "h": 60 } ] } ]`.
 - `t` tính bằng **giây từ đầu mẫu** (như `temporalSegment`, xem 6.4), tăng dần, ít nhất **hai** keyframe; khung theo pixel của video (`metadata.width × height`). Đối tượng tồn tại từ keyframe đầu tới keyframe cuối; biến mất rồi xuất hiện lại thì tạo một chuỗi mới.
 
-#### `relation` — quan hệ giữa hai đoạn văn bản (text)
-
-- UI: sau khi đánh dấu các đoạn bằng công cụ `span` (công cụ có `name` = `spanTool`), kéo mũi tên từ đoạn này sang đoạn kia và chọn loại quan hệ.
-- Gửi: `[ { "labelId": "lam_viec_tai", "from": { "start": 0, "end": 3 }, "to": { "start": 17, "end": 20 } } ]`.
-- Hai đầu là **vị trí `[start, end)` của hai đoạn đã có** trong kết quả công cụ span của cùng nhãn (không dùng số thứ tự: backend sắp xếp lại danh sách đoạn). Quan hệ **có hướng** (`from` → `to`), không nối một đoạn với chính nó, không ghi trùng. Xoá một đoạn thì phải xoá các quan hệ gắn với nó trước khi gửi.
-
 #### `ranking` — xếp hạng nhiều mục (list)
 
 - UI: danh sách `content.items` kéo-thả để sắp xếp.
@@ -1333,7 +1356,7 @@ function giaiMaRle(rle) {                         // để vẽ lại mặt nạ
 
 #### Thuộc tính của từng đối tượng (`attributes`)
 
-Công cụ dạng danh sách (trừ `relation`) có thể khai `attributes`; khi đó mỗi đối tượng mang thêm khoá `attributes`:
+Công cụ dạng danh sách có thể khai `attributes`; khi đó mỗi đối tượng mang thêm khoá `attributes`:
 
 ```json
 { "labelId": "dong_chu", "x": 10, "y": 10, "w": 100, "h": 20,
@@ -1383,14 +1406,13 @@ Công cụ dạng danh sách (trừ `relation`) có thể khai `attributes`; khi
 | `polyline` | Độ lệch trung bình dọc đường ≤ 3% đường chéo ảnh (độ giống ≥ 0,97), không phụ thuộc chiều vẽ và số đỉnh |
 | `mask` | IoU vùng ≥ 0,5 |
 | `track` | IoU không-thời gian ≥ 0,5: lấy mẫu đều 50 thời điểm, tổng diện tích giao / tổng diện tích hợp — lệch vị trí **và** lệch thời điểm bắt đầu / kết thúc đều bị trừ |
-| `relation` | F1 ≥ 1,0 trên các quan hệ trùng hết (cùng loại, cùng hai đầu, cùng hướng) |
-| `number` | Lệch đáp án ≤ `tolerance` của công cụ |
+| `number` | Lệch đáp án ≤ `labeling.number_tolerance_percent` % khoảng `min`–`max` của công cụ (setting chung) |
 | `ranking` | Tỉ lệ cặp mục xếp cùng chiều với đáp án (Kendall) ≥ 0,8 — 3 mục thì phải đúng hết, 4 mục được lệch một cặp |
 | `freeText` | **Không chấm** (đáp án có ghi cũng bỏ qua) |
 
 Công cụ dạng danh sách: số đối tượng phải **bằng** đáp án, và mỗi đối tượng khớp phải khớp cả các thuộc tính **đáp án có ghi** (`choice` / `boolean` / `number` bằng nhau, `text` có CER ≤ 0,1).
 
-Ngưỡng đổi được bằng `matchThreshold` của công cụ; không khai thì dùng setting `labeling.threshold.<bbox | polygon | span | transcription | temporal_segment | keypoint | polyline | mask | track | relation | ranking>`.
+Ngưỡng là setting chung `labeling.threshold.<bbox | polygon | span | transcription | temporal_segment | keypoint | polyline | mask | track | ranking>` của admin, chốt vào dự án lúc người thuê đăng dự án (dự án đang chạy giữ mức đã chốt) — người thuê không đặt và không thấy (3.70).
 
 ### 6.6 Ví dụ trọn vẹn theo từng bài toán
 
@@ -1762,7 +1784,7 @@ Kết quả gộp của khung này (mục 4.11): toạ độ lấy trung vị; `
 | `"khuon_mat": []` khi `minItems: 1` | 400 `nhan_khong_hop_le`: "so doi tuong phai tu 1 den 1000 (dang co 0)." |
 | Điểm thiếu `y` | 400 `nhan_sai_dinh_dang` |
 
-Hai người chấm cùng một điểm được coi là trùng khi lệch nhau không quá 2% đường chéo ảnh (ảnh 200 × 150: 5 pixel; ảnh 1920 × 1080: ~44 pixel). Cần chặt / lỏng hơn thì đặt `matchThreshold` (0,99 = 1% đường chéo).
+Hai người chấm cùng một điểm được coi là trùng khi lệch nhau không quá 2% đường chéo ảnh (ảnh 200 × 150: 5 pixel; ảnh 1920 × 1080: ~44 pixel). Muốn chặt / lỏng hơn thì admin đổi setting `labeling.threshold.keypoint` (0,99 = 1% đường chéo); người thuê không đặt được.
 
 #### Ví dụ 13 — Làn đường (đường gấp khúc)
 
@@ -1843,37 +1865,9 @@ Mã hoá / giải mã: hàm `maHoaRle` / `giaiMaRle` ở mục 6.3.
 | `t: 20` trên video 12 giây | 400 `nhan_khong_hop_le`: "moc 20s vuot qua do dai mau 12s." |
 | `x: 300, w: 60` trên video rộng 320 | 400 `nhan_khong_hop_le`: "khung o moc 6s vuot qua chieu rong video (320px)." |
 
-#### Ví dụ 16 — Trích xuất quan hệ giữa các thực thể
+#### Ví dụ 16 — (đã bỏ) Trích xuất quan hệ giữa các thực thể
 
-(a)
-
-```json
-{ "modality": "text",
-  "tools": [
-    { "name": "thuc_the", "kind": "span", "classes": ["NGUOI", "TO_CHUC", "DIA_DIEM"] },
-    { "name": "quan_he", "kind": "relation", "classes": ["lam_viec_tai", "dat_tai"], "spanTool": "thuc_the", "required": false } ] }
-```
-
-`spanTool` trỏ tới công cụ không tồn tại hoặc không phải `span` → 400 `tap_nhan_khong_hop_le`: "spanTool 'khong_co' phai la mot cong cu span trong tap nhan."
-
-(c) `"content": { "text": "Lan lam viec tai FPT o Ha Noi" }, "metadata": { "length": 29 }`.
-
-(d)
-
-```json
-{ "payload": {
-    "thuc_the": [ { "labelId": "NGUOI", "start": 0, "end": 3 }, { "labelId": "TO_CHUC", "start": 17, "end": 20 }, { "labelId": "DIA_DIEM", "start": 23, "end": 29 } ],
-    "quan_he":  [ { "labelId": "lam_viec_tai", "from": { "start": 0, "end": 3 }, "to": { "start": 17, "end": 20 } },
-                  { "labelId": "dat_tai", "from": { "start": 17, "end": 20 }, "to": { "start": 23, "end": 29 } } ] } }
-```
-
-Không có quan hệ nào thì bỏ khoá `quan_he` (công cụ tùy chọn) hoặc gửi `[]`.
-
-| Gửi sai | Kết quả |
-|---|---|
-| `"to": {"start":17,"end":21}` (không phải một đoạn đã đánh dấu) | 400 `nhan_khong_hop_le`: "dau 'to' [17, 21) khong phai mot doan trong cong cu 'thuc_the'." |
-| `from` và `to` cùng một đoạn | 400 `nhan_khong_hop_le`: "quan he phai noi HAI doan khac nhau." |
-| Ghi hai lần cùng một quan hệ | 400 `nhan_khong_hop_le`: "quan he bi ghi trung." |
+Công cụ `relation` ("Quan hệ giữa đoạn") **đã bỏ** (kiến trúc 3.70). Tập nhãn khai `"kind": "relation"` → 400 `cong_cu_da_bo`: "Công cụ thứ N (Quan hệ giữa đoạn) không còn được hỗ trợ. Hãy dùng công cụ “Đoạn văn bản (NER)” hoặc “Phân loại” thay thế." Trường `spanTool` ("Công cụ đoạn gốc") cũng bỏ theo. FE: bỏ `relation` khỏi danh sách chọn công cụ, hướng dẫn, bài học tour.
 
 #### Ví dụ 17 — Xếp hạng nhiều câu trả lời + chấm điểm
 
@@ -1883,7 +1877,7 @@ Không có quan hệ nào thì bỏ khoá `quan_he` (công cụ tùy chọn) ho�
 { "modality": "list",
   "tools": [
     { "name": "xep_hang", "kind": "ranking" },
-    { "name": "diem_tot_nhat", "kind": "number", "integer": true, "min": 1, "max": 5, "tolerance": 1 } ] }
+    { "name": "diem_tot_nhat", "kind": "number", "integer": true, "min": 1, "max": 5 } ] }
 ```
 
 (b) Dòng nạp: `{ "question": "Cau tra loi nao tot nhat?", "items": ["Tra loi A", "Tra loi B", "Tra loi C", "Tra loi D"] }`.
@@ -1905,7 +1899,7 @@ Không có quan hệ nào thì bỏ khoá `quan_he` (công cụ tùy chọn) ho�
 | `"value": 6` | 400 `nhan_khong_hop_le`: "gia tri 6 lon hon muc toi da 5." |
 | `"value": "4"` | 400 `nhan_sai_dinh_dang` |
 
-Với `"tolerance": 1`, ba người chấm 4, 5, 4 cho kết quả gộp 4 (trung vị) và cả ba đều tính là khớp.
+Với setting `labeling.number_tolerance_percent` = 25 (thang 1–5 rộng 4 → lệch cho phép 1), ba người chấm 4, 5, 4 cho kết quả gộp 4 (trung vị) và cả ba đều tính là khớp. Mặc định setting này là 0 (phải bằng nhau).
 
 #### Ví dụ 18 — Mô tả ảnh (câu trả lời mở) + chép chữ trong ảnh
 
@@ -1949,12 +1943,12 @@ Gửi: `{ "payload": { "tot_hon": { "choice": "a" }, "diem_a": { "value": 5 }, "
 ```http
 GET  /projects/pending-approval                 → [ ProjectResponse ]
 POST /projects/{id}/approve                     → running
-POST /projects/{id}/reject   { "reason": "..." } → cancelled, ledger hoàn ký quỹ
+POST /projects/{id}/reject   { "reason": "..." } → về draft (KHÔNG đóng hẳn), ledger hoàn ký quỹ, người thuê nhận thông báo kèm lý do (4.2). Hộp thoại từ chối ghi "Từ chối — dự án về Nháp để người thuê sửa"; thiếu lý do → 400 `thieu_ly_do` ("Phải ghi lý do từ chối để người thuê biết cần sửa gì …")
 
 GET  /annotations/appeals?page=1&pageSize=20     → hàng đợi khiếu nại (AnnotationResponse)
 POST /annotations/{id}/appeal/resolve  { "accept": true, "note": "..." }   → chấp nhận = duyệt và trả tiền; bác = từ chối vĩnh viễn
 
-GET  /ledger/admin/reconciliation
+GET  /ledger/admin/reconciliation              (không còn màn dùng — C12; chỉ đội kỹ thuật / E2E)
 → { "healthy": true, "entryCount", "grandTotal": 0, "unbalancedEntries": [], "balanceMismatches": [], "negativeAccounts": [], "brokenChain": [] }
 ```
 
@@ -2030,17 +2024,26 @@ POST /payments/admin/deposits/{intentId}/reject   { "reason": "..." }           
 Lệnh rút đã duyệt (`requested`) **không tự chuyển**: admin chuyển khoản ở ngân hàng rồi xác nhận trên hệ thống.
 
 ```http
-GET  /payments/admin/payouts?status=requested&page=1&pageSize=20      (mặc định requested, cũ nhất trước; succeeded | failed: mới nhất trước)
-→ { "items": [ { "id", "labelerId", "amountVnd", "bankAccount", "status", "bankTxnRef", "failureReason",
+GET  /payments/admin/payouts?status=requested&lockedOnly=false&id=&page=1&pageSize=20      (mặc định requested, cũ nhất trước; succeeded | failed: mới nhất trước)
+→ { "items": [ { "id", "labelerId", "accountLocked", "accountLockReason", "amountVnd", "bankAccount", "status", "bankTxnRef", "failureReason",
                  "reviewedBy", "createdAt", "completedAt" } ], "page", "pageSize", "total", "hasMore" }
 POST /payments/admin/payouts/{id}/paid  { "bankTxnRef": "FT26120512345" }   → succeeded; lệnh rút của labeler thành completed
 POST /payments/admin/payouts/{id}/fail  { "reason": "Sai số tài khoản" }   → failed; toàn bộ số tiền về lại ví labeler
 ```
 
 - `id` = id lệnh rút bên ledger. `amountVnd` = số phải chuyển (đúng số labeler xin rút); chuyển đúng số này tới `bankAccount`.
+- **Trạng thái tài khoản người rút (C13, kiến trúc 3.67).** Mỗi dòng có `accountLocked` (bool?) và `accountLockReason` (string?, chỉ khi bị khoá). Cột "Trạng thái tài khoản": `accountLocked === true` → "Bị khoá" (tooltip / dòng phụ: `accountLockReason`); `false` → "Đang hoạt động"; **`null` → để trống hoặc "Chưa rõ"** (hệ thống chưa đọc được dữ liệu tài khoản lúc này; danh sách vẫn đủ lệnh, không báo lỗi). Phản hồi của `/paid` và `/fail` không kèm hai trường này (null).
+- **Bộ lọc "Chỉ tài khoản bị khoá"** = `?lockedOnly=true` (kết hợp được với `status`; mặc định `false`). Chỉ xét tối đa 5000 tài khoản bị khoá gần nhất. Nếu không đọc được danh sách khoá → **503** `du_lieu_tam_thoi_khong_doc_duoc` (hiện "Chưa lấy được danh sách tài khoản bị khoá, thử lại sau" cạnh bộ lọc; không phải lỗi cả trang).
+- **Mở một lệnh từ thông báo `/admin/chi-tien?id={withdrawalId}`:** gọi `GET /payments/admin/payouts?id={withdrawalId}` — trả đúng một lệnh (id lệnh chi = id lệnh rút bên ledger, tra theo khoá chính) bất kể trạng thái và trang đang xem; **bỏ qua** `status` / `lockedOnly`. Cùng định dạng trang (`items` 0 hoặc 1 phần tử, `total` 0 hoặc 1, `hasMore: false`), kèm `accountLocked` / `accountLockReason`. `items` rỗng = không có lệnh đó (hiện "Không tìm thấy lệnh").
+- Nút **"Không chuyển"** giữ nguyên: nhập lý do → `POST .../fail` → tiền về ví khả dụng của người rút ngay, và họ nhận thông báo "Rút tiền thất bại — Lý do: {lý do admin nhập}. Tiền đã được trả lại ví khả dụng". Nên nhắc admin: lý do này người rút đọc được, viết bằng lời đời thường.
 - Hàng chờ (`requested`) có `total` thật. Lịch sử (`succeeded` / `failed`) **không đếm toàn bộ**: `total` chỉ là số đã thấy tới trang này, dùng `hasMore` để hiện nút "Trang sau".
 - Thiếu mã giao dịch / lý do → **400** (`thieu_ma_giao_dich` / `thieu_ly_do`). Lệnh đã được admin khác chốt → **409** `lenh_chi_da_chot` (tải lại danh sách). Mã giao dịch đã dùng cho lệnh khác → **409** `ma_giao_dich_trung`.
-- Lệnh chờ quá `ledger.stuck_payout_after` (1 ngày) hiện thêm thành việc cần xử lý "rút tiền treo".
+- Lệnh đã duyệt mà quá `ledger.stuck_payout_after` (1 ngày) chưa chuyển **không còn** thành việc "rút tiền treo" trong "Việc cần xử lý tay" (trang này đã bỏ ở 3.74; C17). Thay vào đó admin nhận **một thông báo chung** (mọi admin thấy chung, đã đọc theo từng người) trong `GET /notifications/me` — xem "Thông báo lệnh rút quá hạn" ngay dưới.
+
+**Thông báo lệnh rút quá hạn (C17).** Không có API mới: dùng `GET /notifications/me`, `GET /notifications/me/unread-count`, `POST /notifications/me/{id}/read`, `POST /notifications/me/read-all` và WebSocket thông báo như mọi vai trò; admin tự nhận thêm dòng thông báo của nhóm admin nhờ vai trò `admin` trong JWT.
+- Dòng thông báo: `type = "he_thong"`, `title = "Lệnh rút tiền chưa được chuyển"`, `body = "Lệnh rút 5.000.000 đ duyệt lúc 09:00 10/12 chưa được chuyển — vào Chi tiền rút."`, `link = "/admin/chi-tien?id={withdrawalId}"` (`withdrawalId` = `id` của lệnh chi trong `GET /payments/admin/payouts`).
+- Mỗi lệnh chỉ một thông báo, một lần (lúc lệnh vừa quá hạn). Một dòng chung cho mọi admin: admin A bấm đọc thì chỉ đánh dấu đã đọc cho A.
+- **Frontend cần làm:** bấm thông báo có `link` này → mở màn Chi tiền rút (`/admin/chi-tien`) đọc tham số `id` trên URL, tìm đúng lệnh có `id` đó trong hàng chờ và làm nổi / cuộn tới nó. Hiện `GET /payments/admin/payouts` **chưa có bộ lọc theo `id`**: nếu lệnh không nằm trong trang đang xem thì cần thêm `?id=` hoặc `GET /payments/admin/payouts/{id}` ở payment (chưa làm — xem báo cáo C17).
 
 ### 7.4 Quản lý tài khoản, khoá / mở khoá
 
@@ -2152,9 +2155,9 @@ GET /admin/requests/{id}
 GET /admin/stats/overview?from=2026-10-01&to=2026-10-31          (ngày giờ Việt Nam; bỏ trống = 30 ngày kết thúc ở aggregatedThrough; tối đa 366 ngày)
 → { "from", "to", "aggregatedThrough": "2026-12-08", "latestDay": "2026-12-08", "missingDays": 0, "daysWithData": 30,
     "newUsers", "identitiesVerified", "accountsBlocked",
-    "projectsPublished", "projectsGraded", "projectsCompleted", "attemptsSubmitted", "appealsOpened",
+    "projectsPublished", "projectsGraded", "projectsCompleted", "attemptsSubmitted",
     "depositsVnd", "withdrawalsVnd", "labelerPayoutsVnd", "fraudCasesConfirmed",
-    "daily": [ { "date": "2026-10-05", "newUsers", …12 chỉ số…, "aggregatedAt": "2026-10-06T17:00:03Z", "aggregatedBy": "job" } ] }
+    "daily": [ { "date": "2026-10-05", "newUsers", …11 chỉ số…, "aggregatedAt": "2026-10-06T17:00:03Z", "aggregatedBy": "job" } ] }
 
 POST /admin/stats/aggregate          (nút "Tổng hợp ngay")
 → 200 { "aggregatedThrough": "2026-12-08", "latestDay": "2026-12-08", "daysAdded": 2, "complete": true,
@@ -2296,8 +2299,8 @@ Danh sách các `code` thường gặp để frontend dịch. Mã không có tro
 | `tieu_de_khong_hop_le`, `noi_dung_khong_hop_le`, `doi_tuong_khong_hop_le` | 400 | (admin) Thông báo toàn hệ thống sai |
 | `link_khong_hop_le` | 403 | Link xem file sai / bị sửa (mục 16) |
 | `link_het_han` | 410 | Link xem file quá 5 phút — lấy link mới từ API đã trả nó |
-| `khong_co_file`, `anh_hong` | 404 / 409 | File mẫu không còn trong kho / ảnh hỏng không gắn được watermark |
-| `anh_khong_hop_le`, `kich_thuoc_khong_hop_le`, `file_qua_lon` | 400 / 413 | (admin) Giải mã watermark: file không phải ảnh / width–height sai / ảnh > 20 MB |
+| `khong_co_file`, `anh_hong` | 404 / 409 | File mẫu không còn trong kho / file hỏng (`anh_hong` không còn phát sinh từ C23) |
+| `ma_khong_hop_le` | 400 / 404 | (admin) Tra mã người xem: sai định dạng (400) / không có tài khoản mang mã (404) |
 
 ---
 
@@ -2337,7 +2340,6 @@ Các con số dưới đây là **giá trị mặc định** — admin đổi đ
 | Ảnh đại diện | `.png` / `.jpg` / `.webp`, ≤ 2 MB (`identity.avatar_max_bytes`) |
 | Hồ sơ | Tên hiển thị ≤ 100 ký tự; giới thiệu ≤ 500 ký tự; mỗi nhóm kỹ năng ≤ 20 mục, mỗi mục ≤ 50 ký tự |
 | Bản nháp | ≤ 256 KB mỗi lượt giữ task |
-| Báo lỗi task | 3 người báo → task tự huỷ (`task.report_auto_exclude`) |
 | Bảng xếp hạng / hồ sơ công khai | ≤ 100 người mỗi lần |
 | Link xem file mẫu | 5 phút (`storage.view_link_ttl`) |
 
@@ -2444,9 +2446,9 @@ POST /g/{code}/sessions   { "turnstileToken": "<token widget Turnstile>", "passw
 
 POST /g/sessions/{sessionId}/submit   { "answers": { "<sampleId>": { "loai": { "labelIds": ["cho"] } }, ... } }
 → đạt:   { "passed": true,  "redirectUrl": "/go/{code}?t=…", "redirectExpiresAt" }
-→ trượt: { "passed": false, "failCount": 1, "failLimit": 3, "blocked": false,
-            "nextLinkUrl": "/g/<mã link khác>", "nextLinkCode": "<mã link khác>" }     (không còn newSession)
-→ trượt đủ số lần: { "passed": false, "failCount": 3, "failLimit": 3, "blocked": true, "blockedUntil": "…" }
+→ trượt: { "passed": false, "failCount": 1, "failLimit": 3, "attemptsLeft": 2, "blocked": false }
+            (cùng mã link: "Làm bài khác" = gọi lại POST /g/{code}/sessions; không còn nextLinkUrl / nextLinkCode / newSession)
+→ trượt đủ số lần: { "passed": false, "failCount": 3, "failLimit": 3, "attemptsLeft": 0, "blocked": true, "blockedUntil": "…" }
 
 GET /go/{code}?t=…    → 302 tới link đích
 ```
@@ -2458,11 +2460,11 @@ Luồng giao diện:
 3. Bắt đầu đếm ngược tới `answerableAt` (giờ server). Trong lúc đếm, hiện câu hỏi và banner. Nộp sớm → 409 `chua_het_dem_nguoc`, nên khoá nút cho tới khi hết giờ.
 4. Vẽ từng câu bằng **đúng quy ước workspace** (mục 6): `labelSchema` + `content` / `fileUrl` + `metadata`. Công cụ có thể là bất kỳ loại nào trong setting `gate.allowed_tools` (mặc định phân loại, so sánh cặp, nhập số, khung, điểm, đoạn văn bản), nên dùng chung component workspace của labeler. Câu vàng và câu thật **trộn lẫn**, không có cờ nào phân biệt — frontend không cần và không được đoán.
 5. Phải trả lời **mọi** câu. 400 (`thieu_cau_tra_loi`, `nhan_sai_dinh_dang`) → phiên còn nguyên, sửa rồi nộp lại.
-6. **Cảnh báo luôn hiện** (trang bắt đầu và phía trên câu hỏi): "trượt `maxFailsBeforeBlock` lần thì IP bị chặn `blockSeconds`". `passed: false` → **không làm lại link cũ** (link đó đã khoá với IP này): hiện "Trả lời chưa chính xác, đã trượt `failCount`/`failLimit`", rồi chuyển sang `nextLinkUrl` (tự động sau vài giây + nút bấm ngay; `nextLinkUrl` rỗng = chưa có link khác, báo khách quay lại sau). `blocked: true` → màn hình chặn IP tới `blockedUntil`, không còn câu hỏi. Lỗi khi tạo phiên / nộp: `403 ip_bi_chan` (kèm `retryAfterSeconds`, `blockedUntil`) và `403 link_da_truot` (link này đã trượt với IP của bạn) → hiện màn hình tương ứng chứ không phải dòng lỗi nhỏ.
+6. **Cảnh báo luôn hiện** (trang bắt đầu và phía trên câu hỏi): "trượt `maxFailsBeforeBlock` lần thì IP bị chặn `blockSeconds`". `passed: false, blocked: false` → **bài là bài, link là link** (kiến trúc 3.69): link không bị khoá, không chuyển sang link khác. Hiện "Chưa đạt — còn `attemptsLeft` lần thử" (`failCount`/`failLimit` để hiện kèm nếu muốn) và nút **"Làm bài khác"**: nút gọi lại `POST /g/{code}/sessions` với **cùng mã link** (Turnstile lấy token mới; link có mật khẩu thì gửi lại mật khẩu) → nhận bộ câu hỏi mới (bốc ngẫu nhiên, khác các câu vừa trượt khi dự án đủ câu), đạt thì `redirectUrl` vẫn là đích của link này. Không còn `nextLinkUrl` / `nextLinkCode` / `newSession`. `blocked: true` (`attemptsLeft = 0`) → màn hình "bị chặn tạm" tới `blockedUntil`, không còn câu hỏi, không có nút làm bài khác. Lỗi khi tạo phiên / nộp: `403 ip_bi_chan` (kèm `retryAfterSeconds`, `blockedUntil`; chặn mọi link của cổng, kể cả khi khách tải lại trang) → hiện màn hình chặn chứ không phải dòng lỗi nhỏ. Mã `403 link_da_truot` **đã bỏ**.
 7. `passed: true` → nút **"Lấy link"** điều hướng trình duyệt tới `redirectUrl` (gateway trả 302 tới link đích). Token sống 3 phút và **dùng một lần**: mở lại → 410 `token_da_dung`, khi đó cho vượt lại.
 8. **Hết lượt** (kiến trúc 3.53): không dự án nào phục vụ được → `POST /sessions` trả **409 `het_luot`**, không có phiên và **không có link đích**. Hiện màn hình "Hiện đã hết lượt, vui lòng liên hệ admin." (lấy `detail`). Cùng lỗi đó ở `submit` nếu dự án của phiên rời cổng giữa chừng. Chỉ khi admin tắt hẳn cổng (`gate.enabled = false`) thì `questions: []`: đếm ngược rồi nộp `{"answers":{}}` để lấy link.
 8b. **Câu hỏi đổi / cổng tạm ngừng** (kiến trúc 3.54): `submit` trả **409 `cau_hoi_doi`** → hiện `detail` ("Bộ câu hỏi vừa thay đổi…") kèm nút tải lại trang (khách không bị tính trượt). **503 `cong_tam_ngung`** ở bất kỳ bước nào → màn hình "Cổng link đang tạm ngừng" và tự thử lại sau `retryAfterSeconds`; nếu lỗi ở `submit` thì giữ nguyên câu trả lời để nộp lại.
-9. Nút **"Báo cáo link vi phạm"** (không cần đăng nhập): `POST /links/r/{code}/report {"reason":"..."}` → 202. Mỗi IP chỉ tính một lần.
+9. Không còn nút "Báo cáo link vi phạm" và `POST /links/r/{code}/report` (đã bỏ, kiến trúc 3.64).
 
 Lượt vượt chỉ sinh tiền khi đạt câu vàng, không phải chính chủ link (đăng nhập hoặc cùng IP lúc tạo link), không trùng IP trong 24 giờ, và dự án còn ngân sách cổng. Frontend **không** hiển thị điều này cho khách; người chia sẻ xem ở `outcomes`.
 
@@ -2476,16 +2478,18 @@ Lượt vượt chỉ sinh tiền khi đạt câu vàng, không phải chính ch
 ### 12.4 Admin: kiểm duyệt link
 
 ```http
-GET  /links/admin/review-queue?page=&pageSize=   → { "items": [ { "link": LinkResponse, "ownerId", "reportCount", "recentReasons": [...] } ], ... }
+GET  /links/admin/by-code/{code}                 → LinkResponse { id, code, ownerId, shortUrl, destinationUrl, domain, status, statusReason, hasPassword, expiresAt, campaignId, createdAt }; không có → 404 { code: "khong_tim_thay" }
 POST /links/admin/{id}/disable  { "reason": "Lừa đảo" }   → link disabled
-POST /links/admin/{id}/dismiss-reports                                            → bỏ khỏi hàng đợi
 GET  /links/admin/blocked-domains
 POST /links/admin/blocked-domains  { "domain": "casino.com", "reason": "Cờ bạc" } → { ..., "disabledLinkCount": 3 }
 DELETE /links/admin/blocked-domains/{domain}
 ```
 
+- **Ô "Tên miền" nhận cả link đầy đủ** (C6, kiến trúc 3.67): `domain` có thể là `casino.com`, `www.casino.com`, `https://www.casino.com/abc?x=1`, `http://user@casino.com:8080/`… Backend tự tách và trả `domain` đã chuẩn hoá (`casino.com`: chữ thường, bỏ `www.`, bỏ cổng / đường dẫn, tên có dấu → punycode). Frontend vẫn nên tách giống vậy để hiện trước "Sẽ chặn: casino.com", nhưng không bắt buộc — gọi API trực tiếp cũng đúng. Không ra tên miền hợp lệ → **400** `ten_mien_khong_hop_le` (thông điệp tiếng Việt, hiện nguyên văn). Nút bỏ chặn dùng đúng `domain` trong danh sách (đã chuẩn hoá), không dùng link.
+
 - Link ngừng phục vụ ngay. Tiền đã trả cho người chia sẻ **không thu hồi** — tiền vào ví khả dụng ngay lúc chi (kiến trúc 3.52). Đã bỏ trường `withholdRevenue`; gửi kèm thì bị bỏ qua.
 - Chặn tên miền thì chặn cả tên miền con, và vô hiệu hoá ngay mọi link đang chạy tới đó.
+- Không còn hàng đợi "Link bị báo cáo" (đã bỏ, kiến trúc 3.64). Muốn chặn một link xấu mà không chặn cả tên miền: admin gõ mã link → `GET /links/admin/by-code/{code}` → nút Vô hiệu hoá (`POST .../{id}/disable`). Mã **phân biệt hoa thường** — gửi đúng như admin gõ (chỉ cắt khoảng trắng hai đầu; đưa vào URL phải mã hoá `encodeURIComponent`). `LinkResponse` có thêm `ownerId` (mọi API link trả về).
 
 ---
 
@@ -2622,21 +2626,14 @@ GET /users/leaderboard?period=all|month|week&limit=20
 
 ---
 
-## 16. Bảo vệ dữ liệu: link xem file, watermark
+## 16. Bảo vệ dữ liệu: link xem file, mã người xem
 
-Mọi file mẫu (ảnh, âm thanh, video) đi qua **media-svc**. Frontend không thấy địa chỉ kho file, chỉ nhận link `/media/v/{token}` sống 5 phút.
+Mọi file mẫu (ảnh, âm thanh, video) đi qua **media-svc**. Frontend không thấy địa chỉ kho file, chỉ nhận link `/media/v/{token}` sống 5 phút. **Từ C23 chỉ còn MỘT kiểu phát cho mọi vai trò** (chủ dự án, admin, labeler, reviewer, khách cổng link): file **gốc** qua proxy, hỗ trợ `Range`. Server không còn chữ đè, dấu chìm, HLS (`.m3u8`, hls.js bỏ), không còn chuẩn bị video.
 
-| Ai xem | Ở đâu | Nhận bản nào |
-|---|---|---|
-| Chủ dự án, admin | `GET /projects/{id}/samples`, màn duyệt nhãn | **Bản gốc** |
-| Labeler | Task (`next`, `assignments/mine`), bài test đầu vào | Ảnh có **watermark chìm** mang mã của labeler |
-| Reviewer (không phải chủ dự án) | Màn duyệt nhãn | Ảnh có watermark của reviewer |
-| Khách cổng link | Trang vượt link | Ảnh có watermark của phiên vượt link |
-
-- Watermark **không nhìn thấy** và không đổi kích thước ảnh: vẽ khung / đa giác như bình thường.
-- Âm thanh / video: phát qua proxy, hỗ trợ tua (`Range`), không watermark.
-- Response có `Cache-Control: no-store` và `Content-Disposition: inline`. Có thể chặn chuột phải / kéo thả ảnh ở UI cho đỡ tiện tay, nhưng **không** chặn được chụp màn hình — watermark là để truy ra người làm lộ.
-- Admin tắt được watermark bằng setting `media.watermark_enabled` (khi đó labeler nhận bản gốc).
+- `Cache-Control: no-store` và `Content-Disposition: inline`. Frontend tự bảo vệ (C24): ảnh vẽ lên `<canvas>`, video / âm thanh nạp bằng `fetch` rồi blob URL, tắt chuột phải / kéo thả / in, mờ khi mất focus. Không chặn được tuyệt đối quay / chụp màn hình — nên lộ ra thì phải biết ai (mục 16.2).
+- **Video cắt đoạn (`segmentSeconds`)**: `fileUrl` là cả file gốc; mỗi câu là đoạn `[metadata.segmentStart, metadata.segmentEnd]` (giây). Frontend **luôn** tua tới `segmentStart` và dừng ở `segmentEnd` (trước đây link `.m3u8` có mốc 0 = đầu đoạn — không còn). Hệ quả đã chấp nhận: người làm tự gõ link vẫn xem được cả file; đó là dữ liệu của dự án họ được giao.
+- Không còn trường `watermarkText` ở bất kỳ response nào (task, bài test đầu vào, xem thử, nhãn, feed). Không còn setting `media.watermark_enabled`.
+- Link gọi nhiều lần: mỗi lần API trả link mới (nonce ngẫu nhiên); link cũ hết hạn sau 5 phút là 410, **không** còn thời gian gia hạn (trước đây mảnh HLS sống thêm 6 giờ).
 
 ### 16.1 Hiển thị ảnh / file
 
@@ -2653,18 +2650,18 @@ Mọi file mẫu (ảnh, âm thanh, video) đi qua **media-svc**. Frontend khôn
 
 Thẻ `<img>` không đọc được mã lỗi: dùng sự kiện `onerror` rồi gọi lại API lấy link mới (một lần); vẫn lỗi thì hiện thông báo.
 
-### 16.2 Admin: truy người làm lộ ảnh
+### 16.2 Mã người xem (C24) và admin tra mã
 
 ```http
-POST /media/admin/watermark/decode     (multipart: file = ảnh nghi bị lộ; width, height = tuỳ chọn)
-→ { "found": true, "confidence": 0.97, "viewer": { "type": "user", "userId": "...", "guestSessionId": null } }
-→ { "found": false, "confidence": 0.52, "viewer": null }      (không có watermark / bị cắt xén / quá biến dạng)
+GET /me/profile  → { ..., "viewerCode": "K7QM2XPD" }            (mọi người đăng nhập)
+GET /users/admin/viewer-code/{code}   (admin)  → AdminUserResponse (userId, email, username, displayName, roles, status, ...)
+   400 ma_khong_hop_le  (sai định dạng)     404 (không có tài khoản mang mã này)
 ```
 
-- `viewer.userId`: tài khoản đã nhận ảnh (labeler / reviewer) — tra thông tin bằng `GET /users/admin?search=` hoặc `GET /users/public?ids=`. `guestSessionId`: khách vãng lai ở cổng link (không có tài khoản).
-- Watermark chứa thẳng người xem (không lưu gì phía server) → API trả về **ai**, không trả về ảnh nào (nhìn ảnh bị lộ là biết).
-- Chịu được nén JPEG, lưu lại, đổi độ sáng. Ảnh bị **thu nhỏ**: gửi kèm `width` / `height` là kích thước gốc của mẫu (`metadata` của mẫu) để hệ thống phóng lại trước khi giải. **Không** chịu được cắt xén.
-- `confidence` ~0,5 là ngẫu nhiên; `found: true` đã qua kiểm CRC-32 nên tin được. Ảnh lớn không có watermark có thể mất vài giây (thử mọi độ mạnh).
+- **Mã** = 8 ký tự `A–Z` và `2–9` (không có `O`, `I`, `0`, `1`), cố định suốt đời tài khoản, **không lộ id**. Lấy ở **`GET /me/profile`** (trường `viewerCode`; tài khoản cũ được lấp mã ở lần mở hồ sơ đầu tiên — frontend gọi hồ sơ lúc vào ứng dụng nên luôn có). `GET /me` chỉ đọc token nên không có trường này.
+- **Frontend vẽ**: lớp phủ mờ "mã + giờ" lên mọi ảnh / video / văn bản của câu (lát kín, trôi vị trí mỗi vài giây). Âm thanh không có chữ (giới hạn).
+- **Trang vượt link (khách, không có tài khoản)**: mã = **8 ký tự cuối của `sessionId`** (response `POST /g/{code}/sessions` đã có `sessionId`), bỏ dấu gạch, chữ hoa — dùng ĐUÔI vì `sessionId` là UUID v7, 8 ký tự đầu là thời gian nên trùng nhau giữa nhiều phiên. Mã khách **không tra được** bằng API trên (phiên sống ngắn trong Redis).
+- **Admin**: ô "Nhập mã đọc trên ảnh" → gọi API trên → hiện tài khoản. Chấp nhận nhập chữ thường, có khoảng trắng / gạch nối. Thay trang "Truy người làm lộ dữ liệu" (bỏ route `/admin/watermark`, bỏ menu, bỏ `POST /media/admin/watermark/decode`).
 
 ---
 
@@ -2733,18 +2730,42 @@ GET  /payments/deposits/{intentId}
 
 Tiền chỉ vào ví khi cổng báo qua IPN (`/payments/webhooks/vnpay`, `/payments/webhooks/momo` — cổng gọi, không phải frontend) hoặc khi `sync` / worker đối soát xác nhận. Lệnh treo quá `payment.deposit_expire_after` thành hết hạn. Không có cổng giả lập (bỏ ở kiến trúc 3.49): môi trường chưa có khoá cổng thì danh sách chỉ có `manual_transfer`.
 
-### 17.4 Hoá đơn phí nền tảng (FB-05)
+### 17.4 Thống kê chi tiêu của người thuê (thay trang Hoá đơn, C30)
+
+**Bỏ trang "Hoá đơn phí nền tảng" của người thuê, trang admin "Hoá đơn" và mục menu của nó.** Các API `GET|POST /ledger/invoices`, `/preview`, `/{id}`, `/{id}/html`, `/invoices/admin` không còn (404). Hệ thống không còn tự xuất hoá đơn đầu tháng.
+
+Màn mới **"Thống kê chi tiêu"** (người thuê). Mọi API là của vai trò người thuê (`business`); `from` / `to` là **ngày giờ Việt Nam** dạng `yyyy-MM-dd`, gồm cả hai đầu (FE tính "tháng này" / "tháng trước" / tự chọn bằng ô ngày C29 rồi gửi lên; bỏ trống = tháng này); `projectId` tuỳ chọn (lọc một dự án). Khoảng xem tối đa 60 tháng, `from` ≤ `to`, sai → 400 (`khoang_ngay_khong_hop_le`, `khoang_qua_dai`). Ba API đầu gọi **song song** (mỗi phần lỗi thì chỉ phần đó báo lỗi).
 
 ```http
-GET  /ledger/invoices                          → hoá đơn của tôi (người thuê)
-GET  /ledger/invoices/preview?period=2026-10   → tạm tính (kể cả tháng đang chạy), không lưu
-POST /ledger/invoices   { period: "2026-09" }  → xuất hoá đơn tháng đã kết thúc (đã có thì trả lại bản cũ)
-GET  /ledger/invoices/{id}
-GET  /ledger/invoices/{id}/html                → bản thể hiện in được (mở tab mới / in)
-GET  /ledger/invoices/admin?period=&page=&pageSize=   (admin)
+GET /ledger/me/spending/summary?from=2026-10-01&to=2026-10-31&projectId=   → số tổng
+GET /ledger/me/spending/projects?from=&to=&projectId=&page=1&pageSize=20    → bảng theo dự án (có phân trang)
+GET /ledger/me/spending/monthly?from=&to=&projectId=                        → chuỗi theo tháng (biểu đồ cột chồng)
+GET /ledger/me/spending/statement?from=2026-10-01&to=2026-10-31&projectId=  → nút "Xuất hoá đơn" (file PDF)
 ```
 
-Hoá đơn ghi phí nền tảng của từng dự án trong tháng (`items[].amountVnd`) và bảng kê chi hộ thù lao người làm (`passThrough`). **Không tính thuế** — không tách VAT, không mã số thuế, không xuất XML cho cơ quan thuế (hướng phát triển, kiến trúc 3.50). Người mua = họ tên đã xác minh của người thuê + email. Đầu tháng hệ thống tự xuất hoá đơn tháng trước (`invoice.auto_issue`). Hoá đơn đã xuất không sửa / xoá được.
+```jsonc
+// summary
+{ "from": "2026-10-01", "to": "2026-10-31", "projectId": null,
+  "depositedVnd": 5000000,   // đã nạp (khi lọc một dự án thì luôn 0 — tiền nạp không thuộc dự án nào)
+  "reservedVnd": 1700000,    // đã ký quỹ (mỗi lần gửi duyệt tính một lần)
+  "rewardPaidVnd": 200000,   // đã trả thưởng cho người làm
+  "gatePaidVnd": 800,        // đã trả cổng link
+  "platformFeeVnd": 60200,   // phí nền tảng
+  "refundedVnd": 1040000 }   // đã hoàn về ví
+// projects: { "items": [ { "projectId", "name", "runFrom", "runTo", "running",
+//                          "reservedVnd", "rewardPaidVnd", "gatePaidVnd", "platformFeeVnd", "refundedVnd" } ],
+//              "page", "pageSize", "total" }   — dự án mới phát sinh gần nhất xếp trước, pageSize tối đa 100
+// monthly:  { "from", "to", "items": [ { "month": "2026-10", "rewardPaidVnd", "gatePaidVnd", "platformFeeVnd" } ] }
+//           đủ mọi tháng từ tháng của from đến tháng của to (tháng không phát sinh = 0)
+```
+
+- **Thời gian chạy** của dự án = `runFrom` (lúc ký quỹ) → `runTo` (lúc kết thúc); `running = true` / `runTo = null` thì hiện "… – nay"; không còn ký quỹ nào (dự án đã về Nháp) thì cả hai `null` → hiện "—".
+- `name`: tên dự án; không lấy được thì "Dự án xxxxxxxx" (số tiền vẫn đúng) — không cần xử lý riêng.
+- Biểu đồ cột chồng: ba phần thưởng / cổng link / phí nền tảng theo `monthly.items`. Để biểu đồ luôn hiện 12 tháng gần nhất, FE gọi `monthly` với khoảng riêng của biểu đồ.
+
+**Nút "Xuất hoá đơn"** — xuất **đúng khoảng và dự án đang lọc** ra **file PDF**. `statement` **bắt buộc** `from` + `to`, tối đa **12 tháng lịch** (từ 01/10/2026 thì đến tối đa 30/09/2027; quá → `400 khoang_qua_dai`, hiện câu `message` cho người dùng; FE nên chặn trước khi gọi). Trả **`application/pdf`** kèm `Content-Disposition: attachment; filename="bang-ke-chi-tieu-{from}-{to}.pdf"`. Vì cần header `Authorization`, **không** mở bằng liên kết thường: FE gọi `fetch(url, { headers: { Authorization: "Bearer …" } })`, kiểm `res.ok` (lỗi là JSON `ProblemDetails`, đọc `code` / `detail`), rồi `await res.blob()`, tạo `URL.createObjectURL(blob)` và bấm một thẻ `<a download="…">` ẩn (lấy tên file từ `Content-Disposition`, hoặc tự ghép `bang-ke-chi-tieu-{from}-{to}.pdf`), xong `URL.revokeObjectURL`. Tạo khi bấm, không lưu. Văn bản ghi rõ **"Bảng kê phí dịch vụ — không phải hoá đơn giá trị gia tăng"** (không tách VAT, không mã số thuế — kiến trúc 3.50). Giới hạn số lần xuất: mặc định 5 lần / phút / người, vượt → `429 qua_nhieu_yeu_cau` kèm `Retry-After` (hiện "Bạn xuất quá nhanh, thử lại sau …"). Lỗi khác: `400 thieu_khoang_ngay` (thiếu `from` / `to`), `400 qua_nhieu_du_an` (hơn 2.000 dự án trong khoảng — hãy thu hẹp), `503` (hệ thống chưa lấy được tên dự án / họ tên — thử lại).
+
+*Số liệu là số hiện tại (bảng tổng hợp cập nhật cùng lúc ghi sổ), không còn khái niệm "hoá đơn đã xuất, không sửa được".* Chi tiết thiết kế: kiến trúc 3.72.
 
 ### 17.5 Dự án: bảo vệ nội dung, lời mời, quan hệ labeler, nhập nguồn ngoài
 
@@ -2792,6 +2813,8 @@ PATCH  /projects/{id}   { retention: { deleteFilesAfterClose } }   → đồng �
 
 Labeler trong danh sách chặn của người thuê không tham gia được mọi dự án của người thuê đó; danh sách ưu tiên được duyệt đơn tự động.
 
+**Chặn qua danh sách (kiến trúc 3.74, cùng luật chặn trong dự án).** `PUT /projects/labeler-lists/{labelerId}` hoặc `/by-username/{username}` với `kind = "blocked"` chặn labeler ở **mọi dự án của người thuê mà labeler là thành viên**, theo trạng thái từng dự án: `running` / `paused` → huỷ mọi bài (đang làm **và đã nộp**, `voidedByOwner`, không được tính); `grading` → **vẫn chặn**, bài đã nộp vẫn được tính, **không có 409** (khác chặn riêng trong một dự án); `completed` / `cancelled` → chỉ chặn (trước đây bị bỏ qua). `affectedProjects` trong phản hồi = số dự án vừa chặn. Hộp thoại xác nhận nên ghi: *"Bài đã nộp của người này ở các dự án đang chạy hoặc tạm dừng sẽ bị huỷ và không được tính."* Bấm chặn lại một người đã trong danh sách (đổi ghi chú) sẽ chặn nốt các dự án còn sót. Người bị chặn nhận **một thông báo gộp** loại `thanh_vien` (link `/viec-cua-toi`): "Một người thuê đã chặn bạn: bạn không còn vào được N dự án của họ" + "; bài đã nộp ở các dự án chưa kết thúc không được tính." khi có bài bị huỷ — chỉ khi N > 0. Lệnh chặn xử lý theo lô nên người thuê rất nhiều dự án có thể mất vài giây.
+
 **Đơn giá tối thiểu (FM-04):** `PATCH /projects/{id}` nhóm `pricing` với đơn giá < `project.min_unit_price_vnd` → `400 don_gia_duoi_toi_thieu`; checklist publish cũng báo mã này khi admin nâng mức sau.
 
 **Nhập dữ liệu từ nguồn ngoài (FB-11):**
@@ -2819,11 +2842,9 @@ Server **liệt kê nguồn ngay trong request** (S3: liệt kê bucket + ký li
 
 *(Đã bỏ ở kiến trúc 3.42.)* Trước đây `GET /quality/projects/{id}/summary` có `tools[]` (Krippendorff alpha / Fleiss kappa theo công cụ) và `GET /quality/projects/{id}/labelers` có `stapleMask`, `dawidSkeneSkill`; nay không còn.
 
-### 17.8 Âm thanh / video có watermark — **(đổi)** mục 16
+### 17.8 Âm thanh / video — **(đã bỏ watermark, C23)** mục 16
 
-Link xem của labeler / reviewer / khách cổng link với mẫu **âm thanh** trả `audio/flac`, **video** trả `video/mp4` (H.264) — đã nhúng watermark người xem. Âm thanh: chỉ đoạn đầu và đoạn cuối (~1 giây) mang watermark; lần mở đầu chỉ tốn thời gian giải mã + mã hoá FLAC, không có bước nhúng trên cả file. Video: chỉ khung đầu tiên và khung cuối cùng mang watermark, nên mỗi người xem chỉ chờ vài giây (không phụ thuộc độ dài); bước chuẩn hoá cả video (một lần, dùng chung mọi người) chạy nền ngay lúc người thuê nạp dữ liệu, nên người xem thường không phải chờ bước này. Các lần sau và khi tua (`Range`) lấy từ bộ đệm. Frontend dùng `<audio>` / `<video>` như cũ, nên hiện trạng thái "đang chuẩn bị" khi chờ.
-
-`POST /media/admin/watermark/decode` nhận cả file âm thanh / video (tối đa 500 MB); response thêm `mediaType: image | audio | video`. Không chịu được: cắt đầu file âm thanh, đổi tốc độ / tần số lấy mẫu, thu âm lại qua loa, cắt xén / đổi kích thước video.
+Mẫu âm thanh / video: link xem trả **file gốc** (đúng định dạng đã nạp, `Range` để tua). Không còn FLAC nhúng dấu chìm, không còn video H.264 chuẩn hoá, không còn "đang chuẩn bị video". Mô tả cũ về watermark chìm, `POST /media/admin/watermark/decode`, `mediaType` bỏ hoàn toàn.
 
 ### 17.9 Thông báo realtime và ngôn ngữ (FC-06, FC-08) — **(đổi)** mục 14
 
@@ -2843,18 +2864,11 @@ Ngôn ngữ áp cho **thông báo và email tạo sau đó** (thông báo cũ gi
 
 Loại thông báo mới (mục 14): `bao_mat` (bật / tắt 2FA — email bắt buộc), `xac_minh_danh_tinh`, `loi_moi_du_an`. Thông báo cũ hơn `notification.retention_days` (180 ngày) bị xoá.
 
-### 17.10 Admin: việc cần xử lý tay, mẫu bài toán, vận hành
+### 17.10 Admin: mẫu bài toán, vận hành
 
-**Hàng đợi duyệt chung đã bỏ (kiến trúc 3.33):** không còn `GET /admin/approvals` / `/summary` và trang `/admin/duyet`. Mỗi loại đơn duyệt ở trang riêng, gọi thẳng API của service chủ: xác minh danh tính `/users/admin/identity-verifications`, dự án `GET /projects/pending-approval`, rút tiền `/ledger/admin/withdrawals`, khiếu nại `GET /tasks/admin/appeals`, link `GET /links/admin/review-queue`, giới thiệu `GET /links/admin/referrals/flagged`. Trang tổng quan admin chỉ có lối tắt tới các trang này (không đếm).
+**Hàng đợi duyệt chung đã bỏ (kiến trúc 3.33):** không còn `GET /admin/approvals` / `/summary` và trang `/admin/duyet`. Mỗi loại đơn duyệt ở trang riêng, gọi thẳng API của service chủ: xác minh danh tính `/users/admin/identity-verifications`, dự án `GET /projects/pending-approval`, rút tiền `/ledger/admin/withdrawals`, khiếu nại `GET /tasks/admin/appeals`, link (tra theo mã) `GET /links/admin/by-code/{code}`, giới thiệu `GET /links/admin/referrals/flagged`. Trang tổng quan admin chỉ có lối tắt tới các trang này (không đếm).
 
-**Việc cần xử lý tay** (kiến trúc 3.29) — trang `/admin/viec-tay`:
-
-```http
-GET  /admin/manual-actions?status=pending|resolved|all&page=&pageSize=      (mặc định pending, mới nhất trước)
-POST /admin/manual-actions/{actionId}/resolve   { "note": "Đã chuyển tay 50.000 đ" }   → 204
-```
-
-Mỗi mục `{ actionId, kind, title, detail, projectId, userId, amountVnd, status, note, openedAt, resolvedAt, resolvedBy }`: hệ thống không tự làm được (vd thưởng không chi được vì ký quỹ đã hoàn). Hiện `title` + `detail` (đã viết bằng lời), link `/admin/du-an/{projectId}` nếu có. Admin xử lý ngoài hệ thống rồi bấm "Đã xử lý" kèm ghi chú (bắt buộc, 1–1000 ký tự); mục chuyển `resolved` ngay, `detail` giữ nguyên. Lỗi: `400 ghi_chu_khong_hop_le`, `404 khong_tim_thay_viec`, `409 viec_da_xu_ly`.
+**Không còn trang "Việc cần xử lý tay" (kiến trúc 3.74, C27):** bỏ `GET /admin/manual-actions` và `POST /admin/manual-actions/{actionId}/resolve` (gọi sẽ 404) cùng trang `/admin/viec-tay`. Các ca đó chỉ xảy ra khi code lỗi / dữ liệu hỏng và admin không tự xử lý được; nay đội kỹ thuật nhận email (`ops.alert_email`), mỗi ca một lần. Lệnh rút đã duyệt quá hạn chưa chuyển vẫn là thông báo cho admin (C17, mục dưới), không đổi.
 
 **Giới thiệu nghi lạm dụng (FS-08):** `GET /links/admin/referrals/flagged` → `[ { referrerId, referredId, reasons, createdAt } ]`; `reasons` gồm `trung_ip_nguoi_gioi_thieu`, `nhieu_tai_khoan_cung_ip`, `dot_bien`. Người dùng nhập mã vẫn nhận `204` (không chặn), nhưng hoa hồng chỉ tính sau khi admin chấp nhận.
 
@@ -2864,14 +2878,16 @@ Mỗi mục `{ actionId, kind, title, detail, projectId, userId, amountVnd, stat
 GET  /templates?modality=image          (mọi người đăng nhập — chỉ mẫu đang bật)
 GET  /templates/{id}
 GET  /admin/templates                   (admin — cả mẫu đã tắt)
-POST /admin/templates   { code, name, description, labelSchema (mỗi công cụ kèm question), suggestedUnitPriceVnd, suggestedRedundancy }
+POST /admin/templates   { name, description, labelSchema (mỗi công cụ kèm question), suggestedUnitPriceVnd, suggestedRedundancy }
 PUT  /admin/templates/{id}
 POST /admin/templates/{id}/deactivate | /activate
 ```
 
+**Form mẫu không còn ô "Mã (code)" (C11, kiến trúc 3.67).** Bỏ `code` khỏi body tạo mẫu (gửi kèm thì bị bỏ qua). Backend sinh mã từ tên: "Phân loại cảm xúc" → `phan-loai-cam-xuc`, trùng thì `-2`, `-3`…; tên toàn ký tự đặc biệt → `mau-xxxxxx` ngẫu nhiên. Phản hồi vẫn trả `code` (chỉ để hiện / làm slug, không cho sửa). Sửa mẫu (`PUT`) không đổi mã. Tạo mẫu cùng tên **không còn lỗi 409** (mã tự thêm hậu tố); 409 `ma_da_ton_tai` chỉ khi hết số lần thử (hiếm).
+
 Tạo dự án từ mẫu: frontend tạo dự án với `modality` của mẫu rồi gọi **một** `PATCH /projects/{id}` `{ labelSchema: <labelSchema của mẫu> }` (câu hỏi của từng công cụ nằm sẵn trong tập nhãn; hướng dẫn Markdown đã bỏ — mục 22) — dự án **không** tham chiếu mẫu (sửa mẫu không đổi dự án đã tạo).
 
-**Tình trạng hệ thống** (kiến trúc 3.29): `GET /admin/system-health` → `{ status: "ok" | "co_loi" | "khong_ro", failedCount, affectedAreas, checkedAt, techTeamNotified }` — chỉ đếm lỗi KỸ THUẬT (việc hệ thống không tự xử lý được); trang Tổng quan hiện thẻ bằng lời ("Có N việc hệ thống không tự xử lý được — đội kỹ thuật đã được báo"), không nút thao tác, không tên hàng đợi. Chi tiết lỗi dev tra ở Kibana. **Duyệt dự án đầy đủ:** trang `/admin/du-an/{id}` ghép `GET /projects/{id}`, `/readiness`, `/samples` (+ `/status`), `/gold-items`, `/members` — admin đọc được mọi API này của dự án chờ duyệt; không có endpoint riêng.
+**Không còn thẻ "Tình trạng hệ thống" (kiến trúc 3.74, C28):** bỏ `GET /admin/system-health` (gọi sẽ 404) — frontend bỏ thẻ ở trang Tổng quan. Hàng lỗi (DLQ) vẫn giữ; đội kỹ thuật nhận email `ops.alert_email` và xem ở RabbitMQ / Kibana. **Duyệt dự án đầy đủ:** trang `/admin/du-an/{id}` ghép `GET /projects/{id}`, `/readiness`, `/samples` (+ `/status`), `/gold-items`, `/members` — admin đọc được mọi API này của dự án chờ duyệt; không có endpoint riêng.
 
 ### 17.11 Mã lỗi mới
 
@@ -2885,7 +2901,7 @@ Tạo dự án từ mẫu: frontend tạo dự án với `modality` của mẫu 
 | 409 | `ma_da_ton_tai` | Trùng `code` mẫu bài toán |
 | 409 | `da_xet` | Xét lại giới thiệu đã xét |
 | 400 | `ngon_ngu_khong_hop_le` | Ngôn ngữ thông báo khác vi / en |
-| 409 | `media_hong` | File âm thanh / video hỏng, không nhúng watermark được |
+| 409 | `media_hong` | Bản xem trước chợ: file âm thanh / video hỏng, không cắt được clip |
 | 429 | `vuot_han_muc_moi_email` | Mời quá `project.email_invite_daily_max` email / 24 giờ (kèm `Retry-After`) |
 
 ## 18. Dự án làm trung tâm (kiến trúc mục 3.18)
@@ -2896,13 +2912,13 @@ Từ đợt này **tiền, bài làm và kết quả đi theo cả dự án**, k
 
 ```http
 PATCH /projects/{id}
-{ "pricing":  { "rewardVnd": 50000, "slots": 10, "passThresholdPercent": 80, "deadline": "2027-01-31T00:00:00Z" },
+{ "pricing":  { "rewardVnd": 50000, "slots": 10, "deadline": "2027-01-31T00:00:00Z" },
   "channels": { "allowProfessional": true, "allowLinkGateway": true, "allowCollaborative": false,
                 "gateBudgetVnd": 200000 } }
 ```
 
 - `rewardVnd`: thưởng cho **một bài đạt** (cả bài, không theo câu), ≥ `limits.minRewardVnd`. `slots`: số suất — tối đa bao nhiêu bài đạt được thưởng (`limits.minSlots`–`limits.maxSlots`).
-- `passThresholdPercent` = `t`: tỉ lệ câu giống đa số tối thiểu để đạt. Phải nằm trong `[limits.passThresholdMin, limits.passThresholdMax]` — admin đặt bằng setting `project.pass_threshold_min` / `project.pass_threshold_max`. Gợi ý UI: thanh trượt chỉ cho chọn trong khoảng này.
+- **Không còn `passThresholdPercent` / `fillSlotsMinPercent` trong `pricing`** (kiến trúc 3.70): ngưỡng đạt `t` (`project.pass_threshold_percent`) và lấp suất trống (`project.fill_slots_enabled` / `_min_percent`) là setting chung của admin, chốt vào dự án lúc **đăng**; hai trường này nếu client cũ vẫn gửi thì bị bỏ qua (không lỗi). FE bỏ ô "Ngưỡng đạt t" và "Lấp suất trống" ở màn tạo dự án. `ProjectResponse.pricing.passThresholdPercent` / `fillSlotsMinPercent` vẫn **trả về, chỉ đọc** (dự án đã đăng: giá trị đã chốt; dự án Nháp: giá trị tạm, chốt lại lúc đăng) — dùng cho màn kết quả của người làm, không cho người thuê chỉnh.
 - Cổng link (kênh phụ) có **đơn giá riêng mỗi nhãn khách gán** và **ngân sách riêng**; bật cổng mà thiếu một trong hai → checklist báo `chua_cau_hinh_cong_link`.
 - `PUT /projects/{id}/quality-control` **đã bỏ** (không còn tỉ lệ câu vàng, không còn chế độ duyệt).
 
@@ -2912,7 +2928,7 @@ PATCH /projects/{id}
 { "ready": true, "missing": [], "warnings": ["khong_co_cau_vang_kiem_tra"],
   "sampleCount": 12, "questionCount": 10, "qualityGoldCount": 2, "entranceGoldCount": 0,
   "platformFeePercent": 30, "platformFeePerPassVnd": 15000, "gateUnitPriceVnd": 1000, "estimatedCostVnd": 650000,
-  "limits": { "passThresholdMin": 60, "passThresholdMax": 95, "minSlots": 3, "maxSlots": 50, "maxQuestions": 500, "minRewardVnd": 10000 } }
+  "limits": { "minSlots": 3, "maxSlots": 50, "maxQuestions": 500, "minRewardVnd": 10000 } }
 ```
 
 - `gateUnitPriceVnd`: đơn giá mỗi nhãn khách vãng lai — **do admin đặt** (setting `gate.unit_price_vnd`), người thuê chỉ được thông báo (ô chỉ đọc); chốt vào dự án lúc bật kênh và lúc publish.
@@ -2925,17 +2941,17 @@ PATCH /projects/{id}
 
 | Việc | API |
 |---|---|
-| Tiến độ | `GET /tasks/projects/{id}/progress` → `{ slots, questionCount, inProgress, submitted, expired, cancelled, phase, finishReason, deadline, collectionFinishedAt, gradedAt, appealDeadline, settledAt, passedCount, openAppeals, estimatedCompletionAt }` |
+| Tiến độ | `GET /tasks/projects/{id}/progress` → `{ slots, questionCount, inProgress, submitted, expired, cancelled, voidedByOwner, phase, finishReason, deadline, collectionFinishedAt, gradedAt, settledAt, passedCount, estimatedCompletionAt }` |
 | Danh sách bài | `GET /tasks/projects/{id}/attempts` → `AttemptSummary[]` (mục 18.3) |
 | Kết thúc sớm | `POST /projects/{id}/finish` — đóng thu bài ngay: bài đã nộp được chấm, bài đang làm dở hết hạn. Không mở lại được |
 | Huỷ | `POST /projects/{id}/cancel` — chỉ khi **đã tạm dừng và chưa có bài nộp**; ngược lại 409 `chua_the_dong` + `closeCheck.reasons` (`chua_dong_bo_tam_dung` → thử lại vài giây; `da_co_bai_nop` → dùng kết thúc sớm) |
-| `POST /projects/{id}/complete` | **Đã bỏ** — dự án tự hoàn thành khi hết hạn khiếu nại |
-| Kết quả, xuất file | như mục 4.11, nhưng chỉ gồm nhãn của **bài đạt** (và bài được chấp nhận khiếu nại) |
+| `POST /projects/{id}/complete` | **Đã bỏ** — dự án tự hoàn thành ngay khi chấm xong (12/2026: không còn hạn khiếu nại — kiến trúc 3.63) |
+| Kết quả, xuất file | như mục 4.11, nhưng chỉ gồm nhãn của **bài đạt** |
 | Nhãn của dự án | `GET /annotations/projects/{id}?status=accepted|excluded|submitted&attemptId=` — `status`: `submitted` (chờ chấm), `accepted` (vào kết quả), `excluded` (bài trượt) |
 | Chất lượng | `GET /quality/projects/{id}/summary` → `attemptsSubmitted`, `attemptsGraded`, `attemptsPassed`, `attemptsFailed`, `collectionReason`, `gradedAt`, `majorityUsed`, `samplesEvaluated`, `agreed`, `disputed`, `notApplicable`, `goldAnswers`, `goldAccuracyPercent`; `GET /quality/projects/{id}/labelers` → mỗi **bài**: `attemptId`, `labelCount` (đã trả lời) / `questionCount`, `agreementPercent`, `agreementSampleCount`, `matchedCount`, `passed`, `rewarded`, câu vàng, uy tín |
 | Chi phí | `GET /ledger/projects/{id}/cost` → `reservedVnd`, `balanceVnd`, `spentRewardsVnd`, `spentGateVnd`, `returnedVnd`, `slots`, `rewardPerAttemptVnd`, `platformFeePerAttemptVnd`, `paidAttempts`, `escrowState` (`active` / `closing` / `closed`) |
 
-`phase`: `open` (đang nhận bài) → `finished` (đóng thu bài, đang chấm) → `graded` (đã chấm, trong hạn khiếu nại) → `settled` (đã chốt). `finishReason`: `het_han`, `ket_thuc_som` (`du_suat` đã bỏ — 3.38).
+`phase`: `open` (đang nhận bài) → `finished` (đóng thu bài, đang chấm) → `settled` (đã chấm xong và chốt — dự án Hoàn thành ngay; **từ 12/2026 không còn pha `graded` / hạn khiếu nại**, 3.63). `finishReason`: `het_han`, `ket_thuc_som` (`du_suat` đã bỏ — 3.38).
 
 ### 18.3 Labeler: làm bài như bài kiểm tra
 
@@ -2947,12 +2963,11 @@ POST /tasks/attempts/{attemptId}/submit                 { "answers": [ { "sample
                                                         → nộp CẢ BÀI (một lần); câu bỏ trống thì không gửi
 POST /tasks/attempts/{attemptId}/abandon                → bỏ bài, trả suất
 POST /tasks/attempts/{attemptId}/reports                { "sampleId", "reason", "note" }   báo lỗi một câu
-POST /tasks/attempts/{attemptId}/appeal                 { "message" }   khiếu nại cả bài (sau khi chấm, trong hạn)
 GET  /tasks/me/attempts                                 → AttemptSummary[] của tôi
 GET  /quality/projects/{projectId}/attempts/{attemptId}/review   → kết quả TỪNG CÂU sau khi chấm (kiến trúc 3.45)
 ```
 
-`AttemptResponse`: `attemptId`, `projectId`, `state` (`inProgress` / `submitted` / `expired` / `cancelled`), `startedAt`, `expiresAt` (≤ hạn chót dự án), `submittedAt`, `labelSchema`, `schemaVersion`, `rewardVnd`, `passThresholdPercent`, `sensitiveContent`, `questionCount`, `answeredCount`, `questions[]` = `{ index, sampleId, modality, fileUrl, content, metadata, answer, answeredAt, goldCorrect }` — **xáo trộn theo từng người**, câu vàng nằm lẫn và không có dấu hiệu nào. `goldCorrect` chỉ có giá trị với câu vàng của bài **đã chấm** (`true` đúng / `false` sai, bỏ trống là sai) — không kèm đáp án chuẩn; câu thường và bài chưa chấm luôn `null`.
+`AttemptResponse`: `attemptId`, `projectId`, `state` (`inProgress` / `submitted` / `expired` / `cancelled` / `voidedByOwner`), `startedAt`, `expiresAt` (≤ hạn chót dự án), `submittedAt`, `labelSchema`, `schemaVersion`, `rewardVnd`, `passThresholdPercent`, `sensitiveContent`, `questionCount`, `answeredCount`, `questions[]` = `{ index, sampleId, modality, fileUrl, content, metadata, answer, answeredAt, goldCorrect }` — **xáo trộn theo từng người**, câu vàng nằm lẫn và không có dấu hiệu nào. `goldCorrect` chỉ có giá trị với câu vàng của bài **đã chấm** (`true` đúng / `false` sai, bỏ trống là sai) — không kèm đáp án chuẩn; câu thường và bài chưa chấm luôn `null`.
 
 **Xem lại bài theo từng câu (kiến trúc 3.45).** `GET /quality/projects/{projectId}/attempts/{attemptId}/review` (labeler: chỉ bài của mình, bài người khác → 404; admin: mọi bài; vai trò khác → 403):
 
@@ -2973,17 +2988,17 @@ GET  /quality/projects/{projectId}/attempts/{attemptId}/review   → kết quả
 - Dự án tạm dừng → nộp bài trả 409 `du_an_tam_dung` (bài vẫn giữ, nộp lại khi dự án chạy tiếp). Hết suất → `het_suat`; đã đóng thu bài → `du_an_da_dong_thu_bai`; đã nộp bài cho dự án → `da_nop_bai`.
 - Link xem file sống ngắn: lỗi tải ảnh / âm thanh thì `GET /tasks/attempts/{id}` lấy link mới, **giữ** câu trả lời đang sửa trên máy.
 
-`AttemptSummary` (danh sách / kết quả): các trường trên + `comparableCount`, `matchedCount`, `agreementPercent`, `goldTotal`, `goldCorrect` (chỉ hiện **sau khi chấm**), `passed`, `finalPassed` (sau khiếu nại), `gradedAt`, `appealState` (`none` / `open` / `accepted` / `rejected`), `appealMessage`, `appealNote`, `appealDeadline`, `canAppeal`.
+`AttemptSummary` (danh sách / kết quả): các trường trên + **`projectName`** (`string | null`) + **`projectAvailable`** (`boolean`) — C25, 3.68: `GET /tasks/me/attempts` lấy tên dự án cho cả danh sách bằng một lượt gọi (frontend **không** hỏi từng `GET /projects/{id}` nữa); dự án đã **chặn người gọi** (hoặc không còn) → `projectName: null`, `projectAvailable: false`, dòng bài vẫn có đủ số liệu → hiện chữ nghiêng, màu nhạt *"Dự án này không còn tồn tại"*, **bỏ** nút mở dự án / xem lại bài. Ở danh sách bài của chủ dự án (`GET /tasks/projects/{id}/attempts`) và `slots.mine` luôn có tên, `projectAvailable: true`. `state` có thêm `voidedByOwner` (bị chủ dự án chặn, không được tính). Thêm `comparableCount`, `matchedCount`, `agreementPercent`, `goldTotal`, `goldCorrect` (chỉ hiện **sau khi chấm**), `passed`, `finalPassed` (luôn bằng `passed` — giữ cho client cũ), `gradedAt`. **Từ 12/2026 đã bỏ** `appealState`, `appealMessage`, `appealedAt`, `appealNote`, `appealResolvedAt`, `appealDeadline`, `canAppeal` (3.63); `SlotsResponse.appealDeadline` cũng bỏ.
 
 Tiền: bài đạt được trả `rewardVnd` vào **số dư khả dụng ngay khi chấm** (không treo — kiến trúc 3.52). Thu nhập `GET /ledger/me/earnings` có nguồn mới `projectReward`.
 
 ### 18.4 Admin
 
-- Khiếu nại bài làm: `GET /tasks/admin/appeals?state=open|accepted|rejected` → `AttemptSummary[]`; `POST /tasks/admin/attempts/{id}/appeal/resolve { "accept": true, "note": "..." }`. Để so bài với đa số: `GET /annotations/projects/{projectId}?attemptId={id}` (nhãn của bài) cạnh `GET /annotations/projects/{projectId}/results` (kết quả gộp).
-- (Hàng đợi duyệt chung đã bỏ ở 3.33.) Loại `appeal` từng là khiếu nại **bài làm** (`subjectId` = attemptId, `note` = "giống đa số A% / ngưỡng T%"); loại `dispute` đã bỏ.
-- Tổng quan `GET /admin/stats/overview`: `attemptsSubmitted`, `projectsGraded`, `projectsCompleted`, `labelerPayoutsVnd` (từ `funds.earned`: thưởng + doanh thu link + hoa hồng), `appealsOpened`; `daily[]` có `attemptsSubmitted`, `projectsGraded`.
-- Setting mới: `project.pass_threshold_min` / `max` (x, y), `project.max_questions`, `project.min_slots` / `max_slots`, `project.min_reward_vnd`, `task.attempt_duration`, `task.attempt_max_bytes`, `task.appeal_window` (`ledger.reward_hold` đã bỏ ở kiến trúc 3.52).
-- Thông báo mới: loại `ket_qua_bai` (bài đạt / chưa đạt / kết quả khiếu nại; link `/attempts/{attemptId}`), chủ dự án nhận "dự án đã chấm xong". Loại `nhan_duyet`, `nhan_tu_choi`, `tranh_chap` đã bỏ.
+- Khiếu nại bài làm: **đã bỏ 12/2026** (`GET /tasks/admin/appeals`, `POST /tasks/admin/attempts/{id}/appeal/resolve` không còn). Xem một bài: `GET /tasks/admin/attempts/{id}` (giữ). Để so bài với đa số: `GET /annotations/projects/{projectId}?attemptId={id}` (nhãn của bài) cạnh `GET /annotations/projects/{projectId}/results` (kết quả gộp).
+- (Hàng đợi duyệt chung đã bỏ ở 3.33.) Loại `appeal` từng là khiếu nại **bài làm** (đã bỏ hẳn 12/2026) (`subjectId` = attemptId, `note` = "giống đa số A% / ngưỡng T%"); loại `dispute` đã bỏ.
+- Tổng quan `GET /admin/stats/overview`: `attemptsSubmitted`, `projectsGraded`, `projectsCompleted`, `labelerPayoutsVnd` (từ `funds.earned`: thưởng + doanh thu link + hoa hồng); `daily[]` có `attemptsSubmitted`, `projectsGraded`.
+- Setting mới: `project.pass_threshold_min` / `max` (x, y), `project.max_questions`, `project.min_slots` / `max_slots`, `project.min_reward_vnd`, `task.attempt_duration`, `task.attempt_max_bytes` (`task.appeal_window` đã bỏ 12/2026; `ledger.reward_hold` đã bỏ ở kiến trúc 3.52).
+- Thông báo mới: loại `ket_qua_bai` (bài đạt / chưa đạt; link `/attempts/{attemptId}`), chủ dự án nhận "dự án đã chấm xong". Loại `nhan_duyet`, `nhan_tu_choi`, `tranh_chap` đã bỏ.
 
 
 ## 19. Câu trả lời mở chấm theo nghĩa (kiến trúc mục 3.19)
@@ -2991,7 +3006,7 @@ Tiền: bài đạt được trả `rewardVnd` vào **số dư khả dụng ngay
 Công cụ `freeText` (payload `{"text": "..."}`) giờ được **chấm**: lúc dự án kết thúc, hệ thống so ý nghĩa từng câu với câu "ở giữa" của mọi người. Câu lạc đề, gõ bừa hoặc bỏ trống thì không giống đa số. Bước phân tích chạy trên ml-svc nên **chấm và trả công chậm hơn** các dạng khác; frontend phải báo trước.
 
 - `GET /projects/{id}/readiness` → `warnings` có `cham_cau_tra_loi_mo_lau` khi tập nhãn có freeText (không chặn publish).
-- Dự án video (10/2026): video vừa nạp phải được media-svc chuẩn bị (mã hoá lại một lần để gắn watermark) mới publish / duyệt được. `readiness` thêm `videoPreparingCount`, `videoFailedCount`; `missing` có `video_dang_chuan_bi` khi còn video đang chuẩn bị (frontend tự gọi lại mỗi 5 giây tới khi hết); `warnings` có `video_khong_xu_ly_duoc` khi có file hỏng. `GET /projects/{id}/samples` thêm `mediaState` (`preparing` | `ready` | `failed` | null) và `mediaError` — tab Dữ liệu hiện "Đang chuẩn bị video…" / "Video hỏng". Admin bấm duyệt khi còn video đang chuẩn bị → 409 `video_dang_chuan_bi`.
+- Dự án video (10/2026, **đã bỏ phần chuẩn bị ở C23**): video nạp xong là publish / duyệt được ngay. `readiness` không còn `videoPreparingCount`, `videoFailedCount`; `missing` không còn `video_dang_chuan_bi`; `warnings` không còn `video_khong_xu_ly_duoc`; `GET /projects/{id}/samples` không còn `mediaState` / `mediaError`; `GET /projects/{id}/samples/status` không còn `preparingVideo`; admin duyệt không còn 409 `video_dang_chuan_bi`.
 - `GET /quality/projects/{id}/summary` → `freeTextAnalysis`: `null` (không có câu mở) | `{ "state": "pending" | "done", "method": null | "semantic" | "lexical" }`. `pending` = đã đóng thu bài, đang chờ phân tích; `lexical` = ml-svc không phân tích kịp, đã chấm bằng so chữ (nên hiện ghi chú cho chủ dự án).
 - Giai đoạn `finished` (`/tasks/projects/{id}/progress`, `/slots`) của dự án có freeText: hiển thị **"Đang phân tích câu trả lời mở"** thay vì "đang chấm".
 - Chỗ cần báo (frontend tham khảo `components/project/free-text-notice.tsx`):

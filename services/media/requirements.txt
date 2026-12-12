@@ -1,7 +1,6 @@
-# media-svc — Python 3.12 (bao ve du lieu: watermark chim FP-02, chan tai ban goc FP-03)
+# media-svc — Python 3.12 (phat file mau qua token FP-03, ban xem truoc dung chung 3.40)
 fastapi>=0.115
 uvicorn[standard]>=0.30
-python-multipart>=0.0.9
 aio-pika>=9.4
 # Doc view v_settings cua admin_db (kien truc 3.32)
 asyncpg>=0.29
@@ -9,12 +8,9 @@ pydantic>=2.7
 pydantic-settings>=2.3
 pyjwt[crypto]>=2.8
 cryptography>=42
-# Watermark: doc / ghi anh (OpenCV), ve chu noi co dau tieng Viet (Pillow), ma hoa lai mang HLS rieng trong tien
-# trinh (PyAV — banh xe co san FFmpeg + libx264).
+# Ban xem truoc dung chung: doc / thu nho anh (OpenCV + numpy). Clip video / am thanh: ffmpeg (binary, khong phai thu vien).
 numpy>=1.26
 opencv-python-headless>=4.10
-pillow>=10.1
-av>=14
 # MinIO (giao thuc S3)
 minio>=7.2
 

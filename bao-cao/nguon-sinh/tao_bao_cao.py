@@ -135,6 +135,19 @@ class BoDung:
     def p(self, t):
         self.chen(p_xml('<w:ind w:firstLine="720"/><w:jc w:val="both"/>', t))
 
+    def cong_thuc(self, t):
+        """Dong cong thuc dung rieng, can giua, khong doc dau ** / * (cong thuc co the chua dau sao)."""
+        self.chen('<w:p %s><w:pPr><w:spacing w:before="60" w:after="60"/><w:jc w:val="center"/></w:pPr>'
+                  '<w:r><w:rPr>%s</w:rPr><w:t xml:space="preserve">%s</w:t></w:r></w:p>' % (nsdecls("w"), rpr(26, False, True), escape(t)))
+
+    def ma_gia(self, dong):
+        """Khoi ma gia: moi dong mot doan, phong Consolas 10pt, giu khoang trang dau dong."""
+        for k, d in enumerate(dong):
+            sau = '<w:keepNext/>' if k < len(dong) - 1 else ''
+            self.chen('<w:p %s><w:pPr>%s<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:ind w:left="360"/></w:pPr>'
+                      '<w:r><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>'
+                      '<w:t xml:space="preserve">%s</w:t></w:r></w:p>' % (nsdecls("w"), sau, escape(d)))
+
     def nhan_dong(self, t, b=False, i=False):
         self.chen(p_xml('<w:keepNext/><w:spacing w:after="0"/><w:jc w:val="both"/>', t, 26, b=b, i=i))
 
@@ -230,6 +243,10 @@ class BoDung:
                 self.h3(k[1])
             elif loai == "p":
                 self.p(self.thay_nhan(k[1]))
+            elif loai == "ct":
+                self.cong_thuc(k[1])
+            elif loai == "ma":
+                self.ma_gia(k[1])
             elif loai == "li":
                 self.nhan_dong(self.thay_nhan(k[1]), i=True)
             elif loai == "lbi":

@@ -62,12 +62,6 @@ namespace Crowd.Link.Api.Entities
 
         public string? CreatorIpHash { get; private set; }
 
-        /// <summary>So IP khac nhau da bao cao link nay.</summary>
-        public int ReportCount { get; private set; }
-
-        /// <summary>Bao cao vuot nguong → cho admin xem (hang doi kiem duyet).</summary>
-        public bool NeedsReview { get; private set; }
-
         public DateTimeOffset CreatedAt { get; private set; }
 
         public DateTimeOffset UpdatedAt { get; private set; }
@@ -150,7 +144,6 @@ namespace Crowd.Link.Api.Entities
 
             Status = LinkStatus.Disabled;
             StatusReason = CatNgan(lyDo);
-            NeedsReview = false;
             UpdatedAt = luc;
             return true;
         }
@@ -174,28 +167,6 @@ namespace Crowd.Link.Api.Entities
 
             ExpiresAt = expiresAt;
             CampaignId = campaignId;
-            UpdatedAt = luc;
-        }
-
-        /// <summary>Them mot bao cao (moi IP mot lan — bang link_reports chan trung). Tra ve true neu vua vuot nguong.</summary>
-        public bool GhiBaoCao(int nguongKiemDuyet, DateTimeOffset luc)
-        {
-            ReportCount = ReportCount + 1;
-            UpdatedAt = luc;
-
-            if (!NeedsReview && Status == LinkStatus.Active && ReportCount >= nguongKiemDuyet)
-            {
-                NeedsReview = true;
-                return true;
-            }
-
-            return false;
-        }
-
-        /// <summary>Admin xem xong, link khong vi pham.</summary>
-        public void BoQuaBaoCao(DateTimeOffset luc)
-        {
-            NeedsReview = false;
             UpdatedAt = luc;
         }
 

@@ -42,9 +42,6 @@ namespace Crowd.Admin.Api.Dtos
         /// <summary>Bai lam da nop (moi bai = ca du an).</summary>
         public required long AttemptsSubmitted { get; init; }
 
-        /// <summary>Khieu nai ca bai da mo.</summary>
-        public required long AppealsOpened { get; init; }
-
         public required long DepositsVnd { get; init; }
 
         public required long WithdrawalsVnd { get; init; }
@@ -58,7 +55,7 @@ namespace Crowd.Admin.Api.Dtos
         public required IReadOnlyList<StatsDay> Daily { get; init; }
     }
 
-    /// <summary>Mot dong admin.thong_ke_ngay — du 12 chi so.</summary>
+    /// <summary>Mot dong admin.thong_ke_ngay — du 11 chi so.</summary>
     public sealed class StatsDay
     {
         public required DateOnly Date { get; init; }
@@ -76,8 +73,6 @@ namespace Crowd.Admin.Api.Dtos
         public required long ProjectsCompleted { get; init; }
 
         public required long AttemptsSubmitted { get; init; }
-
-        public required long AppealsOpened { get; init; }
 
         public required long DepositsVnd { get; init; }
 

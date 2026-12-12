@@ -24,10 +24,10 @@ namespace Crowd.Labeling.Tools
             return KiemVanBan(ketQua, tool);
         }
 
-        public bool Khop(JsonNode nop, JsonNode dapAn, ToolDefinition tool, double? nguongMacDinh, SampleMetadata mau)
+        public bool Khop(JsonNode nop, JsonNode dapAn, ToolDefinition tool, NguongKhop nguong, SampleMetadata mau)
         {
-            double nguong = tool.MatchThreshold ?? nguongMacDinh ?? NguongMacDinh;
-            return HinhHoc.Cer(DocText(nop), DocText(dapAn)) <= nguong;
+            double nguongToiDa = nguong.Lay(Kind) ?? NguongMacDinh;
+            return HinhHoc.Cer(DocText(nop), DocText(dapAn)) <= nguongToiDa;
         }
         /// <summary>Luat chung cua cong cu nhap van ban (transcription, freeText).</summary>
         internal static JsonNode KiemVanBan(JsonNode ketQua, ToolDefinition tool)
@@ -74,7 +74,7 @@ namespace Crowd.Labeling.Tools
             return TranscriptionTool.KiemVanBan(ketQua, tool);
         }
 
-        public bool Khop(JsonNode nop, JsonNode dapAn, ToolDefinition tool, double? nguongMacDinh, SampleMetadata mau)
+        public bool Khop(JsonNode nop, JsonNode dapAn, ToolDefinition tool, NguongKhop nguong, SampleMetadata mau)
         {
             return true;
         }

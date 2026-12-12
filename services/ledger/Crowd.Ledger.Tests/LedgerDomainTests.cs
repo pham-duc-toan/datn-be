@@ -55,11 +55,11 @@ namespace Crowd.Ledger.Tests
             List<Posting> tatCa = new List<Posting>
             {
                 Postings.NapTien(Guid.NewGuid(), DoanhNghiep, 1000000, "vnpay", Luc),
-                Postings.DatKyQuy(DuAn, DoanhNghiep, 520000, Luc),
+                Postings.DatKyQuy(DuAn, 1, DoanhNghiep, 520000, Luc),
                 Postings.ChiThuongBaiDat(Guid.NewGuid(), DuAn, Labeler, 200000, 60000, Luc),
                 Postings.ChiTraCongLink(Guid.NewGuid(), DuAn, Labeler, 2000, 600, Luc),
                 Postings.HoaHongGioiThieu(Guid.NewGuid(), Labeler, 200, Luc),
-                Postings.TraKyQuy(DuAn, DoanhNghiep, 260000, true, Luc),
+                Postings.TraKyQuy(DuAn, 1, DoanhNghiep, 260000, true, Luc),
                 Postings.YeuCauRut(Guid.NewGuid(), Labeler, 2000000, Luc),
                 Postings.HoanTatRut(Guid.NewGuid(), 2000000, "manual_transfer", Luc),
                 Postings.DaoRut(Guid.NewGuid(), Labeler, 2000000, Luc),
@@ -259,7 +259,7 @@ namespace Crowd.Ledger.Tests
         public void Ngan_sach_cong_link_la_ngan_sach_rieng_khong_an_vao_phan_labeler()
         {
             // 3 suat x (5000 + 1000) = 18000 cho labeler + 12200 cho cong link.
-            ProjectEscrow e = ProjectEscrow.Tao(Guid.NewGuid(), Guid.NewGuid(), 30200, Luc);
+            ProjectEscrow e = ProjectEscrow.Tao(Guid.NewGuid(), 1, Guid.NewGuid(), 30200, Luc);
             e.GhiDieuKhoan(3, 5000, 1000, true, 12200);
             Assert.Equal(18000, e.DanhChoLabelerVnd());
             Assert.Equal(12200, e.NganSachCongConLai());
@@ -271,12 +271,12 @@ namespace Crowd.Ledger.Tests
             Assert.Equal(12200, e.TranNganSachCong());
 
             // Ngan sach cong khai cao hon ky quy thuc (khong nen xay ra): van khong an vao phan labeler.
-            ProjectEscrow thieu = ProjectEscrow.Tao(Guid.NewGuid(), Guid.NewGuid(), 20000, Luc);
+            ProjectEscrow thieu = ProjectEscrow.Tao(Guid.NewGuid(), 1, Guid.NewGuid(), 20000, Luc);
             thieu.GhiDieuKhoan(3, 5000, 1000, true, 12200);
             Assert.Equal(2000, thieu.NganSachCongConLai());
             Assert.Equal(2000, thieu.TranNganSachCong());
 
-            ProjectEscrow khongBat = ProjectEscrow.Tao(Guid.NewGuid(), Guid.NewGuid(), 30200, Luc);
+            ProjectEscrow khongBat = ProjectEscrow.Tao(Guid.NewGuid(), 1, Guid.NewGuid(), 30200, Luc);
             khongBat.GhiDieuKhoan(3, 5000, 1000, false, 0);
             Assert.Equal(0, khongBat.NganSachCongConLai());
         }
@@ -322,7 +322,7 @@ namespace Crowd.Ledger.Tests
         [Fact]
         public void Chan_tra_vuot_so_suat_VD_M_03()
         {
-            ProjectEscrow e = ProjectEscrow.Tao(Guid.NewGuid(), Guid.NewGuid(), 1000000, Luc);
+            ProjectEscrow e = ProjectEscrow.Tao(Guid.NewGuid(), 1, Guid.NewGuid(), 1000000, Luc);
             Assert.False(e.VuotSoSuat(99));
             Assert.False(e.DaCoDieuKhoan);
 
@@ -334,7 +334,7 @@ namespace Crowd.Ledger.Tests
     }
 
     /// <summary>
-    /// NC-B-01: du an ket thuc khi project.graded / khieu nai chap nhan chua toi ledger — ky quy DANG
+    /// NC-B-01: du an ket thuc khi project.graded chua toi ledger — ky quy DANG
     /// DONG, tra du so bai dat cuoi cung moi hoan phan con lai.
     /// </summary>
     public sealed class EscrowClosingTests
@@ -344,7 +344,7 @@ namespace Crowd.Ledger.Tests
         [Fact]
         public void Bat_dau_dong_giu_so_bai_can_tra_va_ly_do()
         {
-            ProjectEscrow e = ProjectEscrow.Tao(Guid.NewGuid(), Guid.NewGuid(), 1000, Luc);
+            ProjectEscrow e = ProjectEscrow.Tao(Guid.NewGuid(), 1, Guid.NewGuid(), 1000, Luc);
             e.BatDauDong(2, false);
 
             Assert.Equal(EscrowState.Closing, e.State);
@@ -355,7 +355,7 @@ namespace Crowd.Ledger.Tests
         [Fact]
         public void Tra_du_so_bai_moi_duoc_dong()
         {
-            ProjectEscrow e = ProjectEscrow.Tao(Guid.NewGuid(), Guid.NewGuid(), 1000, Luc);
+            ProjectEscrow e = ProjectEscrow.Tao(Guid.NewGuid(), 1, Guid.NewGuid(), 1000, Luc);
             e.BatDauDong(2, true);
 
             Assert.False(e.DaChiDuDeDong(1));
@@ -365,7 +365,7 @@ namespace Crowd.Ledger.Tests
         [Fact]
         public void Ky_quy_active_khong_bao_gio_tu_dong()
         {
-            ProjectEscrow e = ProjectEscrow.Tao(Guid.NewGuid(), Guid.NewGuid(), 1000, Luc);
+            ProjectEscrow e = ProjectEscrow.Tao(Guid.NewGuid(), 1, Guid.NewGuid(), 1000, Luc);
 
             Assert.False(e.DaChiDuDeDong(100));
         }
@@ -373,7 +373,7 @@ namespace Crowd.Ledger.Tests
         [Fact]
         public void Khong_bat_dau_dong_ky_quy_da_dong_hoac_so_bai_khong_duong()
         {
-            ProjectEscrow e = ProjectEscrow.Tao(Guid.NewGuid(), Guid.NewGuid(), 1000, Luc);
+            ProjectEscrow e = ProjectEscrow.Tao(Guid.NewGuid(), 1, Guid.NewGuid(), 1000, Luc);
             Assert.Throws<ArgumentOutOfRangeException>(() => e.BatDauDong(0, false));
 
             e.Dong(Luc);
@@ -383,7 +383,7 @@ namespace Crowd.Ledger.Tests
         [Fact]
         public void Ky_quy_dang_dong_khong_con_ngan_sach_cong_link()
         {
-            ProjectEscrow e = ProjectEscrow.Tao(Guid.NewGuid(), Guid.NewGuid(), 1_000_000, Luc);
+            ProjectEscrow e = ProjectEscrow.Tao(Guid.NewGuid(), 1, Guid.NewGuid(), 1_000_000, Luc);
             e.GhiDieuKhoan(1, 1000, 300, true, 100_000);
             Assert.True(e.NganSachCongConLai() > 0);
 

@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
 using Crowd.Labeling;
 using Crowd.Project.Domain.Common;
 using Crowd.Project.Domain.Projects;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -48,6 +51,26 @@ namespace Crowd.Project.Infrastructure.Persistence.Configurations
             builder.Property(x => x.Slots).HasColumnName("slots").IsRequired();
             builder.Property(x => x.PassThresholdPercent).HasColumnName("pass_threshold_percent").IsRequired();
             builder.Property(x => x.FillSlotsMinPercent).HasColumnName("fill_slots_min_percent");
+
+            // Thong so cham DA CHOT luc dang du an (kien truc 3.70): nguong dat t, lap suat trong (hai cot tren), lech cong cu
+            // so (% khoang min-max) va nguong khop theo loai cong cu (jsonb {"bbox":0.5,...}). Khong doi sau khi dang.
+            builder.Property(x => x.NumberTolerancePercent).HasColumnName("number_tolerance_percent").IsRequired().HasDefaultValue(0.0);
+            // F1 gop toi thieu (quality.consensus_min_f1) chot cung luc (kien truc 3.74). 0.8 = mac dinh cua setting.
+            builder.Property(x => x.ConsensusMinF1).HasColumnName("consensus_min_f1").IsRequired().HasDefaultValue(0.8);
+            builder.Ignore(x => x.MatchThresholds);
+            ValueConverter<Dictionary<string, double>, string> doiNguongKhop = new ValueConverter<Dictionary<string, double>, string>(
+                v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                s => JsonSerializer.Deserialize<Dictionary<string, double>>(s, (JsonSerializerOptions?)null) ?? new Dictionary<string, double>());
+            ValueComparer<Dictionary<string, double>> soNguongKhop = new ValueComparer<Dictionary<string, double>>(
+                (a, b) => a != null && b != null && a.Count == b.Count && a.All(cap => b.ContainsKey(cap.Key) && b[cap.Key] == cap.Value),
+                v => v.Count,
+                v => new Dictionary<string, double>(v));
+            builder.Property<Dictionary<string, double>>("_matchThresholds")
+                .HasColumnName("match_thresholds")
+                .HasColumnType("jsonb")
+                .IsRequired()
+                .HasDefaultValueSql("'{}'::jsonb")
+                .HasConversion(doiNguongKhop, soNguongKhop);
             builder.Property(x => x.QuestionCount).HasColumnName("question_count").IsRequired();
             builder.Property(x => x.Deadline).HasColumnName("deadline");
             builder.Property(x => x.GateUnitPriceVnd).HasColumnName("gate_unit_price_vnd").IsRequired();
@@ -83,6 +106,11 @@ namespace Crowd.Project.Infrastructure.Persistence.Configurations
 
             builder.Property(x => x.StatusReason).HasColumnName("status_reason").HasMaxLength(1000);
             builder.Property(x => x.WasEscrowed).HasColumnName("was_escrowed").IsRequired();
+
+            // Lan gui duyet (1, 2, 3...) va nguyen nhan ve Nhap gan nhat (admin_rejected / owner_withdrew / approval_expired /
+            // escrow_rejected) — kien truc 3.71.
+            builder.Property(x => x.SubmissionRound).HasColumnName("submission_round").IsRequired().HasDefaultValue(0);
+            builder.Property(x => x.ReturnedBy).HasColumnName("returned_by").HasMaxLength(30);
             builder.Property(x => x.PlatformFeePercent).HasColumnName("platform_fee_percent").IsRequired();
             builder.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
             builder.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();

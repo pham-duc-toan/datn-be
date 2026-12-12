@@ -18,30 +18,31 @@ namespace Crowd.BuildingBlocks.Persistence.Consumers
     }
 
     /// <summary>
-    /// LOAI 2: khong phai loi he thong nhung de lai hau qua nghiep vu can NGUOI xu ly (vd tien thuong khong chi
-    /// duoc). EventConsumer quay lui thay doi cua handler, phat manual_action.required (mot lan cho moi event) roi
-    /// ack — admin thay mot muc "Viec can xu ly tay" trong hang doi duyet. KHONG thu lai, KHONG vao DLQ.
+    /// LOAI 2 (kien truc 3.29, doi nghia o 3.74): handler phat hien DU LIEU HONG / CODE LOI co ket cuc tat dinh (vd tien thuong
+    /// khong chi duoc vi ky quy khong ton tai) — thu lai bao nhieu lan cung vay, nen KHONG vao DLQ. EventConsumer quay lui
+    /// thay doi cua handler, ghi log Error, phat ops.technical_alert (mot lan cho moi event) → email doi ky thuat, roi ack.
+    /// Khong con "viec can xu ly tay" cho admin: ca nay chi xay ra khi code loi / du lieu hong.
     /// </summary>
-    public sealed class CanXuLyTayException : Exception
+    public sealed class CaKyThuatException : Exception
     {
-        public CanXuLyTayException(ViecCanXuLyTay viec)
-            : base(viec == null ? "Can xu ly tay" : viec.TieuDe)
+        public CaKyThuatException(CaKyThuat ca)
+            : base(ca == null ? "Ca ky thuat" : ca.TieuDe)
         {
-            if (viec == null)
+            if (ca == null)
             {
-                throw new ArgumentNullException(nameof(viec));
+                throw new ArgumentNullException(nameof(ca));
             }
 
-            Viec = viec;
+            Ca = ca;
         }
 
-        public ViecCanXuLyTay Viec { get; }
+        public CaKyThuat Ca { get; }
     }
 
-    /// <summary>Noi dung muc hang doi duyet — viet bang loi cho admin (khong ten service, khong ma event).</summary>
-    public sealed class ViecCanXuLyTay
+    /// <summary>Noi dung ca ky thuat — viet cho doi ky thuat (duoc nhac ten service, ma loai).</summary>
+    public sealed class CaKyThuat
     {
-        /// <summary>Ma loai viec on dinh, vd "thuong_khong_chi_duoc".</summary>
+        /// <summary>Ma loai on dinh, vd "thuong_khong_chi_duoc".</summary>
         public required string Loai { get; init; }
 
         public required string TieuDe { get; init; }
@@ -54,7 +55,7 @@ namespace Crowd.BuildingBlocks.Persistence.Consumers
 
         public long? AmountVnd { get; init; }
 
-        /// <summary>"500.000 đ" — so tien trong mo ta cho admin.</summary>
+        /// <summary>"500.000 đ" — so tien trong mo ta.</summary>
         public static string Tien(long vnd)
         {
             return vnd.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + " đ";
@@ -63,7 +64,7 @@ namespace Crowd.BuildingBlocks.Persistence.Consumers
 
     /// <summary>
     /// LOAI 3 — loi ky thuat: thu lai co gian cach, lan cuoi ghi log Error (message sap vao DLQ). Ham thuan, dung
-    /// chung cho EventConsumer va AuditConsumer.
+    /// chung cho EventConsumer.
     /// </summary>
     public static class ThuLaiEvent
     {

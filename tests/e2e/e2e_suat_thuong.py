@@ -4,7 +4,7 @@
 # Phu: han chot vuot project.max_duration_days → 400; readiness khong con he so nguoi lam; labeler chi thay so suat
 # (khong thay so nguoi lam); 5 bai nop vao du an 3 suat → van nhan bai; ket thuc som → cham: l4 nop CUOI nhung giong
 # da so 100% van duoc thuong, l3 nop som hon nhung chi 80% thi khong (luat cu "nop som nhat" se cho l3, bo l4);
-# du an chot sau han khieu nai, ky quy het.
+# cham xong du an chot NGAY (3.63: khong con han khieu nai), ky quy het.
 import os
 import sys
 import time
@@ -14,7 +14,7 @@ import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from moi_truong import dat_cau_hoi_cong_cu  # noqa: E402
-from tro_giup import G, GOC, HAN_CHOT, KQ, TAG, admin, cho, dang_ky, dat_va_cho, khong_tu_dong, kiem, luu, nap_chuyen_khoan, nap_mau, nop_bai, tham_gia, vi  # noqa: E402,F401
+from tro_giup import G, GOC, HAN_CHOT, KQ, TAG, admin, cho, chon_nguong, dang_ky, dat_va_cho, khong_tu_dong, kiem, luu, nap_chuyen_khoan, nap_mau, nop_bai, tham_gia, vi  # noqa: E402,F401
 
 
 def nap(biz, so):
@@ -38,7 +38,6 @@ def bai_cua_toi(u, pid):
 
 
 try:
-    dat_va_cho("task.appeal_window", 10, ["project"])
     dat_va_cho("task.reaper_interval", 2, ["project"])
 
     biz = dang_ky(["business"], "suat-biz")
@@ -54,11 +53,12 @@ try:
         {"name": "nhan", "kind": "classification", "classes": ["a", "b"]}]}}).raise_for_status()
     dat_cau_hoi_cong_cu(biz["h"], P)
     xa = time.strftime("%Y-%m-%dT00:00:00Z", time.gmtime(time.time() + 400 * 86400))
-    r = requests.patch(G + f"/projects/{P}", headers=biz["h"], json={"pricing": {"rewardVnd": 30000, "slots": 3, "passThresholdPercent": 60,
+    r = requests.patch(G + f"/projects/{P}", headers=biz["h"], json={"pricing": {"rewardVnd": 30000, "slots": 3,
                                                                           "deadline": xa}})
     kiem("han chot qua 30 ngay → 400 han_chot_qua_xa", r.status_code == 400 and r.json().get("code") == "han_chot_qua_xa", r.text)
-    requests.patch(G + f"/projects/{P}", headers=biz["h"], json={"pricing": {"rewardVnd": 30000, "slots": 3, "passThresholdPercent": 60,
+    requests.patch(G + f"/projects/{P}", headers=biz["h"], json={"pricing": {"rewardVnd": 30000, "slots": 3,
                                                                       "deadline": HAN_CHOT}}).raise_for_status()
+    chon_nguong(P, 60)   # nguong dat la setting chung chot luc dang (3.70): dat 60% truoc khi bam Dang
     nap_mau(P, biz["h"], [{"text": v, "name": k} for k, v in MAU.items()])
     rdy = requests.get(G + f"/projects/{P}/readiness", headers=biz["h"]).json()
     kiem("readiness: co han chot toi da, khong con he so nguoi lam",
@@ -112,8 +112,8 @@ try:
     td = requests.get(G + f"/tasks/projects/{P}/progress", headers=biz["h"]).json()
     kiem("ly do dong thu bai: ket_thuc_som", td["finishReason"] == "ket_thuc_som", td)
 
-    print("\n[4] Het han khieu nai → du an hoan thanh, ky quy het (3 suat da tra)")
-    ok = cho(lambda: requests.get(G + f"/projects/{P}", headers=biz["h"]).json()["status"] == "completed", 90)
+    print("\n[4] Cham xong → du an hoan thanh ngay, ky quy het (3 suat da tra)")
+    ok = cho(lambda: requests.get(G + f"/projects/{P}", headers=biz["h"]).json()["status"] == "completed", 30)
     kiem("du an Completed", ok, requests.get(G + f"/projects/{P}", headers=biz["h"]).json()["status"])
     kiem("ky quy ve 0", cho(lambda: vi(biz)["escrowVnd"] == 0, 30), vi(biz))
 except Exception:  # noqa: BLE001

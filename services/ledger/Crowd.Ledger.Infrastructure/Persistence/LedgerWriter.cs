@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Crowd.Ledger.Domain.Accounts;
+using Crowd.Ledger.Domain.ChiTieu;
 using Crowd.Ledger.Domain.Common;
 using Crowd.Ledger.Domain.Escrows;
 using Crowd.Ledger.Domain.Transfers;
@@ -29,7 +30,8 @@ namespace Crowd.Ledger.Infrastructure.Persistence
     ///      roi moi kiem, nen thay hang da ghi.
     ///   3. Cap nhat so du bang UPDATE CO DIEU KIEN balance + d >= 0 (tru tai khoan cong):
     ///      0 dong = khong du tien → nem loi, transaction quay lui (VD-M-01).
-    ///   4. Them cac hang transfers va SaveChanges (commit van do noi goi quyet).
+    ///   4. Cong bang tong hop chi tieu cua nguoi thue (business_spending_daily, C30) — chi khi lan ghi la moi.
+    ///   5. Them cac hang transfers va SaveChanges (commit van do noi goi quyet).
     ///
     /// Cac ham Khoa...Async khac khoa HANG nghiep vu (ky quy, lenh rut) — thay cho khoa toan cuc
     /// truoc day o nhung cho "doc trang thai roi quyet dinh".
@@ -135,9 +137,56 @@ namespace Crowd.Ledger.Infrastructure.Persistence
                 }
             }
 
+            // Bang tong hop chi tieu cua nguoi thue (C30): cong TRONG cung transaction, chi khi lan ghi nay la moi (da co o tren thi
+            // da return) — giao dich lap khong cong hai lan.
+            await CongChiTieuAsync(posting, ct);
+
             _db.Transfers.AddRange(posting.Transfers);
             await _db.SaveChangesAsync(ct);
             return true;
+        }
+
+        /// <summary>
+        /// Cong cac khoan cua lan ghi vao business_spending_daily (nguoi thue, ngay VN, du an) bang mot cau upsert. Lan ghi chi tu
+        /// ky quy (thuong, cong link) chi co ma du an → hoi chu ky quy (project_escrows, khoa chinh theo du an). Khong thay ky quy
+        /// thi nem loi — khong de bang tong hop lech so cai im lang.
+        /// </summary>
+        private async Task CongChiTieuAsync(Posting posting, CancellationToken ct)
+        {
+            PhatSinhChiTieu? ps = PhanTichChiTieu.Tu(posting);
+            if (ps == null)
+            {
+                return;
+            }
+
+            Guid? nguoiThue = ps.BusinessId;
+            if (nguoiThue == null)
+            {
+                nguoiThue = await _db.Escrows.AsNoTracking()
+                    .Where(e => e.ProjectId == ps.ProjectId)
+                    .Select(e => (Guid?)e.OwnerId)
+                    .FirstOrDefaultAsync(ct);
+            }
+
+            if (nguoiThue == null)
+            {
+                throw new InvalidOperationException("Không tìm thấy chủ ký quỹ của dự án " + ps.ProjectId + " để cộng thống kê chi tiêu.");
+            }
+
+            Guid chu = nguoiThue.Value;
+            DateOnly ngay = PhanTichChiTieu.NgayVietNam(posting.CreatedAt);
+            await _db.Database.ExecuteSqlAsync($@"
+                INSERT INTO business_spending_daily
+                    (business_id, day, project_id, deposited_vnd, reserved_vnd, reward_paid_vnd, gate_paid_vnd, platform_fee_vnd, refunded_vnd)
+                VALUES
+                    ({chu}, {ngay}, {ps.ProjectId}, {ps.DepositedVnd}, {ps.ReservedVnd}, {ps.RewardPaidVnd}, {ps.GatePaidVnd}, {ps.PlatformFeeVnd}, {ps.RefundedVnd})
+                ON CONFLICT (business_id, day, project_id) DO UPDATE SET
+                    deposited_vnd = business_spending_daily.deposited_vnd + EXCLUDED.deposited_vnd,
+                    reserved_vnd = business_spending_daily.reserved_vnd + EXCLUDED.reserved_vnd,
+                    reward_paid_vnd = business_spending_daily.reward_paid_vnd + EXCLUDED.reward_paid_vnd,
+                    gate_paid_vnd = business_spending_daily.gate_paid_vnd + EXCLUDED.gate_paid_vnd,
+                    platform_fee_vnd = business_spending_daily.platform_fee_vnd + EXCLUDED.platform_fee_vnd,
+                    refunded_vnd = business_spending_daily.refunded_vnd + EXCLUDED.refunded_vnd", ct);
         }
 
         // =====================================================================
@@ -145,15 +194,30 @@ namespace Crowd.Ledger.Infrastructure.Persistence
         // =====================================================================
 
         /// <summary>
-        /// Khoa (va nap, dang duoc theo doi) ky quy cua du an toi het transaction. Moi viec doc trang
-        /// thai ky quy roi quyet dinh chi tien (tra thuong, tra cong link, dong ky quy) xep hang tren
-        /// hang nay — thay khoa toan cuc. null = du an chua ky quy.
+        /// Khoa (va nap, dang duoc theo doi) ky quy DANG HIEU LUC cua du an (State khac Returned — toi da mot dong, chi muc
+        /// ux_project_escrows_dang_giu) toi het transaction. Moi viec doc trang thai ky quy roi quyet dinh chi tien (tra
+        /// thuong, tra cong link, dong ky quy) xep hang tren hang nay — thay khoa toan cuc. null = du an chua ky quy
+        /// (hoac moi lan gui deu da bi rut ve Nhap).
         /// </summary>
         public async Task<ProjectEscrow?> KhoaKyQuyAsync(Guid projectId, CancellationToken ct)
         {
             BatBuocCoTransaction();
             return await _db.Escrows
-                .FromSqlRaw("SELECT * FROM project_escrows WHERE project_id = {0} FOR UPDATE", projectId)
+                .FromSqlRaw("SELECT * FROM project_escrows WHERE project_id = {0} AND state <> 'Returned' FOR UPDATE", projectId)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        /// <summary>
+        /// Khoa dong ky quy cua MOT lan gui duyet cu the (ke ca dong da Returned) — cho project.returned_to_draft va yeu cau
+        /// ky quy, hai viec chi xet dung lan do. null = chua co dong nao cho lan nay.
+        /// </summary>
+        public async Task<ProjectEscrow?> KhoaKyQuyTheoLanAsync(Guid projectId, int submissionRound, CancellationToken ct)
+        {
+            BatBuocCoTransaction();
+            return await _db.Escrows
+                .FromSqlRaw(
+                    "SELECT * FROM project_escrows WHERE project_id = {0} AND submission_round = {1} FOR UPDATE",
+                    projectId, submissionRound)
                 .FirstOrDefaultAsync(ct);
         }
 

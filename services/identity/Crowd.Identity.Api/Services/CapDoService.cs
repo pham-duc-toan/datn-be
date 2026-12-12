@@ -23,11 +23,11 @@ namespace Crowd.Identity.Api.Services
     /// Cap do, huy hieu, bang xep hang cua labeler (FL-12).
     ///
     /// Nguon so lieu (kien truc 3.24):
-    ///   - so cau DUOC CHAP NHAN (bai dat + khieu nai duoc chap nhan): hoi project-svc qua gRPC LabelerStatsData —
+    ///   - so cau DUOC CHAP NHAN (bai dat): hoi project-svc qua gRPC LabelerStatsData —
     ///     identity khong giu bo dem;
     ///   - uy tin moi nhat: reputation.changed (quality-svc).
-    /// Khi nao tinh lai: project.grading_applied (project-svc da ghi ket qua cham), attempt.appeal_resolved
-    /// chap nhan, reputation.changed → xep labeler vao hang cho level_dirty; CapDoWorker tinh theo lo. Cap doi →
+    /// Khi nao tinh lai: project.grading_applied (project-svc da ghi ket qua cham),
+    /// reputation.changed → xep labeler vao hang cho level_dirty; CapDoWorker tinh theo lo. Cap doi →
     /// phat level.changed; huy hieu moi → badge.awarded.
     /// Goi tu consumer: KHONG SaveChanges (IdempotencyGuard luu mot lan).
     /// </summary>

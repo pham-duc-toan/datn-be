@@ -1,5 +1,7 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -31,6 +33,18 @@ namespace Crowd.Link.Api.Helpers
         private const string BangChu = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
         private static readonly Regex MauAlias = new Regex("^[A-Za-z0-9_-]{3,32}$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+        private static readonly Regex MauScheme = new Regex("^[A-Za-z][A-Za-z0-9+.-]*://", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+        private static readonly Regex MauCong = new Regex(":[0-9]{1,5}$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+        /// <summary>Mot nhan ten mien (da punycode, chu thuong): 1–63 ky tu a-z 0-9 '-' '_', khong bat dau / ket thuc bang '-'.</summary>
+        private static readonly Regex MauNhanTenMien = new Regex("^[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+        private static readonly IdnMapping BangIdn = new IdnMapping();
+
+        /// <summary>Ky tu bat dau phan duong dan / query / fragment (sau authority).</summary>
+        private static readonly SearchValues<char> KyTuCatDuongDan = SearchValues.Create("/\\?#");
 
         /// <summary>Kiem va chuan hoa link dich. Tra ve URL tuyet doi + ten mien (chu thuong, punycode).</summary>
         public static UrlChuan ChuanHoa(string? url)
@@ -107,17 +121,113 @@ namespace Crowd.Link.Api.Helpers
             return ds;
         }
 
+        /// <summary>
+        /// Chuan hoa o "Ten mien" cua admin (them / bo chan): nhan ca ten mien tran lan link day du.
+        /// Loi → 400 ten_mien_khong_hop_le. Xem <see cref="TachTenMien"/>.
+        /// </summary>
         public static string ChuanHoaTenMienChan(string? tenMien)
         {
-            string s = tenMien == null ? string.Empty : tenMien.Trim().ToLowerInvariant().TrimEnd('.');
+            string? s = TachTenMien(tenMien);
+            if (s == null)
+            {
+                throw new LinkException(
+                    400,
+                    "ten_mien_khong_hop_le",
+                    "Không nhận ra tên miền hợp lệ. Hãy nhập tên miền (vd: casino.com) hoặc dán link đầy đủ (vd: https://casino.com/trang).");
+            }
+
+            return s;
+        }
+
+        /// <summary>
+        /// Ham thuan: lay ten mien tu chuoi admin nhap. Cat khoang trang; bo scheme (xxx://), userinfo, cong, duong dan,
+        /// query, fragment, dau cham cuoi, "*." dau; chu thuong; bo "www."; IDN → punycode.
+        /// "https://www.casino.com/abc?x=1" → "casino.com". Khong ra ten mien hop le → null.
+        /// </summary>
+        public static string? TachTenMien(string? nhap)
+        {
+            if (nhap == null)
+            {
+                return null;
+            }
+
+            string s = nhap.Trim();
+            if (s.Length == 0 || s.Length > ShortLink.CotUrl)
+            {
+                return null;
+            }
+
+            // Bo scheme: "https://", "http://", hoac "//" dau.
+            Match scheme = MauScheme.Match(s);
+            if (scheme.Success)
+            {
+                s = s.Substring(scheme.Length);
+            }
+            else if (s.StartsWith("//", StringComparison.Ordinal))
+            {
+                s = s.Substring(2);
+            }
+
+            // Phan authority dung truoc dau '/', '\', '?', '#' dau tien.
+            int cat = s.AsSpan().IndexOfAny(KyTuCatDuongDan);
+            if (cat >= 0)
+            {
+                s = s.Substring(0, cat);
+            }
+
+            // Userinfo: lay phan sau '@' cuoi cung.
+            int at = s.LastIndexOf('@');
+            if (at >= 0)
+            {
+                s = s.Substring(at + 1);
+            }
+
+            // Cong: ":digits" o cuoi (dia chi IPv6 trong ngoac khong ho tro → roi vao nhanh khong hop le o duoi).
+            Match cong = MauCong.Match(s);
+            if (cong.Success)
+            {
+                s = s.Substring(0, cong.Index);
+            }
+
+            s = s.Trim().TrimEnd('.');
             if (s.StartsWith("*.", StringComparison.Ordinal))
             {
                 s = s.Substring(2);
             }
 
-            if (s.Length == 0 || s.Length > ShortLink.CotTenMien || s.Contains('/', StringComparison.Ordinal) || s.Contains(' ', StringComparison.Ordinal))
+            s = s.TrimStart('.');
+            if (s.Length == 0)
             {
-                throw new LinkException(400, "ten_mien_khong_hop_le", "Tên miền không hợp lệ (vd: example.com).");
+                return null;
+            }
+
+            // IDN → punycode (chu Viet / chu khac). Loi thu vien → khong hop le.
+            try
+            {
+                s = BangIdn.GetAscii(s);
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
+
+            s = s.ToLowerInvariant().TrimEnd('.');
+            if (s.StartsWith("www.", StringComparison.Ordinal) && s.IndexOf('.', 4) > 0)
+            {
+                s = s.Substring(4);
+            }
+
+            if (s.Length == 0 || s.Length > ShortLink.CotTenMien)
+            {
+                return null;
+            }
+
+            foreach (string nhan in s.Split('.'))
+            {
+                if (!MauNhanTenMien.IsMatch(nhan))
+                {
+                    return null;
+                }
             }
 
             return s;

@@ -47,7 +47,7 @@ try:
     r = requests.post(G + "/projects", headers=biz["h"], json={"name": f"[e2e] gia {TAG}", "description": "x", "modality": "text", "visibility": "public"})
     p0 = r.json()["id"]
     gia = lambda thuong: requests.patch(G + f"/projects/{p0}", headers=biz["h"], json={"pricing": {
-        "rewardVnd": thuong, "slots": 3, "passThresholdPercent": 60, "deadline": HAN_CHOT}})
+        "rewardVnd": thuong, "slots": 3, "deadline": HAN_CHOT}})
     r = gia(15000)
     kiem("thuong 15.000 < toi thieu 20.000 → bi chan (luu hoac checklist)",
          (r.status_code == 400 and "thuong" in r.text) or "thuong_duoi_toi_thieu" in requests.get(G + f"/projects/{p0}/readiness", headers=biz["h"]).json()["missing"], r.text)
@@ -150,9 +150,25 @@ try:
     l2 = dang_ky(["labeler"], "bv-l2")
     tham_gia(l2, Q)
     kiem("l2 vao du an Q", l2["id"] in thanh_vien(biz, Q))
+    # 3.74 (cung luat C26 nhu chan trong du an): danh sach chan nay chan ca du an DA KET THUC (Hoan thanh / Da huy) — chi chan,
+    # bai da nop va ket qua giu nguyen. Dung them mot du an Hoan thanh ma l2 da nop bai.
+    H, _ = tao_du_an(biz, "Hoan thanh", {f"h{i}": f"Mau hoan thanh {i} {TAG}" for i in range(1, 3)}, 1, 1, 5000)
+    publish_va_duyet(biz, H)
+    tham_gia(l2, H)
+    bh, rh = lam_bai(l2, H, lambda t: "a")
+    rh.raise_for_status()
+    ket_thuc_som(biz, H)
+    kiem("du an H cham xong → Hoan thanh", cho(lambda: requests.get(G + f"/projects/{H}", headers=biz["h"]).json()["status"] == "completed", 60))
     r = requests.put(G + f"/projects/labeler-lists/{l2['id']}", headers=biz["h"], json={"kind": "blocked", "note": "spam"})
-    kiem("chan l2 o cap nguoi thue → chan o 1 du an dang tham gia", r.status_code == 200 and r.json()["affectedProjects"] == 1, r.text)
+    kiem("chan l2 o cap nguoi thue → chan o 2 du an dang tham gia: Q (dang chay) + H (da Hoan thanh — nay cung bi chan)",
+         r.status_code == 200 and r.json()["affectedProjects"] == 2, r.text)
     kiem("trang thai l2 o Q: blocked", thanh_vien(biz, Q)[l2["id"]]["state"] == "blocked")
+    kiem("trang thai l2 o H (Hoan thanh): blocked", thanh_vien(biz, H)[l2["id"]]["state"] == "blocked")
+    bai_h = next((x for x in requests.get(G + "/tasks/me/attempts", headers=l2["h"]).json() if x["attemptId"] == bh["attemptId"]), None)
+    kiem("bai da nop + da cham o du an Hoan thanh GIU NGUYEN (khong bi huy), dong bai co projectName = null / projectAvailable = false (C25)",
+         bai_h is not None and bai_h["state"] == "submitted" and bai_h.get("passed") is not None and bai_h.get("projectName") is None
+         and bai_h.get("projectAvailable") is False, bai_h)
+    kiem("du an dang chay chan l2 → l2 khong con mo duoc theo id (404, cung vi tu voi danh sach)", requests.get(G + f"/projects/{Q}", headers=l2["h"]).status_code == 404)
     R, _ = tao_du_an(biz, "Khac", {f"r{i}": f"Mau khac {i}" for i in range(1, 4)}, 1, 1, 5000)
     publish_va_duyet(biz, R)
     r = requests.post(G + f"/projects/{R}/join", headers=l2["h"])
@@ -163,7 +179,8 @@ try:
     kiem("goi y (feed) khong co du an cua nguoi thue da chan",
          cho(lambda: not ({Q, R} & goi_y(l2)), 20), goi_y(l2) & {Q, R})
     r = requests.put(G + f"/projects/labeler-lists/{l2['id']}", headers=biz["h"], json={"kind": "preferred"})
-    kiem("doi sang uu tien → mo lai o Q", r.json()["affectedProjects"] == 1 and thanh_vien(biz, Q)[l2["id"]]["state"] == "active", r.text)
+    kiem("doi sang uu tien → mo lai o Q va H", r.json()["affectedProjects"] == 2 and thanh_vien(biz, Q)[l2["id"]]["state"] == "active"
+         and thanh_vien(biz, H)[l2["id"]]["state"] == "active", r.text)
 
     A, _ = tao_du_an(biz, "Duyet", {f"a{i}": f"Mau duyet {i}" for i in range(1, 4)}, 1, 1, 5000)
     requests.patch(G + f"/projects/{A}", headers=biz["h"], json={"info": {"name": f"[e2e] Duyet {TAG}", "description": "x", "visibility": "approval"}}).raise_for_status()

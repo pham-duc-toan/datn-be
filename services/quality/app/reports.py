@@ -2,7 +2,7 @@
 
 Du lieu song = hai nguon (kien truc 3.22, khong ban sao):
   - project-svc qua gRPC: bai da nop (so cau, cau vang, thoi diem) va KET QUA CUOI cua bai (dat, duoc thuong —
-    da tinh ca phan xu khieu nai), ly do / luc dong thu bai;
+    cham xong la ket qua cuoi cung, khong con khieu nai), ly do / luc dong thu bai;
   - quality: moc cham, da so tung cau, uy tin.
 
 Du an da dong qua project.closed_data_retention thi ket qua trung gian (sample_majorities, vector cau mo)
@@ -44,7 +44,7 @@ async def tinh_tong_quan(s: AsyncSession, project_id: uuid.UUID) -> dict[str, An
         "attemptsSubmitted": len(bai),
         "attemptsGraded": len(da_cham),
         "attemptsPassed": dat,
-        # Bai duoc thuong (toi da so suat — n bai dat giong da so nhat, lap suat trong, khieu nai duoc chap nhan).
+        # Bai duoc thuong (toi da so suat — n bai dat giong da so nhat, lap suat trong).
         "attemptsRewarded": sum(1 for b in da_cham if b.rewarded),
         "attemptsFailed": len(da_cham) - dat,
         "collectionReason": du_an.finish_reason,
@@ -87,7 +87,7 @@ async def tinh_labelers(s: AsyncSession, project_id: uuid.UUID) -> list[dict[str
             "matchedCount": b.matched_count if b.graded else None,
             "passed": b.passed if b.graded else None,
             # Trong n suat thuong (n bai dat giong da so nhat). passed ma rewarded false = dat nhung het suat;
-            # rewarded ma passed false = duoc lap suat trong / khieu nai duoc chap nhan.
+            # rewarded ma passed false = duoc lap suat trong.
             "rewarded": b.rewarded if b.graded else None,
             "goldAnswers": b.gold_total,
             "goldAccuracyPercent": phan_tram(b.gold_correct, b.gold_total),

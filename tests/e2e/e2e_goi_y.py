@@ -235,13 +235,13 @@ try:
                             files=anh, suat=3)
     publish_va_duyet(biz, A)
     kiem("media-svc tao san ban xem truoc ngay khi du an chay (project.preview_requested)",
-         cho(lambda: "anh.jpg" in mc(f"mc ls --recursive l/datasets/{A}/_preview/v1/").stdout, 90),
-         mc(f"mc ls --recursive l/datasets/{A}/_preview/v1/").stdout)
+         cho(lambda: "anh.jpg" in mc(f"mc ls --recursive l/datasets/{A}/_preview/v2/").stdout, 90),
+         mc(f"mc ls --recursive l/datasets/{A}/_preview/v2/").stdout)
     nap_lai_goi_y()
     ta = next((x for x in feed(lab)[0] if x["id"] == A), None)
     xt = ta and ta["previews"] and ta["previews"][0]
-    kiem("the anh: link ban xem truoc dung chung /media/xt, khong ve them chu nguoi xem (chu chung in san trong anh)",
-         xt and "/media/xt/" in xt["fileUrl"] and xt["watermarkText"] is None, xt)
+    kiem("the anh: link ban xem truoc dung chung /media/xt; khong con chu / dau watermark nao (3.73), khong con truong watermarkText",
+         xt and "/media/xt/" in xt["fileUrl"] and "watermarkText" not in xt, xt)
     if xt:
         r = requests.get(qua_gateway(xt["fileUrl"]))
         kiem("ban xem truoc: JPEG, cache CONG KHAI (trinh duyet / CDN giu duoc)",

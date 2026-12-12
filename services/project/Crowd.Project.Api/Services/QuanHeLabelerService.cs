@@ -13,6 +13,7 @@ using Crowd.Project.Domain.Members;
 using Crowd.Project.Domain.Projects;
 using Crowd.Project.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Crowd.Project.Api.Services
 {
@@ -21,7 +22,9 @@ namespace Crowd.Project.Api.Services
     ///   - danh sach UU TIEN: moi nhanh vao du an moi (POST /projects/{id}/members/invite-preferred), don
     ///     xin tham gia du an che do approval duoc tu duyet;
     ///   - danh sach CHAN: khong vao duoc moi du an cua nguoi thue (MemberService kiem o moi cua); dang
-    ///     la thanh vien du an nao chua ket thuc thi bi chan o do (member.blocked); bo khoi danh sach thi
+    ///     la thanh vien du an nao cua nguoi thue thi bi chan o do (member.blocked) THEO CUNG LUAT voi chan rieng
+    ///     trong du an (kien truc 3.68 / 3.74): Dang chay / Tam dung → huy moi bai ke ca bai da nop; Dang cham → van
+    ///     chan, bai da nop van duoc tinh; Hoan thanh / Da huy → chi chan; bo khoi danh sach thi
     ///     chi mo nhung du an bi chan VI danh sach (BlockedByOwnerList), chan rieng du an thi giu;
     ///   - DANH GIA 1–5 sao theo du an (labeler phai da la thanh vien labeler cua du an do).
     /// </summary>
@@ -34,6 +37,12 @@ namespace Crowd.Project.Api.Services
         private readonly IdentityClient _identity;
         private readonly TimeProvider _clock;
         private readonly BaiLamRevoker _revoker;
+
+        /// <summary>
+        /// So du an xu ly trong MOT transaction khi chan theo danh sach: moi du an khoa dot thu bai cua no toi het transaction,
+        /// nen lo nho de lenh chan khong giu khoa nhieu du an lau (nop bai / bat dau bai cua nguoi khac xep hang sau).
+        /// </summary>
+        public const int LoDuAnToiDa = 50;
 
         public QuanHeLabelerService(
             ProjectDbContext db,
@@ -131,11 +140,15 @@ namespace Crowd.Project.Api.Services
             }
 
             int anhHuong = 0;
-            if (body.Kind.Value == OwnerListKind.Blocked && !dangChan)
+            if (body.Kind.Value == OwnerListKind.Blocked)
             {
-                anhHuong = await ChanOMoiDuAnAsync(ownerId, labelerId, caller, luc, ct);
+                // Luon chay (ke ca khi da trong danh sach chan): du an nao da chan roi thi bo qua, nen day cung la duong "chay
+                // not" neu lan truoc dung giua chung (qua nhieu lo). Lenh luu danh sach nam trong lo dau tien.
+                anhHuong = await ChanOMoiDuAnAsync(ownerId, labelerId, !dangChan, caller, luc, ct);
+                return TaoResponse(e, anhHuong);
             }
-            else if (body.Kind.Value != OwnerListKind.Blocked && dangChan)
+
+            if (dangChan)
             {
                 anhHuong = await MoOMoiDuAnAsync(ownerId, labelerId, caller, luc, ct);
             }
@@ -211,26 +224,133 @@ namespace Crowd.Project.Api.Services
             return _db.OwnerLabelerEntries.AnyAsync(e => e.OwnerId == ownerId && e.LabelerId == labelerId && e.Kind == OwnerListKind.Preferred, ct);
         }
 
-        private async Task<int> ChanOMoiDuAnAsync(Guid ownerId, Guid labelerId, Caller caller, DateTimeOffset luc, CancellationToken ct)
+        /// <summary>
+        /// Chan labeler o MOI du an cua nguoi thue ma nguoi do la thanh vien — cung luat voi <see cref="MemberService.ChanAsync"/>
+        /// (kien truc 3.68 / 3.74), theo trang thai tung du an LUC CHAN: Dang chay / Tam dung → huy moi bai (dang lam + da nop);
+        /// Dang cham → van chan nhung KHONG tu choi ca lenh, bai da nop van duoc tinh; Hoan thanh / Da huy → chi chan.
+        ///
+        /// Khoa dung thu tu cua ChanAsync cho TUNG du an: dot thu bai (FOR UPDATE) → doc LAI du an va thanh vien → chan →
+        /// khoa + huy bai. Nhieu du an: xu ly theo id tang dan (hai lenh chan chay cung luc khoa theo cung thu tu, khong
+        /// deadlock), moi <see cref="LoDuAnToiDa"/> du an mot transaction. Lo dau tien luu luon dong danh sach chan + event.
+        /// Event owner_blocklist.changed phat o lo cuoi, kem tong so du an / bai da nop bi huy → notification gui MOT thong bao
+        /// gop cho nguoi bi chan (khong mot thong bao moi du an). Tra so du an vua chan.
+        /// </summary>
+        private async Task<int> ChanOMoiDuAnAsync(Guid ownerId, Guid labelerId, bool laChanMoi, Caller caller, DateTimeOffset luc, CancellationToken ct)
         {
-            _events.Phat(caller, new OwnerBlocklistChanged { OwnerId = ownerId, LabelerId = labelerId, Blocked = true });
-            List<ProjectMember> ds = await (from m in _db.ProjectMembers
-                                            join p in _db.Projects on m.ProjectId equals p.Id
-                                            where p.OwnerId == ownerId && m.UserId == labelerId
-                                                  && p.Status != ProjectStatus.Completed && p.Status != ProjectStatus.Cancelled
-                                            select m).ToListAsync(ct);
-            int n = 0;
-            foreach (ProjectMember m in ds)
+            // Dung ix_project_members_user (user_id, state) + ix_projects_owner; khong quet bang.
+            List<Guid> ds = await (from m in _db.ProjectMembers
+                                   join p in _db.Projects on m.ProjectId equals p.Id
+                                   where p.OwnerId == ownerId && m.UserId == labelerId
+                                         && m.State != MemberState.Blocked && m.Role != MemberRole.Owner
+                                   orderby p.Id
+                                   select p.Id).ToListAsync(ct);
+
+            int soDuAn = 0;
+            int soBaiHuy = 0;
+            List<List<Guid>> cacLo = ChiaLo(ds, LoDuAnToiDa);
+            for (int i = 0; i < cacLo.Count; i++)
             {
-                if (m.ChanTheoDanhSach(luc))
+                bool loCuoi = i == cacLo.Count - 1;
+                IDbContextTransaction tx = await _db.Database.BeginTransactionAsync(ct);
+                try
                 {
-                    await _revoker.ThuHoiAsync(m.ProjectId, labelerId, luc, ct);
-                    _events.Phat(caller, new MemberBlocked { ProjectId = m.ProjectId, UserId = labelerId });
-                    n++;
+                    foreach (Guid projectId in cacLo[i])
+                    {
+                        KetQuaHuyDoChan? huy = await ChanMotDuAnAsync(projectId, ownerId, labelerId, caller, luc, ct);
+                        if (huy != null)
+                        {
+                            soDuAn++;
+                            soBaiHuy += huy.DaNop;
+                        }
+                    }
+
+                    if (loCuoi && (laChanMoi || soDuAn > 0))
+                    {
+                        _events.Phat(caller, new OwnerBlocklistChanged
+                        {
+                            OwnerId = ownerId,
+                            LabelerId = labelerId,
+                            Blocked = true,
+                            ProjectCount = soDuAn,
+                            VoidedSubmittedCount = soBaiHuy,
+                        });
+                    }
+
+                    await _db.SaveChangesAsync(ct);
+                    await tx.CommitAsync(ct);
+                }
+                finally
+                {
+                    await tx.DisposeAsync();
                 }
             }
 
-            return n;
+            return soDuAn;
+        }
+
+        /// <summary>
+        /// Chia danh sach id du an (da sap theo id tang dan) thanh cac lo toi da <paramref name="coLo"/> phan tu, giu nguyen thu
+        /// tu. Luon co it nhat MOT lo (rong khi khong co du an): lo dau tien luu dong danh sach chan + event.
+        /// </summary>
+        public static List<List<Guid>> ChiaLo(IReadOnlyList<Guid> ds, int coLo)
+        {
+            if (ds == null)
+            {
+                throw new ArgumentNullException(nameof(ds));
+            }
+
+            if (coLo < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(coLo));
+            }
+
+            List<List<Guid>> ra = new List<List<Guid>>();
+            int viTri = 0;
+            do
+            {
+                List<Guid> lo = new List<Guid>();
+                for (int j = viTri; j < ds.Count && j < viTri + coLo; j++)
+                {
+                    lo.Add(ds[j]);
+                }
+
+                ra.Add(lo);
+                viTri += coLo;
+            }
+            while (viTri < ds.Count);
+
+            return ra;
+        }
+
+        /// <summary>
+        /// Chan MOT du an (trong transaction cua lo). null = khong chan gi: du an / thanh vien khong con, hoac thanh vien da
+        /// bi chan roi (chan rieng thi giu nguyen). Doc LAI du an sau khi khoa dot thu bai, nhu MemberService.ChanAsync.
+        /// </summary>
+        private async Task<KetQuaHuyDoChan?> ChanMotDuAnAsync(Guid projectId, Guid ownerId, Guid labelerId, Caller caller, DateTimeOffset luc, CancellationToken ct)
+        {
+            await LamBaiQueries.KhoaDotAsync(_db, projectId, ct);
+            LabelingProject? duAn = await _db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == projectId, ct);
+            if (duAn == null || duAn.OwnerId != ownerId)
+            {
+                return null;
+            }
+
+            ProjectMember? m = await _db.ProjectMembers.FirstOrDefaultAsync(x => x.ProjectId == projectId && x.UserId == labelerId, ct);
+            if (m == null || !m.ChanTheoDanhSach(luc))
+            {
+                return null;
+            }
+
+            KetQuaHuyDoChan huy = await _revoker.HuyDoChuChanAsync(duAn, labelerId, luc, ct);
+            _events.Phat(caller, new MemberBlocked
+            {
+                ProjectId = projectId,
+                UserId = labelerId,
+                Via = MemberBlockedVia.OwnerList,
+                ProjectName = duAn.Name,
+                VoidedSubmittedCount = huy.DaNop,
+            });
+            return huy;
         }
 
         private async Task<int> MoOMoiDuAnAsync(Guid ownerId, Guid labelerId, Caller caller, DateTimeOffset luc, CancellationToken ct)

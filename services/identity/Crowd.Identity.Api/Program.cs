@@ -143,10 +143,9 @@ namespace Crowd.Identity.Api
             builder.Services.AddSingleton(new NguonUyTin(docQuality));
             builder.Services.AddHostedService<CapDoWorker>();
 
-            // Event identity nghe: tinh lai cap (project.grading_applied, attempt.appeal_resolved, reputation.changed),
+            // Event identity nghe: tinh lai cap (project.grading_applied, reputation.changed),
             // khoa tai khoan khi admin xac nhan gian lan (fraud.case_confirmed).
             builder.Services.AddEventConsumer<IdentityDbContext, ProjectGradingApplied, ProjectGradingAppliedProcessor>(cfg, "identity-svc.project-grading-applied");
-            builder.Services.AddEventConsumer<IdentityDbContext, AttemptAppealResolved, AttemptAppealResolvedProcessor>(cfg, "identity-svc.attempt-appeal-resolved");
             builder.Services.AddEventConsumer<IdentityDbContext, ReputationChanged, ReputationChangedProcessor>(cfg, "identity-svc.reputation-changed");
             builder.Services.AddEventConsumer<IdentityDbContext, FraudCaseConfirmed, FraudCaseConfirmedProcessor>(cfg, "identity-svc.fraud-case-confirmed");
             builder.Services.AddEventConsumer<IdentityDbContext, TagMerged, TagMergedProcessor>(cfg, "identity-svc.tag-merged");

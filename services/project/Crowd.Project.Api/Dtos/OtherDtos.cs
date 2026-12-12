@@ -243,11 +243,6 @@ namespace Crowd.Project.Api.Dtos
 
         /// <summary>Ly do khi ingestState = failed.</summary>
         public string? IngestError { get; init; }
-
-        /// <summary>Video: preparing | ready | failed (media-svc chuan bi ban chuan). null = khong can.</summary>
-        public string? MediaState { get; init; }
-
-        public string? MediaError { get; init; }
     }
 
     /// <summary>Ket qua mot lan gui du lieu (ZIP / dong JSON / nguon ngoai).</summary>
@@ -296,8 +291,13 @@ namespace Crowd.Project.Api.Dtos
 
         public required int Failed { get; init; }
 
-        /// <summary>So file video dang cho media-svc chuan bi ban chuan (mau da ready nhung chua publish duoc).</summary>
-        public required int PreparingVideo { get; init; }
+        /// <summary>
+        /// Tong so file (tu moi duong nap file: upload thang, nhap nguon ngoai) bi BO QUA vi trung noi dung (va cau hoi) voi cau da co.
+        /// File trung bi xoa han, khong con dong cau nao — day la dau vet duy nhat. Cong don tu luc tao du an, khong giam;
+        /// giao dien muon bao "bo qua N file" cho tung dot nap thi nho gia tri truoc dot do roi lay hieu. File ZIP co dem rieng
+        /// o zipImports[].skipped (khong tinh vao day).
+        /// </summary>
+        public required int SkippedDuplicates { get; init; }
 
         /// <summary>
         /// Cac file ZIP anh cua du an (moi nhat truoc, kien truc 3.41): dang cho / dang giai nen / xong / loi. ZIP dang
@@ -401,11 +401,8 @@ namespace Crowd.Project.Api.Dtos
     {
         public required Guid SampleId { get; init; }
 
-        /// <summary>Link file (image / audio / video — video la danh sach phat HLS cua doan mau). null voi text / pair.</summary>
+        /// <summary>Link file (image / audio / video — file goc, video cat doan phat dung doan trong metadata). null voi text / pair.</summary>
         public string? FileUrl { get; init; }
-
-        /// <summary>Video: chu watermark noi frontend ve de len trinh phat. null voi loai khac.</summary>
-        public string? WatermarkText { get; init; }
 
         public RawJson? Content { get; init; }
 

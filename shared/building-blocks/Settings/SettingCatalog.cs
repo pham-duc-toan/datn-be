@@ -41,10 +41,6 @@ namespace Crowd.BuildingBlocks.Settings
         public const string LedgerStuckEscrowAfter = "ledger.stuck_escrow_after";
         public const string InvoiceSellerName = "invoice.seller_name";
         public const string InvoiceSellerAddress = "invoice.seller_address";
-        public const string InvoiceSerialTemplate = "invoice.serial_template";
-        public const string InvoiceAutoIssue = "invoice.auto_issue";
-        public const string InvoiceAutoIssueInterval = "invoice.auto_issue_interval";
-        public const string InvoiceAllowOpenPeriod = "invoice.allow_open_period";
 
         // ---- Du an ----
         public const string ProjectAutoApprove = "project.auto_approve";
@@ -68,8 +64,9 @@ namespace Crowd.BuildingBlocks.Settings
         public const string ProjectHousekeepingInterval = "project.housekeeping_interval";
 
         // ---- Du an lam trung tam: cham ca bai khi du an ket thuc ----
-        public const string ProjectPassThresholdMin = "project.pass_threshold_min";
-        public const string ProjectPassThresholdMax = "project.pass_threshold_max";
+        public const string ProjectPassThresholdPercent = "project.pass_threshold_percent";
+        public const string ProjectFillSlotsEnabled = "project.fill_slots_enabled";
+        public const string ProjectFillSlotsMinPercent = "project.fill_slots_min_percent";
         public const string ProjectMaxQuestions = "project.max_questions";
         public const string ProjectMinSlots = "project.min_slots";
         public const string ProjectMaxSlots = "project.max_slots";
@@ -77,7 +74,6 @@ namespace Crowd.BuildingBlocks.Settings
         public const string ProjectMinRewardVnd = "project.min_reward_vnd";
         public const string TaskAttemptDuration = "task.attempt_duration";
         public const string TaskAttemptMaxBytes = "task.attempt_max_bytes";
-        public const string TaskAppealWindow = "task.appeal_window";
 
         // ---- Du lieu va file ----
         public const string DatasetZipMaxBytes = "dataset.zip_max_bytes";
@@ -109,7 +105,6 @@ namespace Crowd.BuildingBlocks.Settings
 
         // ---- Gan nhan, duyet ----
         public const string TaskReaperInterval = "task.reaper_interval";
-        public const string TaskReportAutoExclude = "task.report_auto_exclude";
         public const string TaskReaperBatchSize = "task.reaper_batch_size";
         public const string AnnotationImbalanceThresholdPercent = "annotation.imbalance_threshold_percent";
         public const string AnnotationImbalanceMinLabels = "annotation.imbalance_min_labels";
@@ -141,8 +136,8 @@ namespace Crowd.BuildingBlocks.Settings
         public const string LabelingThresholdPolyline = "labeling.threshold.polyline";
         public const string LabelingThresholdMask = "labeling.threshold.mask";
         public const string LabelingThresholdTrack = "labeling.threshold.track";
-        public const string LabelingThresholdRelation = "labeling.threshold.relation";
         public const string LabelingThresholdRanking = "labeling.threshold.ranking";
+        public const string LabelingNumberTolerancePercent = "labeling.number_tolerance_percent";
         public const string QualityConsensusMinF1 = "quality.consensus_min_f1";
         public const string QualityFreeTextSimilarity = "quality.freetext_similarity";
         public const string QualityFreeTextLexicalSimilarity = "quality.freetext_lexical_similarity";
@@ -174,14 +169,11 @@ namespace Crowd.BuildingBlocks.Settings
         public const string AdminStatsRetryInterval = "admin.stats_retry_interval";
         public const string AdminStatsBatchDays = "admin.stats_batch_days";
 
-
-        // ---- Bao ve du lieu: media-svc (FP-02, FP-03) ----
-        public const string MediaWatermarkEnabled = "media.watermark_enabled";
-
         // ---- Gateway: gioi han tan suat (VD-S-12) ----
         public const string GatewayRateLimitPerMinute = "gateway.rate_limit_per_minute";
         public const string GatewayRateLimitAuthPerMinute = "gateway.rate_limit_auth_per_minute";
         public const string GatewayRateLimitMoneyPerMinute = "gateway.rate_limit_money_per_minute";
+        public const string GatewayRateLimitExportPerMinute = "gateway.rate_limit_export_per_minute";
 
         // ---- Thong bao (notification-svc, FC-06) ----
         public const string NotificationEmailEnabled = "notification.email_enabled";
@@ -217,7 +209,6 @@ namespace Crowd.BuildingBlocks.Settings
         public const string GateBudgetReseedWait = "gate.budget_reseed_wait";
         public const string LinkCodeLength = "link.code_length";
         public const string LinkBulkMax = "link.bulk_max";
-        public const string LinkReportReviewThreshold = "link.report_review_threshold";
         public const string LinkScanInterval = "link.scan_interval";
         public const string LinkReferralPercent = "link.referral_percent";
         public const string LinkReferralMinEarningsVnd = "link.referral_min_earnings_vnd";
@@ -290,10 +281,9 @@ namespace Crowd.BuildingBlocks.Settings
         private static readonly string[] CongCuGanNhan = new string[]
         {
             "classification", "freeText", "number", "bbox", "polygon", "keypoint", "polyline", "mask",
-            "span", "relation", "transcription", "temporalSegment", "track", "pairwise", "ranking",
+            "span", "transcription", "temporalSegment", "track", "pairwise", "ranking",
         };
         private const string NhomKyThuat = "Kỹ thuật";
-        private const string NhomBaoVeDuLieu = "Bảo vệ dữ liệu";
 
         // Ba hang so AuditLoaiTru* duoi day CHI con cho migration cu cua admin (ThongKeNgayAudit, AuditLoaiTruBaiLam) bien
         // dich duoc — nhat ky audit da bo o kien truc 3.56 (thay bang lich su request tren ClickHouse).
@@ -396,17 +386,9 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Long(SettingKeys.LedgerWithdrawMinVnd, NhomTien, 50000, 0, 1e12, "đồng",
                 "Số tiền rút tối thiểu một lần."));
             ds.Add(Text(SettingKeys.InvoiceSellerName, NhomTien, "NEN TANG GAN NHAN DATN", 200,
-                "Tên đơn vị cung cấp dịch vụ in trên hoá đơn."));
+                "Tên đơn vị cung cấp dịch vụ in trên bảng kê phí dịch vụ."));
             ds.Add(Text(SettingKeys.InvoiceSellerAddress, NhomTien, "So 1 Dai Co Viet, Hai Ba Trung, Ha Noi", 300,
-                "Địa chỉ đơn vị cung cấp dịch vụ in trên hoá đơn."));
-            ds.Add(Text(SettingKeys.InvoiceSerialTemplate, NhomTien, "HD{yy}", 20,
-                "Ký hiệu hoá đơn; {yy} = 2 số cuối năm. Mỗi ký hiệu đánh số lại từ 1."));
-            ds.Add(Bool(SettingKeys.InvoiceAutoIssue, NhomTien, true,
-                "Bật: đầu mỗi tháng tự xuất hoá đơn tháng trước cho mọi người thuê có phát sinh phí nền tảng."));
-            ds.Add(Seconds(SettingKeys.InvoiceAutoIssueInterval, NhomKyThuat, 3600, 60, Ngay,
-                "Chu kỳ worker kiểm tra và tự xuất hoá đơn tháng trước."));
-            ds.Add(Bool(SettingKeys.InvoiceAllowOpenPeriod, NhomKyThuat, false,
-                "CHỈ ĐỂ KIỂM THỬ: cho xuất hoá đơn cho tháng CHƯA kết thúc. Bật trên môi trường thật sẽ chiếm mất kỳ của tháng (mỗi tháng một hoá đơn)."));
+                "Địa chỉ đơn vị cung cấp dịch vụ in trên bảng kê phí dịch vụ."));
 
             // ================= TU DONG DUYET =================
             ds.Add(Bool(SettingKeys.ProjectAutoApprove, NhomDuyet, false,
@@ -447,10 +429,13 @@ namespace Crowd.BuildingBlocks.Settings
                 "Số email tối đa một người được mời vào dự án trong 24 giờ — chặn dùng ô mời để dò danh sách email. Vượt thì phải chờ hôm sau."));
             ds.Add(Seconds(SettingKeys.ProjectHousekeepingInterval, NhomKyThuat, 10 * 60, 10, Ngay,
                 "Chu kỳ worker dọn đơn xin tham gia / lời mời quá hạn."));
-            ds.Add(Int(SettingKeys.ProjectPassThresholdMin, NhomDuAn, 60, 1, 100, "%",
-                "x — NGƯỠNG DƯỚI người thuê được chọn cho tỉ lệ câu giống đa số (t). Labeler chỉ được thưởng khi tỉ lệ câu trả lời giống đa số ≥ t và không sai câu vàng nào."));
-            ds.Add(Int(SettingKeys.ProjectPassThresholdMax, NhomDuAn, 95, 1, 100, "%",
-                "y — NGƯỠNG TRÊN người thuê được chọn cho t (x ≤ t ≤ y)."));
+            // Kien truc 3.70: cach cham la setting CHUNG cua admin, nguoi thue khong chon; chot vao du an luc nguoi thue dang du an.
+            ds.Add(Int(SettingKeys.ProjectPassThresholdPercent, NhomDuAn, 80, 1, 100, "%",
+                "Ngưỡng ĐẠT chung cho mọi dự án: người làm chỉ được thưởng khi tỉ lệ câu trả lời của họ giống đa số đạt mức này và họ không sai câu kiểm tra nào. Người thuê không tự chọn ngưỡng. Mức hiện hành được chốt vào dự án lúc người thuê đăng dự án — dự án đang chạy giữ mức đã chốt, chỉ dự án đăng sau khi bạn đổi mới dùng mức mới."));
+            ds.Add(Bool(SettingKeys.ProjectFillSlotsEnabled, NhomDuAn, false,
+                "Bật = khi chấm xong mà số bài ĐẠT ít hơn số suất thưởng của dự án, các suất còn trống được trao cho những bài chưa đạt nhưng không sai câu kiểm tra nào và giống đa số từ mức tối thiểu bên dưới (giống nhiều nhất được trước). Tắt = suất trống không trao cho ai. Áp cho mọi dự án; mức hiện hành được chốt vào dự án lúc người thuê đăng dự án."));
+            ds.Add(Int(SettingKeys.ProjectFillSlotsMinPercent, NhomDuAn, 50, 0, 100, "%",
+                "Tỉ lệ giống đa số tối thiểu để một bài chưa đạt được nhận suất còn trống — chỉ có tác dụng khi bật “Lấp suất thưởng còn trống”. Nếu cao hơn ngưỡng đạt thì dùng ngưỡng đạt (bài đã đạt thì không cần lấp)."));
             ds.Add(Int(SettingKeys.ProjectMaxQuestions, NhomDuAn, 500, 1, 10000, "câu",
                 "Số câu (mẫu dữ liệu, không tính câu vàng) tối đa của một dự án — mỗi labeler làm HẾT các câu trong một bài. Dữ liệu lớn hơn thì tách thành nhiều dự án."));
             ds.Add(Int(SettingKeys.ProjectMinSlots, NhomDuAn, 3, 1, 100, "người",
@@ -544,12 +529,8 @@ namespace Crowd.BuildingBlocks.Settings
                 "Labeler giữ một lượt làm bài bao lâu kể từ lúc bắt đầu (không quá hạn chót dự án). Hết hạn chưa nộp thì mất lượt, người khác vào làm."));
             ds.Add(Long(SettingKeys.TaskAttemptMaxBytes, NhomKyThuat, 8 * 1024 * 1024, 64 * 1024, 64 * 1024 * 1024, "byte",
                 "Kích thước tối đa toàn bộ câu trả lời của một bài làm (mỗi câu vẫn giới hạn 256 KB)."));
-            ds.Add(Seconds(SettingKeys.TaskAppealWindow, NhomGanNhan, 3 * Ngay, 0, 90 * Ngay,
-                "Sau khi chấm, labeler TRƯỢT được khiếu nại kết quả cả bài trong bao lâu. Ký quỹ còn lại chỉ hoàn người thuê khi hết hạn này và không còn khiếu nại mở."));
             ds.Add(Seconds(SettingKeys.TaskReaperInterval, NhomKyThuat, 30, 1, 3600,
                 "Chu kỳ quét lượt giữ quá hạn."));
-            ds.Add(Int(SettingKeys.TaskReportAutoExclude, NhomDuAn, 3, 1, 100, "người",
-                "Bao nhiêu labeler khác nhau báo lỗi cùng một mẫu thì tự loại mẫu đó khỏi dự án."));
             ds.Add(Int(SettingKeys.TaskReaperBatchSize, NhomKyThuat, 200, 1, 10000, "lượt giữ",
                 "Số lượt giữ quá hạn reaper khoá và trả về pool mỗi lô."));
             ds.Add(Int(SettingKeys.AnnotationImbalanceThresholdPercent, NhomGanNhan, 80, 50, 99, "%",
@@ -593,7 +574,7 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Int(SettingKeys.QualityReputationLargeFrom, NhomChatLuong, 50, 1, 100000, "câu",
                 "Bài có từ bấy nhiêu câu được tính thì coi là bài lớn."));
             ds.Add(Double(SettingKeys.LabelingThresholdBbox, NhomChatLuong, 0.5, 0, 1, "độ chồng (0–1)",
-                "Hai khung chữ nhật coi là khớp khi phần chồng lên nhau đạt mức này (1 = trùng hoàn toàn). Áp khi dự án không tự đặt ngưỡng."));
+                "Hai khung chữ nhật coi là khớp khi phần chồng lên nhau đạt mức này (1 = trùng hoàn toàn). Áp cho mọi dự án, người thuê không tự đặt ngưỡng; dự án đang chạy giữ mức đã chốt lúc đăng."));
             ds.Add(Double(SettingKeys.LabelingThresholdPolygon, NhomChatLuong, 0.5, 0, 1, "độ chồng (0–1)",
                 "Hai đa giác coi là khớp khi phần chồng lên nhau đạt mức này."));
             ds.Add(Double(SettingKeys.LabelingThresholdSpan, NhomChatLuong, 1.0, 0, 1, "độ khớp (0–1)",
@@ -610,12 +591,12 @@ namespace Crowd.BuildingBlocks.Settings
                 "Hai vùng tô (mặt nạ) coi là khớp khi phần chồng lên nhau đạt mức này."));
             ds.Add(Double(SettingKeys.LabelingThresholdTrack, NhomChatLuong, 0.5, 0, 1, "độ chồng (0–1)",
                 "Hai chuỗi khung theo dõi vật thể trong video coi là khớp khi chồng lên nhau (theo cả vị trí và thời gian) đạt mức này."));
-            ds.Add(Double(SettingKeys.LabelingThresholdRelation, NhomChatLuong, 1.0, 0, 1, "độ khớp (0–1)",
-                "Các quan hệ giữa đoạn văn bản coi là khớp khi trùng nhau đạt mức này."));
             ds.Add(Double(SettingKeys.LabelingThresholdRanking, NhomChatLuong, 0.8, 0, 1, "tỉ lệ (0–1)",
                 "Hai bảng xếp hạng coi là khớp khi tỉ lệ cặp mục được xếp cùng thứ tự đạt mức này."));
+            ds.Add(Double(SettingKeys.LabelingNumberTolerancePercent, NhomChatLuong, 0, 0, 50, "% khoảng nhỏ nhất–lớn nhất",
+                "Câu hỏi nhập SỐ (thang điểm, số đếm...): hai câu trả lời coi là khớp khi lệch nhau không quá tỉ lệ này của khoảng “nhỏ nhất – lớn nhất” mà người thuê đặt cho câu hỏi. Ví dụ thang 1–5 và mức 25% cho phép lệch 1 điểm. 0 = phải trả lời đúng bằng nhau. Câu hỏi chưa đặt đủ nhỏ nhất và lớn nhất thì luôn phải trả lời bằng nhau. Áp cho mọi dự án; dự án đang chạy giữ mức đã chốt lúc đăng."));
             ds.Add(Double(SettingKeys.QualityConsensusMinF1, NhomChatLuong, 0.8, 0, 1, "độ khớp (0–1)",
-                "Công cụ có nhiều đối tượng mỗi mẫu (khung, đa giác, đoạn...): một người tính là KHỚP kết quả chung khi các đối tượng của họ trùng với kết quả chung ở mức này. Không quá một nửa số người khớp thì mẫu là tranh chấp."));
+                "Công cụ có nhiều đối tượng mỗi mẫu (khung, đa giác, đoạn...): một người tính là KHỚP kết quả chung khi các đối tượng của họ trùng với kết quả chung ở mức này. Không quá một nửa số người khớp thì mẫu là tranh chấp. Áp cho mọi dự án; dự án đang chạy giữ mức đã chốt lúc đăng."));
             ds.Add(Double(SettingKeys.QualityFreeTextSimilarity, NhomChatLuong, 0.6, 0.3, 0.99, "độ giống (0–1)",
                 "Câu trả lời mở được chấm THEO NGHĨA: một người tính là giống đa số khi câu của họ giống nghĩa với câu tiêu biểu nhất của nhóm đạt mức này. Câu cùng nghĩa khác chữ thường 0,63 – 0,9; câu lạc đề gần 0."));
             ds.Add(Double(SettingKeys.QualityFreeTextLexicalSimilarity, NhomChatLuong, 0.38, 0.1, 0.99, "độ giống (0–1)",
@@ -671,9 +652,6 @@ namespace Crowd.BuildingBlocks.Settings
                 "Thống kê được tổng hợp lúc 00:00 mỗi ngày cho các ngày đã qua. Nếu lúc đó còn ngày chưa có đủ số liệu (ví dụ phần tiền chưa chốt sổ xong) thì thử lại sau khoảng này, tới khi đủ."));
             ds.Add(Int(SettingKeys.AdminStatsBatchDays, NhomKyThuat, 31, 1, 366, "ngày",
                 "Mỗi lượt tổng hợp hỏi số liệu của tối đa bấy nhiêu ngày một lần (lần đầu tổng hợp từ ngày sớm nhất có dữ liệu sẽ chia thành nhiều lượt)."));
-            ds.Add(Bool(SettingKeys.MediaWatermarkEnabled, NhomBaoVeDuLieu, true,
-                "Ảnh / video phát cho người làm, người duyệt và khách cổng link mang chữ mờ ở góc dưới bên phải: “nguồn: <mã người xem> - <địa chỉ trang>”. Âm thanh mang dấu chìm (không nghe thấy) chứa mã người xem ở đoạn đầu và đoạn cuối — để truy ra ai làm lộ dữ liệu."));
-
             // ================= GATEWAY =================
             ds.Add(Int(SettingKeys.GatewayRateLimitPerMinute, NhomKyThuat, 600, 10, 1000000, "request/phút",
                 "Mỗi người dùng (hoặc mỗi IP nếu chưa đăng nhập) được gọi tối đa bấy nhiêu request mỗi phút."));
@@ -681,6 +659,8 @@ namespace Crowd.BuildingBlocks.Settings
                 "Mỗi IP: đăng nhập / đăng ký / quên mật khẩu / đặt lại mật khẩu / xác thực email tối đa bấy nhiêu lần mỗi phút."));
             ds.Add(Int(SettingKeys.GatewayRateLimitMoneyPerMinute, NhomKyThuat, 30, 1, 1000000, "request/phút",
                 "Mỗi người dùng: tạo lệnh nạp tiền / rút tiền tối đa bấy nhiêu lần mỗi phút."));
+            ds.Add(Int(SettingKeys.GatewayRateLimitExportPerMinute, NhomKyThuat, 5, 1, 1000000, "request/phút",
+                "Mỗi người thuê: xuất bảng kê chi tiêu (nút \"Xuất hoá đơn\") tối đa bấy nhiêu lần mỗi phút."));
 
             // ================= THONG BAO =================
             ds.Add(Bool(SettingKeys.NotificationEmailEnabled, NhomThongBao, true,
@@ -725,13 +705,13 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Seconds(SettingKeys.ConsumersRetryMaxDelay, NhomKyThuat, 30, 0, 600,
                 "Event xử lý lỗi (lỗi kỹ thuật) được thử lại sau 1, 3, 9, 27... giây — không chờ quá mức này. Trong lúc chờ, hàng đợi đó tạm dừng nhận event khác. 0 = thử lại ngay."));
             ds.Add(Int(SettingKeys.OpsDlqAlertThreshold, NhomKyThuat, 1, 1, 1000000, "message",
-                "Một hàng lỗi (DLQ) có từ bấy nhiêu message trở lên thì báo đội kỹ thuật. Chỉ lỗi kỹ thuật mới vào DLQ; ca nghiệp vụ cần người xử lý nằm ở hàng đợi duyệt."));
+                "Một hàng lỗi (DLQ) có từ bấy nhiêu message trở lên thì gửi email báo đội kỹ thuật. Chỉ lỗi kỹ thuật (đã thử lại nhiều lần không được) mới vào DLQ. Việc xem hàng lỗi do đội kỹ thuật làm ở RabbitMQ."));
             ds.Add(Seconds(SettingKeys.OpsDlqCheckInterval, NhomKyThuat, 60, 10, 3600,
-                "Chu kỳ admin-svc đọc số message trong các DLQ (RabbitMQ management API) — cũng là độ trễ của thẻ “Tình trạng hệ thống”."));
+                "Chu kỳ admin-svc đọc số message trong các DLQ (RabbitMQ management API) để báo đội kỹ thuật."));
             ds.Add(Seconds(SettingKeys.OpsAlertRepeat, NhomKyThuat, 3600, 60, 86400,
                 "DLQ vẫn còn message sau khoảng này thì gửi lại email cảnh báo (tránh gửi mỗi chu kỳ)."));
             ds.Add(Text(SettingKeys.OpsAlertEmail, NhomKyThuat, "", 200,
-                "Email đội kỹ thuật nhận cảnh báo lỗi hệ thống (DLQ có message). Trống = chỉ ghi log và hiện trên thẻ “Tình trạng hệ thống”."));
+                "Email đội kỹ thuật nhận cảnh báo lỗi hệ thống (hàng lỗi có message, đối soát lệch, ca dữ liệu hỏng). Trống = chỉ ghi log; đội kỹ thuật xem hàng lỗi ở RabbitMQ và log ở Kibana."));
             ds.Add(Seconds(SettingKeys.SettingsReloadInterval, NhomKyThuat, 5, 1, 3600,
                 "Mỗi phần của hệ thống đọc lại setting sau mỗi khoảng này — đổi setting có hiệu lực ở mọi nơi chậm nhất sau khoảng này."));
 
@@ -759,17 +739,17 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Int(SettingKeys.GateMaxFailsBeforeBlock, NhomCongLink, 3, 1, 100, "lần",
                 "Khách vãng lai trượt câu kiểm tra đủ bấy nhiêu lần (tính theo địa chỉ IP, trong khoảng “Thời gian chặn IP trượt cổng”) thì bị chặn IP."));
             ds.Add(Seconds(SettingKeys.GateBlockDuration, NhomCongLink, Ngay, 60, 30 * Ngay,
-                "Chặn IP bao lâu khi trượt quá số lần cho phép. Cũng là khoảng đếm số lần trượt và thời gian khoá một link với IP đã trượt link đó."));
+                "Chặn IP bao lâu khi trượt quá số lần cho phép. Cũng là khoảng đếm số lần trượt và khoảng nhớ các câu vừa trượt (để lần làm bài khác không gặp lại đúng các câu đó)."));
             ds.Add(Seconds(SettingKeys.GateCacheRefreshInterval, NhomKyThuat, 5, 1, 3600,
                 "Cổng link đọc lại danh sách dự án, ngân sách và link đang chạy sau mỗi khoảng này. Tạm dừng dự án, loại câu hỏi hay khoá link có hiệu lực trên cổng chậm nhất sau khoảng này (hết ngân sách thì có hiệu lực ngay)."));
             ds.Add(Seconds(SettingKeys.GateEventFlushInterval, NhomKyThuat, 1, 0.2, 60,
-                "Gate chuyển lượt vượt từ Redis Stream sang outbox + ClickHouse sau mỗi khoảng này."));
+                "Gate chuyển lượt vượt từ Redis Stream sang Kafka (nhãn và tiền) và ClickHouse (thống kê) sau mỗi khoảng này."));
             ds.Add(Int(SettingKeys.GateEventBatchSize, NhomKyThuat, 200, 1, 5000, "lượt",
                 "Số lượt vượt gate chuyển mỗi lô."));
             ds.Add(Seconds(SettingKeys.GateEventClaimIdle, NhomKyThuat, 60, 5, 3600,
                 "Một lô lượt vượt link đang ghi dở mà bị bỏ lại (máy chủ cổng link khởi động lại giữa chừng) quá khoảng này thì máy chủ khác nhận lại và ghi tiếp — không lượt nào bị bỏ sót."));
             ds.Add(Int(SettingKeys.GateEventMaxDeliveries, NhomKyThuat, 10, 2, 1000, "lần",
-                "Một lượt vượt link ghi lỗi bấy nhiêu lần trong khi các lượt khác vẫn ghi được thì để riêng và tạo việc cần xử lý tay cho admin, không chặn các lượt sau."));
+                "Một lượt vượt link ghi lỗi bấy nhiêu lần trong khi các lượt khác vẫn ghi được thì để riêng và gửi email báo đội kỹ thuật (một lần cho mỗi lượt), không chặn các lượt sau."));
             ds.Add(Int(SettingKeys.GateEventStreamMax, NhomKyThuat, 1000000, 10000, 100000000, "lượt",
                 "Số lượt vượt link tối đa được giữ chờ ghi vào kho thống kê khi kho thống kê gặp sự cố. Vượt mức này thì bỏ phần thống kê cũ nhất (tiền và nhãn không bị ảnh hưởng) để cổng link không phải ngừng."));
             ds.Add(Seconds(SettingKeys.GateCatalogMaxAge, NhomKyThuat, 15, 3, 3600,
@@ -806,8 +786,6 @@ namespace Crowd.BuildingBlocks.Settings
                 "Độ dài mã link ngẫu nhiên."));
             ds.Add(Int(SettingKeys.LinkBulkMax, NhomCongLink, 100, 1, 1000, "link",
                 "Rút gọn hàng loạt tối đa bấy nhiêu link mỗi lần."));
-            ds.Add(Int(SettingKeys.LinkReportReviewThreshold, NhomCongLink, 3, 1, 1000, "báo cáo",
-                "Link bị báo cáo từ bấy nhiêu IP khác nhau thì vào hàng đợi kiểm duyệt."));
             ds.Add(Seconds(SettingKeys.LinkScanInterval, NhomKyThuat, 2, 1, 3600,
                 "Worker quét link chờ kiểm duyệt (Safe Browsing) sau mỗi khoảng này."));
             ds.Add(Int(SettingKeys.LinkReferralPercent, NhomCongLink, 10, 0, 50, "%",

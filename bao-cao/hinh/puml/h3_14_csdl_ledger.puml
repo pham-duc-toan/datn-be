@@ -60,6 +60,7 @@ entity transfers {
 }
 entity project_escrows {
   * project_id : uuid <<PK>>
+  * submission_round : int <<PK>>
   --
   owner_id : uuid
   state : varchar
@@ -75,7 +76,7 @@ entity earnings {
   --
   kind : varchar
   source_id : uuid
-  project_id, labeler_id : uuid
+  project_id, labeler_id, link_id : uuid
   amount_vnd : bigint
   earned_at : timestamptz
 }
@@ -87,26 +88,74 @@ entity withdrawals {
   bank_account : varchar
   state : varchar
   idempotency_key : varchar
+  reviewed_at : timestamptz
+  payout_overdue_notified_at : timestamptz
 }
 entity gate_clicks {
   * click_id : uuid <<PK>>
   --
-  link_id, project_id, sharer_id : uuid
-  sharer_amount_vnd : bigint
+  batch_id, link_id, project_id, sharer_id : uuid
+  sharer_amount_vnd, platform_amount_vnd : bigint
   state : varchar
+  received_at, validated_at, settled_at : timestamptz
 }
-entity invoices {
-  * id : uuid <<PK>>
+entity business_spending_daily {
+  * business_id : uuid <<PK>>
+  * day : date <<PK>>
+  * project_id : uuid <<PK>>
   --
-  business_id : uuid
-  number, serial, period : varchar
-  total_vnd : bigint
-  items : jsonb
+  deposited_vnd, reserved_vnd : bigint
+  reward_paid_vnd, gate_paid_vnd : bigint
+  platform_fee_vnd, refunded_vnd : bigint
 }
 accounts ||-right-o{ transfers
 project_escrows ||-down-o{ earnings
 accounts -[hidden]down- project_escrows
 transfers -[hidden]down- withdrawals
 withdrawals -[hidden]down- gate_clicks
-project_escrows -[hidden]right- invoices
+entity reconciliation_alerts {
+  * key : varchar <<PK>>
+  --
+  last_alert_at : timestamptz
+  alert_count : int
+}
+package "ClickHouse ledger (bản sao để đối soát)" as CHL {
+  entity "transfers" as ch_transfers {
+    * id : Int64
+    --
+    type, reference : String
+    from_account, to_account : String
+    amount : Int64
+    created_at : DateTime64
+  }
+  entity so_du_ngay {
+    * ngay : Date
+    * account : String
+    --
+    vao, ra, cuoi_ngay : Int64
+    lan_tinh : DateTime64
+  }
+  entity doi_soat {
+    * ngay : Date
+    * loai : String
+    --
+    trang_thai : String
+    so_lan_chuyen, so_tai_khoan, so_lech : Int64
+    tom_tat, chi_tiet : String
+    lan_chay : DateTime64
+  }
+  entity pg_bien_dong {
+    lan : UUID
+    account : String
+    vao, ra : Int64
+  }
+  entity pg_so_du {
+    lan : UUID
+    account : String
+    so_du : Int64
+  }
+}
+project_escrows -[hidden]right- business_spending_daily
+business_spending_daily -[hidden]down- reconciliation_alerts
+gate_clicks -[hidden]down- CHL
 @enduml

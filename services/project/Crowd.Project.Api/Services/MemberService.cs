@@ -15,6 +15,7 @@ using Crowd.Project.Domain.Members;
 using Crowd.Project.Domain.Projects;
 using Crowd.Project.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Crowd.Project.Api.Services
 {
@@ -286,18 +287,50 @@ namespace Crowd.Project.Api.Services
             await _db.SaveChangesAsync(ct);
         }
 
+        /// <summary>
+        /// POST /projects/{id}/members/{userId}/block — chu du an chan mot thanh vien (kien truc 3.68). Chan co hieu luc NGAY,
+        /// trong MOT transaction (truoc day task-svc lam khi nhan member.blocked — event ket trong DLQ thi labeler bi chan
+        /// van lam tiep duoc):
+        ///   - Dang chay / Tam dung: huy MOI bai cua nguoi do — dang lam LAN da nop (VoidedByOwner): bai khong duoc tinh,
+        ///     khong vao so da so, khong thuong. Chua tra tien truoc luc cham nen khong hoan gi.
+        ///   - Dang cham: KHONG cho chan (409 dang_cham_khong_chan_duoc) — ket qua cham da dung bai nay.
+        ///   - Hoan thanh / Da huy: chi chan, khong doi bai nao.
+        /// Khoa dot thu bai (FOR UPDATE) TRUOC roi doc lai trang thai du an — cung thu tu khoa voi nop bai / dong thu bai, nen
+        /// "chan" va "dong thu bai" khong the chay xen nhau; labeler nop dung luc do thi mot ben nhan 409.
+        /// </summary>
         public async Task<MemberResponse> ChanAsync(Guid projectId, Guid userId, Caller caller, CancellationToken ct)
         {
             await _access.LayDeQuanLyAsync(projectId, caller, ct);
             ProjectMember m = await LayThanhVienAsync(projectId, userId, ct);
+            DateTimeOffset luc = _clock.GetUtcNow();
 
-            m.Chan(_clock.GetUtcNow());
-            // Chan co hieu luc NGAY: bai dang lam bi huy trong cung transaction (truoc day task-svc lam khi nhan
-            // member.blocked — event ket trong DLQ thi labeler bi chan van lam tiep duoc).
-            await _revoker.ThuHoiAsync(projectId, userId, _clock.GetUtcNow(), ct);
-            _events.Phat(caller, new MemberBlocked { ProjectId = projectId, UserId = userId });
+            IDbContextTransaction tx = await _db.Database.BeginTransactionAsync(ct);
+            try
+            {
+                await LamBaiQueries.KhoaDotAsync(_db, projectId, ct);
+                LabelingProject duAn = await _db.Projects.AsNoTracking().FirstAsync(p => p.Id == projectId, ct);
+                duAn.KiemTraChoChanThanhVien();
 
-            await _db.SaveChangesAsync(ct);
+                m.Chan(luc);
+                KetQuaHuyDoChan huy = await _revoker.HuyDoChuChanAsync(duAn, userId, luc, ct);
+
+                _events.Phat(caller, new MemberBlocked
+                {
+                    ProjectId = projectId,
+                    UserId = userId,
+                    Via = MemberBlockedVia.Project,
+                    ProjectName = duAn.Name,
+                    VoidedSubmittedCount = huy.DaNop,
+                });
+
+                await _db.SaveChangesAsync(ct);
+                await tx.CommitAsync(ct);
+            }
+            finally
+            {
+                await tx.DisposeAsync();
+            }
+
             return TaoResponse(m);
         }
 

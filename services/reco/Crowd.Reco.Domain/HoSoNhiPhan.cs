@@ -30,7 +30,7 @@ namespace Crowd.Reco.Domain
     }
 
     /// <summary>
-    /// Ho so so thich MOT dong moi labeler (Q5-B, ke-hoach-bo-sung-bao-cao G9): moi the da cham = 10 byte
+    /// Ho so so thich MOT dong moi labeler (Q5-B, kien-truc 3.61): moi the da cham = 10 byte
     ///   [chi so the uint16][a float32][b float32]  (little-endian, xep theo chi so tang dan)
     /// va MOT moc cap nhat cho ca nguoi. Quen dan la phep nhan DEU tren moi the (0,5 ^ (so ngay / chu ky)), nen
     /// mot moc chung cho ket qua y het moi the mot moc rieng (bang cu labeler_affinity).

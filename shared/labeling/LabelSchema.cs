@@ -70,6 +70,9 @@ namespace Crowd.Labeling
 
         public static LabelSchema Doc(JsonElement json)
         {
+            // 0. Cong cu DA BO: bao bang ma rieng, ro rang (khong de roi vao loi "loai la" cua JSON Schema).
+            KiemCongCuDaBo(json);
+
             // 1. Hinh dang.
             JsonSchemas.KiemTapNhan(json);
 
@@ -119,31 +122,35 @@ namespace Crowd.Labeling
                 tools.Add(t);
             }
 
-            // Quan he tro toi mot cong cu span CUNG tap nhan (khai truoc hay sau deu duoc).
-            for (int i = 0; i < tools.Count; i++)
+            return new LabelSchema(modality, segment, tools);
+        }
+
+        /// <summary>
+        /// Cong cu "Quan he giua doan" (relation) da bo khoi he thong: khong tao moi / sua duoc. Ma loi "cong_cu_da_bo".
+        /// </summary>
+        private static void KiemCongCuDaBo(JsonElement json)
+        {
+            JsonElement tools;
+            if (json.ValueKind != JsonValueKind.Object || !json.TryGetProperty("tools", out tools) || tools.ValueKind != JsonValueKind.Array)
             {
-                ToolDefinition t = tools[i];
-                if (t.Kind != ToolKinds.Relation)
-                {
-                    continue;
-                }
-
-                ToolDefinition? dich = null;
-                foreach (ToolDefinition k in tools)
-                {
-                    if (k.Name == t.SpanTool)
-                    {
-                        dich = k;
-                    }
-                }
-
-                if (dich == null || dich.Kind != ToolKinds.Span)
-                {
-                    throw Loi(ViTri(i, t) + ": cần chọn một công cụ " + TenHienThi.CuaCongCu(ToolKinds.Span) + " trong tập nhãn làm đoạn gốc.");
-                }
+                return;
             }
 
-            return new LabelSchema(modality, segment, tools);
+            int chiSo = 0;
+            foreach (JsonElement t in tools.EnumerateArray())
+            {
+                JsonElement kind;
+                if (t.ValueKind == JsonValueKind.Object && t.TryGetProperty("kind", out kind)
+                    && kind.ValueKind == JsonValueKind.String && kind.GetString() == ToolKinds.DaBoQuanHe)
+                {
+                    throw new LabelFormatException(
+                        "cong_cu_da_bo",
+                        "Công cụ thứ " + (chiSo + 1) + " (Quan hệ giữa đoạn) không còn được hỗ trợ. "
+                        + "Hãy dùng công cụ “" + TenHienThi.CuaCongCu(ToolKinds.Span) + "” hoặc “" + TenHienThi.CuaCongCu(ToolKinds.Classification) + "” thay thế.");
+                }
+
+                chiSo++;
+            }
         }
 
         /// <summary>Ten khoa cac cong cu CHUA co cau hoi (theo thu tu khai bao). Rong = du cau hoi, publish duoc.</summary>

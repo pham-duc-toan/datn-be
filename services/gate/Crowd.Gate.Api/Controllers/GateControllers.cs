@@ -61,7 +61,7 @@ namespace Crowd.Gate.Api.Controllers
             return Ok(await _gate.TaoPhienAsync(code, body, Khach(), ct));
         }
 
-        /// <summary>POST /g/sessions/{id}/submit {"answers":{sampleId: nhan}} — dat: redirectUrl; truot: newSession.</summary>
+        /// <summary>POST /g/sessions/{id}/submit {"answers":{sampleId: nhan}} — dat: redirectUrl; truot: attemptsLeft (lam bai khac = mo phien moi cung link) hoac blocked + blockedUntil.</summary>
         [HttpPost("g/sessions/{id:guid}/submit")]
         public async Task<IActionResult> Nop(Guid id, [FromBody] SubmitRequest? body, CancellationToken ct)
         {

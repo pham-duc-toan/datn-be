@@ -76,6 +76,47 @@ namespace Crowd.Gate.Tests
         }
 
         [Fact]
+        public void Truot_chua_du_gioi_han_thi_bao_con_bao_nhieu_lan_thu_du_gioi_han_thi_chan()
+        {
+            // Gioi han 3: truot lan 1, 2 con 2, 1 lan thu; lan 3 chan.
+            Assert.False(LuatCongLink.DanhGiaTruot(1, 3).BiChan);
+            Assert.Equal(2, LuatCongLink.DanhGiaTruot(1, 3).ConLanThu);
+            Assert.Equal(1, LuatCongLink.DanhGiaTruot(2, 3).ConLanThu);
+
+            KetQuaTruot chan = LuatCongLink.DanhGiaTruot(3, 3);
+            Assert.True(chan.BiChan);
+            Assert.Equal(0, chan.ConLanThu);
+
+            // Dem vuot gioi han (hai request cung luc) van la chan, khong am.
+            Assert.True(LuatCongLink.DanhGiaTruot(5, 3).BiChan);
+            Assert.Equal(0, LuatCongLink.DanhGiaTruot(5, 3).ConLanThu);
+
+            // Gioi han 1: truot lan dau da chan.
+            Assert.True(LuatCongLink.DanhGiaTruot(1, 1).BiChan);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => LuatCongLink.DanhGiaTruot(1, 0));
+        }
+
+        [Fact]
+        public void Cau_cua_phien_truot_xuong_cuoi_khong_mat_cau_nao_va_giu_thu_tu_con_lai()
+        {
+            Guid a = Guid.NewGuid();
+            Guid b = Guid.NewGuid();
+            Guid c = Guid.NewGuid();
+            Guid d = Guid.NewGuid();
+
+            List<Guid> kq = LuatCongLink.UuTienCauMoi(new List<Guid> { a, b, c, d }, new HashSet<Guid> { a, c });
+            Assert.Equal(new List<Guid> { b, d, a, c }, kq);
+
+            // Khong co cau cu: giu nguyen. Cau cu khong nam trong danh sach: bo qua.
+            Assert.Equal(new List<Guid> { a, b }, LuatCongLink.UuTienCauMoi(new List<Guid> { a, b }, new HashSet<Guid>()));
+            Assert.Equal(new List<Guid> { a, b }, LuatCongLink.UuTienCauMoi(new List<Guid> { a, b }, new HashSet<Guid> { Guid.NewGuid() }));
+
+            // Toan bo la cau cu (bo cau hoi nho): van tra du, khach khong ket.
+            Assert.Equal(new List<Guid> { a, b }, LuatCongLink.UuTienCauMoi(new List<Guid> { a, b }, new HashSet<Guid> { a, b }));
+        }
+
+        [Fact]
         public void Tien_mot_luot_phi_mot_dau()
         {
             // Kien truc 3.51: don gia 1.000, phi 30% = 300/nhan → sharer nhan tron 1.000/nhan, nen tang 300/nhan

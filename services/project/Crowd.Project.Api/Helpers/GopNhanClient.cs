@@ -137,7 +137,12 @@ namespace Crowd.Project.Api.Helpers
 
         private static AggregateRequest TaoLo(string tapNhanJson, NguongKhop nguong, double f1ToiThieu)
         {
-            AggregateRequest req = new AggregateRequest { LabelSchemaJson = tapNhanJson, MinF1 = f1ToiThieu };
+            AggregateRequest req = new AggregateRequest
+            {
+                LabelSchemaJson = tapNhanJson,
+                MinF1 = f1ToiThieu,
+                NumberTolerancePercent = nguong.SaiLechSoPhanTram,
+            };
             foreach (KeyValuePair<string, double> n in nguong.TheoLoai)
             {
                 req.Thresholds[n.Key] = n.Value;

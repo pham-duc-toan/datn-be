@@ -107,20 +107,8 @@ namespace Crowd.Project.Api.Services
                 throw new RuleViolationException("mau_chua_co_ket_qua", "Mẫu này chưa có câu trả lời nào được chấp nhận nên chưa sửa được.");
             }
 
-            // Ket qua so dong cua cac cong cu KHONG sua — de kiem quan he tro toi doan span nguoi thue khong sua.
-            JsonObject ngoaiCanh = new JsonObject();
-            foreach (KeyValuePair<string, JsonNode?> t in soDong.Tools)
-            {
-                JsonObject? o = t.Value as JsonObject;
-                JsonNode? final = o == null ? null : o["final"];
-                if (final != null)
-                {
-                    ngoaiCanh[t.Key] = final.DeepClone();
-                }
-            }
-
             // Sai dinh dang → LabelFormatException → 400 (cung thong bao voi luc labeler nop).
-            string giaTri = LabelPayload.ChuanHoaMotPhan(tapNhan, body.Data.Value, SampleMetadata.Tu(mau.Metadata), ngoaiCanh);
+            string giaTri = LabelPayload.ChuanHoaMotPhan(tapNhan, body.Data.Value, SampleMetadata.Tu(mau.Metadata));
             List<string> congCu = ((JsonObject)JsonNode.Parse(giaTri)!).Select(k => k.Key).ToList();
             string bam = SuaKetQua.BamSoDong(soDong.Tools, congCu);
 

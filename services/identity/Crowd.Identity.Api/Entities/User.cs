@@ -82,6 +82,12 @@ namespace Crowd.Identity.Api.Entities
         /// <summary>Khoa anh dai dien trong bucket avatars; null = chua co.</summary>
         public string? AvatarKey { get; private set; }
 
+        /// <summary>
+        /// Ma nguoi xem 8 ky tu (C24) — tat dinh tu id (MaNguoiXem), in mo len anh / video o frontend; admin tra nguoc bang chi
+        /// muc unique ux_users_viewer_code. Sinh luc tao tai khoan; tai khoan cu (truoc C24) null cho toi lan dau mo ho so.
+        /// </summary>
+        public string? ViewerCode { get; private set; }
+
         public IReadOnlyList<string> Domains
         {
             get { return _domains; }
@@ -216,6 +222,17 @@ namespace Crowd.Identity.Api.Entities
         public void DatAvatar(string? key)
         {
             AvatarKey = key;
+        }
+
+        /// <summary>Gan ma nguoi xem (do KhoaDuLieu.TinhMaNguoiXem tinh). Khong doi duoc sau khi da luu — anh lo cu van tra ra dung nguoi.</summary>
+        public void DatMaNguoiXem(string ma)
+        {
+            if (ma == null || ma.Length != 8)
+            {
+                throw new ArgumentException("ma nguoi xem phai dung 8 ky tu", nameof(ma));
+            }
+
+            ViewerCode = ma;
         }
 
         public bool LaDoanhNghiep()

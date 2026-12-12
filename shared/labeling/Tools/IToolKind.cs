@@ -22,9 +22,9 @@ namespace Crowd.Labeling.Tools
 
         /// <summary>
         /// Ket qua nop co khop dap an khong — cham cau vang, bai test dau vao.
-        /// Nguong: matchThreshold cua cong cu, khong co thi nguongMacDinh (setting
-        /// labeling.threshold.*), khong co nua thi mac dinh cua thu vien.
+        /// Nguong: theo loai cong cu trong nguong (setting labeling.threshold.* da chot vao du an), loai nao khong
+        /// co thi mac dinh cua thu vien. Cong cu khong tu khai nguong rieng (kien truc 3.70).
         /// </summary>
-        bool Khop(JsonNode nop, JsonNode dapAn, ToolDefinition tool, double? nguongMacDinh, SampleMetadata mau);
+        bool Khop(JsonNode nop, JsonNode dapAn, ToolDefinition tool, NguongKhop nguong, SampleMetadata mau);
     }
 }

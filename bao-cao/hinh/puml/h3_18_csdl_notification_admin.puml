@@ -50,6 +50,7 @@ package "notification_db" as NDB {
     user_id : uuid
     type, title, body, link : varchar
     amount_vnd : bigint
+    merged_count : int
     read_at : timestamptz
     email_state : varchar
     email_cursor : uuid
@@ -67,6 +68,12 @@ package "notification_db" as NDB {
     body : varchar
     state : varchar
   }
+  entity language_preferences {
+    * user_id : uuid <<PK>>
+    --
+    language : varchar
+    updated_at : timestamptz
+  }
   entity broadcast_cursors {
     * user_id : uuid <<PK>>
     --
@@ -81,23 +88,36 @@ package "admin_db" as ADB {
     version : int
   }
   entity setting_history {
-    * id : uuid <<PK>>
+    * id : bigint <<PK>>
     --
     key : varchar <<FK>>
     old_value, new_value : jsonb
     reason : varchar
   }
-  entity manual_actions {
-    * action_id : uuid <<PK>>
-    --
-    kind, title : varchar
-    status : varchar
-  }
   entity workspace_templates {
     * id : uuid <<PK>>
     --
     code, name, modality : varchar
+    description : varchar
     label_schema : jsonb
+    suggested_redundancy : int
+    suggested_unit_price_vnd : bigint
+    active : bool
+  }
+  entity tags {
+    * id : uuid <<PK>>
+    --
+    code, name, kind : varchar
+    hidden : bool
+    merged_into : varchar
+  }
+  entity announcements {
+    * id : uuid <<PK>>
+    --
+    title, body, audience : varchar
+    send_email : bool
+    created_by : uuid
+    created_at : timestamptz
   }
 }
 package "ClickHouse admin" as CHR {

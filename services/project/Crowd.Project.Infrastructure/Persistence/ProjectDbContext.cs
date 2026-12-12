@@ -63,6 +63,9 @@ namespace Crowd.Project.Infrastructure.Persistence
 
         public DbSet<SampleOverride> SampleOverrides => Set<SampleOverride>();
 
+        /// <summary>So file bi bo qua vi trung noi dung cua tung du an (chi cong don; cap nhat bang SQL upsert).</summary>
+        public DbSet<DemFileTrung> DuplicateCounters => Set<DemFileTrung>();
+
         // ---- Viec chay nen cua nguoi thue (3.41, bang chung 3.46) ----
 
         /// <summary>Viec chay nen (tao file ket qua, giai nen ZIP) — kien truc 3.46.</summary>
@@ -84,6 +87,7 @@ namespace Crowd.Project.Infrastructure.Persistence
             modelBuilder.ApplyConfiguration(new LabelingProjectConfiguration());
             modelBuilder.ApplyConfiguration(new ProjectMemberConfiguration());
             modelBuilder.ApplyConfiguration(new SampleConfiguration());
+            modelBuilder.ApplyConfiguration(new DemFileTrungConfiguration());
             modelBuilder.ApplyConfiguration(new GoldItemConfiguration());
             modelBuilder.ApplyConfiguration(new EntranceAttemptConfiguration());
             modelBuilder.ApplyConfiguration(new InviteCodeConfiguration());

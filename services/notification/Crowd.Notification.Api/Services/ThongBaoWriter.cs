@@ -91,10 +91,54 @@ namespace Crowd.Notification.Api.Services
             return BaoRealtimeAsync(ma, t.Id, ct);
         }
 
+        /// <summary>
+        /// Thong bao phat chung IDEMPOTENT theo <paramref name="id"/> (khoa nghiep vu, vd id lenh rut): da co dong id nay thi
+        /// khong ghi them (event den lai / hai ban cung nhan). Khong gui email — viec van hanh cho admin chi hien trong ung dung.
+        /// Tra true neu vua ghi moi.
+        /// </summary>
+        public async Task<bool> GhiPhatChungMotLanAsync(Guid id, Guid ma, string loai, NoiDung noiDung, CancellationToken ct)
+        {
+            if (noiDung == null)
+            {
+                throw new ArgumentNullException(nameof(noiDung));
+            }
+
+            TimLoai(loai);
+            if (await _db.ThongBaos.AsNoTracking().AnyAsync(t => t.Id == id, ct))
+            {
+                return false;
+            }
+
+            ThongBao moi = ThongBao.TaoPhatChung(id, ma, loai, noiDung, false, _clock.GetUtcNow());
+            _db.ThongBaos.Add(moi);
+            await BaoRealtimeAsync(ma, moi.Id, ct);
+            return true;
+        }
+
         /// <summary>Email giao dich (xac thuc email, dat lai mat khau) — khong thanh thong bao trong ung dung.</summary>
         public void GhiEmailGiaoDich(Guid userId, string toEmail, string ten, string tieuDe, string noiDung)
         {
             _db.EmailGiaoDichs.Add(EmailGiaoDich.Tao(userId, toEmail, ten, tieuDe, noiDung, _clock.GetUtcNow()));
+        }
+
+        /// <summary>
+        /// Email van hanh gui MOT LAN theo <paramref name="id"/> (khoa tat dinh cua ca, kien truc 3.74): da co dong email id nay
+        /// (bang transactional_emails giu noi dung sau khi gui) thi khong ghi them. Tra true neu vua ghi moi.
+        /// </summary>
+        public async Task<bool> GhiEmailVanHanhMotLanAsync(Guid id, string toEmail, string ten, NoiDung email, CancellationToken ct)
+        {
+            if (email == null)
+            {
+                throw new ArgumentNullException(nameof(email));
+            }
+
+            if (await _db.EmailGiaoDichs.AsNoTracking().AnyAsync(e => e.Id == id, ct))
+            {
+                return false;
+            }
+
+            _db.EmailGiaoDichs.Add(EmailGiaoDich.TaoVoiId(id, Guid.Empty, toEmail, ten, email.TieuDe, email.NoiDungChinh, _clock.GetUtcNow()));
+            return true;
         }
 
         /// <summary>

@@ -85,6 +85,12 @@ builder.Services.AddScoped<PaymentEventPublisher>();
 builder.Services.AddScoped<DepositService>();
 builder.Services.AddScoped<PayoutService>();
 
+// Trang thai khoa tai khoan nguoi rut cho man chi tien cua admin: doc view v_user_status cua identity bang role chi doc
+// payment_reader (kien truc 3.32). Khong co chuoi ket noi / identity tat → cot trang thai de trong, man chi tien van chay.
+builder.Services.AddSingleton<INguonTrangThaiNguoiDung>(sp => new NguonTrangThaiNguoiDung(
+    cfg.GetConnectionString("IdentityRead"),
+    sp.GetRequiredService<ILogger<NguonTrangThaiNguoiDung>>()));
+
 // Doi soat lenh nap qua cong con treo — IPN bi lac / den tre (VD-M-09).
 builder.Services.AddHostedService<DepositReconcileWorker>();
 

@@ -3,8 +3,10 @@
 # Kiem:
 #   [1] ket qua co san, khop; ban sao ClickHouse du so lan chuyen cua ngay da khep
 #   [2] sua thang so du mot tai khoan (gia lap gian lan) → doi chieu toan bo bao LECH + email doi ky thuat; tra lai → khop
-#   [3] payment co lenh nap thanh cong ma so cai khong ghi → doi soat lai ngay do bao lech + viec can xu ly tay; xoa → khop
-#   [4] lenh rut da duyet ma admin chua chuyen khoan (lui gio lenh) → viec "rut tien treo"; admin bam "Da chuyen" → het treo
+#   [3] payment co lenh nap thanh cong ma so cai khong ghi → doi soat lai ngay do bao lech + DUNG MOT email ky thuat (3.74: khong
+#       con bang manual_actions / viec tay); xoa → khop
+#   [4] lenh rut da duyet ma admin chua chuyen khoan (lui gio lenh) → admin nhan MOT thong bao "Lenh rut tien chua duoc chuyen" co
+#       link /admin/chi-tien?id= (3.66; quet lai khong them); admin bam "Da chuyen" → het treo
 # Chay: python e2e_doi_soat.py   (stack demo: E2E_PROFILE=demo). Chay MOT MINH (sua so du tai khoan).
 import os, subprocess, sys, time, uuid
 from datetime import datetime, timedelta, timezone
@@ -129,15 +131,13 @@ try:
          ma_gia in dong_cong("manual_transfer")["technicalDetail"] and "chua_ghi_so" in dong_cong("manual_transfer")["technicalDetail"],
          dong_cong("manual_transfer")["technicalDetail"][:300])
     ma_ngan = ma_gia.replace("-", "")[:8].upper()
-    kiem("admin co viec can xu ly tay: nap thanh cong nhung vi chua duoc cong",
-         cho(lambda: sql("admin", f"select count(*) from manual_actions where kind = 'doi_soat_cong' and detail like '%{ma_ngan}%'") == "1", 30),
-         sql("admin", "select title, detail from manual_actions where kind = 'doi_soat_cong' order by opened_at desc limit 1"))
-    kiem("noi dung viec bang loi thuong", "chưa được cộng" in sql("admin", f"select title from manual_actions where kind = 'doi_soat_cong' "
-                                                                           f"and detail like '%{ma_ngan}%'"))
+    CHU_DE_NAP = "Nạp tiền thành công nhưng ví chưa được cộng"
+    kiem("doi ky thuat nhan email ky thuat: nap thanh cong nhung vi chua duoc cong (nhac dung lenh)",
+         bool(thu_toi(OPS, CHU_DE_NAP, ma_ngan, 60)), email_canh_bao(CHU_DE_NAP, t_bat_dau))
+    kiem("bang manual_actions cua admin da bo (3.74)", sql("admin", "select to_regclass('public.manual_actions') is null") == "t")
     requests.post(G + f"/payments/admin/reconciliation/run?day={ngay_cong}", headers=admin).raise_for_status()
     time.sleep(3)
-    kiem("doi soat lai lan nua khong tao viec trung",
-         sql("admin", f"select count(*) from manual_actions where kind = 'doi_soat_cong' and detail like '%{ma_ngan}%'") == "1")
+    kiem("doi soat lai lan nua khong gui email trung (ma ca tat dinh)", len(thu_toi(OPS, CHU_DE_NAP, ma_ngan, 5) or []) == 1)
     sql("payment", f"delete from payment_intents where id = '{ma_gia}'")
     lenh_gia = None
     t3 = datetime.now(timezone.utc)
@@ -145,7 +145,7 @@ try:
     kiem("bo lenh gia → ngay do khop lai",
          cho(lambda: moi_hon(dong_cong("*"), t3) and dong_cong("*")["ledgerStatus"] == "khop", 60), dong_cong("*"))
 
-    print("\n[4] Lenh rut da duyet ma admin chua chuyen khoan qua lau → viec 'rut tien treo'")
+    print("\n[4] Lenh rut da duyet ma admin chua chuyen khoan qua lau → admin nhan MOT thong bao (3.66)")
     toi_thieu = int(sql("admin", "select value from v_settings where key = 'ledger.withdraw_min_vnd'") or "50000")
     lab = None
     for dong in sql("ledger", f"select split_part(code, ':', 2) from accounts where code like 'labeler:%:available' "
@@ -173,14 +173,26 @@ try:
                   f"reviewed_at = reviewed_at - interval '2 days' where id = '{lenh_rut}'")
     t4 = datetime.now(timezone.utc)
     requests.post(G + "/ledger/admin/reconciliation/run", headers=admin).raise_for_status()
-    kiem("quet tien treo: admin co viec 'rut tien treo' cho dung nguoi, dung so tien",
-         cho(lambda: sql("admin", f"select count(*) from manual_actions where kind = 'rut_tien_treo' and user_id = '{lab['id']}' "
-                                  f"and status = 'pending' and amount_vnd > 0") == "1", 60),
-         sql("admin", f"select kind, status, amount_vnd from manual_actions where user_id = '{lab['id']}'"))
+    link_lenh = f"/admin/chi-tien?id={lenh_rut}"
+
+    def thong_bao_admin():
+        ds = requests.get(G + "/notifications/me?pageSize=100", headers=admin).json().get("items", [])
+        return [x for x in ds if x.get("link") == link_lenh]
+    tb = cho(thong_bao_admin, 60)
+    kiem("quet tien treo: admin co MOT thong bao 'Lenh rut tien chua duoc chuyen' co link toi dung lenh (/admin/chi-tien?id=)",
+         bool(tb) and len(tb) == 1 and tb[0]["title"] == "Lệnh rút tiền chưa được chuyển" and "chưa được chuyển" in tb[0]["body"], tb)
+    kiem("thong bao bang loi thuong: nhac so tien + 'vao Chi tien rut', khong chu ky thuat",
+         bool(tb) and f"{toi_thieu:,}".replace(",", ".") in tb[0]["body"] and "Chi tiền rút" in tb[0]["body"]
+         and not any(t in (tb[0]["title"] + tb[0]["body"]).lower() for t in ("queue", "event", "outbox", "worker")), tb and tb[0]["body"])
+    kiem("lenh da duoc danh dau da bao (payout_overdue_notified_at)",
+         sql("ledger", f"select payout_overdue_notified_at is not null from withdrawals where id = '{lenh_rut}'") == "t")
     kiem("ket qua quet tien treo bao lech", cho(lambda: moi_hon(so_cai().get("stuck"), t4) and so_cai()["stuck"]["status"] == "lech", 30),
          so_cai().get("stuck"))
-    kiem("noi dung viec bang loi thuong, chi cho admin cach xu ly",
-         "chuyển khoản" in sql("admin", f"select detail from manual_actions where kind = 'rut_tien_treo' and user_id = '{lab['id']}'"))
+    kiem("khong con viec tay 'rut_tien_treo' (bang manual_actions da bo)", sql("admin", "select to_regclass('public.manual_actions') is null") == "t")
+    t4b = datetime.now(timezone.utc)
+    requests.post(G + "/ledger/admin/reconciliation/run", headers=admin).raise_for_status()
+    cho(lambda: moi_hon(so_cai().get("stuck"), t4b), 60)
+    kiem("quet lai khong them thong bao (moi lenh bao dung MOT lan)", len(thong_bao_admin()) == 1, thong_bao_admin())
     chi_tien_rut(lenh_rut, "E2E-DOISOAT-" + uuid.uuid4().hex[:8])
     kiem("admin xac nhan da chuyen → lenh rut hoan tat",
          cho(lambda: sql("ledger", f"select state from withdrawals where id = '{lenh_rut}'") == "Completed", 60),
@@ -198,9 +210,6 @@ finally:
     if lenh_rut:
         sql("ledger", f"update withdrawals set created_at = created_at + interval '2 days', "
                       f"reviewed_at = reviewed_at + interval '2 days' where id = '{lenh_rut}' and created_at < now() - interval '1 day'")
-    # Viec do bo test tao: dong lai (giu dau vet, khong de hang doi admin day viec gia).
-    sql("admin", f"update manual_actions set status = 'resolved', resolved_at = now(), note = 'e2e doi soat' "
-                 f"where status = 'pending' and kind in ('doi_soat_cong', 'rut_tien_treo') and opened_at >= '{t_bat_dau.isoformat()}'")
     for key, v in GOC.items():
         requests.put(G + f"/admin/settings/{key}", headers=admin, json={"value": v, "reason": "e2e doi soat: tra lai"})
     print(f"\n== KET QUA: {KQ['pass']} PASS, {KQ['fail']} FAIL")

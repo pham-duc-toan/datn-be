@@ -38,7 +38,7 @@ namespace Crowd.Project.Domain.Annotations
 
         /// <summary>
         /// Dau van tay KET QUA SO DONG cua dung cac cong cu da sua, luc sua (SuaKetQua.BamSoDong). Lech voi hien tai =
-        /// so dong da doi sau khi sua (vd khieu nai duoc chap nhan them nhan) → bao nguoi thue xem lai.
+        /// so dong da doi sau khi sua (vd nhan moi vao ket qua) → bao nguoi thue xem lai.
         /// </summary>
         public string ConsensusHash { get; private set; }
 

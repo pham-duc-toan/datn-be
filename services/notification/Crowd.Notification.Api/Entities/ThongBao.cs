@@ -98,6 +98,17 @@ namespace Crowd.Notification.Api.Entities
         }
 
         /// <summary>
+        /// Thong bao phat chung co ID DO NGUOI GOI DAT (idempotent theo mot khoa nghiep vu): event den lai thi nguoi goi tim
+        /// theo id, da co thi bo — khong tao dong thu hai (vd lenh rut qua han: id thong bao = id lenh rut).
+        /// </summary>
+        public static ThongBao TaoPhatChung(Guid id, Guid ma, string loai, NoiDung noiDung, bool guiEmail, DateTimeOffset luc)
+        {
+            ThongBao t = TaoPhatChung(ma, loai, noiDung, guiEmail, luc);
+            t.Id = id;
+            return t;
+        }
+
+        /// <summary>
         /// Dot gui email phat chung xong mot lo: ghi con tro (nguoi cuoi cua lo) va hen lo sau (gioi han toc do).
         /// </summary>
         public void GuiPhatChungTiep(Guid conTro, DateTimeOffset loSau)

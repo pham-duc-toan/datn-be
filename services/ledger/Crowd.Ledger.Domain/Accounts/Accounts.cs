@@ -46,6 +46,33 @@ namespace Crowd.Ledger.Domain.Accounts
             return "gateway:" + provider;
         }
 
+        /// <summary>Doc id nguoi thue tu ma "business:{id}:available"; ma khac dang do → false.</summary>
+        public static bool TryDocNguoiThue(string? code, out Guid businessId)
+        {
+            businessId = Guid.Empty;
+            const string dau = "business:";
+            const string duoi = ":available";
+            if (code == null || !code.StartsWith(dau, StringComparison.Ordinal) || !code.EndsWith(duoi, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            return Guid.TryParse(code.AsSpan(dau.Length, code.Length - dau.Length - duoi.Length), out businessId);
+        }
+
+        /// <summary>Doc id du an tu ma "escrow:project:{id}"; ma khac dang do → false.</summary>
+        public static bool TryDocKyQuyDuAn(string? code, out Guid projectId)
+        {
+            projectId = Guid.Empty;
+            const string dau = "escrow:project:";
+            if (code == null || !code.StartsWith(dau, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            return Guid.TryParse(code.AsSpan(dau.Length), out projectId);
+        }
+
         /// <summary>CHI tai khoan cong duoc am. Moi tai khoan khac am la loi tien.</summary>
         public static bool ChoPhepAm(string code)
         {

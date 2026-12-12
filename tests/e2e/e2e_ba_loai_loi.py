@@ -1,8 +1,10 @@
-# E2E BA LOAI KET QUA XU LY EVENT (kien truc 3.29):
+# E2E BA LOAI KET QUA XU LY EVENT (kien truc 3.29, doi nghia o 3.74):
 #   1. Ca binh thuong (doi tuong da xoa / da doi trang thai) → bo qua: khong thu lai, khong vao DLQ, khong lam phien ai.
-#   2. Can nguoi xu ly (tien khong chi duoc...) → muc "Viec can xu ly tay" trong hang doi duyet, admin bam "Da xu ly".
-#   3. Loi ky thuat → thu lai co gian cach, lan cuoi log Error, vao DLQ → the "Tinh trang he thong" + email doi ky thuat.
-# Moi ca gui THANG mot envelope hop le vao DUNG mot queue (amq.default) — khong lam phien consumer khac.
+#   2. Ca ky thuat (tien khong chi duoc, du lieu hong...) → KHONG con trang "Viec can xu ly tay" / API manual-actions cua admin:
+#      log Error + DUNG MOT email toi doi ky thuat (ops.alert_email), khong thu lai, khong vao DLQ.
+#   3. Loi ky thuat → thu lai co gian cach, lan cuoi log Error, vao DLQ → email canh bao hang loi toi doi ky thuat
+#      (khong con the "Tinh trang he thong" cua admin). Tin cua cong link (click.validated / gate.solved) di bang Kafka (3.75).
+# Moi ca gui THANG mot envelope hop le vao DUNG mot queue (amq.default) / topic Kafka — khong lam phien consumer khac.
 # Chay: python e2e_ba_loai_loi.py   (stack demo: E2E_PROFILE=demo; chay MOT MINH — xem chay_hoi_quy.py)
 import json, os, re, sys, time, uuid
 from datetime import datetime, timezone
@@ -53,87 +55,73 @@ def es_lan(eid, muc):
     return [h["_source"]["@timestamp"] for h in r.json().get("hits", {}).get("hits", [])] if r.status_code == 200 else []
 
 
-def viec_tay():
-    return requests.get(G + "/admin/manual-actions", headers=admin, params={"status": "all", "pageSize": 200}).json()["items"]
-
-
-def tim_viec(so_tien):
-    return [x for x in viec_tay() if x["amountVnd"] == so_tien]
+def thu_ky_thuat(ops, chu_de, chua, giay=60):
+    """Email ky thuat toi `ops` (tieu de co `chu_de`, noi dung co `chua`) — danh sach khop hoac None."""
+    return thu_toi(ops, chu_de, chua, giay)
 
 
 try:
     TIEN_KY_QUY = 100000 + int(uuid.uuid4().int % 800000)
     TIEN_LINK = 1000 + int(uuid.uuid4().int % 8000)
+    ops = f"ops-{TAG}@crowd.local"
+    dat_va_cho("ops.alert_email", ops, ["notification"])
+    CHU_DE_KY_QUY = "Ledger giữ ký quỹ cho dự án không còn tồn tại"
 
     # =================================================================================
-    print("\n[1] Loai 1 — ca binh thuong: bo qua, khong thu lai, khong vao DLQ, khong tao viec cho admin")
-    so_viec = len(viec_tay())
+    print("\n[1] Loai 1 — ca binh thuong: bo qua, khong thu lai, khong vao DLQ, khong email ky thuat")
     pid_xoa = str(uuid.uuid4())
-    e1, _ = gui("project-svc.video-prepared", "video.prepared", 1,
-                {"projectId": pid_xoa, "storageKey": f"{pid_xoa}/video.mp4", "succeeded": True, "error": None})
-    e2, _ = gui("project-svc.escrow-rejected", "escrow.rejected", 2,
-                {"projectId": pid_xoa, "ownerId": str(uuid.uuid4()), "reason": "e2e"})
-    kiem("video xong cho du an da xoa: log 'bo qua' muc Information", cho(lambda: es_dem(e1, "Information") > 0, 60))
-    kiem("ky quy bi tu choi cho du an da xoa: log 'bo qua'", cho(lambda: es_dem(e2, "Information") > 0, 60))
+    # 3.73: event video.prepared da bo (khong con cat video) → ca "bo qua" dung escrow.rejected cua du an khong con.
+    e2, _ = gui("project-svc.escrow-rejected", "escrow.rejected", 3,
+                {"projectId": pid_xoa, "submissionRound": 1, "ownerId": str(uuid.uuid4()), "reason": "e2e"})
+    kiem("ky quy bi tu choi cho du an da xoa: log 'bo qua' muc Information", cho(lambda: es_dem(e2, "Information") > 0, 60))
     time.sleep(3)
-    kiem("khong thu lai (khong co log canh bao / loi nao)", es_dem(e1, "Warning") + es_dem(e1, "Error") + es_dem(e2, "Warning") == 0)
-    kiem("khong vao DLQ", dlq("project-svc.video-prepared") == 0 and dlq("project-svc.escrow-rejected") == 0,
-         (dlq("project-svc.video-prepared"), dlq("project-svc.escrow-rejected")))
-    kiem("khong tao viec cho admin", len(viec_tay()) == so_viec)
+    kiem("khong thu lai (khong co log canh bao / loi nao)", es_dem(e2, "Warning") + es_dem(e2, "Error") == 0)
+    kiem("khong vao DLQ", dlq("project-svc.escrow-rejected") == 0, dlq("project-svc.escrow-rejected"))
+    kiem("khong gui email ky thuat (ca binh thuong khong phai viec cua ai)", thu_ky_thuat(ops, "Ca kỹ thuật", pid_xoa, 8) is None)
 
     # =================================================================================
-    print("\n[2] Loai 2 — can nguoi xu ly: muc trong trang 'Viec can xu ly tay' (bang rieng manual_actions, 3.33)")
+    print("\n[2] Loai 2 — ca ky thuat: log Error + MOT email doi ky thuat; admin khong con trang viec tay / the tinh trang (3.74)")
     pid_huy = str(uuid.uuid4())
-    e3, env3 = gui("project-svc.escrow-reserved", "escrow.reserved", 1, {"projectId": pid_huy, "amountVnd": TIEN_KY_QUY})
-    ds = cho(lambda: tim_viec(TIEN_KY_QUY), 60)
-    kiem("ky quy cho du an da xoa → mo viec can xu ly tay", ds and len(ds) == 1, ds)
-    v = ds[0] if ds else {}
-    kiem("tieu de / mo ta bang loi thuong, co so tien", v.get("title") == "Kiểm tra tiền ký quỹ của dự án đã huỷ"
-         and f"{TIEN_KY_QUY:,}".replace(",", ".") + " đ" in (v.get("detail") or "") and v.get("status") == "pending", v)
-    kiem("mo ta khong co thuat ngu dev", not TU_DEV.search((v.get("title") or "") + " " + (v.get("detail") or "")), v.get("detail"))
-    kiem("khong vao DLQ, khong thu lai", dlq("project-svc.escrow-reserved") == 0 and es_dem(e3, "Warning") <= 1 and es_dem(e3, "Error") == 0)
-    kiem("danh sach mac dinh (dang cho) co viec nay", any(x["actionId"] == v.get("actionId") for x in
-         requests.get(G + "/admin/manual-actions", headers=admin).json()["items"]))
+    e3, env3 = gui("project-svc.escrow-reserved", "escrow.reserved", 2, {"projectId": pid_huy, "submissionRound": 1, "amountVnd": TIEN_KY_QUY})
+    th = thu_ky_thuat(ops, CHU_DE_KY_QUY, pid_huy, 60)
+    kiem("ky quy cho du an khong con → doi ky thuat nhan email ky thuat", bool(th) and len(th) == 1, th and [m["Subject"] for m in th])
+    nd = requests.get(f"{MAILPIT}/api/v1/message/{th[0]['ID']}").json().get("Text", "") if th else ""
+    kiem("email nhac du an, so tien, ma ca (queue + ma event)", pid_huy in nd and f"{TIEN_KY_QUY:,}".replace(",", ".") + " đ" in nd and e3 in nd, nd[:400])
+    kiem("log Error ghi ma event de doi ky thuat tra (Kibana)", cho(lambda: es_dem(e3, "Error") > 0, 40))
+    kiem("khong vao DLQ, khong thu lai", dlq("project-svc.escrow-reserved") == 0 and es_dem(e3, "Warning") == 0)
 
     gui_lai("project-svc.escrow-reserved", env3)
-    time.sleep(6)
-    kiem("giao lai cung event: khong tao viec thu hai", len(tim_viec(TIEN_KY_QUY)) == 1)
+    time.sleep(8)
+    th2 = thu_ky_thuat(ops, CHU_DE_KY_QUY, pid_huy, 5)
+    kiem("giao lai cung event: van DUNG MOT email (ma ca tat dinh)", bool(th2) and len(th2) == 1, th2 and len(th2))
 
-    r = requests.post(G + f"/admin/manual-actions/{v.get('actionId')}/resolve", headers=admin, json={"note": ""})
-    kiem("danh dau xong ma khong ghi chu → 400", r.status_code == 400, r.text)
-    r = requests.post(G + f"/admin/manual-actions/{v.get('actionId')}/resolve", headers=admin, json={"note": "Đã kiểm tra ví, đã hoàn tiền"})
-    ma_xu_ly = r.headers.get("X-Correlation-Id")
-    kiem("danh dau da xu ly → 204", r.status_code == 204, r.text)
-    v2 = tim_viec(TIEN_KY_QUY)[0]
-    kiem("muc chuyen 'resolved', giu mo ta + ghi chu xu ly", v2["status"] == "resolved" and v2["note"] == "Đã kiểm tra ví, đã hoàn tiền"
-         and v2["detail"] == v["detail"] and v2["resolvedAt"], v2)
-    r = requests.post(G + f"/admin/manual-actions/{v.get('actionId')}/resolve", headers=admin, json={"note": "lan hai"})
-    kiem("danh dau lan hai → 409", r.status_code == 409, r.text)
-    kiem("ghi nguoi xu ly = admin", v2.get("resolvedBy") == ADMIN_ID, v2)
-    kiem("lich su request giu lan admin bam 'da xu ly' (ai, ket qua) — 3.56", cho(lambda: any(
-        x["userId"] == ADMIN_ID and x["status"] == 204 and x["method"] == "POST" and f"/admin/manual-actions/{v.get('actionId')}/resolve" in x["url"]
-        for x in lich_su(direction="in", correlationId=ma_xu_ly)), 30))
+    kiem("trang 'Viec can xu ly tay' cua admin da bo: GET /admin/manual-actions → 404",
+         requests.get(G + "/admin/manual-actions", headers=admin).status_code in (404, 405))
+    kiem("danh dau 'da xu ly' da bo: POST /admin/manual-actions/{id}/resolve → 404",
+         requests.post(G + f"/admin/manual-actions/{uuid.uuid4()}/resolve", headers=admin, json={"note": "x"}).status_code in (404, 405))
+    kiem("the 'Tinh trang he thong' da bo: GET /admin/system-health → 404", requests.get(G + "/admin/system-health", headers=admin).status_code in (404, 405))
+    kiem("bang manual_actions da xoa khoi CSDL admin", sql("admin", "select to_regclass('public.manual_actions') is null") == "t",
+         sql("admin", "select to_regclass('public.manual_actions')"))
 
-    # Ledger: tien luot vuot link cho du an khong co ky quy.
+    # Ledger: tien luot vuot link cho du an khong co ky quy — click.validated di bang KAFKA (3.75), khong con queue RabbitMQ.
     che_do = requests.get(G + "/admin/settings/ledger.gate_payout_mode", headers=admin).json()["value"]
     if che_do == "perClick":
-        e4, _ = gui("ledger-svc.click-validated", "click.validated", 1, {
-            "clickId": str(uuid.uuid4()), "labelCount": 2, "linkId": str(uuid.uuid4()), "platformAmountVnd": 100,
-            "projectId": str(uuid.uuid4()), "sharerAmountVnd": TIEN_LINK, "sharerId": str(uuid.uuid4()),
+        click = str(uuid.uuid4())
+        pid_click = str(uuid.uuid4())
+        sharer = str(uuid.uuid4())
+        e4 = kafka_gui_event("gate.click-validated", sharer, "click.validated", 1, {
+            "clickId": click, "labelCount": 2, "linkId": str(uuid.uuid4()), "platformAmountVnd": 100,
+            "projectId": pid_click, "sharerAmountVnd": TIEN_LINK, "sharerId": sharer,
             "validatedAt": datetime.now(timezone.utc).isoformat()})
-        dl = cho(lambda: tim_viec(TIEN_LINK), 60)
-        kiem("tien luot vuot link khong chi duoc → viec can xu ly tay (ledger)", dl and dl[0]["title"] == "Không trả được tiền lượt vượt link", dl)
-        kiem("ledger: khong vao DLQ", dlq("ledger-svc.click-validated") == 0)
-        if dl:
-            requests.post(G + f"/admin/manual-actions/{dl[0]['actionId']}/resolve", headers=admin, json={"note": "e2e"})
+        dl = thu_ky_thuat(ops, "Không trả được tiền lượt vượt link", click, 90)
+        kiem("tien luot vuot link khong chi duoc → doi ky thuat nhan DUNG MOT email ky thuat (ledger, qua Kafka)", bool(dl) and len(dl) == 1, dl and len(dl))
+        kiem("ledger: topic gate.click-validated.dlt khong co ban ghi nay (ca ky thuat khong phai loi mai)", e4 not in kafka_doc("gate.click-validated.dlt", 4000))
     else:
         print("  (bo qua ledger) ledger.gate_payout_mode =", che_do)
 
     # =================================================================================
-    print("\n[3] Loai 3 — loi ky thuat: thu lai co gian cach, lan cuoi log Error, DLQ → the tinh trang + email doi ky thuat")
-    ops = f"ops-{TAG}@crowd.local"
+    print("\n[3] Loai 3 — loi ky thuat: thu lai co gian cach, lan cuoi log Error, DLQ → email canh bao hang loi toi doi ky thuat")
     dat_va_cho("consumers.retry_max_delay", 5, ["project"])
-    dat_va_cho("ops.alert_email", ops, ["notification"])
     dat_va_cho("ops.dlq_check_interval", 10, [])
     dat_va_cho("ops.alert_repeat", 60, [])
     pid_la = str(uuid.uuid4())
@@ -143,7 +131,6 @@ try:
         "ownerId": str(uuid.uuid4()), "passThresholdPercent": 60, "projectId": pid_la})
     vao = cho(lambda: dlq("project-svc.project-graded") >= 1, 120, 2)
     kiem("du an chua tung chay ma 'cham xong' (sai bat bien) → vao DLQ sau cac lan thu", vao, dlq("project-svc.project-graded"))
-    kiem("khong tao viec cho admin (loi ky thuat khong phai viec cua admin)", not any(e5 in (x.get("detail") or "") for x in viec_tay()))
     cho(lambda: es_dem(e5, "Error") > 0, 60)
     canh_bao, loi = es_lan(e5, "Warning"), es_lan(e5, "Error")
     kiem("thu lai 5 lan (log Warning) roi lan cuoi log Error 'chuyen vao DLQ'", len(canh_bao) == 5 and len(loi) == 1, (len(canh_bao), len(loi)))
@@ -151,15 +138,12 @@ try:
         gian = (datetime.fromisoformat(loi[0].replace("Z", "+00:00")) - datetime.fromisoformat(canh_bao[0].replace("Z", "+00:00"))).total_seconds()
         kiem("cac lan thu cach nhau (1 + 3 + 5 + 5 + 5 giay)", gian >= 15, gian)
     print(f"  (vao DLQ sau {time.time() - t0:.0f}s)")
-    st = cho(lambda: (lambda h: h if h["status"] == "co_loi" else None)(requests.get(G + "/admin/system-health", headers=admin).json()), 40)
-    kiem("the 'Tinh trang he thong': co_loi, dem so viec, da bao doi ky thuat", st and st["failedCount"] >= 1 and st["techTeamNotified"], st)
-    kiem("phan hoi tinh trang khong lo ten hang doi", st and "project-svc" not in json.dumps(st), st)
     thu = cho(lambda: (lambda m: m if m else None)(
-        requests.get(f"{MAILPIT}/api/v1/search", params={"query": f'to:"{ops}"', "limit": 5}).json().get("messages")), 90)
-    kiem("email canh bao loi he thong toi doi ky thuat", bool(thu) and "Lỗi hệ thống" in thu[0]["Subject"], thu and thu[0]["Subject"])
+        requests.get(f"{MAILPIT}/api/v1/search", params={"query": f'to:"{ops}" subject:"DLQ project-svc.project-graded"', "limit": 5}).json().get("messages")), 90)
+    kiem("email canh bao hang loi toi doi ky thuat (thay the the 'Tinh trang he thong')", bool(thu) and "Lỗi hệ thống" in thu[0]["Subject"], thu and thu[0]["Subject"])
+    kiem("loi ky thuat khong thanh 'ca ky thuat' (khong co email ky thuat cho tin nay)", thu_ky_thuat(ops, "Ca kỹ thuật", pid_la, 5) is None)
     requests.delete(f"{RABBIT_MGMT}/api/queues/%2F/project-svc.project-graded.dlq/contents", auth=MGMT)
-    ok = cho(lambda: requests.get(G + "/admin/system-health", headers=admin).json()["failedCount"] < st["failedCount"] if st else False, 40)
-    kiem("don DLQ → the tinh trang giam theo", ok)
+    kiem("don DLQ → hang loi rong", cho(lambda: dlq("project-svc.project-graded") == 0, 30, 2))
 finally:
     for k, gt in list(GOC.items()):
         try:

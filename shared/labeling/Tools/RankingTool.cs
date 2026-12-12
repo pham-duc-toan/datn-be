@@ -44,10 +44,10 @@ namespace Crowd.Labeling.Tools
             return TaoKetQua(thuTu);
         }
 
-        public bool Khop(JsonNode nop, JsonNode dapAn, ToolDefinition tool, double? nguongMacDinh, SampleMetadata mau)
+        public bool Khop(JsonNode nop, JsonNode dapAn, ToolDefinition tool, NguongKhop nguong, SampleMetadata mau)
         {
-            double nguong = tool.MatchThreshold ?? nguongMacDinh ?? NguongMacDinh;
-            return HinhHoc.Kendall(DocThuTu(nop), DocThuTu(dapAn)) >= nguong - HinhHoc.SaiSoNguong;
+            double nguongToiThieu = nguong.Lay(Kind) ?? NguongMacDinh;
+            return HinhHoc.Kendall(DocThuTu(nop), DocThuTu(dapAn)) >= nguongToiThieu - HinhHoc.SaiSoNguong;
         }
         internal static List<int> DocThuTu(JsonNode ketQua)
         {

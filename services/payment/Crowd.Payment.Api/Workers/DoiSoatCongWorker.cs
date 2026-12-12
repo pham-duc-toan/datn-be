@@ -69,7 +69,7 @@ namespace Crowd.Payment.Api.Workers
 
     /// <summary>
     /// CHI KHI SEED: cac lenh nap mau ma so cai phai co truoc vong doi soat dau tien. Payment va ledger seed song song
-    /// luc stack moi dung; payment xong truoc thi vong dau thay so cai trong → bao "lech" gia va tao viec gia cho admin.
+    /// luc stack moi dung; payment xong truoc thi vong dau thay so cai trong → bao "lech" gia va gui email ky thuat gia.
     /// Ledger seed trong MOT transaction, nen thay du cac lenh nap mau = ca bo seed so cai da commit.
     /// Ngoai che do seed danh sach rong → worker chay ngay nhu cu.
     /// </summary>

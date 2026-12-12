@@ -55,10 +55,10 @@ namespace Crowd.Labeling.Tools
                 }
             }
         }
-        public override bool Khop(JsonNode nop, JsonNode dapAn, ToolDefinition tool, double? nguongMacDinh, SampleMetadata mau)
+        public override bool Khop(JsonNode nop, JsonNode dapAn, ToolDefinition tool, NguongKhop nguong, SampleMetadata mau)
         {
-            double nguong = tool.MatchThreshold ?? nguongMacDinh ?? NguongMacDinh;
-            return DiemF1(DocDanhSach(nop), DocDanhSach(dapAn), tool, 1.0, new BoSoSanh(this, 1)) >= nguong - HinhHoc.SaiSoNguong;
+            double nguongToiThieu = nguong.Lay(Kind) ?? NguongMacDinh;
+            return DiemF1(DocDanhSach(nop), DocDanhSach(dapAn), tool, 1.0, new BoSoSanh(this, 1)) >= nguongToiThieu - HinhHoc.SaiSoNguong;
         }
 
         protected override object PhanTich(JsonObject phanTu)

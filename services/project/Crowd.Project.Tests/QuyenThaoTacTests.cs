@@ -21,7 +21,7 @@ namespace Crowd.Project.Tests
         {
             LabelingProject p = LabelingProject.Tao(Owner, "Phan loai cho meo", "mo ta", Modalities.Image, ProjectVisibility.Public, Luc, QuyDinhMau.DuAn);
             p.DatLabelSchema(LabelingProjectTests.PhanLoaiAnh("cho", "meo"), Luc);
-            p.DatCauHinhGia(100000, 5, 80, Luc.AddDays(30), Luc, QuyDinhMau.DuAn);
+            p.DatCauHinhGia(100000, 5, Luc.AddDays(30), Luc, QuyDinhMau.DuAn);
             return p;
         }
 
@@ -142,7 +142,7 @@ namespace Crowd.Project.Tests
             Dictionary<string, Action<LabelingProject, DateTimeOffset>> d = new Dictionary<string, Action<LabelingProject, DateTimeOffset>>();
             d["EditInfo"] = (p, luc) => p.CapNhatThongTin("Ten moi du an", "mo ta", ProjectVisibility.Public, luc, QuyDinhMau.DuAn);
             d["EditSchema"] = (p, luc) => p.DatLabelSchema(LabelingProjectTests.PhanLoaiAnh("cho", "ga"), luc);
-            d["EditPricing"] = (p, luc) => p.DatCauHinhGia(100000, 5, 80, Luc.AddDays(30), Luc, QuyDinhMau.DuAn);
+            d["EditPricing"] = (p, luc) => p.DatCauHinhGia(100000, 5, Luc.AddDays(30), Luc, QuyDinhMau.DuAn);
             d["EditChannels"] = (p, luc) => p.DatKenhPhanPhoi(true, false, false, null, null, luc);
             d["EditEligibility"] = (p, luc) => p.DatDieuKienThamGia(null, null, false, 10, 80, luc, QuyDinhMau.DuAn);
             d["EditProtection"] = (p, luc) => p.DatBaoVe(false, null, false, null, false, luc);
@@ -155,6 +155,7 @@ namespace Crowd.Project.Tests
             d["Pause"] = (p, luc) => p.TamDung(luc);
             d["Resume"] = (p, luc) => p.TiepTuc(luc);
             d["FinishEarly"] = (p, luc) => p.YeuCauKetThucSom(luc);
+            d["WithdrawSubmission"] = (p, luc) => p.RutGuiDuyet(luc);
             d["Cancel"] = (p, luc) => p.Huy("ly do", luc);
             d["Delete"] = (p, luc) =>
             {
@@ -165,6 +166,7 @@ namespace Crowd.Project.Tests
                 }
             };
             d["AddMembers"] = (p, luc) => p.KiemTraChoThemThanhVien();
+            d["BlockMember"] = (p, luc) => p.KiemTraChoChanThanhVien();
             return d;
         }
 
@@ -210,7 +212,7 @@ namespace Crowd.Project.Tests
         }
 
         [Fact]
-        public void Cho_duyet_chi_con_huy_doi_the_xem_truoc_luu_file()
+        public void Cho_duyet_chi_con_huy_gui_duyet_doi_the_xem_truoc_luu_file()
         {
             ProjectCanResponse can = ProjectService.QuyenCuaChu(ChoDuyet(), 0, Luc);
 
@@ -220,11 +222,26 @@ namespace Crowd.Project.Tests
             Assert.False(can.Upload.Allowed);
             Assert.False(can.AddMembers.Allowed);
             Assert.False(can.Delete.Allowed);
-            Assert.True(can.Cancel.Allowed);
+            Assert.True(can.WithdrawSubmission.Allowed);
+            Assert.False(can.Cancel.Allowed);
+            Assert.Equal("dang_gui_duyet_dung_huy_gui_duyet", can.Cancel.Code);
             Assert.True(can.EditTags.Allowed);
             Assert.True(can.EditPreview.Allowed);
             Assert.True(can.EditRetention.Allowed);
             Assert.Contains("Chờ duyệt", can.EditPricing.Reason);
+        }
+
+        [Fact]
+        public void Huy_gui_duyet_mo_o_cho_ky_quy_va_cho_duyet_con_nhap_thi_chi_huy_du_an()
+        {
+            Assert.True(ProjectService.QuyenCuaChu(ChoKyQuy(), 0, Luc).WithdrawSubmission.Allowed);
+            Assert.True(ProjectService.QuyenCuaChu(ChoDuyet(), 0, Luc).WithdrawSubmission.Allowed);
+
+            ProjectCanResponse nhap = ProjectService.QuyenCuaChu(Nhap(), 0, Luc);
+            Assert.False(nhap.WithdrawSubmission.Allowed);
+            Assert.True(nhap.Cancel.Allowed);
+
+            Assert.False(ProjectService.QuyenCuaChu(DangChay(), 0, Luc).WithdrawSubmission.Allowed);
         }
 
         [Fact]

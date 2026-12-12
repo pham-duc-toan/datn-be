@@ -1,4 +1,4 @@
-"""MinIO (giao thuc S3): doc anh goc, ghi anh da che, phat luong file am thanh / video.
+"""MinIO (giao thuc S3): doc file goc, ghi ban xem truoc, phat luong file am thanh / video.
 
 Thu vien minio la dong bo — goi qua asyncio.to_thread o noi dung trong async.
 """
@@ -63,7 +63,7 @@ class Kho:
         self._client.remove_object(self._bucket, key)
 
     def tai_ve(self, key: str, duong_dan: str) -> None:
-        """Tai ca file ve dia (ban goc am thanh / video de nhung watermark)."""
+        """Tai ca file ve dia (file goc am thanh / video de cat clip xem truoc)."""
         try:
             self._client.fget_object(self._bucket, key, duong_dan)
         except S3Error as ex:
@@ -72,7 +72,7 @@ class Kho:
             raise
 
     def tai_len(self, key: str, duong_dan: str, content_type: str) -> None:
-        """Ghi file tren dia len kho (ban chuan cua video)."""
+        """Ghi file tren dia len kho (clip xem truoc)."""
         self._client.fput_object(self._bucket, key, duong_dan, content_type=content_type)
 
     def luong(self, key: str, bat_dau: int, do_dai: int) -> Iterator[bytes]:

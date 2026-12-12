@@ -64,6 +64,14 @@ namespace Crowd.Project.Api.Grpc
                 kq.FillSlotsMinPercent = duAn.FillSlotsMinPercent.Value;
             }
 
+            // Thong so cham DA CHOT luc dang du an — quality-svc cham theo day, khong doc setting luc cham (kien truc 3.70).
+            kq.NumberTolerancePercent = duAn.NumberTolerancePercent;
+            kq.ConsensusMinF1 = duAn.ConsensusMinF1;
+            foreach (KeyValuePair<string, double> n in duAn.MatchThresholds)
+            {
+                kq.MatchThresholds[n.Key] = n.Value;
+            }
+
             CollectionRound? dot = await _db.CollectionRounds.AsNoTracking().FirstOrDefaultAsync(c => c.ProjectId == projectId, ct);
             if (dot != null && dot.FinishReason != null)
             {
@@ -91,8 +99,8 @@ namespace Crowd.Project.Api.Grpc
             Guid projectId = GrpcIds.Doc(request.ProjectId, "project_id");
             CancellationToken ct = context.CancellationToken;
 
-            List<Attempt> bai = await _db.Attempts.AsNoTracking()
-                .Where(a => a.ProjectId == projectId && a.State == AttemptState.Submitted)
+            // Bai bi huy do chu du an chan (VoidedByOwner) khong thuoc danh sach nay — quality-svc khong bao gio thay no.
+            List<Attempt> bai = await LamBaiQueries.BaiDaNopTinhDuoc(_db, projectId).AsNoTracking()
                 .OrderBy(a => a.SubmittedAt)
                 .ThenBy(a => a.Id)
                 .ToListAsync(ct);
@@ -138,7 +146,6 @@ namespace Crowd.Project.Api.Grpc
                     AgreementPercent = a.AgreementPercent ?? 0,
                     Passed = a.Passed == true,
                     Rewarded = a.Rewarded == true,
-                    AppealState = a.AppealState.ToString(),
                     ClientIp = a.ClientIp ?? string.Empty,
                     DeviceId = a.DeviceId ?? string.Empty,
                 };
@@ -165,8 +172,9 @@ namespace Crowd.Project.Api.Grpc
                 attemptIds.Add(GrpcIds.Doc(s, "attempt_ids"));
             }
 
-            // Nhan cua labeler (Professional) chi sinh luc nop bai, nen moi dong deu thuoc bai da nop. Nhan khach
-            // vang lai o cong link (LinkGateway, khong co labeler) khong vao cham / DS.
+            // Nhan cua labeler (Professional) chi sinh luc nop bai. Bai bi huy do chu du an chan (VoidedByOwner) van con nhan
+            // trong kho — loc o ben duoi theo trang thai bai, khong tra cho quality-svc. Nhan khach vang lai o cong link
+            // (LinkGateway, khong co labeler) khong vao cham / DS.
             IQueryable<LabelAnnotation> nhan = _db.Annotations.AsNoTracking()
                 .Where(a => a.ProjectId == projectId && a.Source == LabelSource.Professional && a.LabelerId != null);
             if (attemptIds.Count > 0)
@@ -178,7 +186,7 @@ namespace Crowd.Project.Api.Grpc
             // bai (annotations khong luu moc thoi gian).
             var dong = from a in nhan
                        join s in _db.Samples.AsNoTracking().Where(x => x.ProjectId == projectId) on a.SampleId equals s.Id
-                       join t in _db.Attempts.AsNoTracking() on a.AttemptId equals t.Id
+                       join t in _db.Attempts.AsNoTracking().Where(x => x.State == AttemptState.Submitted) on a.AttemptId equals t.Id
                        orderby t.SubmittedAt, a.AttemptId, a.SampleId
                        select new
                        {

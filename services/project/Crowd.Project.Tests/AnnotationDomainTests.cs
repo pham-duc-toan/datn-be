@@ -10,8 +10,8 @@ using Crowd.Labeling;
 namespace Crowd.Project.Tests
 {
     /// <summary>
-    /// Vong doi nhan (docs 3.18): nhan chi luu cau tra loi; trang thai SUY RA tu bai lam — nop → cham dat / truot →
-    /// khieu nai. Cham va phan xu chi sua bai, khong sua nhan.
+    /// Vong doi nhan (docs 3.18): nhan chi luu cau tra loi; trang thai SUY RA tu bai lam — nop → cham dat / truot.
+    /// Cham chi sua bai, khong sua nhan (ket qua cham la cuoi cung — khong con khieu nai).
     /// </summary>
     public sealed class VongDoiNhanTests
     {
@@ -70,20 +70,13 @@ namespace Crowd.Project.Tests
         }
 
         [Fact]
-        public void Khieu_nai_duoc_chap_nhan_thi_nhan_vao_lai_ket_qua_bac_bo_thi_van_bi_loai()
+        public void Bai_truot_thi_nhan_van_bi_loai_du_co_duoc_thuong_do_lap_suat_trong()
         {
+            // Lap suat trong: bai chua dat van duoc thuong, nhung nhan van KHONG vao ket qua (khong con khieu nai de doi).
             Attempt a = BaiDaNop();
-            a.GhiKetQua(10, 5, 50, false, false, Luc.AddDays(1));
-            a.KhieuNai("Xem lai", Luc.AddDays(4), Luc.AddDays(2));
+            a.GhiKetQua(10, 7, 70, false, true, Luc.AddDays(1));
+            Assert.True(a.DuocThuong);
             Assert.Equal(AnnotationStatus.Excluded, LabelAnnotation.TrangThai(LabelSource.Professional, a));
-            a.PhanXu(true, null, Guid.NewGuid(), true, Luc.AddDays(3));
-            Assert.Equal(AnnotationStatus.Accepted, LabelAnnotation.TrangThai(LabelSource.Professional, a));
-
-            Attempt b = BaiDaNop();
-            b.GhiKetQua(10, 5, 50, false, false, Luc.AddDays(1));
-            b.KhieuNai("Xem lai", Luc.AddDays(4), Luc.AddDays(2));
-            b.PhanXu(false, "Khong du", Guid.NewGuid(), true, Luc.AddDays(3));
-            Assert.Equal(AnnotationStatus.Excluded, LabelAnnotation.TrangThai(LabelSource.Professional, b));
         }
 
         [Fact]

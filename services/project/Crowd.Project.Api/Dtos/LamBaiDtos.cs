@@ -21,13 +21,11 @@ namespace Crowd.Project.Api.Dtos
         public required string Modality { get; init; }
 
         /// <summary>
-        /// Link xem file qua media-svc, song ngan. Anh: chu noi mang ma labeler; video: danh sach phat HLS
-        /// ".../index.m3u8" CHI doan cua mau (moc 0 = dau mau); am thanh: watermark chim. null voi text / pair / list.
+        /// Link xem file qua media-svc, song ngan: MOT kieu duy nhat — file goc qua proxy co Range (C23: khong con HLS,
+        /// khong con chu / dau chim tu server). Video cat doan: frontend phat dung doan [segmentStart, segmentEnd] trong
+        /// metadata. null voi text / pair / list.
         /// </summary>
         public string? FileUrl { get; init; }
-
-        /// <summary>Video: chu watermark noi frontend ve de len trinh phat (goc duoi phai). null voi loai khac.</summary>
-        public string? WatermarkText { get; init; }
 
         public RawJson? Content { get; init; }
 
@@ -50,7 +48,7 @@ namespace Crowd.Project.Api.Dtos
         public bool? GoldCorrect { get; init; }
     }
 
-    /// <summary>GET /tasks/admin/attempts/{id} — admin xem mot bai bat ky (ho so gian lan, khieu nai).</summary>
+    /// <summary>GET /tasks/admin/attempts/{id} — admin xem mot bai bat ky (ho so gian lan).</summary>
     public sealed class AdminAttemptResponse
     {
         public required string ProjectName { get; init; }
@@ -136,15 +134,25 @@ namespace Crowd.Project.Api.Dtos
         public required bool CollectionFinished { get; init; }
     }
 
-    /// <summary>Tom tat mot bai (danh sach "bai cua toi", bai cua du an, khieu nai).</summary>
+    /// <summary>Tom tat mot bai (danh sach "bai cua toi", bai cua du an).</summary>
     public sealed class AttemptSummary
     {
         public required Guid AttemptId { get; init; }
 
         public required Guid ProjectId { get; init; }
 
+        /// <summary>
+        /// Ten du an. null khi du an da CHAN nguoi xem (hoac khong con ton tai) — dong bai van giu, giao dien hien chu nghieng
+        /// "Du an nay khong con ton tai" (C25). Chu du an xem bai cua du an minh luon co ten.
+        /// </summary>
+        public string? ProjectName { get; init; }
+
+        /// <summary>false = khong co link vao du an / xem lai bai (du an da chan nguoi xem hoac khong con).</summary>
+        public required bool ProjectAvailable { get; init; }
+
         public required Guid LabelerId { get; init; }
 
+        /// <summary>inProgress | submitted | expired | cancelled | voidedByOwner (bi chu du an chan, khong duoc tinh).</summary>
         public required string State { get; init; }
 
         public required DateTimeOffset StartedAt { get; init; }
@@ -178,42 +186,13 @@ namespace Crowd.Project.Api.Dtos
 
         public bool? Passed { get; init; }
 
-        /// <summary>Ket qua cuoi (sau khieu nai).</summary>
+        /// <summary>Ket qua cuoi — bang Passed (khong con khieu nai); giu truong cho client cu.</summary>
         public bool? FinalPassed { get; init; }
 
         /// <summary>Duoc tra thuong (trong n suat — n bai dat giong da so nhat). Dat ma false = ngoai suat thuong. null = chua cham.</summary>
         public bool? Rewarded { get; init; }
 
         public DateTimeOffset? GradedAt { get; init; }
-
-        // ---- Khieu nai ----
-
-        /// <summary>none | open | accepted | rejected</summary>
-        public required string AppealState { get; init; }
-
-        public string? AppealMessage { get; init; }
-
-        public DateTimeOffset? AppealedAt { get; init; }
-
-        public string? AppealNote { get; init; }
-
-        public DateTimeOffset? AppealResolvedAt { get; init; }
-
-        public DateTimeOffset? AppealDeadline { get; init; }
-
-        public required bool CanAppeal { get; init; }
-    }
-
-    public sealed class AppealRequest
-    {
-        public string? Message { get; init; }
-    }
-
-    public sealed class ResolveAppealRequest
-    {
-        public bool Accept { get; init; }
-
-        public string? Note { get; init; }
     }
 
     /// <summary>
@@ -235,14 +214,12 @@ namespace Crowd.Project.Api.Dtos
 
         public DateTimeOffset? Deadline { get; init; }
 
-        /// <summary>open | finished | graded | settled</summary>
+        /// <summary>open | finished | settled</summary>
         public required string Phase { get; init; }
 
         public DateTimeOffset? CollectionFinishedAt { get; init; }
 
         public DateTimeOffset? GradedAt { get; init; }
-
-        public DateTimeOffset? AppealDeadline { get; init; }
 
         /// <summary>Bai cua chinh nguoi goi (null = chua lam / khong phai labeler).</summary>
         public AttemptSummary? Mine { get; init; }
@@ -266,7 +243,10 @@ namespace Crowd.Project.Api.Dtos
 
         public required int Cancelled { get; init; }
 
-        /// <summary>open | finished | graded | settled</summary>
+        /// <summary>So bai bi huy do chu du an chan nguoi lam (dang lam + da nop) — khong tinh vao Submitted.</summary>
+        public int VoidedByOwner { get; init; }
+
+        /// <summary>open | finished | settled</summary>
         public required string Phase { get; init; }
 
         public string? FinishReason { get; init; }
@@ -277,13 +257,9 @@ namespace Crowd.Project.Api.Dtos
 
         public DateTimeOffset? GradedAt { get; init; }
 
-        public DateTimeOffset? AppealDeadline { get; init; }
-
         public DateTimeOffset? SettledAt { get; init; }
 
         public int? PassedCount { get; init; }
-
-        public required int OpenAppeals { get; init; }
 
         /// <summary>Luc du kien dong thu bai: da dong → luc dong; dang mo → han chot (khong con "du suat" — 3.38).</summary>
         public DateTimeOffset? EstimatedCompletionAt { get; init; }
@@ -306,13 +282,12 @@ namespace Crowd.Project.Api.Dtos
         public string? Note { get; init; }
     }
 
+    /// <summary>Tra cho labeler sau khi bao: chi luot bao cua CHINH ho (khong lo so nguoi khac da bao).</summary>
     public sealed class SampleReportResponse
     {
         public required Guid Id { get; init; }
 
         public required Guid SampleId { get; init; }
-
-        public required Guid LabelerId { get; init; }
 
         public required string Reason { get; init; }
 
@@ -323,15 +298,85 @@ namespace Crowd.Project.Api.Dtos
         public required DateTimeOffset CreatedAt { get; init; }
 
         public DateTimeOffset? ResolvedAt { get; init; }
-
-        /// <summary>So labeler KHAC NHAU da bao mau nay.</summary>
-        public required int ReportsOnSample { get; init; }
     }
 
+    /// <summary>Mot ly do bao + so luot bao voi ly do do (broken | inappropriate | unclear | other).</summary>
+    public sealed class ReportReasonCount
+    {
+        public required string Reason { get; init; }
+
+        public required int Count { get; init; }
+    }
+
+    /// <summary>
+    /// MOT CAU bi bao loi (GET /tasks/projects/{projectId}/reports): gop moi luot bao cua cau, KHONG co id / ten nguoi bao.
+    /// Phan xem cau (modality / fileUrl / content / question / metadata) cung dinh dang voi GET /projects/{id}/samples.
+    /// </summary>
+    public sealed class ReportedSampleResponse
+    {
+        public required Guid SampleId { get; init; }
+
+        /// <summary>Ten file goc / nhan cau.</summary>
+        public required string SampleName { get; init; }
+
+        public required string Modality { get; init; }
+
+        /// <summary>Link xem BAN GOC qua media-svc, het han sau vai phut. null voi text / pair / list.</summary>
+        public string? FileUrl { get; init; }
+
+        /// <summary>Noi dung voi text / pair / list: {"text"}, {"a","b"} hoac {"items"}.</summary>
+        public RawJson? Content { get; init; }
+
+        public string? Question { get; init; }
+
+        /// <summary>width/height, durationSec, segmentStart/segmentEnd (video cat doan)...</summary>
+        public required RawJson Metadata { get; init; }
+
+        /// <summary>Tong so luot bao cua cau (moi trang thai).</summary>
+        public required int ReportCount { get; init; }
+
+        /// <summary>Ly do gop, nhieu luot nhat truoc.</summary>
+        public required IReadOnlyList<ReportReasonCount> Reasons { get; init; }
+
+        public required DateTimeOffset LastReportedAt { get; init; }
+
+        /// <summary>open (con luot bao chua xu ly) | dismissed (moi luot da bo qua) | excluded (cau da bi loai).</summary>
+        public required string Status { get; init; }
+    }
+
+    /// <summary>
+    /// Trang cau bi bao: total = so cau khop bo loc status; totalReports = tong luot bao cua cac cau do
+    /// (giao dien hien "5 luot bao tren 2 cau").
+    /// </summary>
+    public sealed class ReportedSamplesResponse
+    {
+        public required IReadOnlyList<ReportedSampleResponse> Items { get; init; }
+
+        public required int Page { get; init; }
+
+        public required int PageSize { get; init; }
+
+        public required int Total { get; init; }
+
+        public required int TotalReports { get; init; }
+    }
+
+    /// <summary>POST /tasks/projects/{projectId}/samples/{sampleId}/reports/resolve {"action": "dismiss|exclude"}.</summary>
     public sealed class ResolveReportRequest
     {
         /// <summary>dismiss | exclude</summary>
         public string? Action { get; init; }
+    }
+
+    public sealed class ResolveReportedSampleResponse
+    {
+        public required Guid SampleId { get; init; }
+
+        /// <summary>dismissed | excluded</summary>
+        public required string Status { get; init; }
+
+        /// <summary>So luot bao dang mo vua dong.</summary>
+        public required int ClosedReports { get; init; }
     }
 
     // =====================================================================

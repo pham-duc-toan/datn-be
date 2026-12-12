@@ -32,9 +32,20 @@ namespace Crowd.Payment.Api.Services
         private readonly PaymentEventPublisher _events;
         private readonly TimeProvider _clock;
         private readonly ILogger<PayoutService> _logger;
+        private readonly INguonTrangThaiNguoiDung _trangThai;
 
-        public PayoutService(PaymentDbContext db, PaymentEventPublisher events, TimeProvider clock, ILogger<PayoutService> logger)
+        public PayoutService(
+            PaymentDbContext db,
+            PaymentEventPublisher events,
+            TimeProvider clock,
+            INguonTrangThaiNguoiDung trangThai,
+            ILogger<PayoutService> logger)
         {
+            if (trangThai == null)
+            {
+                throw new ArgumentNullException(nameof(trangThai));
+            }
+
             if (db == null)
             {
                 throw new ArgumentNullException(nameof(db));
@@ -59,11 +70,43 @@ namespace Crowd.Payment.Api.Services
             _events = events;
             _clock = clock;
             _logger = logger;
+            _trangThai = trangThai;
         }
 
-        /// <summary>Mac dinh lenh CHO CHI, cu nhat truoc (chuyen theo thu tu xin rut); trang thai khac thi moi nhat truoc.</summary>
-        public async Task<PagedResponse<PayoutResponse>> DanhSachAsync(PayoutStatus? status, int page, int pageSize, CancellationToken ct)
+        /// <summary>
+        /// So tai khoan bi khoa toi da lay tu identity de loc "chi tai khoan bi khoa" (moi khoa nhat truoc). Vuot qua thi chi thay
+        /// lenh chi cua chung — bo loc khac dung chi muc, khong quet bang.
+        /// </summary>
+        public const int SoBiKhoaToiDa = 5000;
+
+        /// <summary>
+        /// Mac dinh lenh CHO CHI, cu nhat truoc (chuyen theo thu tu xin rut); trang thai khac thi moi nhat truoc.
+        /// Moi dong kem trang thai khoa cua nguoi rut (ghep theo trang). chiTaiKhoanBiKhoa: chi lenh cua nguoi dang bi khoa.
+        /// </summary>
+        public async Task<PagedResponse<PayoutResponse>> DanhSachAsync(
+            PayoutStatus? status, bool chiTaiKhoanBiKhoa, Guid? id, int page, int pageSize, CancellationToken ct)
         {
+            if (id.HasValue)
+            {
+                // Mo tu thong bao "Lenh rut chua duoc chuyen": dung MOT lenh theo khoa chinh (id lenh chi = id lenh rut ben ledger),
+                // bat ke trang thai / trang dang xem; bo qua status va lockedOnly. Cung dinh dang trang, kem trang thai khoa.
+                Payout? mot = await _db.Payouts.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id.Value, ct);
+                List<Payout> motLenh = new List<Payout>();
+                if (mot != null)
+                {
+                    motLenh.Add(mot);
+                }
+
+                return new PagedResponse<PayoutResponse>
+                {
+                    Items = await TaoTrangAsync(motLenh, ct),
+                    Page = 1,
+                    PageSize = 1,
+                    Total = motLenh.Count,
+                    HasMore = false,
+                };
+            }
+
             if (page < 1)
             {
                 page = 1;
@@ -76,6 +119,24 @@ namespace Crowd.Payment.Api.Services
 
             PayoutStatus loc = status.HasValue ? status.Value : PayoutStatus.Requested;
             IQueryable<Payout> q = _db.Payouts.AsNoTracking().Where(p => p.Status == loc);
+            if (chiTaiKhoanBiKhoa)
+            {
+                // Khac DB nen khong JOIN: doc danh sach nguoi dang bi khoa tu view roi loc lenh chi theo IN (ix_payouts_nguoi_rut).
+                IReadOnlyList<Guid>? biKhoa = await _trangThai.DanhSachBiKhoaAsync(SoBiKhoaToiDa, ct);
+                if (biKhoa == null)
+                {
+                    throw new DichVuTamThoiKhongDungDuocException("Chưa lấy được danh sách tài khoản bị khoá. Thử lại sau ít phút.");
+                }
+
+                if (biKhoa.Count >= SoBiKhoaToiDa)
+                {
+                    _logger.LogWarning("Loc lenh chi theo tai khoan bi khoa: co tu {Toi} tai khoan bi khoa, chi xet {Toi} tai khoan khoa gan nhat", SoBiKhoaToiDa, SoBiKhoaToiDa);
+                }
+
+                Guid[] ids = biKhoa.ToArray();
+                q = q.Where(p => ids.Contains(p.LabelerId));
+            }
+
             if (loc == PayoutStatus.Requested)
             {
                 // Hang cho chi: chi gom lenh dang cho (index loc ix_payouts_cho_chi), dem duoc.
@@ -83,7 +144,7 @@ namespace Crowd.Payment.Api.Services
                 List<Payout> cho = await q.OrderBy(p => p.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
                 return new PagedResponse<PayoutResponse>
                 {
-                    Items = cho.Select(TaoResponse).ToList(),
+                    Items = await TaoTrangAsync(cho, ct),
                     Page = page,
                     PageSize = pageSize,
                     Total = tong,
@@ -101,7 +162,7 @@ namespace Crowd.Payment.Api.Services
 
             return new PagedResponse<PayoutResponse>
             {
-                Items = ds.Select(TaoResponse).ToList(),
+                Items = await TaoTrangAsync(ds, ct),
                 Page = page,
                 PageSize = pageSize,
                 Total = (page - 1) * pageSize + ds.Count,
@@ -173,12 +234,27 @@ namespace Crowd.Payment.Api.Services
             }
         }
 
-        private static PayoutResponse TaoResponse(Payout p)
+        /// <summary>Ghep trang thai khoa cua nguoi rut vao ca trang (mot truy van); khong doc duoc → trang thai null.</summary>
+        private async Task<List<PayoutResponse>> TaoTrangAsync(List<Payout> trang, CancellationToken ct)
+        {
+            IReadOnlyDictionary<Guid, TrangThaiKhoaTaiKhoan>? bang = await GhepTrangThaiKhoa.LayChoTrangAsync(trang, _trangThai, ct);
+            List<PayoutResponse> kq = new List<PayoutResponse>(trang.Count);
+            foreach (Payout p in trang)
+            {
+                kq.Add(TaoResponse(p, GhepTrangThaiKhoa.Tra(p.LabelerId, bang)));
+            }
+
+            return kq;
+        }
+
+        private static PayoutResponse TaoResponse(Payout p, TrangThaiKhoaTaiKhoan? khoa = null)
         {
             return new PayoutResponse
             {
                 Id = p.Id,
                 LabelerId = p.LabelerId,
+                AccountLocked = khoa == null ? null : khoa.BiKhoa,
+                AccountLockReason = khoa == null || !khoa.BiKhoa ? null : khoa.LyDo,
                 AmountVnd = p.AmountVnd,
                 BankAccount = p.BankAccount,
                 Status = p.Status,

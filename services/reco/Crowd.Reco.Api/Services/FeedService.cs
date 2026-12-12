@@ -723,7 +723,6 @@ namespace Crowd.Reco.Api.Services
                     SampleId = m.SampleId,
                     Modality = m.Modality,
                     FileUrl = fileUrl,
-                    WatermarkText = null,
                     Content = noiDung,
                     Snippet = doanTrich,
                     Question = m.Question,

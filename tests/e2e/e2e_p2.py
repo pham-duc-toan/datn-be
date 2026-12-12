@@ -158,7 +158,7 @@ try:
     dat_cau_hoi_cong_cu(biz, pid)
     # Gia CA DU AN (3.18): 3 suat x (10.000 + 3.000) danh cho labeler; cong link don gia RIENG 1.000 / nhan khach gan,
     # ngan sach rieng 12.200 (cung nam trong ky quy).
-    requests.patch(G + f"/projects/{pid}", headers=biz, json={"pricing": {"rewardVnd": 10000, "slots": 3, "passThresholdPercent": 60, "deadline": HAN_CHOT}}).raise_for_status()
+    requests.patch(G + f"/projects/{pid}", headers=biz, json={"pricing": {"rewardVnd": 10000, "slots": 3, "deadline": HAN_CHOT}}).raise_for_status()
     requests.patch(G + f"/projects/{pid}", headers=biz, json={"channels": {"allowProfessional": True, "allowLinkGateway": True, "allowCollaborative": False,
                                                                     "gateBudgetVnd": 12200}}).raise_for_status()
     nap_mau(pid, biz, [{"text": v[0], "name": k} for k, v in CAU.items()])
@@ -211,6 +211,26 @@ try:
     b = r.json()
     kiem("hang loat: 1 thanh cong, 1 ten mien bi chan, 1 url sai",
          r.status_code == 200 and b[0]["link"] and b[1]["errorCode"] == "ten_mien_bi_chan" and b[2]["errorCode"] == "url_khong_hop_le", b)
+    # C6 (3.67): admin dan CA LINK vao o "Ten mien" — he thong tu tach ten mien; cung ham cho them va bo chan.
+    tm = f"casino-full-{uuid.uuid4().hex[:6]}.example"
+    r = requests.post(G + "/links/admin/blocked-domains", headers=admin,
+                      json={"domain": f"  HTTPS://user:pw@WWW.{tm.upper()}:8443/abc/def?x=1#top ", "reason": "co bac (dan ca link)"})
+    kiem("chan bang LINK DAY DU (scheme, userinfo, www, cong, duong dan, query) → chan dung ten mien da chuan hoa, tra ve domain de hien",
+         r.status_code == 200 and r.json()["domain"] == tm, r.text)
+    r = requests.post(G + "/links/bulk", headers=sh, json={"urls": [f"https://vip.{tm}/y", f"https://{tm}/z", "https://example.org/van-tao-duoc"]})
+    bb = r.json()
+    kiem("link toi ten mien con (vip.) va chinh ten mien bi chan; link khac van tao duoc",
+         r.status_code == 200 and bb[0]["errorCode"] == "ten_mien_bi_chan" and bb[1]["errorCode"] == "ten_mien_bi_chan" and bb[2]["link"], bb)
+    r = requests.post(G + "/links/admin/blocked-domains", headers=admin, json={"domain": tm, "reason": "trung"})
+    kiem("chan lai cung ten mien (dang tran) → 409 ten_mien_da_chan", r.status_code == 409 and r.json().get("code") == "ten_mien_da_chan", r.text)
+    for xau in ("https://", "a b.com", "$$$.com", "   "):
+        r = requests.post(G + "/links/admin/blocked-domains", headers=admin, json={"domain": xau, "reason": "x"})
+        kiem(f"nhap '{xau}' → 400 ten_mien_khong_hop_le kem cau huong dan tieng Viet",
+             r.status_code == 400 and r.json().get("code") == "ten_mien_khong_hop_le" and "Không nhận ra tên miền hợp lệ" in r.text, r.text)
+    r = requests.delete(G + f"/links/admin/blocked-domains/{tm}", headers=admin)
+    kiem("bo chan bang domain lay tu danh sach → 204", r.status_code == 204, r.text)
+    r = requests.post(G + "/links/bulk", headers=sh, json={"urls": [f"https://{tm}/sau-khi-bo-chan"]})
+    kiem("bo chan roi → tao link toi ten mien do duoc", r.status_code == 200 and r.json()[0].get("link"), r.text)
     r = requests.post(G + "/links", headers=sh, json={"url": "https://malware.example.test/tai-ve"})
     bad = r.json()["id"]
     st = cho(lambda: requests.get(G + f"/links/{bad}", headers=sh).json()["status"] == "blocked", 15)
@@ -239,7 +259,8 @@ try:
     n = requests.post(GATE + f"/g/sessions/{s['sessionId']}/submit", headers=khach("203.0.113.10"), json={"answers": bad_ans})
     kiem("thieu cau tra loi → 400, phien van con", n.status_code == 400, n.text)
 
-    # ---- Truot cau vang: khoa link cu, chuyen sang LINK KHAC, truot du 3 lan thi chan IP (IP khac, khong dung luong cua luong chinh) ----
+    # ---- Truot cau vang (C2, 3.69): KHONG khoa link, KHONG chuyen link; "lam bai khac" = mo phien moi CUNG link, tranh cau vua truot;
+    # ---- truot du 3 lan thi chan IP (IP khac, khong dung luong cua luong chinh) ----
     ip = "203.0.113.70"
     lien_ket = [code]
     for ma in (requests.get(G + "/links/quick", params={"api": key, "url": "https://example.com/q2", "alias": "p2f-" + uuid.uuid4().hex[:6]}).text,
@@ -249,32 +270,48 @@ try:
     for c in lien_ket:
         cho(lambda c=c: requests.get(GATE + f"/g/{c}").status_code == 200, 20)
 
-    def truot(c):
-        ss = phien(c, ip)
-        assert ss.status_code == 200, ss.text
-        sj = ss.json()
+    def nop_sai(sj, ip_khach):
         time.sleep(3.3)
-        return requests.post(GATE + f"/g/sessions/{sj['sessionId']}/submit", headers=khach(ip), json={"answers": tra_loi(sj["questions"], sai_vang=True)})
+        return requests.post(GATE + f"/g/sessions/{sj['sessionId']}/submit", headers=khach(ip_khach), json={"answers": tra_loi(sj["questions"], sai_vang=True)})
+
+    def failq_trong_redis():
+        """Moi gia tri gate:failq:* (id cac cau cua phien truot gan nhat cua mot IP; khoa theo ma bam IP) → tap id."""
+        r = subprocess.run(["docker", "exec", f"{TIEN_TO_CONTAINER}redis-gate", "sh", "-c",
+                            "for k in $(redis-cli --scan --pattern 'gate:failq:*'); do redis-cli get \"$k\"; done"], capture_output=True, text=True)
+        return [set(x.strip().lower().split(",")) for x in r.stdout.splitlines() if x.strip()]
+
+    def ids_cau(sj):
+        return {q["sampleId"].lower() for q in sj["questions"]}
 
     pg = requests.get(G + f"/g/{code}").json()
     kiem("trang vuot link bao truoc: so lan truot toi da + thoi gian chan (de giao dien canh bao)", pg["maxFailsBeforeBlock"] == 3 and pg["blockSeconds"] == 86400, pg)
-    t1 = truot(code)
+    s1 = phien(code, ip).json()
+    t1 = nop_sai(s1, ip)
     j1 = t1.json()
-    kiem("sai cau vang → khong dat, KHONG con bo cau moi tren link cu", t1.status_code == 200 and j1["passed"] is False and j1.get("newSession") is None, t1.text)
-    kiem("bao so lan truot 1/3 va tra LINK KHAC", j1["failCount"] == 1 and j1["failLimit"] == 3 and not j1["blocked"]
-         and j1["nextLinkUrl"].startswith("/g/") and j1["nextLinkUrl"] != "/g/" + code and j1["nextLinkCode"] != code, t1.text)
+    kiem("sai cau vang → khong dat, KHONG bo cau moi san trong response", t1.status_code == 200 and j1["passed"] is False and j1.get("newSession") is None, t1.text)
+    kiem("bao truot 1/3, con 2 lan thu (attemptsLeft), KHONG chuyen sang link khac (khong nextLinkCode / nextLinkUrl)",
+         j1["failCount"] == 1 and j1["failLimit"] == 3 and j1["attemptsLeft"] == 2 and not j1["blocked"]
+         and not j1.get("nextLinkCode") and not j1.get("nextLinkUrl"), t1.text)
+    kiem("gate:failq (Redis) nho dung id cac cau (vang + that) cua phien vua truot", ids_cau(s1) in failq_trong_redis(), (ids_cau(s1), failq_trong_redis()))
     r = phien(code, ip)
-    kiem("link cu bi khoa voi IP vua truot → 403 link_da_truot", r.status_code == 403 and "link_da_truot" in r.text, r.text)
+    kiem("link KHONG bi khoa: IP vua truot mo phien moi cung link → 200 (khong con 403 link_da_truot)", r.status_code == 200, r.text)
+    s2 = r.json()
+    kiem("'lam bai khac': phien moi KHONG trung cau nao voi phien vua truot (con du cau: 2 vang, 4 that)",
+         ids_cau(s1).isdisjoint(ids_cau(s2)) and len(s2["questions"]) == 3, (ids_cau(s1), ids_cau(s2)))
     kiem("IP khac van vao link cu binh thuong", phien(code, "203.0.113.71").status_code == 200)
-    t2 = truot(j1["nextLinkCode"])
-    j2 = t2.json()
-    kiem("truot lan 2 tren link khac → 2/3, van chua chan, lai chuyen link khac", j2["failCount"] == 2 and not j2["blocked"] and j2["nextLinkCode"] not in (code, j1["nextLinkCode"]), t2.text)
-    t3 = truot(j2["nextLinkCode"])
-    j3 = t3.json()
-    kiem("truot lan 3 → IP bi chan (blocked + blockedUntil), het link khac", t3.status_code == 200 and j3["blocked"] is True and j3["blockedUntil"] and j3.get("nextLinkUrl") is None, t3.text)
+    j2 = nop_sai(s2, ip).json()
+    kiem("truot lan 2 tren CUNG link → 2/3, attemptsLeft 1, van chua chan, khong chuyen link",
+         j2["failCount"] == 2 and j2["attemptsLeft"] == 1 and not j2["blocked"] and not j2.get("nextLinkCode"), j2)
+    s3 = phien(code, ip).json()
+    kiem("phien thu 3 tranh cau cua phien truot gan nhat (chi nho phien gan nhat)", ids_cau(s2).isdisjoint(ids_cau(s3)), (ids_cau(s2), ids_cau(s3)))
+    j3 = nop_sai(s3, ip).json()
+    kiem("truot lan 3 → IP bi chan (blocked + blockedUntil), attemptsLeft 0, khong link khac",
+         j3["blocked"] is True and j3["blockedUntil"] and j3["attemptsLeft"] == 0 and not j3.get("nextLinkUrl"), j3)
     r = phien(lien_ket[-1], ip)
     kiem("IP bi chan → moi link deu 403 ip_bi_chan kem retryAfterSeconds / blockedUntil",
          r.status_code == 403 and r.json()["code"] == "ip_bi_chan" and r.json()["retryAfterSeconds"] > 80000 and r.json()["blockedUntil"], r.text)
+    r = phien(code, ip)
+    kiem("... ke ca chinh link vua truot → 403 ip_bi_chan", r.status_code == 403 and r.json()["code"] == "ip_bi_chan", r.text)
     dat("gate.countdown", 0)
     s2 = s
     n = requests.post(GATE + f"/g/sessions/{s2['sessionId']}/submit", headers=khach("203.0.113.10"), json={"answers": tra_loi(s2["questions"])})
@@ -379,13 +416,17 @@ try:
     kiem("top link dung link vua dung", t and t[0]["key"].replace("-", "") == lk["id"].replace("-", ""), t)
     kiem("nguoi thue xem thong ke link → 403", requests.get(G + "/gate/stats/me/daily", headers=biz).status_code == 403)
 
-    print("\n[10] Bao cao vi pham → kiem duyet → vo hieu hoa (phuong an A, 3.52: khong thu hoi tien da tra)")
-    dat("link.report_review_threshold", 2)
-    for ip in ("198.51.100.1", "198.51.100.1", "198.51.100.2"):
-        requests.post(LINK + f"/links/r/{code}/report", headers=khach(ip), json={"reason": "trang lua dao"})
-    q = requests.get(G + "/links/admin/review-queue", headers=admin).json()
-    it = [x for x in q["items"] if x["link"]["code"] == code]
-    kiem("2 IP khac nhau bao cao (IP trung khong dem) → vao hang doi", it and it[0]["reportCount"] == 2, q)
+    print("\n[10] Admin tra link theo ma → vo hieu hoa (3.64; phuong an A, 3.52: khong thu hoi tien da tra)")
+    kiem("khong con API bao cao link / hang doi kiem duyet (3.64)",
+         requests.post(LINK + f"/links/r/{code}/report", headers=khach("198.51.100.1"), json={"reason": "x"}).status_code in (404, 405)
+         and requests.get(G + "/links/admin/review-queue", headers=admin).status_code in (404, 405))
+    kiem("tra theo ma: nguoi khong phai admin → 403", requests.get(G + f"/links/admin/by-code/{code}", headers=sh).status_code == 403)
+    r = requests.get(G + f"/links/admin/by-code/{code}", headers=admin)
+    kiem("admin tra link theo ma → dung link, kem ownerId", r.status_code == 200 and r.json()["id"] == lk["id"] and r.json().get("ownerId"), r.text)
+    kiem("tra theo ma phan biet hoa thuong (doi hoa thuong → 404 khong_tim_thay)",
+         requests.get(G + f"/links/admin/by-code/{code.swapcase()}", headers=admin).status_code == 404 if code.swapcase() != code else True)
+    r = requests.get(G + f"/links/admin/by-code/{code}zz9", headers=admin)
+    kiem("ma khong ton tai → 404 khong_tim_thay", r.status_code == 404 and "khong_tim_thay" in r.text, r.text)
     truoc = bal(sh)["availableVnd"]
     r = requests.post(G + f"/links/admin/{lk['id']}/disable", headers=admin, json={"reason": "Lua dao"})
     kiem("admin vo hieu hoa link", r.status_code == 200 and r.json()["status"] == "disabled", r.text)
@@ -420,7 +461,7 @@ try:
     requests.patch(G + f"/projects/{pid2}", headers=chu["h"], json={"labelSchema": {"modality": "text", "tools": [
         {"name": "loai", "kind": "classification", "classes": ["cho", "meo"]}]}}).raise_for_status()
     dat_cau_hoi_cong_cu(chu["h"], pid2)
-    requests.patch(G + f"/projects/{pid2}", headers=chu["h"], json={"pricing": {"rewardVnd": 10000, "slots": 3, "passThresholdPercent": 60, "deadline": HAN_CHOT}}).raise_for_status()
+    requests.patch(G + f"/projects/{pid2}", headers=chu["h"], json={"pricing": {"rewardVnd": 10000, "slots": 3, "deadline": HAN_CHOT}}).raise_for_status()
     requests.patch(G + f"/projects/{pid2}", headers=chu["h"], json={"channels": {"allowProfessional": True, "allowLinkGateway": True, "allowCollaborative": False,
                                                                     "gateBudgetVnd": 12200}}).raise_for_status()
     nap_mau(pid2, chu["h"], [{"text": v[0], "name": k} for k, v in CAU.items()])
@@ -467,6 +508,31 @@ try:
     lo = [phien(lk_chu["code"], f"203.0.113.{130 + i}").json() for i in range(5)]
     kiem("link cua CHINH chu du an: 5 phien, khong phien nao co cau cua du an minh",
          all(not any(q["sampleId"] in cua_chu for q in x.get("questions", [])) for x in lo), [len(x.get("questions", [])) for x in lo])
+    print("\n[13] C2 (3.69) tren link cua nguoi chia se: truot roi lam bai khac CUNG link → ra link dich ban dau, nguoi chia se cua link do duoc tra")
+    ip13 = "203.0.113.160"
+    truoc13 = bal(sh2)["availableVnd"]
+    n_tien13 = sql("ledger", f"select count(*) from earnings where project_id='{pid2}' and kind='GateClick'")
+    sa = phien(lk_khac["code"], ip13).json()
+    ja = nop_sai(sa, ip13).json()
+    kiem("truot cau vang tren link cua sh2: attemptsLeft 2, khong khoa link, khong chuyen link",
+         ja["passed"] is False and ja["attemptsLeft"] == 2 and not ja.get("nextLinkCode") and not ja.get("nextLinkUrl"), ja)
+    kiem("truot khong tinh tien: vi sh2 va so khoan thu khong doi", bal(sh2)["availableVnd"] == truoc13
+         and sql("ledger", f"select count(*) from earnings where project_id='{pid2}' and kind='GateClick'") == n_tien13)
+    rb = phien(lk_khac["code"], ip13)
+    kiem("'lam bai khac' = phien moi CUNG ma link (200), khong trung cau voi phien vua truot",
+         rb.status_code == 200 and {q["sampleId"] for q in rb.json()["questions"]}.isdisjoint({q["sampleId"] for q in sa["questions"]}), rb.text)
+    sb = rb.json()
+    cho_dem_nguoc(sb)
+    nb = requests.post(GATE + f"/g/sessions/{sb['sessionId']}/submit", headers=khach(ip13), json={"answers": tra_loi(sb["questions"])})
+    kiem("dung cau vang o bai thu hai → dat, redirectUrl la cua CHINH link sh2 (/go/{ma link do})",
+         nb.status_code == 200 and nb.json()["passed"] and nb.json()["redirectUrl"].startswith("/go/" + lk_khac["code"]), nb.text)
+    g13 = requests.get(G + nb.json()["redirectUrl"], allow_redirects=False)
+    kiem("/go → 302 toi link dich BAN DAU cua sh2 (khong phai link nguoi khac)", g13.status_code == 302
+         and g13.headers.get("Location") == "https://example.com/cua-nguoi-khac", (g13.status_code, g13.headers.get("Location")))
+    kiem("sh2 (chu link vua vuot) duoc tra 2.000, dung 1 khoan thu GateClick moi cua du an",
+         cho(lambda: bal(sh2)["availableVnd"] == truoc13 + 2000, 20)
+         and sql("ledger", f"select count(*) from earnings where project_id='{pid2}' and kind='GateClick'") == str(int(n_tien13) + 1),
+         (bal(sh2), n_tien13))
     requests.post(G + f"/projects/{pid2}/pause", headers=chu["h"])
     requests.post(G + f"/projects/{pid2}/cancel", headers=chu["h"], json={"reason": "e2e don dep"})
 

@@ -67,6 +67,7 @@ class Posting {
 }
 class ProjectEscrow {
   -ProjectId: Guid
+  -SubmissionRound: int
   -OwnerId: Guid
   -State: EscrowState
   -Slots: int
@@ -100,22 +101,31 @@ class Withdrawal {
   -AmountVnd: long
   -BankAccount: string
   -State: WithdrawalState
+  -PayoutOverdueNotifiedAt: DateTimeOffset?
   --
   +Tao()
   +Duyet() / TuChoi()
+  +DanhDauDaBaoQuaHanChi()
   +HoanTat() / ThatBai()
 }
-class Invoice {
-  -Id: Guid
+class CanhBaoDoiSoat {
+  -Key: string
+  -LastAlertAt: DateTimeOffset
+  -AlertCount: int
+}
+class BusinessSpendingDaily {
   -BusinessId: Guid
-  -Number, Serial: string
-  -TotalVnd, PassThroughVnd: long
-  -Items: json
+  -Day: DateOnly
+  -ProjectId: Guid
+  -DepositedVnd, ReservedVnd: long
+  -RewardPaidVnd, GatePaidVnd: long
+  -PlatformFeeVnd, RefundedVnd: long
 }
 Posting "1" *-down- "1..*" Transfer
 Account "1" -right- "0..*" Transfer : from / to
 ProjectEscrow "1" -down- "0..*" Earning
 Account -[hidden]down- ProjectEscrow
 Transfer -[hidden]down- Withdrawal
-Withdrawal -[hidden]right- Invoice
+Withdrawal -[hidden]right- BusinessSpendingDaily
+BusinessSpendingDaily -[hidden]down- CanhBaoDoiSoat
 @enduml

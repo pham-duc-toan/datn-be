@@ -53,6 +53,8 @@ entity projects {
   label_schema : jsonb
   slots, reward_vnd, platform_fee_percent : int
   pass_threshold_percent, question_count : int
+  min_level, min_reputation, submission_round : int
+  nda_required, require_verified_identity : bool
   allow_link_gateway : bool
   gate_unit_price_vnd, gate_budget_vnd : bigint
   require_entrance_test : bool
@@ -90,7 +92,7 @@ entity project_collections {
   --
   paused_at, graded_at : timestamptz
   finish_reason : varchar
-  appeal_deadline, settled_at : timestamptz
+  settled_at : timestamptz
   passed_count : int
 }
 entity attempts {
@@ -105,7 +107,6 @@ entity attempts {
   comparable_count, matched_count : int
   agreement_percent : int
   passed, rewarded : bool
-  appeal_state : varchar
 }
 entity annotations {
   * project_id : uuid <<PK>>
@@ -138,8 +139,14 @@ entity jobs {
   payload, result : jsonb
   attempts : int
 }
+entity ingest_duplicate_counters {
+  * project_id : uuid <<PK, FK>>
+  --
+  skipped_count : int
+}
 projects ||--o{ samples
 projects ||--o{ gold_items
+projects ||--o| ingest_duplicate_counters
 samples ||--o| gold_items
 projects ||--|{ project_members
 projects ||--o| project_collections

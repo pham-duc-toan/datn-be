@@ -21,7 +21,6 @@ READER = ["gate", "settings", "identity", "notification", "ledger", "reco", "pay
 # Khoa dev — trung appsettings.Development.json (MediaLinks:GrantKey) va services/media/app/config.py.
 KHOA_DEV = {
     "MEDIA_GRANT_KEY": "pgZwtqPVxGvu3oA5esvFaUio+ltJ2sSfgOWqYQNHwyU=",
-    "MEDIA_WATERMARK_KEY": "TUmrnIsOHHdHl7BEEngcDqPfPQW6v956RTfgOEOlILo=",
     # identity-svc: ma hoa bi mat 2FA, bam co khoa so giay to (IdentityData:Key).
     "IDENTITY_DATA_KEY": "q5Ec0b2l2b0mW3Yw2kOQ7mR6x8H1sZ9vT4nJ3cP0aUo=",
     # notification-svc: khoa HMAC ky ve mo WebSocket thong bao (Realtime:TicketKey, kien truc 3.55).
@@ -35,7 +34,7 @@ def mat_khau() -> str:
 
 
 def khoa_aes() -> str:
-    """32 byte ngau nhien, base64 — khoa AES-256 / khoa watermark."""
+    """32 byte ngau nhien, base64 — khoa AES-256."""
     return base64.b64encode(secrets.token_bytes(32)).decode()
 
 
@@ -52,7 +51,7 @@ def gia_tri(ten: str, dev: bool) -> str:
 
 
 def danh_sach_bien() -> list[str]:
-    return ["RABBIT_PASSWORD", "MINIO_PASSWORD", "INTERNAL_API_KEY", "MEDIA_GRANT_KEY", "MEDIA_WATERMARK_KEY",
+    return ["RABBIT_PASSWORD", "MINIO_PASSWORD", "INTERNAL_API_KEY", "MEDIA_GRANT_KEY",
             "IDENTITY_DATA_KEY", "NOTIFICATION_TICKET_KEY",
             # ClickHouse database reco (kien truc 3.39): user ghi cua reco-svc + user CHI DOC cho ml-svc huan luyen.
             "CH_RECO_PASSWORD", "CH_ML_READER_PASSWORD",

@@ -329,8 +329,6 @@ namespace Crowd.Project.Api.Services
             duAn.DatCauHinhGia(
                 b.RewardVnd,
                 b.Slots,
-                b.PassThresholdPercent,
-                b.FillSlotsMinPercent,
                 b.Deadline.Value,
                 luc, quyDinh);
         }
@@ -520,6 +518,7 @@ namespace Crowd.Project.Api.Services
                 Upload = ThaoTac(p.ChanSuaCauHinh("nạp thêm dữ liệu")),
                 EditGold = ThaoTac(p.ChanSuaCauHoiVang()),
                 Publish = ThaoTac(p.ChanSuaCauHinh("publish")),
+                WithdrawSubmission = ThaoTac(p.ChanRutGuiDuyet()),
                 EditTags = ThaoTac(p.ChanDoiNhan()),
                 EditPreview = ThaoTac(p.ChanDatXemTruoc()),
                 EditRetention = ThaoTac(p.ChanDatXoaFile()),
@@ -529,6 +528,7 @@ namespace Crowd.Project.Api.Services
                 Cancel = ThaoTac(huy),
                 Delete = ThaoTac(p.ChanXoa()),
                 AddMembers = ThaoTac(p.ChanThemThanhVien()),
+                BlockMember = ThaoTac(p.ChanChanThanhVien()),
             };
         }
 
@@ -606,22 +606,18 @@ namespace Crowd.Project.Api.Services
             int soVangTest = await DemVangAsync(id, Crowd.Project.Domain.Gold.GoldPurpose.EntranceTest, ct);
             int soVangKiemTra = await DemVangAsync(id, Crowd.Project.Domain.Gold.GoldPurpose.QualityCheck, ct);
             bool dangXuLy = await CoDuLieuDangXuLyAsync(id, ct);
-            int videoDangChuanBi = await DemVideoAsync(id, TrangThaiMedia.DangChuanBi, ct);
-            int videoLoi = await DemVideoAsync(id, TrangThaiMedia.Loi, ct);
 
             int phi = _settings.SoNguyen(SettingKeys.FeePlatformPercent);
             QuyDinhDuAn quyDinh = QuyDinhTuSetting.DuAn(_settings);
             IReadOnlyList<string> thieu = duAn.NhungGiConThieu(
-                soCauThat, soVangTest, dangXuLy, quyDinh, CongCuChoCongLink(), _clock.GetUtcNow(), videoDangChuanBi);
+                soCauThat, soVangTest, dangXuLy, quyDinh, CongCuChoCongLink(), _clock.GetUtcNow());
 
             return new ReadinessResponse
             {
                 Ready = thieu.Count == 0,
                 Missing = thieu,
                 ToolsMissingQuestion = duAn.LabelSchema == null ? new List<string>() : duAn.LabelSchema.CongCuThieuCauHoi(),
-                Warnings = LabelingProject.CanhBao(duAn.LabelSchema, videoLoi),
-                VideoPreparingCount = videoDangChuanBi,
-                VideoFailedCount = videoLoi,
+                Warnings = LabelingProject.CanhBao(duAn.LabelSchema),
                 SampleCount = soMau,
                 QuestionCount = soCauThat,
                 QualityGoldCount = soVangKiemTra,
@@ -632,33 +628,13 @@ namespace Crowd.Project.Api.Services
                 EstimatedCostVnd = duAn.ChiPhiUocTinhVnd(phi),
                 Limits = new ProjectLimits
                 {
-                    PassThresholdMin = quyDinh.NguongDatToiThieu,
-                    PassThresholdMax = quyDinh.NguongDatToiDa,
                     MinSlots = quyDinh.SoSuatToiThieu,
                     MaxSlots = quyDinh.SoSuatToiDa,
                     MaxDurationDays = quyDinh.HanChotToiDaNgay,
                     MaxQuestions = quyDinh.SoCauToiDa,
                     MinRewardVnd = quyDinh.ThuongToiThieu,
-                    MatchThresholds = NguongKhopMacDinh(),
                 },
             };
-        }
-
-        /// <summary>Nguong khop mac dinh cua moi loai cong cu co nguong (labeling.threshold.*).</summary>
-        private Dictionary<string, double> NguongKhopMacDinh()
-        {
-            NguongKhop nguong = NguongKhopTuSetting.Doc(_settings);
-            Dictionary<string, double> kq = new Dictionary<string, double>(StringComparer.Ordinal);
-            foreach (string kind in ToolKinds.TatCa)
-            {
-                double? v = nguong.Lay(kind);
-                if (v.HasValue)
-                {
-                    kq[kind] = v.Value;
-                }
-            }
-
-            return kq;
         }
 
         // =====================================================================
@@ -696,7 +672,6 @@ namespace Crowd.Project.Api.Services
             int soVangTest = await DemVangAsync(id, Crowd.Project.Domain.Gold.GoldPurpose.EntranceTest, ct);
 
             bool dangXuLy = await CoDuLieuDangXuLyAsync(id, ct);
-            int videoDangChuanBi = await DemVideoAsync(id, TrangThaiMedia.DangChuanBi, ct);
 
             IReadOnlyList<string> congCuSai = duAn.CongCuKhongHopCongLink(CongCuChoCongLink());
             if (congCuSai.Count > 0)
@@ -712,7 +687,7 @@ namespace Crowd.Project.Api.Services
 
             duAn.YeuCauPublish(
                 soCauThat, soVangTest, _settings.SoNguyen(SettingKeys.FeePlatformPercent), dangXuLy, QuyDinhTuSetting.DuAn(_settings),
-                CongCuChoCongLink(), bayGio, videoDangChuanBi);
+                CongCuChoCongLink(), bayGio);
 
             if (_saga.BoQuaKyQuy)
             {
@@ -728,6 +703,7 @@ namespace Crowd.Project.Api.Services
                 _events.Phat(caller, new ProjectPublishRequested
                 {
                     ProjectId = duAn.Id,
+                    SubmissionRound = duAn.SubmissionRound,
                     OwnerId = duAn.OwnerId,
                     EscrowAmountVnd = duAn.ChiPhiUocTinhVnd(duAn.PlatformFeePercent),
                     ProjectName = duAn.Name,
@@ -788,15 +764,6 @@ namespace Crowd.Project.Api.Services
         {
             LabelingProject duAn = await LayTheoIdAsync(id, ct);
 
-            // Publish da chan khi video chua chuan bi xong; chan them o day phong du lieu nap sau / ban cu.
-            int videoDangChuanBi = await DemVideoAsync(id, TrangThaiMedia.DangChuanBi, ct);
-            if (videoDangChuanBi > 0)
-            {
-                throw new RuleViolationException(
-                    "video_dang_chuan_bi",
-                    "Còn " + videoDangChuanBi + " video đang được chuẩn bị (mã hoá lại để gắn watermark). Duyệt sau khi xong.");
-            }
-
             duAn.Duyet(_clock.GetUtcNow());
             MoDotThuBai(duAn);
 
@@ -817,16 +784,37 @@ namespace Crowd.Project.Api.Services
             _db.CollectionRounds.Add(CollectionRound.Mo(duAn.Id, _clock.GetUtcNow()));
         }
 
-        /// <summary>Admin tu choi: huy + ledger hoan ky quy (compensation).</summary>
+        /// <summary>
+        /// Admin tu choi (C15): du an VE NHAP kem ly do (nguoi thue sua roi gui duyet lai), ledger hoan ky quy cua lan gui nay
+        /// qua project.returned_to_draft. Khong phat project.cancelled (cac noi khac hieu la dong han).
+        /// </summary>
         public async Task<ProjectResponse> TuChoiDuyetAsync(Guid id, string? lyDo, Caller caller, CancellationToken ct)
         {
             LabelingProject duAn = await LayTheoIdAsync(id, ct);
+            int lan = duAn.SubmissionRound;
             duAn.TuChoiDuyet(lyDo ?? string.Empty, _clock.GetUtcNow());
 
-            PhatDaHuy(duAn, caller);
+            PhatVeNhap(duAn, lan, ProjectReturnedToDraft.ByAdminRejected, caller);
 
             await _db.SaveChangesAsync(ct);
             return TaoResponse(duAn, caller);
+        }
+
+        /// <summary>
+        /// Nguoi thue bam "Huy gui duyet" (C16): Cho ky quy / Cho duyet → Nhap, ledger hoan ky quy (neu da giu). Khong thong
+        /// bao (chinh ho vua bam — giao dien hien thong bao nhanh). Tach khoi "Huy du an" (dong han) de nut va luat khong lan.
+        /// Dang Cho duyet ma admin vua duyet thi mot trong hai thua (xmin) → 409, tai lai trang.
+        /// </summary>
+        public async Task<ProjectResponse> RutGuiDuyetAsync(Guid id, Caller caller, CancellationToken ct)
+        {
+            LabelingProject duAn = await _access.LayDeQuanLyAsync(id, caller, ct);
+            int lan = duAn.SubmissionRound;
+            duAn.RutGuiDuyet(_clock.GetUtcNow());
+
+            PhatVeNhap(duAn, lan, ProjectReturnedToDraft.ByOwnerWithdrew, caller);
+
+            await _db.SaveChangesAsync(ct);
+            return TaoResponse(duAn, caller, QuyenCuaChu(duAn, 0, _clock.GetUtcNow()));
         }
 
         // ---- Tam dung / tiep tuc / ket thuc som / huy: cham ca du an LAN dot thu bai ----
@@ -1028,8 +1016,8 @@ namespace Crowd.Project.Api.Services
         }
 
         /// <summary>
-        /// Worker goi dinh ky: huy moi du an cho duyet qua han (compensation cua
-        /// saga). Moi du an mot SaveChanges rieng — mot du an loi khong keo cac
+        /// Worker goi dinh ky: dua moi du an cho duyet qua han VE NHAP (compensation cua saga, C15/C16: khong dong du an,
+        /// ledger hoan ky quy, nguoi thue sua roi gui lai). Ten ham giu nguyen. Moi du an mot SaveChanges rieng — mot du an loi khong keo cac
         /// du an khac.
         /// </summary>
         public async Task<int> HuyCacDuAnQuaHanAsync(CancellationToken ct)
@@ -1056,8 +1044,9 @@ namespace Crowd.Project.Api.Services
                     continue;
                 }
 
+                int lan = duAn.SubmissionRound;
                 duAn.HuyDoQuaHanChoDuyet(hanChoDuyet, bayGio);
-                PhatDaHuy(duAn, Caller.HeThong(Guid.CreateVersion7(), null));
+                PhatVeNhap(duAn, lan, ProjectReturnedToDraft.ByApprovalExpired, Caller.HeThong(Guid.CreateVersion7(), null));
 
                 try
                 {
@@ -1126,6 +1115,19 @@ namespace Crowd.Project.Api.Services
             };
         }
 
+        /// <summary>project.returned_to_draft cua lan gui <paramref name="lan"/> (lan dang bi rut ve — truoc khi publish lai tang).</summary>
+        private void PhatVeNhap(LabelingProject duAn, int lan, string boi, Caller caller)
+        {
+            _events.Phat(caller, new ProjectReturnedToDraft
+            {
+                ProjectId = duAn.Id,
+                OwnerId = duAn.OwnerId,
+                SubmissionRound = lan,
+                By = boi,
+                Reason = duAn.StatusReason,
+            });
+        }
+
         private void PhatDaHuy(LabelingProject duAn, Caller caller)
         {
             _events.Phat(caller, new ProjectCancelled
@@ -1183,16 +1185,6 @@ namespace Crowd.Project.Api.Services
                 z => z.ProjectId == projectId && z.Kind == ViecZip.Loai
                      && (z.State == TrangThaiViec.ChoXuLy || z.State == TrangThaiViec.DangXuLy),
                 ct);
-        }
-
-        /// <summary>So FILE video (khong phai so mau — doan cat dung chung file) o trang thai media cho truoc.</summary>
-        private Task<int> DemVideoAsync(Guid projectId, string trangThai, CancellationToken ct)
-        {
-            return _db.Samples
-                .Where(s => s.ProjectId == projectId && s.MediaState == trangThai)
-                .Select(s => s.StorageKey)
-                .Distinct()
-                .CountAsync(ct);
         }
 
         private Task<int> DemMauAsync(Guid projectId, CancellationToken ct)
@@ -1325,6 +1317,8 @@ namespace Crowd.Project.Api.Services
                 EscrowVnd = laChu && p.PlatformFeePercent > 0 ? p.ChiPhiUocTinhVnd(p.PlatformFeePercent) : null,
                 PlatformFeePercent = laChu && p.PlatformFeePercent > 0 ? p.PlatformFeePercent : null,
                 StatusReason = laChu ? p.StatusReason : null,
+                ReturnedBy = laChu ? p.ReturnedBy : null,
+                SubmissionRound = laChu ? p.SubmissionRound : null,
                 CreatedAt = laChu ? p.CreatedAt : null,
                 UpdatedAt = laChu ? p.UpdatedAt : null,
                 Can = laChu ? can : null,

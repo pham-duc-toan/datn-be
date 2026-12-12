@@ -193,19 +193,31 @@ namespace Crowd.Identity.Api.Services
             // chi de mang correlationId.
             await _maTaiKhoan.GuiXacThucEmailAsync(user, Caller.HeThong(correlationId, null), ct);
 
-            try
+            // Ma nguoi xem (C24): tat dinh tu id; trung ma (hiem, 2^40 ma) thi UNIQUE ux_users_viewer_code chan → tinh lai
+            // voi lan thu ke tiep. Thuc the van o trang thai Added sau khi SaveChanges loi nen goi lai duoc.
+            int lanThu = 0;
+            while (true)
             {
-                await _db.SaveChangesAsync(ct);
-            }
-            catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "ux_users_email"))
-            {
-                // Hai nguoi dang ky cung email trong cung mot khoanh khac: ca hai
-                // lot qua AnyAsync o tren, database chon ra mot nguoi.
-                return DangKyKetQua.EmailDaTonTai();
-            }
-            catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "ux_users_username"))
-            {
-                return DangKyKetQua.UsernameDaTonTai();
+                user.DatMaNguoiXem(_khoa.TinhMaNguoiXem(user.Id, lanThu));
+                try
+                {
+                    await _db.SaveChangesAsync(ct);
+                    break;
+                }
+                catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "ux_users_viewer_code") && lanThu < MaNguoiXem.SoLanThuToiDa)
+                {
+                    lanThu = lanThu + 1;
+                }
+                catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "ux_users_email"))
+                {
+                    // Hai nguoi dang ky cung email trong cung mot khoanh khac: ca hai
+                    // lot qua AnyAsync o tren, database chon ra mot nguoi.
+                    return DangKyKetQua.EmailDaTonTai();
+                }
+                catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "ux_users_username"))
+                {
+                    return DangKyKetQua.UsernameDaTonTai();
+                }
             }
 
             return DangKyKetQua.ThanhCong(user.Id);

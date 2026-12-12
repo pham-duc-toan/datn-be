@@ -11,7 +11,7 @@ using Microsoft.Extensions.Options;
 
 namespace Crowd.Admin.Api.Services
 {
-    /// <summary>Ma 12 chi so — trung ten cot cua admin.thong_ke_ngay va ma chi so cua gRPC StatsSource.</summary>
+    /// <summary>Ma 11 chi so — trung ten cot cua admin.thong_ke_ngay va ma chi so cua gRPC StatsSource.</summary>
     public static class ChiSo
     {
         public const string NguoiDungMoi = "new_users";
@@ -21,7 +21,6 @@ namespace Crowd.Admin.Api.Services
         public const string DuAnDaCham = "projects_graded";
         public const string DuAnHoanThanh = "projects_completed";
         public const string BaiNop = "attempts_submitted";
-        public const string KhieuNai = "appeals_opened";
         public const string TienNap = "deposits_vnd";
         public const string TienRut = "withdrawals_vnd";
         public const string TienTraNguoiLam = "labeler_payouts_vnd";
@@ -30,7 +29,7 @@ namespace Crowd.Admin.Api.Services
         /// <summary>Thu tu cot trong bang.</summary>
         public static readonly string[] TatCa = new string[]
         {
-            NguoiDungMoi, DaXacMinh, BiKhoa, DuAnPublish, DuAnDaCham, DuAnHoanThanh, BaiNop, KhieuNai, TienNap, TienRut,
+            NguoiDungMoi, DaXacMinh, BiKhoa, DuAnPublish, DuAnDaCham, DuAnHoanThanh, BaiNop, TienNap, TienRut,
             TienTraNguoiLam, GianLan,
         };
     }

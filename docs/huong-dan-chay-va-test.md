@@ -36,7 +36,7 @@ dotnet run --project services/gate/Crowd.Gate.Api            # cổng link: tran
 dotnet run --project services/notification/Crowd.Notification.Api   # thông báo + email (Mailpit)
 dotnet run --project services/gateway/Crowd.Gateway.Api
 cd services/quality && .venv/Scripts/python -m app.main     # quality-svc (Python) — tạo .venv lần đầu: mục 3
-cd services/media && .venv/Scripts/python -m app.main       # media-svc (Python): link xem file + watermark — mục 3
+cd services/media && .venv/Scripts/python -m app.main       # media-svc (Python): link xem file (file gốc, có Range) + bản xem trước dùng chung — mục 3
 
 # 4. Đăng nhập thử bằng tài khoản seed (mật khẩu chung: Matkhau@123)
 curl -s -X POST http://localhost:8080/auth/login -H "Content-Type: application/json" \
@@ -75,7 +75,7 @@ Khác với chạy trên máy:
 - project-svc tin `X-Forwarded-For` từ cùng mạng đó (IP người nộp bài cho chống gian lận).
 - Gateway nạp mốc thu hồi phiên từ `http://identity:8101` (`SessionRevocation__IdentityUrl`).
 
-**Bí mật (S-08).** `docker-compose.demo.yml` không chứa mật khẩu nào: mật khẩu 11 database, RabbitMQ, MinIO, khoá API nội bộ, khoá link xem file (`MEDIA_GRANT_KEY`) và khoá watermark (`MEDIA_WATERMARK_KEY`) đọc từ `.env` ở gốc repo (danh sách biến: [.env.example](../.env.example)). Thiếu `.env` thì compose dừng với thông báo `chay python deploy/tao_env.py`. Khoá ký JWT do identity tự sinh lần đầu và giữ trong volume `identity-keys` (không nằm trong image). `.env` và mọi thư mục `secrets/` bị loại khỏi git và khỏi ngữ cảnh build Docker.
+**Bí mật (S-08).** `docker-compose.demo.yml` không chứa mật khẩu nào: mật khẩu 11 database, RabbitMQ, MinIO, khoá API nội bộ và khoá link xem file (`MEDIA_GRANT_KEY`) đọc từ `.env` ở gốc repo (danh sách biến: [.env.example](../.env.example)). Thiếu `.env` thì compose dừng với thông báo `chay python deploy/tao_env.py`. Khoá ký JWT do identity tự sinh lần đầu và giữ trong volume `identity-keys` (không nằm trong image). `.env` và mọi thư mục `secrets/` bị loại khỏi git và khỏi ngữ cảnh build Docker.
 
 | Tình huống | Lệnh |
 |---|---|
@@ -99,9 +99,8 @@ Chế độ chạy service trên máy (mục 0, `docker-compose.infra.yml` + `ap
 | `InternalApi__ProjectGrpcUrl` (gate, identity, ledger: `http://project:9102`) | gate-svc kéo mẫu + câu vàng của dự án bật cổng link qua gRPC lúc publish (kiến trúc 3.23); identity đọc số câu được chấp nhận / bảng xếp hạng, ledger đọc tên dự án in hoá đơn (3.24). Dev: `http://localhost:9102` (appsettings.Development.json) |
 | `InternalApi__IdentityGrpcUrl` (project: `http://identity:9101`), `InternalApi__QualityGrpcUrl` (project: `http://quality:9201`) | project-svc hỏi identity lúc mời / vào dự án / mở bài, nhờ quality gộp nhãn cho kết quả giao người thuê (3.24). identity mở thêm cổng gRPC `Kestrel__Endpoints__Grpc__Url` (9101); quality `QUALITY_GRPC_PORT` (9201). Dev: `localhost:9101` / `localhost:9201` |
 | `QUALITY_PROJECT_GRPC` (`project:9102`), `QUALITY_INTERNAL_API_KEY` | quality-svc đọc đề bài / bài nộp / nhãn qua gRPC nội bộ của project-svc (kiến trúc 3.22). project-svc mở hai cổng: `Kestrel__Endpoints__Http__Url` (8102, REST) và `Kestrel__Endpoints__Grpc__Url` (9102, HTTP/2). Chạy quality ngoài Docker: mặc định `localhost:9102`. Sửa `contracts/grpc/**/*.proto` thì sinh lại stub Python: `services/quality/.venv/Scripts/python services/quality/sinh_grpc.py` |
-| `MEDIA_AV_CACHE_DIR` / `MEDIA_AV_CACHE_TTL_SECONDS` / `MEDIA_AV_CACHE_MAX_BYTES` | Bộ đệm đĩa bản âm thanh / video đã watermark và bản chuẩn của video (mặc định `/tmp/media-wm`, 6 giờ, 5 GB; stack demo đặt `/var/cache/media-wm` trên volume `media-cache`). Image media cần `ffmpeg` (đã cài trong Dockerfile); chạy trên máy cần `ffmpeg` trong PATH |
 | `Logging__Console__FormatterName=json` (.NET), `LOG_FORMAT=json` (python) | Log một dòng JSON mỗi bản ghi → Filebeat → Elasticsearch (data stream `crowd-logs`, giữ 7 ngày); xem ở Kibana `http://localhost:15601` (stack demo, kiến trúc 3.27) |
-| setting `ops.alert_email` | Email đội kỹ thuật nhận cảnh báo lỗi hệ thống (DLQ có message — chỉ lỗi kỹ thuật, kiến trúc 3.29). Trống = chỉ log + thẻ "Tình trạng hệ thống" trên admin |
+| setting `ops.alert_email` | Email đội kỹ thuật nhận cảnh báo lỗi hệ thống: hàng lỗi (DLQ) có message (kiến trúc 3.29) và từng ca dữ liệu hỏng / code lỗi (`ops.technical_alert`, mỗi ca một email — kiến trúc 3.74). Trống = chỉ ghi log Error. Admin không còn trang "Việc cần xử lý tay" / thẻ "Tình trạng hệ thống": đội kỹ thuật xem hàng lỗi ở RabbitMQ management (cổng 25672 trên stack demo), log ở Kibana (`app.LogLevel : Error`), email thử ở Mailpit (cổng 18025) |
 
 ## 0.2 Bộ test E2E và CI
 
@@ -116,33 +115,33 @@ python tests/e2e/e2e_tong_the.py                   # hoặc từng bộ riêng
 
 | Bộ | Phủ |
 |---|---|
-| `e2e_du_an_trung_tam.py` | **Luồng chính kiến trúc 3.18** (chạy đầu tiên): giá cả dự án, ngưỡng t trong [x, y], làm bài như bài kiểm tra, kết thúc sớm, chấm một lần (đa số + câu vàng), thưởng bài đạt, khiếu nại cả bài, chốt → hoàn suất thừa, < 3 bài chỉ xét câu vàng, huỷ dự án chưa có bài |
+| `e2e_du_an_trung_tam.py` | **Luồng chính kiến trúc 3.18** (chạy đầu tiên): giá cả dự án, ngưỡng t là setting chung chốt lúc đăng, làm bài như bài kiểm tra, kết thúc sớm, chấm một lần (đa số + câu vàng), thưởng bài đạt, không còn khiếu nại (API cũ → 404, 3.63), chấm xong chốt NGAY → hoàn suất thừa, < 3 bài chỉ xét câu vàng, huỷ dự án chưa có bài |
 | `e2e_cau_tra_loi_mo.py` | Câu trả lời mở chấm theo nghĩa (3.19): cảnh báo readiness, nhúng câu ngay khi bài tới, cùng ý khác chữ → đạt, lạc đề / bỏ trống → trượt, bộ đệm ml_db khoá theo nguyên văn câu (3.58, mỗi câu một dòng, tra qua chỉ mục hash); **dừng container ml** → chờ phân tích → quá hạn chấm bằng so chữ (phần này chỉ chạy với `E2E_PROFILE=demo`) |
-| `e2e_tong_the.py` | Xác thực, nạp tiền, vòng đời dự án + ký quỹ theo suất (saga, thiếu tiền, từ chối → hoàn), test đầu vào, làm bài (lưu / sửa / bỏ trống / bỏ bài / hết suất / BOLA), kiểm định dạng lúc nộp (`bai_chua_hop_le` kèm từng câu), chấm cả dự án + khiếu nại bị bác + hoàn suất thừa, rút tiền, setting x ≤ y, tạm dừng / chặn thành viên / kết thúc sớm / huỷ, span văn bản + so sánh cặp |
+| `e2e_tong_the.py` | Xác thực, nạp tiền, vòng đời dự án + ký quỹ theo suất (saga, thiếu tiền, từ chối → hoàn), test đầu vào, làm bài (lưu / sửa / bỏ trống / bỏ bài / hết suất / BOLA), kiểm định dạng lúc nộp (`bai_chua_hop_le` kèm từng câu), chấm cả dự án + không còn khiếu nại + chấm xong là Hoàn thành ngay + hoàn suất thừa, rút tiền, setting x ≤ y, tạm dừng / chặn thành viên / kết thúc sớm / huỷ, span văn bản + so sánh cặp |
 | `e2e_settings.py` | Đổi setting lúc chạy (phí, tự duyệt, giới hạn, nạp chuyển khoản, quality nhận setting) |
-| `e2e_p2.py` | Cổng link: rút gọn, vượt link, Turnstile, chống trùng IP, hoa hồng, kiểm duyệt; gate chỉ giữ mẫu sau khi dự án publish bật cổng (kéo qua gRPC), **tắt project-svc** lúc gate cần kéo mẫu → dự án chờ, project chạy lại thì lên cổng (phần này chỉ với `E2E_PROFILE=demo`) (`chay_hoi_quy` chạy hai lần: chi `perClick` và `batched`) |
+| `e2e_p2.py` | Cổng link: rút gọn, vượt link, Turnstile, chống trùng IP, hoa hồng, admin tra link theo mã → vô hiệu hoá (không còn báo cáo link, 3.64); gate chỉ giữ mẫu sau khi dự án publish bật cổng (kéo qua gRPC), **tắt project-svc** lúc gate cần kéo mẫu → dự án chờ, project chạy lại thì lên cổng (phần này chỉ với `E2E_PROFILE=demo`) (`chay_hoi_quy` chạy hai lần: chi `perClick` và `batched`). **3.75:** `click.validated` / `gate.solved` đi bằng Kafka — kiểm tiền người chia sẻ và nhãn vào dự án vẫn đọc qua API / CSDL như cũ; các chỗ đọc queue RabbitMQ `ledger-svc.click-validated` / `project-svc.gate-solved` cần đổi sang nhóm Kafka cùng tên (E2E chưa cập nhật) |
 | `e2e_modality.py` | Ảnh, văn bản, âm thanh, video, cặp, khung ảnh; media sinh bằng ffmpeg (`tao_media.py`) |
 | `ep_race_quality.py` | Ép race: 3 labeler nộp **cùng lúc** bài lấp suất cuối → `attempt.submitted` và `project.collection_finished` tới quality-svc song song; mỗi dự án phải được chấm **đúng một lần** (một `project.graded`, ledger trả thưởng đúng 3 bài) |
 | `ep_race_uy_tin.py` | Ép race: K dự án, labeler thứ ba nộp K bài **cùng lúc** → K lần chấm song song cho cùng ba labeler; `reputations.agree_total` phải bằng tổng `comparable_count` trên `project.attempts` (= K) — uy tín tính sau khi project-svc ghi xong kết quả, đọc tổng qua gRPC |
 | `e2e_xac_minh_thong_bao.py` | Người thuê xác minh danh tính bằng CCCD (chặn publish `chua_xac_minh_danh_tinh`, từ chối → nộp lại → duyệt → làm mới token → publish được — kiến trúc 3.50), thông báo trong ứng dụng + **email thật qua Mailpit**, tuỳ chọn email, gộp thông báo, khoá / mở khoá tài khoản |
 | `e2e_dong_cho_chi.py` | Kịch bản TLA+ tìm ra (NC-B-01) theo mô hình 3.18: dừng container ledger, dự án được chấm và chốt, bật lại. Bài đạt phải được trả thưởng dù `project.completed` tới trước `project.graded` (ký quỹ chờ đủ `PassedAttemptCount` mới đóng; chỉ chạy với `E2E_PROFILE=demo`) |
-| `e2e_bao_ve_du_lieu.py` | Link file qua media-svc (không lộ MinIO), chủ dự án nhận bản gốc, labeler / reviewer nhận ảnh có watermark, admin giải mã ảnh "bị lộ" ra đúng người (labeler 1 ≠ labeler 2, ảnh khác của cùng người vẫn ra người đó), token bị sửa → 403, hết hạn → 410, tắt watermark bằng setting |
-| `e2e_hoan_thien.py` | Xác thực email (bấm link thật trong Mailpit), quên / đặt lại / đổi mật khẩu, thu hồi phiên ở gateway, hồ sơ + avatar + kỹ năng, cấp độ (theo số câu của bài đạt) / xếp hạng, tự lưu câu trả lời + báo lỗi câu trong bài (tự loại khi đủ người báo), tiến độ, chi phí cả dự án, cảnh báo lệch, xuất YOLO sai loại dự án (nội dung zip YOLO / VOC kiểm ở unit test `HoanThienTests`), thu nhập `projectReward`, API tranh chấp cũ đã gỡ, hồ sơ gian lận theo bài nộp (quá nhanh / chung IP / chung thiết bị; luật một nhãn liên tục đã bỏ) + admin xem từng câu của bài bị nghi, hồ sơ tài khoản (cấp độ, uy tín), tỉ lệ trùng đáp án giữa các tài khoản chung thiết bị + khoá / trừ uy tín, lịch sử request (lần admin khoá tài khoản: đúng người, giữ nguyên lý do gửi lên) + báo cáo + thông báo toàn hệ thống, rate limit 429 |
+| `e2e_bao_ve_du_lieu.py` | Link file qua media-svc (không lộ MinIO), mọi vai trò nhận file gốc qua một kiểu phát duy nhất (Range 206), token bị sửa → 403, hết hạn → 410; **cần sửa sau C23** (xem báo cáo C23: bỏ phần watermark, giải mã, tắt bằng setting) |
+| `e2e_hoan_thien.py` | Xác thực email (bấm link thật trong Mailpit), quên / đặt lại / đổi mật khẩu, thu hồi phiên ở gateway, hồ sơ + avatar + kỹ năng, cấp độ (theo số câu của bài đạt) / xếp hạng, tự lưu câu trả lời + báo lỗi câu trong bài (không còn tự loại; người thuê bỏ qua / loại theo câu — 3.65), tiến độ, chi phí cả dự án, cảnh báo lệch, xuất YOLO sai loại dự án (nội dung zip YOLO / VOC kiểm ở unit test `HoanThienTests`), thu nhập `projectReward`, API tranh chấp cũ đã gỡ, hồ sơ gian lận theo bài nộp (quá nhanh / chung IP / chung thiết bị; luật một nhãn liên tục đã bỏ) + admin xem từng câu của bài bị nghi, hồ sơ tài khoản (cấp độ, uy tín), tỉ lệ trùng đáp án giữa các tài khoản chung thiết bị + khoá / trừ uy tín, lịch sử request (lần admin khoá tài khoản: đúng người, giữ nguyên lý do gửi lên) + báo cáo + thông báo toàn hệ thống, rate limit 429 |
 | `e2e_luu_tru.py` | Lưu trữ & dọn dẹp: một dòng mỗi phiên đăng nhập (làm mới 5 lần vẫn một dòng, dùng lại token cũ → thu hồi phiên), claim `email_verified` / `identity_verified`, không còn `task.leased`, audit không lưu chi tiết `annotation.submitted` nhưng báo cáo vẫn đếm, mẫu lưu một lần (`samples` của project-svc, nhãn chỉ trỏ `sample_id`), gate không giữ mẫu dự án không bật cổng link, **dọn outbox đã gửi ở cả 9 service** (hạ `outbox.retention` xuống 1 giờ), dọn dự án đã đóng ở project-svc + quality-svc (tiến độ, báo cáo chất lượng, mẫu, nhãn và uy tín giữ nguyên) |
 | `e2e_cong_cu.py` | Công cụ gán nhãn mở rộng + gộp nhãn (kiến trúc 3.15): ảnh có khung kèm thuộc tính (OCR), điểm mốc, đường gấp khúc, mặt nạ, số, chép chữ, văn bản tự do — nộp sai bị từ chối đúng lý do, quality-svc tính đồng thuận, kết quả gộp và file COCO / CSV / YOLO; điểm mốc lệch nhau → tranh chấp → xin thêm người → người thứ ba phá thế hoà; văn bản có **quan hệ** giữa các đoạn; dữ liệu **danh sách** với xếp hạng (Borda) + thang điểm (trung vị); **theo dõi đối tượng** trong video; bài test đầu vào và câu vàng bằng điểm mốc (chấm theo đường chéo ảnh); đổi ngưỡng ghép bằng setting lúc đang chạy. Cần ffmpeg |
 | `e2e_bao_mat_tai_khoan.py` | 2FA (bật, đăng nhập hai bước, sai mã / hết lượt, mã dự phòng, tắt, admin đặt lại), xác minh danh tính + đủ tuổi (một giấy tờ một tài khoản), rate limit dùng chung qua Redis |
 | `e2e_cong_thanh_toan.py` | Danh sách cổng (không còn cổng giả lập), chọn cổng không mở / không chọn cổng → 400; VNPay ký URL, IPN giả bị từ chối, lệnh hết hạn (chỉ khi `.env` có khoá VNPay; MoMo tương tự); nạp chuyển khoản: admin từ chối / duyệt, một mã giao dịch ngân hàng chỉ duyệt một lần; quyền vào hàng chờ chi tiền rút |
-| `e2e_hoa_don.py` | Hoá đơn phí nền tảng (không tách VAT, không mã số thuế — 3.50): tạm tính, xuất tháng, số hoá đơn liên tục, HTML; bản XML cho cơ quan thuế → 404; không sửa / xoá được |
-| `e2e_cong_bo_cau_loai.py` | Cổng link bỏ câu đã loại (kiến trúc 3.50, cách A): hai labeler báo cùng câu → câu bị loại, gate còn 3/4 câu mà không nạp lại cả dự án, phiên mới không còn câu đó; phiên mở trước lúc loại nộp sau → `gate.solved` chỉ đếm câu còn hiệu lực. Câu **vàng** bị loại (3.54): `v_gate_gold` không còn câu đó, gate còn 1 câu vàng, phiên cũ nộp → 409 `cau_hoi_doi`, khách không bị khoá link |
-| `e2e_doi_soat.py` | Đối soát bằng job (kiến trúc 3.48): bản sao ClickHouse đủ lần chuyển của ngày đã khép; sửa thẳng số dư → đối chiếu toàn bộ báo lệch + email đội kỹ thuật; payment có lệnh nạp thành công mà sổ cái không ghi → đối soát lại ngày đó báo lệch + một việc tay; lùi giờ lệnh rút chưa được chuyển → việc "rút tiền treo", admin bấm "Đã chuyển" → hết treo. **Chạy một mình** (sửa số dư) |
+| `e2e_hoa_don.py` | **Cần viết lại (C30, kiến trúc 3.72):** hoá đơn đã bỏ; thay bằng Thống kê chi tiêu của người thuê — số tổng / bảng theo dự án / chuỗi theo tháng khớp sổ cái, giao dịch lặp không cộng hai lần, xuất bản kê (tối đa 12 tháng, câu "không phải hoá đơn giá trị gia tăng", giới hạn lần / phút), API `/ledger/invoices/*` → 404 |
+| `e2e_cong_bo_cau_loai.py` | Cổng link bỏ câu đã loại (kiến trúc 3.50, cách A): hai labeler báo cùng câu, người thuê bấm loại (không còn tự loại, 3.65) → câu bị loại, gate còn 3/4 câu mà không nạp lại cả dự án, phiên mới không còn câu đó; phiên mở trước lúc loại nộp sau → `gate.solved` chỉ đếm câu còn hiệu lực. Câu **vàng** bị loại (3.54): `v_gate_gold` không còn câu đó, gate còn 1 câu vàng, phiên cũ nộp → 409 `cau_hoi_doi`, khách không bị khoá link |
+| `e2e_doi_soat.py` | Đối soát bằng job (kiến trúc 3.48): bản sao ClickHouse đủ lần chuyển của ngày đã khép; sửa thẳng số dư → đối chiếu toàn bộ báo lệch + email đội kỹ thuật; payment có lệnh nạp thành công mà sổ cái không ghi → đối soát lại ngày đó báo lệch + một việc tay; lùi giờ lệnh rút chưa được chuyển → admin có một thông báo "Lệnh rút tiền chưa được chuyển" (quét lại không thêm), admin bấm "Đã chuyển" → lệnh hoàn tất (3.66; **bộ này chưa cập nhật theo C17**). **Chạy một mình** (sửa số dư) |
 | `e2e_bao_ve_du_an.py` | Nội dung nhạy cảm / NDA / yêu cầu xác minh, ép nghỉ giải lao (429), rời dự án, lời mời (email chưa có tài khoản, cần đồng ý), danh sách ưu tiên / chặn, đánh giá, gợi ý dự án, đơn hết hạn, xoá file sau khi đóng, đơn giá tối thiểu |
 | `e2e_nhap_nguon_ngoai.py` | Nhập dữ liệu từ S3 (MinIO), danh sách URL, Google Drive; chặn SSRF |
 | `e2e_xuat_mo_rong.py` | Khung xoay, track ẩn / hiện lại, xuất yolo-obb / yolo-seg / voc / coco-keypoints / conll / mot, bộ đệm kết quả gộp |
 | `e2e_cham_va_uy_tin.py` | Dự án nhiều loại công cụ chấm xong thì uy tín tính ngay (không còn Dawid–Skene / alpha, kiến trúc 3.42); quality không còn bảng bản sao, tắt project-svc lúc đóng thu bài → yêu cầu chấm nằm chờ, chạy lại thì worker chấm qua gRPC; labeler xem lại bài theo từng câu (việc nền, giữ tạm, quyền xem, câu vàng chỉ đúng / sai — kiến trúc 3.45) |
-| `e2e_watermark_av.py` | Watermark âm thanh (FLAC) / video (H.264): tua (Range 206), bộ đệm, admin giải mã ra đúng labeler, tắt bằng setting; video nhỏ (320×240, nhúng mọi khung) và video 720p (`clip-hd.mp4`, chỉ khung đầu + cuối). Cần ffmpeg |
 | `e2e_lich_su_request.py` | Lịch sử request + thống kê ngày (3.56, 3.57) — **chạy riêng** (tắt / bật ClickHouse, Kafka; gửi message hỏng vào topic; giữ khoá tổng hợp): một dòng / request, cột lọc + hai cột JSON `request` / `response`; giữ nguyên header (thứ tự, header lặp) / mật khẩu / nội dung trả về, đúng người gọi, IP dạng IPv4; file và JSON byte hỏng chỉ SHA-256 + kích thước; chữ 17 MiB giữ nguyên văn; email SMTP là bản ghi chiều ra, `transactional_emails.body` còn; ClickHouse dừng → request vẫn chạy, hai trang 503, bật lại vào đủ; Kafka dừng → gateway vẫn trả lời ngay, bật lại bản ghi tới; message hỏng → log Error kèm message gốc; `admin_ch` không sửa / xoá được, TTL 30 ngày trong bảng; thống kê tới hôm qua từ ngày sớm nhất có dữ liệu, không hổng, khớp SQL nguồn, hôm nay không tính, "Tổng hợp ngay" khi đủ không thêm dòng, đang khoá → 409; quyền, bộ lọc, con trỏ |
-| `e2e_hang_doi_duyet.py` | Duyệt từng loại đơn ở API của service chủ (xác minh danh tính, dự án, khiếu nại, link, giới thiệu nghi lạm dụng — hàng đợi chung đã bỏ, 3.33), audit lượt xem giấy tờ (S-07), cổng link chỉ cho công cụ làm nhanh, mẫu bài toán, audit chỉ-ghi-thêm ở mức CSDL, cảnh báo DLQ |
+| `e2e_hang_doi_duyet.py` | Duyệt từng loại đơn ở API của service chủ (xác minh danh tính, dự án, giới thiệu nghi lạm dụng; không còn khiếu nại / báo cáo link — 3.63, 3.64; link: admin tra theo mã `GET /links/admin/by-code/{code}` rồi vô hiệu hoá — hàng đợi chung đã bỏ, 3.33), audit lượt xem giấy tờ (S-07), cổng link chỉ cho công cụ làm nhanh, mẫu bài toán, audit chỉ-ghi-thêm ở mức CSDL, cảnh báo DLQ |
 | `e2e_cau_hoi.py` | Câu hỏi theo công cụ (3.34, 3.35): lưu nháp được khi công cụ thiếu câu hỏi nhưng chưa publish được (`chua_co_cau_hoi` + `toolsMissingQuestion`), gửi `labelSchema.question` / `tools[].hint` → 400, câu hỏi công cụ cắt khoảng trắng, nhóm `guideline` không còn, dòng nạp kèm `question` (ngữ cảnh riêng của mẫu), chống trùng theo (nội dung, câu hỏi), `PUT .../samples/{id}/question` (đặt / bỏ / trùng → 409 / sau publish → 409), có câu vàng vẫn sửa được câu hỏi công cụ nhưng không đổi được công cụ, bài làm trả câu riêng của mẫu (không gộp câu chung) + tập nhãn có câu hỏi công cụ, view `v_gate_samples` có cột `question` không còn COALESCE, mẫu bài toán seed có câu hỏi ở mọi công cụ |
+| `e2e_bao_loi_theo_cau.py` | Báo lỗi câu gộp theo câu (3.65: C14, C18, C22): hai labeler báo cùng một câu (lý do khác nhau) + một người báo câu khác → danh sách 2 dòng, `reportCount` / `reasons` đúng, `totalReports` = 3, không có id người báo, **không tự loại**; người thuê bỏ qua câu 2 → `dismissed`, loại câu 1 → `excluded`, gọi lại không đổi gì, hành động lạ → 400, labeler / người thuê khác bị chặn, API xử lý từng lượt đã bỏ; dự án có câu bị loại chạy tới Hoàn thành → kết quả + file xuất JSON / CSV không có câu đó; nạp hai file ảnh giống hệt → còn 1 câu, `skippedDuplicates` = 1; `?state=ready|failed|processing|all` (+ `trangThai` cũ); chọn câu vàng là câu lỗi → 400 `mau_chua_san_sang` |
 | `e2e_thong_bao_realtime.py` | Ngôn ngữ thông báo, WebSocket qua gateway (vé ký HMAC: dùng lại trong hạn được, sửa thân / quá hạn → mã đóng 4401), thông báo toàn hệ thống lưu một dòng (đọc / đã đọc theo con trỏ, realtime theo vai trò, email bỏ qua người tắt, giới hạn tốc độ — kiến trúc 3.55), email 2FA bắt buộc, thư mời người chưa có tài khoản, email cảnh báo DLQ, hạn giữ thông báo |
 | `e2e_grpc_phu_thuoc.py` | Đọc chủ dữ liệu qua gRPC thay bản sao (kiến trúc 3.24): mở bài hỏi identity (tụt uy tín có hiệu lực ngay, không còn `labeler_cache`), kết quả dự án do quality gộp + bảng đệm `sample_results` (lần sau dùng lại), cấp độ / xếp hạng đọc số câu từ `project.attempts`. `E2E_PROFILE=demo`: **tắt identity** lúc mở bài → 503, bài đang làm vẫn mở; **tắt quality** → mẫu đã đệm vẫn xem được, mẫu phải tính lại → 503, chạy lại → 200 |
 | `e2e_thanh_vien.py` | Vào dự án (kiến trúc 3.16): mời theo email / userId, một và nhiều người (kết quả từng dòng, giới hạn lô); **VD-S-16**: mời theo email ra cùng một kết quả cho email có / chưa có tài khoản / đã là thành viên / bị chặn, chủ dự án không thấy userId tới khi chấp nhận, lời mời câm, hạn mức email / 24 giờ (429 + `Retry-After`); mã mời (gõ tay, hết lượt, hết hạn, thu hồi, **6 người tranh 3 lượt**, dùng được khi dự án còn Nháp); kiểm cấp độ / uy tín ở `join`, lúc mời, mã mời và **trước** bài test; chế độ `approval` (gửi đơn, trùng, từ chối + thời gian chờ, rút, duyệt, uy tín tụt lúc duyệt, đơn tự đóng khi vào bằng đường khác) và `approval` kèm bài test (đạt → đơn kèm điểm); thông báo cho cả hai phía; nhận task thật sau khi vào. Cấp độ / uy tín đặt thẳng trong `identity_db.labeler_stats` |
@@ -198,7 +197,7 @@ docker ps --format "table {{.Names}}\t{{.Status}}"      # đợi mọi container
 | Postgres link / gate | 5407 / 5408 | `link_user` / `dev_link_pw`, `gate_user` / `dev_gate_pw` |
 | Redis gate | 6381 | không mật khẩu (dev). `docker exec -it datn-redis-gate redis-cli` |
 | ClickHouse gate | HTTP **8123** | `gate_user` / `dev_gate_pw`, database `gate_db`; lịch sử request: `admin_ch` / `dev_ch_request_log_pw`, database `request_log` (demo: mật khẩu `CH_REQUEST_LOG_PASSWORD` trong `.env`) |
-| Kafka (KRaft một node) | **9092** (máy dev), `kafka:29092` (trong mạng docker) | không mật khẩu. Topic `request-log` do `kafka-init` tạo. Xem: `docker exec -it datn-kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:29092 --topic request-log --max-messages 1` |
+| Kafka (KRaft một node) | **9092** (máy dev), `kafka:29092` (trong mạng docker) | không mật khẩu. Topic `request-log`, `gate.click-validated`, `gate.solved` (6 phân vùng) và `gate.click-validated.dlt`, `gate.solved.dlt` (3 phân vùng, giữ 30 ngày) do `kafka-init` tạo (3.56, 3.75). Xem bản ghi lỗi: `kafka-console-consumer.sh --bootstrap-server kafka:9092 --topic gate.solved.dlt --from-beginning --property print.headers=true`; offset nhóm nhận: `kafka-consumer-groups.sh --bootstrap-server kafka:9092 --describe --group ledger-svc.click-validated` (hoặc `project-svc.gate-solved`). Xem: `docker exec -it datn-kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:29092 --topic request-log --max-messages 1` |
 
 Ví dụ mở psql: `docker exec -it datn-db-ledger psql -U ledger_user -d ledger_db`
 
@@ -229,16 +228,16 @@ python -m venv .venv
 .venv/Scripts/python -m pytest -q                   # 193 test logic: đồng thuận, gộp nhãn (bộ ví dụ chung với C#), uy tín, hợp đồng envelope, setting
 ```
 
-**media-svc lần đầu** (phát file mẫu qua token + watermark chìm — **không có database**, chỉ cần RabbitMQ + MinIO):
+**media-svc lần đầu** (phát file mẫu qua token (file gốc, có Range) + bản xem trước dùng chung — **không có database**, chỉ cần RabbitMQ + MinIO):
 
 ```bash
 cd services/media
 python -m venv .venv
 .venv/Scripts/pip install -r requirements.txt
-.venv/Scripts/python -m pytest -q                   # 25 test: token chéo C#/Python, độ bền watermark, Range
+.venv/Scripts/python -m pytest -q                   # token chéo C#/Python, phát file gốc + Range + token hết hạn, bản xem trước (ffmpeg thật nếu có trong PATH)
 ```
 
-Biến `MEDIA_*` chỉ giữ hạ tầng ([app/config.py](../services/media/app/config.py)): RabbitMQ, MinIO, `MEDIA_GRANT_KEY` (phải **trùng** `MediaLinks:GrantKey` của project / task / annotation / gate), `MEDIA_WATERMARK_KEY` (giữ nguyên mãi — đổi thì ảnh đã phát không giải mã được nữa).
+Biến `MEDIA_*` chỉ giữ hạ tầng ([app/config.py](../services/media/app/config.py)): RabbitMQ, MinIO, `MEDIA_GRANT_KEY` (phải **trùng** `MediaLinks:GrantKey` của project / task / annotation / gate). Image cần `ffmpeg` (cắt clip xem trước; đã cài trong Dockerfile) — máy chạy tay cần `ffmpeg` / `ffprobe` trong PATH. Từ C23 không còn `MEDIA_WATERMARK_KEY`, bộ đệm `MEDIA_AV_CACHE_*`, font, PyAV / Pillow.
 
 Biến môi trường tiền tố `QUALITY_` chỉ còn giữ phần hạ tầng (chuỗi kết nối, RabbitMQ, JWKS, môi trường — xem [app/config.py](../services/quality/app/config.py)). Production phải đặt `QUALITY_ENVIRONMENT=Production` (tắt seed). Trọng số uy tín, nhịp worker việc chờ… là **setting hệ thống** (mục 6.16).
 
@@ -503,7 +502,8 @@ curl -s http://localhost:8080/projects/pending-approval -H "Authorization: Beare
 # Duyệt P2 → running, phát project.published
 curl -s -X POST http://localhost:8080/projects/2ae9dc42-5b32-518d-b24f-cdd7da800a96/approve -H "Authorization: Bearer <token-admin>"
 
-# Từ chối P3 → cancelled, ledger hoàn ký quỹ
+# Từ chối P3 → về Nháp kèm lý do (không đóng hẳn), ledger hoàn ký quỹ (project.returned_to_draft); người thuê sửa rồi publish lại = lần gửi 2
+# (hoặc người thuê tự rút: POST /projects/{id}/withdraw-submission)
 curl -s -X POST http://localhost:8080/projects/32cdcbe6-837a-5c7c-929d-607db130deba/reject -H "Authorization: Bearer <token-admin>" \
   -H "Content-Type: application/json" -d '{"reason":"Anh khong phu hop"}'
 
@@ -671,7 +671,7 @@ Kiểm tra thêm:
 - Rút 10.000: **400** `duoi_muc_toi_thieu` (tối thiểu 50.000 — setting `ledger.withdraw_min_vnd`).
 - Lệnh vượt `ledger.withdraw_auto_approve_max_vnd` (mặc định 2.000.000) hoặc khi tắt `ledger.withdraw_auto_approve` thì nằm ở `pendingApproval` chờ admin (mục 6.16).
 - Bấm "Đã chuyển" lần hai, hoặc "Không chuyển được" sau khi đã chuyển: **409** `lenh_chi_da_chot`. Thiếu mã giao dịch / lý do: **400**.
-- Lệnh đã duyệt mà chưa ai chuyển quá `ledger.stuck_payout_after` (1 ngày) → việc tay "rút tiền treo" trên trang admin.
+- Lệnh đã duyệt mà chưa ai chuyển quá `ledger.stuck_payout_after` (1 ngày) → ledger phát `withdrawal.payout_overdue` **một lần**, admin nhận một thông báo chung (link `/admin/chi-tien?id=`), không còn việc tay "rút tiền treo" (kiến trúc 3.66).
 - Rút nhiều hơn số dư: **409** `khong_du_so_du`.
 
 ```bash
@@ -765,7 +765,7 @@ curl -s http://localhost:8080/projects/3d904a1a-3920-530b-b055-793baae64f1b/gold
 
 # Kết quả và xuất file (FB-22, FB-25). Kết quả gộp THEO TỪNG CÔNG CỤ trong "tools":
 #   classification / pairwise: đa số tuyệt đối (method "majority", final, votes, disputed);
-#   bbox / polygon / keypoint / polyline / mask / temporalSegment / track: ghép cụm (method "cluster"); span / relation: "majority";
+#   bbox / polygon / keypoint / polyline / mask / temporalSegment / track: ghép cụm (method "cluster"); span: "majority";
 #   transcription: bản ở giữa ("medoid"); number: trung vị ("median"); ranking: Borda ("borda"); freeText: không gộp ("none"), xem "labels".
 #   final = null và disputed = true khi không có kết quả được quá nửa số người ủng hộ (mục 6.20).
 # format=coco chỉ dùng cho dự án ảnh có công cụ bbox / polygon (xem mục 6.14).
@@ -827,9 +827,9 @@ Mỗi dự án chọn **một loại dữ liệu** (`modality`) lúc tạo: `ima
 | `temporalSegment` | audio, video | `[{"labelId":"nhac","start":0,"end":2.5}]` | nằm trong thời lượng **của đoạn**, tính từ đầu đoạn | ghép cụm theo IoU thời gian, trung vị |
 | `pairwise` | pair | `{"choice":"a"}` (`a` / `b` / `tie`) | `tie` bị từ chối khi khai `allowTie: false` (mặc định cho hòa) | đa số tuyệt đối |
 
-Tám công cụ thêm sau (`freeText`, `number`, `keypoint`, `polyline`, `mask`, `track`, `relation`, `ranking`), thuộc tính của từng đối tượng và dữ liệu `list`: mục 6.20.
+Tám công cụ thêm sau (`freeText`, `number`, `keypoint`, `polyline`, `mask`, `track`, `ranking`), thuộc tính của từng đối tượng và dữ liệu `list`: mục 6.20.
 
-Công cụ có `"required": false` thì được bỏ trống. Câu vàng chấm theo từng công cụ: phân loại so tập lớp, bbox theo IoU ≥ 0,5, polygon IoU, span F1, transcription CER ≤ 0,1, temporalSegment IoU thời gian; ngưỡng đổi được bằng `matchThreshold` của công cụ.
+Công cụ có `"required": false` thì được bỏ trống. Câu vàng chấm theo từng công cụ: phân loại so tập lớp, bbox theo IoU ≥ 0,5, polygon IoU, span F1, transcription CER ≤ 0,1, temporalSegment IoU thời gian; ngưỡng theo loại công cụ là setting chung của admin (`labeling.threshold.*`), người thuê không tự đặt — `matchThreshold` trong tập nhãn được nhận rồi bỏ qua (3.70).
 
 **Test trên dữ liệu seed P5–P7** (lab1 là thành viên):
 
@@ -1116,7 +1116,7 @@ curl -s -X POST http://localhost:8080/g/bai-viet-1/sessions -H "Content-Type: ap
 curl -s -X POST http://localhost:8080/g/sessions/<sessionId>/submit -H "Content-Type: application/json" \
   -d '{"answers":{"<sampleId-1>":{"loai":{"labelIds":["cho"]}},"<sampleId-2>":{"loai":{"labelIds":["meo"]}},"<sampleId-3>":{"loai":{"labelIds":["cho"]}}}}'
 # đạt  → {"passed":true,"redirectUrl":"/go/bai-viet-1?t=...","redirectExpiresAt":...}
-# trượt → {"passed":false,"newSession":{...}}  (bộ câu mới)
+# trượt → {"passed":false,"failCount":1,"failLimit":3,"attemptsLeft":2}  (mở phiên mới cùng link để làm bài khác; trượt 3 lần → "blocked":true)
 
 curl -s -i "http://localhost:8080/go/bai-viet-1?t=<token>"     # 302 Location: https://example.com/bai-viet
 curl -s -i "http://localhost:8080/go/bai-viet-1?t=<token>"     # lần 2: 410 token_da_dung
@@ -1138,8 +1138,8 @@ Kiểm tra thêm:
 - **Relay sự kiện** (3.54): `docker exec datn-redis-gate redis-cli XINFO GROUPS gate:events` phải thấy hai nhóm `outbox` và `clickhouse`, `pending` về 0 sau vài giây. Mục lỗi mãi nằm ở `gate:events:dead` (`XRANGE gate:events:dead - +`); lượt có nhãn / tiền bị để riêng hiện thành việc "Một lượt vượt link chưa ghi được nhãn hoặc tiền" ở trang Việc cần xử lý tay của admin.
 - **Câu vàng bị loại** (3.54): phiên mở trước lúc câu vàng bị loại mà nộp sau → 409 `cau_hoi_doi` (không tính trượt); phiên mới không còn câu đó.
 - **Giới thiệu:** `GET /links/referrals/me` lấy mã; tài khoản **mới đăng ký** gọi `POST /links/referrals/claim {"code":"..."}`. Khi người được mời kiếm tiền qua cổng (và đã vượt `link.referral_min_earnings_vnd`), người giới thiệu nhận 10% vào `availableVnd`.
-- **Kiểm duyệt:** khách bấm báo cáo `POST /links/r/<code>/report {"reason":"..."}`. Đủ `link.report_review_threshold` IP khác nhau thì link vào `GET /links/admin/review-queue`. Admin `POST /links/admin/<id>/disable {"reason":"..."}` → trang vượt link 404. Tiền đã trả cho người chia sẻ không thu hồi (kiến trúc 3.52).
-- Chặn tên miền: `POST /links/admin/blocked-domains {"domain":"casino.com","reason":"..."}` — chặn cả tên miền con, link đang chạy tới đó bị vô hiệu hoá ngay.
+- **Kiểm duyệt:** không còn báo cáo từ khách (kiến trúc 3.64). Admin tra link `GET /links/admin/by-code/<code>` (không có → 404 `khong_tim_thay`), rồi `POST /links/admin/<id>/disable {"reason":"..."}` → trang vượt link 404. Tiền đã trả cho người chia sẻ không thu hồi (kiến trúc 3.52).
+- Chặn tên miền: `POST /links/admin/blocked-domains {"domain":"casino.com","reason":"..."}` (`domain` nhận cả link đầy đủ, vd `https://www.casino.com/abc` → `casino.com`) — chặn cả tên miền con, link đang chạy tới đó bị vô hiệu hoá ngay.
 - **Chi theo lô:** đặt `ledger.gate_payout_mode = batched` (và `ledger.gate_batch_interval` nhỏ, vd 10 giây, cho dễ thấy). Lượt vượt link giờ chỉ nằm ở `gate_clicks` với `state = Queued`, ví chưa đổi. Sau một chu kỳ thì `state = Paid` và `availableVnd` tăng, số tiền như chế độ theo lượt. Xem: `docker exec datn-db-ledger psql -U ledger_user -d ledger_db -c "select state, count(*), max(settled_at) from gate_clicks group by 1"`.
 
 ### 6.18 Người thuê xác minh danh tính (CCCD), thông báo, khoá tài khoản
@@ -1258,12 +1258,11 @@ Tám công cụ thêm sau, dùng y như các công cụ ở mục 6.14 (khai tro
 | kind | Dùng cho | Dữ liệu nộp | Server kiểm thêm | Gộp |
 |---|---|---|---|---|
 | `freeText` | mọi loại | `{"text":"..."}` | không rỗng khi bắt buộc; ≤ `maxLength` | không gộp, không chấm câu vàng |
-| `number` | mọi loại | `{"value":4}` | `min`, `max`, `integer` của công cụ | trung vị; khớp khi lệch ≤ `tolerance` |
+| `number` | mọi loại | `{"value":4}` | `min`, `max`, `integer` của công cụ | trung vị; khớp khi lệch ≤ `labeling.number_tolerance_percent` % khoảng `min`–`max` (setting chung; thiếu `min` hoặc `max` thì phải bằng) |
 | `keypoint` | image | `[{"labelId":"mui","x":100,"y":85}]` | điểm nằm trong ảnh | ghép cụm (lệch ≤ 2% đường chéo ảnh), trung vị |
 | `polyline` | image | `[{"labelId":"vach","points":[[0,140],[200,60]]}]` | 2–500 đỉnh trong ảnh, độ dài > 0 | ghép cụm (lệch trung bình ≤ 3% đường chéo), lấy đường ở giữa |
 | `mask` | image | `[{"labelId":"troi","rle":{"size":[cao,rộng],"counts":[...]}}]` | `size` trùng ảnh; tổng `counts` = số pixel; dạng chuẩn | ghép cụm theo IoU, bỏ phiếu từng pixel |
 | `track` | video | `[{"labelId":"xe","keyframes":[{"t":0,"x":10,"y":20,"w":60,"h":60},{"t":6,...}]}]` | ≥ 2 keyframe, `t` tăng dần trong thời lượng, khung trong khung hình | ghép cụm theo IoU không-thời gian, lấy chuỗi ở giữa |
-| `relation` | text | `[{"labelId":"lam_tai","from":{"start":0,"end":3},"to":{"start":17,"end":20}}]` | hai đầu là hai đoạn đã có trong công cụ `spanTool` | quan hệ được quá nửa số người ghi y hệt |
 | `ranking` | list | `{"order":[2,0,3,1]}` | hoán vị đủ các mục của mẫu | điểm Borda; khớp khi Kendall ≥ 0,8 |
 
 **Thuộc tính của từng đối tượng:** công cụ dạng danh sách khai thêm `"attributes":[{"name":"noi_dung","type":"text","required":true},{"name":"mau","type":"choice","options":["do","xanh"]}]`; mỗi đối tượng nộp kèm `"attributes":{"noi_dung":"CAM DO XE","mau":"do"}`. OCR = `bbox` + thuộc tính `text`.
@@ -1275,7 +1274,7 @@ Tám công cụ thêm sau, dùng y như các công cụ ở mục 6.14 (khai tro
 curl -s -X POST http://localhost:8080/projects -H "Authorization: Bearer <token-biz1>" -H "Content-Type: application/json" \
   -d '{"name":"Xep hang cau tra loi","description":"thu","modality":"list","visibility":"public"}'          # → copy "id"
 curl -s -X PATCH http://localhost:8080/projects/<projectId> -H "Authorization: Bearer <token-biz1>" -H "Content-Type: application/json" \
-  -d '{"labelSchema":{"modality":"list","tools":[{"name":"xep","kind":"ranking"},{"name":"diem","kind":"number","integer":true,"min":1,"max":5,"tolerance":1}]}}'
+  -d '{"labelSchema":{"modality":"list","tools":[{"name":"xep","kind":"ranking"},{"name":"diem","kind":"number","integer":true,"min":1,"max":5}]}}'
 curl -s -X POST http://localhost:8080/projects/<projectId>/samples -H "Authorization: Bearer <token-biz1>" -H "Content-Type: application/json" \
   -d '{"rows":[{"prompt":"Cau tra loi nao tot nhat?","items":["Tra loi A","Tra loi B","Tra loi C","Tra loi D"]}]}'
 
@@ -1294,10 +1293,11 @@ curl -s http://localhost:8080/annotations/projects/<projectId>/results -H "Autho
 |---|---|---|
 | `labeling.threshold.keypoint` / `.polyline` | 0,98 / 0,97 | Độ giống tối thiểu = 1 − (độ lệch / đường chéo ảnh) |
 | `labeling.threshold.mask` / `.track` | 0,5 | IoU tối thiểu (mặt nạ; chuỗi khung theo không-thời gian) |
-| `labeling.threshold.relation` / `.ranking` | 1,0 / 0,8 | F1 khi chấm quan hệ; tỉ lệ cặp mục xếp cùng chiều |
+| `labeling.threshold.ranking` | 0,8 | Tỉ lệ cặp mục xếp cùng chiều |
+| `labeling.number_tolerance_percent` | 0 | Công cụ số: lệch tối đa vẫn khớp, % khoảng `min`–`max` của công cụ |
 | `quality.consensus_min_f1` | 0,8 | F1 để một người tính là khớp kết quả gộp (công cụ dạng danh sách) |
 
-Các ngưỡng `labeling.threshold.*` dùng cho **cả** chấm câu vàng lẫn ghép đối tượng khi gộp; `matchThreshold` khai trên công cụ luôn được ưu tiên.
+Các ngưỡng `labeling.threshold.*` và `labeling.number_tolerance_percent` dùng cho **cả** chấm câu vàng lẫn ghép đối tượng khi gộp. Người thuê không đặt các số này; chúng được **chốt vào dự án lúc đăng** nên dự án đang chạy không đổi luật khi admin đổi setting (kiến trúc 3.70).
 
 ```bash
 # Xem đồng thuận của quality-svc cho một dự án: mỗi task một dòng mỗi vòng (moreRequested = đã xin thêm người)
@@ -1370,8 +1370,7 @@ Dự án `approval` có bài test đầu vào: không gửi đơn tay được (
 Chi tiết API ở [tích hợp frontend mục 17](tich-hop-frontend.md#17-bổ-sung-đợt-hoàn-thiện-102026); mỗi luồng đều có một bộ E2E ở mục 0.2. Vài lệnh đáng thử trên stack demo (`TOKEN_ADMIN`, `TOKEN_BIZ` lấy như mục 5):
 
 ```bash
-# Viec can xu ly tay (hang doi duyet chung da bo — kien truc 3.33)
-curl -s "http://localhost:18080/admin/manual-actions?status=pending" -H "Authorization: Bearer $TOKEN_ADMIN"
+# (Khong con GET /admin/manual-actions va /admin/system-health — kien truc 3.74: ca ky thuat di qua email ops.alert_email)
 
 # Mẫu bài toán (log lỗi / DLQ: xem Kibana http://localhost:15601 — data view "Crowd logs")
 curl -s http://localhost:18080/templates -H "Authorization: Bearer $TOKEN_BIZ"
@@ -1386,7 +1385,7 @@ curl -s http://localhost:18080/quality/projects/3d904a1a-3920-530b-b055-793baae6
 
 Kiểm phân vùng: `docker exec datn-demo-db-project psql -U project_user -d project_db -c "\d+ annotations"` (64 phân vùng `annotations_p00`…`annotations_p63`; `samples` cũng vậy). Kiểm audit chỉ-ghi-thêm: `UPDATE audit_events ...` trong `admin_db` báo `audit_events chi ghi them`.
 
-### 6.23 Dự án làm trung tâm: làm cả bài → chấm → thưởng → khiếu nại → chốt (kiến trúc mục 3.18)
+### 6.23 Dự án làm trung tâm: làm cả bài → chấm → thưởng → chốt ngay (kiến trúc mục 3.18, 3.63)
 
 Nhanh nhất là chạy bộ E2E riêng (tự tạo tài khoản + dự án mới, ~2 phút, phải ra `51 pass, 0 fail`):
 
@@ -1412,28 +1411,24 @@ curl -s -X POST http://localhost:8080/tasks/attempts/<attemptId>/submit -H "Auth
 
 # Người thuê kết thúc sớm (không đợi đủ suất / hết hạn chót) → dự án sang grading, quality-svc chấm
 curl -s -X POST http://localhost:8080/projects/$P1/finish -H "Authorization: Bearer <token-biz1>"
-curl -s http://localhost:8080/tasks/projects/$P1/progress -H "Authorization: Bearer <token-biz1>"     # phase: finished → graded
+curl -s http://localhost:8080/tasks/projects/$P1/progress -H "Authorization: Bearer <token-biz1>"     # phase: finished → settled (chấm xong là chốt ngay)
 
-# Kết quả của tôi: agreementPercent, goldCorrect/goldTotal, passed, canAppeal
+# Kết quả của tôi: agreementPercent, goldCorrect/goldTotal, passed (kết quả cuối cùng, không còn khiếu nại)
 curl -s http://localhost:8080/tasks/me/attempts -H "Authorization: Bearer <token-lab1>"
 curl -s http://localhost:8080/ledger/me/balance -H "Authorization: Bearer <token-lab1>"             # bài đạt: +50.000 khả dụng
 
-# Bài trượt: khiếu nại cả bài (một lần, trong task.appeal_window = 3 ngày); admin phân xử
-curl -s -X POST http://localhost:8080/tasks/attempts/<attemptId>/appeal -H "Authorization: Bearer <token>" \
-  -H "Content-Type: application/json" -d '{"message":"Cau 3 mau mo"}'
-curl -s http://localhost:8080/tasks/admin/appeals -H "Authorization: Bearer <token-admin>"
-curl -s -X POST http://localhost:8080/tasks/admin/attempts/<attemptId>/appeal/resolve -H "Authorization: Bearer <token-admin>" \
-  -H "Content-Type: application/json" -d '{"accept":true,"note":"Dong y"}'
+# Chấm xong dự án sang Completed NGAY (12/2026: bỏ khiếu nại, không còn hạn 3 ngày); ký quỹ thừa hoàn người thuê
+curl -s http://localhost:8080/projects/$P1 -H "Authorization: Bearer <token-biz1>"                   # status: Completed
 ```
 
 Kiểm tra thêm:
 - Nộp lại / sửa câu sau khi nộp → 409 `bai_da_nop`. Người thứ `S + 1` bắt đầu bài khi đã đủ suất → `het_suat`; sau khi đóng thu bài → `du_an_da_dong_thu_bai`.
-- `PATCH /projects/{id}` nhóm `pricing` với `t` ngoài `[x, y]` (setting `project.pass_threshold_min` / `max`, mặc định 60–95) → bị chặn; thưởng dưới `project.min_reward_vnd` → bị chặn.
+- `PATCH /projects/{id}` nhóm `pricing` gửi `passThresholdPercent` / `fillSlotsMinPercent` → bị bỏ qua (ngưỡng đạt `t` và lấp suất trống là setting chung `project.pass_threshold_percent` / `project.fill_slots_*`, chốt lúc đăng — 3.70); thưởng dưới `project.min_reward_vnd` → bị chặn.
 - Huỷ dự án đã có bài nộp → 409 `chua_the_dong` (`da_co_bai_nop`); chưa có bài (đã tạm dừng) → hoàn **toàn bộ** ký quỹ.
-- Hết hạn khiếu nại mà không còn khiếu nại mở → `project.settled` → dự án `completed` → ledger hoàn ký quỹ của các suất không có bài đạt. Muốn thử nhanh: admin đặt `task.appeal_window` = 15 giây và `task.reaper_interval` = 2 giây (bộ E2E làm đúng vậy rồi trả lại).
+- Chấm xong (`project.graded`) → project-svc ghi kết quả và chốt trong cùng transaction → dự án `Completed` + `project.completed` → ledger hoàn ký quỹ của các suất không có bài được thưởng. Không cần chờ: setting `task.appeal_window` đã bỏ (chỉ còn `task.reaper_interval` cho việc đóng thu bài khi hết hạn chót).
 - Ít hơn 3 bài nộp: chỉ xét câu vàng (`/quality/projects/{id}/summary` → `majorityUsed: false`).
 
-Trên giao diện (frontend `D:\learn\fe-datn`, cổng 5173): **Chợ dự án** → thẻ hiện thưởng, số câu, dạng gán nhãn, số suất → **Bắt đầu làm bài** → bảng câu hỏi bên trái (xanh = đã trả lời, chấm cam = đánh dấu xem lại, đỏ = chưa hợp lệ), *Tới câu chưa làm*, *Nộp bài* → trang **Bài làm** (`/bai-lam/{id}`) hiện kết quả và ô khiếu nại. Người thuê: tab **Tổng quan** (bài đã nộp / suất, giai đoạn, bài đạt, nút *Kết thúc sớm*), **Chất lượng** (từng bài), **Kết quả**. Admin: **Khiếu nại bài làm** so từng câu của bài với kết quả gộp.
+Trên giao diện (frontend `D:\learn\fe-datn`, cổng 5173): **Chợ dự án** → thẻ hiện thưởng, số câu, dạng gán nhãn, số suất → **Bắt đầu làm bài** → bảng câu hỏi bên trái (xanh = đã trả lời, chấm cam = đánh dấu xem lại, đỏ = chưa hợp lệ), *Tới câu chưa làm*, *Nộp bài* → trang **Bài làm** (`/bai-lam/{id}`) hiện kết quả (không còn ô khiếu nại). Người thuê: tab **Tổng quan** (bài đã nộp / suất, giai đoạn, bài đạt, nút *Kết thúc sớm*), **Chất lượng** (từng bài), **Kết quả**. Admin: **Khiếu nại bài làm** so từng câu của bài với kết quả gộp.
 
 ### 6.24 Câu trả lời mở chấm theo nghĩa (kiến trúc mục 3.19)
 

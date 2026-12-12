@@ -53,6 +53,11 @@ namespace Crowd.Identity.Api.Persistence.Configurations
             builder.Property(x => x.Bio).HasColumnName("bio").HasMaxLength(500);
             builder.Property(x => x.AvatarKey).HasColumnName("avatar_key").HasMaxLength(300);
 
+            // Ma nguoi xem (C24): 8 ky tu, tra nguoc admin = MOT lan doc theo chi muc UNIQUE (khong quet bang). Cho phep
+            // nhieu dong NULL (tai khoan truoc C24, lap day luc mo ho so lan dau); UNIQUE chan hai tai khoan trung ma.
+            builder.Property(x => x.ViewerCode).HasColumnName("viewer_code").HasMaxLength(8);
+            builder.HasIndex(x => x.ViewerCode).IsUnique().HasDatabaseName("ux_users_viewer_code");
+
             // Ky nang (FL-01): ba mang text[] giong roles.
             builder.Ignore(x => x.Domains);
             builder.Ignore(x => x.Languages);

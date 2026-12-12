@@ -76,6 +76,7 @@ namespace Crowd.Identity.Api.Seeding
             int soTao = 0;
 
             HashSet<string> daDung = new HashSet<string>(StringComparer.Ordinal);
+            HashSet<string> daDungMa = new HashSet<string>(StringComparer.Ordinal);
             foreach (SeedUser su in KichBanSeed.Users)
             {
                 string email = User.ChuanHoaEmail(su.Email);
@@ -102,6 +103,18 @@ namespace Crowd.Identity.Api.Seeding
                 user.DatPasswordHash(_matKhau.Bam(user, KichBanSeed.MatKhauChung));
                 // Tai khoan seed da xac thuc email san (FC-01): kich ban demo rut tien / publish duoc ngay.
                 user.XacThucEmail(lucTao);
+
+                // Ma nguoi xem (C24): tat dinh tu id; trung ma voi tai khoan khac (da luu hoac vua them) thi tinh lai lan sau.
+                string maNguoiXem = _khoa.TinhMaNguoiXem(user.Id, 0);
+                for (int lanThu = 1;
+                     daDungMa.Contains(maNguoiXem) || await _db.Users.AnyAsync(u => u.ViewerCode == maNguoiXem, ct);
+                     lanThu++)
+                {
+                    maNguoiXem = _khoa.TinhMaNguoiXem(user.Id, lanThu);
+                }
+
+                daDungMa.Add(maNguoiXem);
+                user.DatMaNguoiXem(maNguoiXem);
 
                 _db.Users.Add(user);
                 soTao = soTao + 1;

@@ -50,14 +50,12 @@ rectangle "Module Cổng vượt link" {
   usecase "Giải bài gán nhãn ngắn\n(câu thật + câu vàng)" as K2
   usecase "Xác minh chống bot" as K3
   usecase "Nhận link đích" as K4
-  usecase "Báo cáo link vi phạm" as K5
 }
 SH --> L1
 SH --> L2
 SH --> L3
 SH --> L4
 KV --> K1
-KV --> K5
 K1 ..> K2 : <<include>>
 K2 ..> K3 : <<include>>
 K4 ..> K2 : <<extend>>

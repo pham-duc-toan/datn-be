@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Crowd.BuildingBlocks.Settings;
@@ -23,19 +21,22 @@ namespace Crowd.Gate.Api.Workers
 {
     /// <summary>
     /// RELAY cua MOT nhom doc tren Redis Stream gate:events (kien truc 3.54). Hai nhom doc lap:
-    ///   - "outbox"     → gate.solved + click.validated vao outbox Postgres (nhan + tien — KHONG bao gio bo);
+    ///   - "outbox"     → gate.solved + click.validated gui THANG Kafka (nhan + tien — KHONG bao gio bo; kien truc 3.75,
+    ///                    khong con chang outbox Postgres → RabbitMQ);
     ///   - "clickhouse" → dong click_events (thong ke — ClickHouse sap lau thi duoc bo khi stream qua dai).
     /// Truoc 3.54 mot relay lam ca hai theo thu tu outbox → ClickHouse → ACK: ClickHouse sap thi moi giay ghi lai CUNG
     /// mot lo vao outbox (trung event hang loat) va stream phinh vo han. Tach nhom thi nhom nay sap khong keo nhom kia.
+    ///
+    /// Nhom outbox chi XACK muc stream SAU KHI Kafka da xac nhan (producer idempotent, acks=all).
     ///
     /// Moi vong:
     ///   1. muc da giao cho CHINH minh ma chua ACK (lo vua loi);
     ///   2. XAUTOCLAIM muc cua consumer khac im lang qua gate.event_claim_idle (pod chet / tien trinh doi ten sau
     ///      khi khoi dong lai — ten consumer = may + PID nen truoc 3.54 muc cua no bi bo roi vinh vien);
     ///   3. muc moi.
-    /// Lo loi → thu TUNG muc. Muc van loi trong khi dich (Postgres / ClickHouse) con song — co muc khac cung vong ghi
+    /// Lo loi → thu TUNG muc. Muc van loi trong khi dich (Kafka / ClickHouse) con song — co muc khac cung vong ghi
     /// duoc, hoac kiem tra ket noi thanh cong — va da giao tu gate.event_max_deliveries lan → de rieng sang
-    /// gate:events:dead (nhom outbox: them viec can xu ly tay cho admin). Dich sap thi KHONG de rieng gi ca: cho dich
+    /// gate:events:dead (nhom outbox: log Error + email doi ky thuat qua ops.technical_alert, kien truc 3.74). Dich sap thi KHONG de rieng gi ca: cho dich
     /// song lai roi ghi tiep, khong mat muc nao.
     /// Giao lai an toan: ben nhan chan trung (ledger theo ClickId, project-svc theo session + mau), ClickHouse
     /// ReplacingMergeTree gop theo click_id.
@@ -322,12 +323,18 @@ namespace Crowd.Gate.Api.Workers
         }
     }
 
-    /// <summary>Nhom "outbox": nhan (gate.solved) + tien (click.validated) vao outbox — mot transaction cho ca lo.</summary>
+    /// <summary>
+    /// Nhom "outbox": nhan (gate.solved) + tien (click.validated) gui THANG Kafka (kien truc 3.75). Chi khi Kafka xac nhan
+    /// ca lo thi relay moi XACK; loi thi thu tung muc, Kafka sap thi giu nguyen trong stream. Postgres cua gate chi con
+    /// outbox cho ops.technical_alert (SauKhiDeRiengAsync).
+    /// </summary>
     public sealed class OutboxRelayWorker : RelayNhomWorker
     {
         private readonly IServiceScopeFactory _scopeFactory;
+        private readonly GateKafkaPublisher _kafka;
 
-        public OutboxRelayWorker(IServiceScopeFactory scopeFactory, RedisGateStore redis, ISettings settings, ILogger<OutboxRelayWorker> logger)
+        public OutboxRelayWorker(
+            IServiceScopeFactory scopeFactory, GateKafkaPublisher kafka, RedisGateStore redis, ISettings settings, ILogger<OutboxRelayWorker> logger)
             : base(redis, settings, logger, RedisGateStore.NhomOutbox)
         {
             if (scopeFactory == null)
@@ -335,7 +342,13 @@ namespace Crowd.Gate.Api.Workers
                 throw new ArgumentNullException(nameof(scopeFactory));
             }
 
+            if (kafka == null)
+            {
+                throw new ArgumentNullException(nameof(kafka));
+            }
+
             _scopeFactory = scopeFactory;
+            _kafka = kafka;
         }
 
         protected override Task KhoiTaoAsync(CancellationToken ct)
@@ -343,42 +356,20 @@ namespace Crowd.Gate.Api.Workers
             return Task.CompletedTask;
         }
 
-        protected override async Task GhiAsync(IReadOnlyList<MucSuKien> lo, CancellationToken ct)
+        protected override Task GhiAsync(IReadOnlyList<MucSuKien> lo, CancellationToken ct)
         {
-            using (IServiceScope scope = _scopeFactory.CreateScope())
-            {
-                GateDbContext db = scope.ServiceProvider.GetRequiredService<GateDbContext>();
-                GateEventPublisher events = scope.ServiceProvider.GetRequiredService<GateEventPublisher>();
-
-                foreach (MucSuKien m in lo)
-                {
-                    if (m.Solved != null && m.Solved.Labels.Count > 0)
-                    {
-                        events.PhatHeThong(m.Solved);
-                    }
-
-                    if (m.Click != null)
-                    {
-                        events.PhatHeThong(m.Click);
-                    }
-                }
-
-                await db.SaveChangesAsync(ct);
-            }
+            return _kafka.GuiAsync(lo, ct);
         }
 
-        protected override async Task KiemTraDichAsync(CancellationToken ct)
+        protected override Task KiemTraDichAsync(CancellationToken ct)
         {
-            using (IServiceScope scope = _scopeFactory.CreateScope())
-            {
-                GateDbContext db = scope.ServiceProvider.GetRequiredService<GateDbContext>();
-                await db.Database.ExecuteSqlRawAsync("SELECT 1", ct);
-            }
+            return _kafka.KiemTraAsync(ct);
         }
 
         /// <summary>
-        /// Luot co nhan / tien ma khong ghi duoc → viec can xu ly tay cho admin. Ma viec co dinh theo muc stream: de rieng
-        /// lai (vd hai pod cung de) khong thanh hai viec.
+        /// Luot co nhan / tien ma khong ghi duoc → ca ky thuat (ops.technical_alert → email doi ky thuat; chi xay ra khi code loi /
+        /// du lieu hong, khong con trang cho admin, kien truc 3.74). CaseKey co dinh theo muc stream: de rieng lai (vd hai pod
+        /// cung de) khong thanh hai email.
         /// </summary>
         protected override async Task SauKhiDeRiengAsync(MucDocDuoc m, MucSuKien? suKien, string lyDo, CancellationToken ct)
         {
@@ -386,14 +377,14 @@ namespace Crowd.Gate.Api.Workers
             bool coNhan = suKien != null && suKien.Solved != null && suKien.Solved.Labels.Count > 0;
             if (suKien != null && !coTien && !coNhan)
             {
-                // Luot khong mang nhan / tien (luot xem, luot truot): mat chi la mot dong thong ke — khong lam phien admin.
+                // Luot khong mang nhan / tien (luot xem, luot truot): mat chi la mot dong thong ke — khong bao ky thuat.
                 return;
             }
 
-            Guid maViec = MaViec("luot_vuot_link_khong_ghi_duoc:" + m.Id.ToString());
             string moTa = suKien == null
-                ? "Một lượt khách vượt link có nội dung không đọc được nên không ghi được vào hệ thống và đã được để riêng để tra soát. Chưa rõ lượt này có nhãn hay tiền của người chia sẻ hay không."
-                : "Một lượt khách vượt link không ghi được vào hệ thống sau nhiều lần thử nên đã được để riêng để tra soát.";
+                ? "Một mục trong luồng gate:events có nội dung không đọc được nên không gửi được sang Kafka và đã được để riêng ở gate:events:dead. Chưa rõ lượt này có nhãn hay tiền của người chia sẻ hay không."
+                : "Một lượt khách vượt link không gửi được sang Kafka sau nhiều lần thử nên đã được để riêng ở gate:events:dead.";
+            moTa += " Mục stream " + m.Id.ToString() + "; lý do cuối: " + lyDo + ".";
             if (suKien != null)
             {
                 moTa += " Lượt diễn ra lúc " + GioVietNam(suKien.Row.At) + ".";
@@ -408,37 +399,26 @@ namespace Crowd.Gate.Api.Workers
                 }
             }
 
-            moTa += " Báo đội kỹ thuật kiểm tra rồi ghi lại lượt này; ghi lại nhiều lần không bị cộng tiền trùng.";
+            moTa += " Sửa nguyên nhân rồi đưa mục từ gate:events:dead về gate:events; ghi lại nhiều lần không bị cộng tiền trùng (ledger chặn theo mã lượt).";
 
             using (IServiceScope scope = _scopeFactory.CreateScope())
             {
                 GateDbContext db = scope.ServiceProvider.GetRequiredService<GateDbContext>();
                 GateEventPublisher events = scope.ServiceProvider.GetRequiredService<GateEventPublisher>();
-                events.PhatHeThong(new ManualActionRequired
+                events.PhatHeThong(new OpsTechnicalAlert
                 {
-                    ActionId = maViec,
+                    CaseKey = "luot_vuot_link_khong_ghi_duoc:" + m.Id.ToString(),
+                    Source = "gate-svc",
                     Kind = "luot_vuot_link_khong_ghi_duoc",
                     Title = "Một lượt vượt link chưa ghi được nhãn hoặc tiền",
-                    Description = moTa,
+                    Description = moTa.Length > 1000 ? moTa.Substring(0, 1000) : moTa,
                     ProjectId = suKien == null ? null : suKien.Row.ProjectId,
                     UserId = suKien == null ? null : suKien.Row.OwnerId,
                     AmountVnd = coTien ? suKien!.Click!.SharerAmountVnd : null,
                     SourceEventType = "gate.events",
-                    SourceEventId = maViec,
                 });
                 await db.SaveChangesAsync(ct);
             }
-        }
-
-        /// <summary>Ma co dinh theo noi dung (kieu UUID v5 tu SHA-256) — cung cach ledger MaCoDinh.</summary>
-        private static Guid MaViec(string khoa)
-        {
-            byte[] bam = SHA256.HashData(Encoding.UTF8.GetBytes(khoa));
-            byte[] b = new byte[16];
-            Array.Copy(bam, b, 16);
-            b[6] = (byte)((b[6] & 0x0F) | 0x50);
-            b[8] = (byte)((b[8] & 0x3F) | 0x80);
-            return new Guid(b, bigEndian: true);
         }
 
         private static string GioVietNam(DateTimeOffset t)
@@ -485,7 +465,7 @@ namespace Crowd.Gate.Api.Workers
 
         protected override Task SauKhiDeRiengAsync(MucDocDuoc m, MucSuKien? suKien, string lyDo, CancellationToken ct)
         {
-            // Chi mat mot dong thong ke: log (da log o lop cha), khong tao viec cho admin.
+            // Chi mat mot dong thong ke: log (da log o lop cha), khong bao doi ky thuat.
             return Task.CompletedTask;
         }
     }

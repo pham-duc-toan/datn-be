@@ -37,6 +37,8 @@ x-dotnet-env: &dotnet-env
   ConnectionStrings__SettingsRead: Host=db-admin;Port=5432;Database=admin_db;Username=settings_reader;Password=${DB_READER_SETTINGS_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=3
   # Lich su request (kien truc 3.56): gateway (chieu vao) + service goi ben thu ba (chieu ra) day ban ghi vao Kafka.
   RequestLog__KafkaBootstrap: kafka:9092
+  # Event cong link (gate → ledger / project) di bang Kafka (kien truc 3.75).
+  KafkaEvents__Bootstrap: kafka:9092
   Logging__Console__FormatterName: json
   Logging__Console__FormatterOptions__TimestampFormat: "yyyy-MM-ddTHH:mm:ss.fffZ"
   Logging__Console__FormatterOptions__UseUtcTimestamp: "true"
@@ -164,6 +166,9 @@ services:
       retries: 30
 
   # Topic request-log: 3 partition (khoa = correlation_id), giu 7 ngay — admin-svc / ClickHouse sap vai ngay van doc lai duoc.
+  # Event cong link (kien truc 3.75): gate.click-validated (khoa = nguoi chia se) va gate.solved (khoa = du an), 6 partition,
+  # giu 7 ngay; kem topic loi ".dlt" (3 partition, giu 30 ngay) cho ban ghi ledger / project khong xu ly duoc. 1 node nen
+  # replication-factor 1 (cum that: 3 + min.insync.replicas=2).
   # Chay lai moi lan up (--if-not-exists + alter cau hinh).
   kafka-init:
     image: apache/kafka:3.8.0
@@ -175,6 +180,22 @@ services:
       --partitions 3 --replication-factor 1 &&
       /opt/kafka/bin/kafka-configs.sh --bootstrap-server kafka:9092 --alter --entity-type topics --entity-name request-log
       --add-config max.message.bytes=67108864,retention.ms=604800000
+      && /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic gate.click-validated
+      --partitions 6 --replication-factor 1
+      && /opt/kafka/bin/kafka-configs.sh --bootstrap-server kafka:9092 --alter --entity-type topics --entity-name gate.click-validated
+      --add-config retention.ms=604800000
+      && /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic gate.click-validated.dlt
+      --partitions 3 --replication-factor 1
+      && /opt/kafka/bin/kafka-configs.sh --bootstrap-server kafka:9092 --alter --entity-type topics --entity-name gate.click-validated.dlt
+      --add-config retention.ms=2592000000
+      && /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic gate.solved
+      --partitions 6 --replication-factor 1
+      && /opt/kafka/bin/kafka-configs.sh --bootstrap-server kafka:9092 --alter --entity-type topics --entity-name gate.solved
+      --add-config retention.ms=604800000
+      && /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic gate.solved.dlt
+      --partitions 3 --replication-factor 1
+      && /opt/kafka/bin/kafka-configs.sh --bootstrap-server kafka:9092 --alter --entity-type topics --entity-name gate.solved.dlt
+      --add-config retention.ms=2592000000
       "
 
   # Goi y du an (kien truc 3.39, 3.61): Redis RIENG cua reco-svc. volatile-lru: day RAM thi chi xoa khoa CO HAN (moi
@@ -357,6 +378,8 @@ services:
       ConnectionStrings__QualityRead: Host=db-quality;Port=5432;Database=quality_db;Username=identity_reader;Password=${DB_READER_IDENTITY_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=3
       # Role chi doc view v_contacts cho notification (3.32): identity bat LOGIN + dat mat khau luc khoi dong.
       ReadAccess__Readers__notification_reader: ${DB_READER_NOTIFICATION_PASSWORD:?chay python deploy/tao_env.py}
+      # Role chi doc view v_user_status cho payment (3.32): man chi tien cua admin hien trang thai khoa cua nguoi rut.
+      ReadAccess__Readers__payment_reader: ${DB_READER_PAYMENT_PASSWORD:?chay python deploy/tao_env.py}
       # Ma hoa bi mat 2FA (FC-04), bam co khoa so giay to tuy than (xac minh danh tinh).
       IdentityData__Key: ${IDENTITY_DATA_KEY:?chay python deploy/tao_env.py}
 
@@ -393,6 +416,7 @@ services:
       rabbitmq: { condition: service_healthy }
       minio-init: { condition: service_completed_successfully }
       db-project: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
     environment:
       <<: *dotnet-env
       # Hai cong (Kestrel:Endpoints trong appsettings.json): 8102 REST (HTTP/1.1, gateway goi), 9102 gRPC noi bo
@@ -426,6 +450,7 @@ services:
       db-ledger: { condition: service_healthy }
       # Ban sao lich su chuyen tien cho job doi soat (kien truc 3.48): database "ledger" tren ch-gate.
       ch-init: { condition: service_completed_successfully }
+      kafka-init: { condition: service_completed_successfully }
     environment:
       <<: *dotnet-env
       # Hai cong: 8105 REST, 9105 gRPC noi bo (so lieu tien cho tong quan admin — 3.56).
@@ -433,7 +458,7 @@ services:
       Kestrel__Endpoints__Grpc__Url: http://+:9105
       Ledger__ClickHouse: Host=ch-gate;Port=8123;Username=ledger_ch;Password=${CH_LEDGER_PASSWORD:?chay python deploy/tao_env.py};Database=ledger
       InternalApi__IdentityUrl: http://identity:8101
-      # Ten du an in len hoa don VAT: hoi project-svc qua gRPC luc xuat (3.24).
+      # Ten du an tren man Thong ke chi tieu / ban ke: hoi project-svc qua gRPC (3.24).
       InternalApi__ProjectGrpcUrl: http://project:9102
       ConnectionStrings__LedgerDb: Host=db-ledger;Port=5432;Database=ledger_db;Username=ledger_user;Password=${DB_LEDGER_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=20
       # Quan he gioi thieu: doc thang view v_referrals cua link bang role ledger_reader (kien truc 3.32).
@@ -459,6 +484,8 @@ services:
       ConnectionStrings__PaymentDb: Host=db-payment;Port=5432;Database=payment_db;Username=payment_user;Password=${DB_PAYMENT_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=10
       # Doi soat payment ↔ so cai (kien truc 3.48): doc view v_chuyen_cong cua ledger bang role CHI DOC payment_reader.
       ConnectionStrings__LedgerRead: Host=db-ledger;Port=5432;Database=ledger_db;Username=payment_reader;Password=${DB_READER_PAYMENT_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=3
+      # Trang thai khoa tai khoan nguoi rut (man chi tien): doc view v_user_status cua identity bang role CHI DOC payment_reader (3.32).
+      ConnectionStrings__IdentityRead: Host=db-identity;Port=5432;Database=identity_db;Username=payment_reader;Password=${DB_READER_PAYMENT_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=3
       ForwardedHeaders__TrustedNetworks__0: 10.88.0.0/24
      
       # Cong nap that: .env co khoa -> bat cong (moi truong thu nghiem cua cong hoac that); khong co khoa -> cong TAT.
@@ -523,6 +550,7 @@ services:
       db-link: { condition: service_healthy }
       redis-gate: { condition: service_healthy }
       ch-gate: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
     ports: ["127.0.0.1:18108:8108"]
     environment:
       <<: *dotnet-env
@@ -622,8 +650,8 @@ services:
       LOG_FORMAT: json
 
   media:
-    # Bao ve du lieu (FP-02, FP-03): phat file mau qua token. Anh / video: chu noi "nguồn: …" (video phat HLS theo
-    # doan mau); am thanh: watermark chim nhung thang nguoi nghe. Khong co DB.
+    # Phat file mau qua token (FP-03): MOT kieu duy nhat — file goc qua proxy co Range (C23: khong con watermark / HLS);
+    # ban xem truoc dung chung tren the cho du an (clip 15 giay / anh thu nho). Khong co DB.
     image: datn/media:demo
     container_name: datn-demo-media
     restart: "no"
@@ -641,11 +669,7 @@ services:
       MEDIA_MINIO_ENDPOINT: minio:9000
       MEDIA_MINIO_SECRET_KEY: ${MINIO_PASSWORD:?chay python deploy/tao_env.py}
       MEDIA_GRANT_KEY: ${MEDIA_GRANT_KEY:?chay python deploy/tao_env.py}
-      MEDIA_WATERMARK_KEY: ${MEDIA_WATERMARK_KEY:?chay python deploy/tao_env.py}
-      # Bo dem mang HLS rieng tung nguoi xem / am thanh da nhung watermark: volume rieng, tao lai container khong mat.
-      MEDIA_AV_CACHE_DIR: /var/cache/media-wm
       LOG_FORMAT: json
-    volumes: [media-cache:/var/cache/media-wm]
 
   gateway:
     <<: *dotnet-service
@@ -778,7 +802,6 @@ volumes:
   pgdata-quality:
   pgdata-ml:
   pgdata-reco:
-  media-cache:
   pgdata-admin:
   pgdata-notification:
   identity-keys:

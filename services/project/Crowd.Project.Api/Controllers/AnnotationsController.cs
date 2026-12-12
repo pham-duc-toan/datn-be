@@ -15,7 +15,7 @@ namespace Crowd.Project.Api.Controllers
     /// <summary>
     /// Moi endpoint nam duoi /annotations — gateway chi can MOT route.
     ///
-    /// Du an lam trung tam (docs 3.18): KHONG con duyet / tu choi / khieu nai tung nhan. Phan nhan chi
+    /// Du an lam trung tam (docs 3.18): KHONG con duyet / tu choi tung nhan. Phan nhan chi
     /// LUU nhan theo bai lam va tra ket qua / file xuat.
     ///
     /// Quyen:

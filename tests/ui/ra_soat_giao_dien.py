@@ -155,7 +155,7 @@ def main():
         vai_chay = [a for a in sys.argv[1:] if not a.startswith("--")] or ["business", "labeler", "admin"]
         # ---- nguoi thue
         ctx, pg = phien("nguoithue1@crowd.local") if "business" in vai_chay else (None, None)
-        for d in ([] if pg is None else ["/tong-quan", "/du-an", "/du-an/moi", "/labeler-cua-toi", "/vi?tab=nap-tien", "/vi?tab=giao-dich", "/hoa-don", "/tai-khoan/ho-so", "/tai-khoan/xac-minh",
+        for d in ([] if pg is None else ["/tong-quan", "/du-an", "/du-an/moi", "/labeler-cua-toi", "/vi?tab=nap-tien", "/vi?tab=giao-dich", "/chi-tieu", "/tai-khoan/ho-so", "/tai-khoan/xac-minh",
                   "/tai-khoan/bao-mat", "/tai-khoan/thong-bao", "/thong-bao"]):
             quet(pg, "business", d, ket_qua)
         for st, pid in (da.items() if pg is not None else []):
@@ -185,9 +185,9 @@ def main():
             tr.close()
             tr = None
         ctx, pg = phien("admin@crowd.local") if tr is not None else (None, None)
-        for d in ([] if pg is None else ["/admin", "/admin/du-an", "/admin/xac-minh", "/admin/khieu-nai", "/admin/rut-tien", "/admin/chi-tien", "/admin/nap-tien",
-                  "/admin/hoa-don", "/admin/doi-soat", "/admin/nguoi-dung", "/admin/gian-lan", "/admin/link", "/admin/thong-bao", "/admin/mau",
-                  "/admin/the", "/admin/cai-dat", "/admin/lich-su-request", "/admin/watermark", "/admin/viec-tay", "/thong-bao"]):
+        for d in ([] if pg is None else ["/admin", "/admin/du-an", "/admin/xac-minh", "/admin/rut-tien", "/admin/chi-tien", "/admin/nap-tien",
+                  "/admin/nguoi-dung", "/admin/gian-lan", "/admin/link", "/admin/thong-bao", "/admin/mau",
+                  "/admin/the", "/admin/cai-dat", "/admin/lich-su-request", "/thong-bao"]):
             quet(pg, "admin", d, ket_qua)
         if cho_duyet and pg is not None:
             quet(pg, "admin", f"/admin/du-an/{cho_duyet}", ket_qua)

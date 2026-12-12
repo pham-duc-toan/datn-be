@@ -51,13 +51,14 @@ builder.Services.AddEventConsumer<NotificationDbContext, DepositConfirmed, Depos
 builder.Services.AddEventConsumer<NotificationDbContext, ProjectPublished, ProjectPublishedProcessor>(cfg, "notification-svc.project-published");
 builder.Services.AddEventConsumer<NotificationDbContext, EscrowRejected, EscrowRejectedProcessor>(cfg, "notification-svc.escrow-rejected");
 builder.Services.AddEventConsumer<NotificationDbContext, ProjectCancelled, ProjectCancelledProcessor>(cfg, "notification-svc.project-cancelled");
+// Du an ve Nhap (admin tu choi / qua han cho duyet): bao nguoi thue. Khong dung project.cancelled (dong han).
+builder.Services.AddEventConsumer<NotificationDbContext, ProjectReturnedToDraft, ProjectReturnedToDraftProcessor>(cfg, "notification-svc.project-returned-to-draft");
 builder.Services.AddEventConsumer<NotificationDbContext, EscrowReleased, EscrowReleasedProcessor>(cfg, "notification-svc.escrow-released");
 builder.Services.AddEventConsumer<NotificationDbContext, RefundIssued, RefundIssuedProcessor>(cfg, "notification-svc.refund-issued");
 
 // ---- Labeler: nhan, tien ----
 builder.Services.AddEventConsumer<NotificationDbContext, ProjectGraded, ProjectGradedProcessor>(cfg, "notification-svc.project-graded");
 builder.Services.AddEventConsumer<NotificationDbContext, LikedProjectDeadlineSoon, LikedProjectDeadlineSoonProcessor>(cfg, "notification-svc.liked-project-deadline-soon");
-builder.Services.AddEventConsumer<NotificationDbContext, AttemptAppealResolved, AttemptAppealResolvedProcessor>(cfg, "notification-svc.attempt-appeal-resolved");
 builder.Services.AddEventConsumer<NotificationDbContext, FundsEarned, FundsEarnedProcessor>(cfg, "notification-svc.funds-earned");
 builder.Services.AddEventConsumer<NotificationDbContext, ReputationPenalized, ReputationPenalizedProcessor>(cfg, "notification-svc.reputation-penalized");
 builder.Services.AddEventConsumer<NotificationDbContext, PayoutCompleted, PayoutCompletedProcessor>(cfg, "notification-svc.payout-completed");
@@ -73,14 +74,19 @@ builder.Services.AddEventConsumer<NotificationDbContext, SystemAnnouncement, Sys
 builder.Services.AddEventConsumer<NotificationDbContext, MemberAdded, MemberAddedProcessor>(cfg, "notification-svc.member-added");
 builder.Services.AddEventConsumer<NotificationDbContext, JoinRequestSubmitted, JoinRequestSubmittedProcessor>(cfg, "notification-svc.join-request-submitted");
 builder.Services.AddEventConsumer<NotificationDbContext, JoinRequestDecided, JoinRequestDecidedProcessor>(cfg, "notification-svc.join-request-decided");
+builder.Services.AddEventConsumer<NotificationDbContext, MemberBlocked, MemberBlockedProcessor>(cfg, "notification-svc.member-blocked");
 // Bao mat tai khoan, xac minh danh tinh, loi moi du an, canh bao van hanh.
 builder.Services.AddEventConsumer<NotificationDbContext, UserTwoFactorChanged, TwoFactorChangedProcessor>(cfg, "notification-svc.two-factor-changed");
 builder.Services.AddEventConsumer<NotificationDbContext, IdentityVerificationSubmitted, IdentityVerificationSubmittedProcessor>(cfg, "notification-svc.identity-verification-submitted");
 builder.Services.AddEventConsumer<NotificationDbContext, UserIdentityVerified, IdentityVerifiedProcessor>(cfg, "notification-svc.identity-verified");
 builder.Services.AddEventConsumer<NotificationDbContext, UserIdentityRejected, IdentityRejectedProcessor>(cfg, "notification-svc.identity-rejected");
 builder.Services.AddEventConsumer<NotificationDbContext, ProjectInvitationCreated, InvitationCreatedProcessor>(cfg, "notification-svc.invitation-created");
+builder.Services.AddEventConsumer<NotificationDbContext, OwnerBlocklistChanged, OwnerBlocklistChangedProcessor>(cfg, "notification-svc.owner-blocklist-changed");
 builder.Services.AddEventConsumer<NotificationDbContext, OpsDlqAlert, OpsDlqAlertProcessor>(cfg, "notification-svc.ops-dlq-alert");
 builder.Services.AddEventConsumer<NotificationDbContext, OpsReconciliationAlert, OpsReconciliationAlertProcessor>(cfg, "notification-svc.ops-reconciliation-alert");
+builder.Services.AddEventConsumer<NotificationDbContext, OpsTechnicalAlert, OpsTechnicalAlertProcessor>(cfg, "notification-svc.ops-technical-alert");
+// Lenh rut da duyet qua lau chua chuyen (C17): mot thong bao cho vai tro admin.
+builder.Services.AddEventConsumer<NotificationDbContext, WithdrawalPayoutOverdue, WithdrawalPayoutOverdueProcessor>(cfg, "notification-svc.withdrawal-payout-overdue");
 
 // ---- Gui email ----
 builder.Services.Configure<SmtpOptions>(cfg.GetSection(SmtpOptions.SectionName));

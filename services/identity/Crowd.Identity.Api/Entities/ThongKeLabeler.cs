@@ -43,8 +43,8 @@ namespace Crowd.Identity.Api.Entities
     }
 
     /// <summary>
-    /// Hang cho TINH LAI CAP (kien truc 3.24): labeler vua co bai duoc chap nhan (project.grading_applied,
-    /// khieu nai chap nhan) hoac vua doi uy tin. CapDoWorker doc theo lo (FOR UPDATE SKIP LOCKED), hoi so cau
+    /// Hang cho TINH LAI CAP (kien truc 3.24): labeler vua co bai duoc chap nhan (project.grading_applied)
+    /// hoac vua doi uy tin. CapDoWorker doc theo lo (FOR UPDATE SKIP LOCKED), hoi so cau
     /// duoc chap nhan qua gRPC, tinh cap / huy hieu roi xoa dong. project-svc tam tat → dong nam lai, vong sau.
     /// </summary>
     public sealed class HangChoTinhCap

@@ -253,16 +253,16 @@ namespace Crowd.Gate.Infrastructure.Redis
     ///   gate:issued:{du an}         TONG tien cong link gate da phat cho du an (chi tang) — so voi tran ngan sach (3.54)
     ///   gate:fail:{ip}              so lan IP truot cau vang (TTL = cua so gate.block_duration, tinh tu lan truot dau)
     ///   gate:block:{ip}             IP bi chan (TTL gate.block_duration)
-    ///   gate:linklock:{link}:{ip}   IP da truot link nay → khong lam lai link cu, phai sang link khac
+    ///   gate:failq:{ip}             id cac cau cua phien truot GAN NHAT cua IP (TTL gate.block_duration) — phien sau tranh phat lai
     ///   gate:events                 Redis Stream: luot xem / nop — HAI nhom doc doc lap: "outbox" (nhan + tien) va
     ///                               "clickhouse" (thong ke)
-    ///   gate:events:dead            muc loi mai khong xu ly duoc — de rieng, admin co viec can xu ly tay
+    ///   gate:events:dead            muc loi mai khong xu ly duoc — de rieng, doi ky thuat nhan email (ops.technical_alert)
     ///
     /// Bo cau hoi, ngan sach, tran nhan, chong trung IP, su kien va token cua MOT lan nop deu ghi trong MOT script Lua
     /// (NopBaiAsync): Redis chay script nguyen tu va ghi hieu ung vao AOF thanh mot khoi — sap o dau thi hoac co du,
     /// hoac khong co gi (kien truc 3.54).
     /// </summary>
-    public sealed class RedisGateStore
+    public sealed class RedisGateStore : IKhoGate
     {
         public const string Stream = "gate:events";
         public const string StreamHong = "gate:events:dead";
@@ -386,7 +386,7 @@ return {'ok', kq, dsNhan}";
             return !v.IsNullOrEmpty;
         }
 
-        // ---------------- Truot cau vang: chan IP, khoa link ----------------
+        // ---------------- Truot cau vang: dem lan truot, chan IP, nho cau da truot ----------------
 
         /// <summary>Tang so lan IP truot; lan dau dat TTL = cua so. Tra so lan truot hien tai.</summary>
         public async Task<long> TangLanTruotAsync(string ipHash, TimeSpan cuaSo)
@@ -418,14 +418,40 @@ return {'ok', kq, dsNhan}";
             return await Db.KeyTimeToLiveAsync("gate:block:" + ipHash);
         }
 
-        public async Task KhoaLinkVoiIpAsync(Guid linkId, string ipHash, TimeSpan thoiGian)
+        /// <summary>
+        /// Nho cau (vang + that) cua phien truot gan nhat cua IP — ghi de moi lan truot, TTL = gate.block_duration. Phien
+        /// ke tiep cua IP tranh phat lai cac cau nay (kien truc 3.69). Chi mot khoa nho moi IP, khong co chi muc nao can them.
+        /// </summary>
+        public async Task GhiCauTruotAsync(string ipHash, IReadOnlyCollection<Guid> cau, TimeSpan ttl)
         {
-            await Db.StringSetAsync("gate:linklock:" + linkId.ToString("N") + ":" + ipHash, "1", thoiGian);
+            if (cau == null)
+            {
+                throw new ArgumentNullException(nameof(cau));
+            }
+
+            string[] ds = cau.Select(x => x.ToString("N")).ToArray();
+            await Db.StringSetAsync("gate:failq:" + ipHash, string.Join(",", ds), ttl);
         }
 
-        public async Task<bool> LinkBiKhoaAsync(Guid linkId, string ipHash)
+        public async Task<HashSet<Guid>> DocCauTruotAsync(string ipHash)
         {
-            return await Db.KeyExistsAsync("gate:linklock:" + linkId.ToString("N") + ":" + ipHash);
+            HashSet<Guid> kq = new HashSet<Guid>();
+            RedisValue v = await Db.StringGetAsync("gate:failq:" + ipHash);
+            if (v.IsNullOrEmpty)
+            {
+                return kq;
+            }
+
+            foreach (string s in v.ToString().Split(',', StringSplitOptions.RemoveEmptyEntries))
+            {
+                Guid id;
+                if (Guid.TryParseExact(s, "N", out id))
+                {
+                    kq.Add(id);
+                }
+            }
+
+            return kq;
         }
 
         // ---------------- Ngan sach: tong da phat (kien truc 3.54) ----------------
@@ -645,6 +671,41 @@ return {'ok', kq, dsNhan}";
             }
 
             await Db.StreamAcknowledgeAsync(Stream, nhom, ids.ToArray());
+        }
+
+        /// <summary>
+        /// Nhom "outbox" (nhan + tien → Kafka) con muc chua xong? Co muc da giao ma chua ACK, hoac con muc chua giao
+        /// (id muc cuoi da giao &lt; id muc cuoi cung cua stream). Dung de khoi tao lai bo dem tien sau khi Redis mat du lieu
+        /// (kien truc 3.75): chua gui het sang Kafka thi chua biet ledger se chi bao nhieu.
+        /// </summary>
+        public async Task<bool> NhomOutboxConChoAsync()
+        {
+            if (!await Db.KeyExistsAsync(Stream))
+            {
+                return false;
+            }
+
+            StreamGroupInfo[] nhom = await Db.StreamGroupInfoAsync(Stream);
+            foreach (StreamGroupInfo g in nhom)
+            {
+                if (g.Name != NhomOutbox)
+                {
+                    continue;
+                }
+
+                if (g.PendingMessageCount > 0)
+                {
+                    return true;
+                }
+
+                StreamInfo info = await Db.StreamInfoAsync(Stream);
+                string cuoiStream = info.LastGeneratedId.ToString();
+                string daGiao = string.IsNullOrEmpty(g.LastDeliveredId) ? "0-0" : g.LastDeliveredId.ToString();
+                return MaMuc.SoSanh(daGiao, cuoiStream) < 0;
+            }
+
+            // Chua co nhom (stream moi): chua co gi de cho.
+            return false;
         }
 
         /// <summary>Muc loi mai: chep sang gate:events:dead (giu nguyen noi dung de tra soat) roi ACK trong nhom.</summary>

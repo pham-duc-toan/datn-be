@@ -18,8 +18,7 @@ namespace Crowd.Project.Api.Grpc
     ///   projects_graded      project_collections.graded_at              (ix_project_collections_da_cham)
     ///   projects_completed   projects.closed_at, status Completed       (ix_projects_hoan_thanh)
     ///   attempts_submitted   attempts.submitted_at                      (ix_attempts_nop)
-    ///   appeals_opened       attempts.appealed_at                       (ix_attempts_khieu_nai)
-    /// Pham vi: ngay som nhat = ngay publish du an dau tien (bai nop / cham / hoan thanh / khieu nai deu sau publish) —
+    /// Pham vi: ngay som nhat = ngay publish du an dau tien (bai nop / cham / hoan thanh deu sau publish) —
     /// min tren ix_projects_publish, doc mot dong chi muc.
     /// </summary>
     public sealed class StatsSourceService : StatsSource.StatsSourceBase
@@ -28,7 +27,6 @@ namespace Crowd.Project.Api.Grpc
         public const string DuAnDaCham = "projects_graded";
         public const string DuAnHoanThanh = "projects_completed";
         public const string BaiNop = "attempts_submitted";
-        public const string KhieuNai = "appeals_opened";
 
         private readonly ProjectDbContext _db;
         private readonly TimeProvider _clock;
@@ -86,11 +84,6 @@ namespace Crowd.Project.Api.Grpc
             Them(kq, BaiNop, await _db.Database.SqlQuery<DemTheoNgay>($@"
                 SELECT (submitted_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS ""Ngay"", count(*) AS ""So""
                 FROM attempts WHERE submitted_at >= {k.TuUtc} AND submitted_at < {k.DenUtc}
-                GROUP BY 1").ToListAsync(ct));
-
-            Them(kq, KhieuNai, await _db.Database.SqlQuery<DemTheoNgay>($@"
-                SELECT (appealed_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS ""Ngay"", count(*) AS ""So""
-                FROM attempts WHERE appealed_at >= {k.TuUtc} AND appealed_at < {k.DenUtc}
                 GROUP BY 1").ToListAsync(ct));
 
             return kq;

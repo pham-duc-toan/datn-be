@@ -29,7 +29,8 @@ namespace Crowd.Payment.Api.Services
     /// Bat duoc: tien da thu ma vi chua cong (event mat), vi duoc cong ma khong co lenh thanh cong, lech so tien. Chua so
     /// voi file quyet toan cua cong (VNPay / MoMo / ZaloPay can hop dong merchant de lay file / API doi soat).
     /// Dong chi co o mot ben duoc tra ben kia o ngay khac truoc khi coi la lech (giao dich sat nua dem). Moi dong lech
-    /// thanh MOT viec cho admin (manual_action.required, ma viec co dinh — chay lai khong trung).
+    /// thanh MOT ca ky thuat (ops.technical_alert → email doi ky thuat, kien truc 3.74; CaseKey co dinh theo giao dich —
+    /// chay lai khong gui email thu hai). Lech chi xay ra khi code loi / du lieu hong, khong con trang cho admin.
     ///
     /// Ket qua luu bang gateway_reconciliations (ngay, kenh; kenh "*" = dong tong cua ngay — ngay da doi soat).
     /// Nhieu ban sao payment: khoa tu van PHIEN, ban nao lay duoc thi chay.
@@ -324,7 +325,7 @@ namespace Crowd.Payment.Api.Services
                 PaymentDbContext db = scope.ServiceProvider.GetRequiredService<PaymentDbContext>();
                 PaymentEventPublisher events = scope.ServiceProvider.GetRequiredService<PaymentEventPublisher>();
 
-                // Ket qua + viec cho admin trong CUNG transaction: luu xong la viec da vao outbox.
+                // Ket qua + ca ky thuat trong CUNG transaction: luu xong la ca da vao outbox.
                 List<DoiSoatCongNgay> cu = await db.DoiSoatCong.Where(x => x.Day == ngay).ToListAsync(ct);
                 db.DoiSoatCong.RemoveRange(cu);
                 db.DoiSoatCong.AddRange(ketQua);
@@ -332,17 +333,18 @@ namespace Crowd.Payment.Api.Services
                 Caller heThong = Caller.HeThong(Guid.CreateVersion7(), null);
                 foreach (PhatHien p in phatHien)
                 {
-                    Guid ma = DoiChieuCong.MaViec("doi_soat_cong:" + p.Loai + ":" + p.GiaoDich.Khoa);
-                    events.Phat(heThong, new ManualActionRequired
+                    string khoaCa = "doi_soat_cong:" + p.Loai + ":" + p.GiaoDich.Khoa;
+                    _logger.LogError("Doi soat payment ↔ so cai ngay {Ngay}: {TieuDe} — {MoTa}", ngay, p.TieuDe, p.MoTa);
+                    events.Phat(heThong, new OpsTechnicalAlert
                     {
-                        ActionId = ma,
+                        CaseKey = khoaCa.Length > 200 ? khoaCa.Substring(0, 200) : khoaCa,
+                        Source = "payment-svc",
                         Kind = "doi_soat_cong",
                         Title = p.TieuDe,
                         Description = p.MoTa.Length > 1000 ? p.MoTa.Substring(0, 1000) : p.MoTa,
                         UserId = p.NguoiLienQuan,
                         AmountVnd = p.GiaoDich.SoTien,
                         SourceEventType = "payment.gateway_reconciliation",
-                        SourceEventId = ma,
                     });
                 }
 
@@ -568,7 +570,7 @@ namespace Crowd.Payment.Api.Services
         }
 
         // =====================================================================
-        // Loi cho admin
+        // Noi dung ca ky thuat
         // =====================================================================
 
         private static string TenKenh(string kenh)
@@ -595,7 +597,7 @@ namespace Crowd.Payment.Api.Services
             lenh.TryGetValue(g.Khoa, out l);
             bool nap = g.Chieu == ChieuTien.Nap;
             string ma = (nap ? "lệnh nạp " : "lệnh rút ") + g.Ma.ToString("N").Substring(0, 8).ToUpperInvariant();
-            string tien = ViecCanXuLyTay.Tien(g.SoTien);
+            string tien = CaKyThuat.Tien(g.SoTien);
             string qua = "qua " + TenKenh(kenh);
             string tieuDe;
             string moTa;
@@ -604,19 +606,19 @@ namespace Crowd.Payment.Api.Services
                 case "chua_ghi_so":
                     tieuDe = nap ? "Nạp tiền thành công nhưng ví chưa được cộng" : "Rút tiền đã chuyển xong nhưng sổ sách chưa ghi hoàn tất";
                     moTa = nap
-                        ? ma + " (" + tien + ") đã thanh toán thành công " + qua + " nhưng ví người thuê chưa được cộng tiền. Báo đội kỹ thuật kiểm tra."
-                        : ma + " (" + tien + ") đã chuyển xong " + qua + " nhưng sổ sách chưa ghi hoàn tất. Báo đội kỹ thuật kiểm tra.";
+                        ? ma + " (" + tien + ") đã thanh toán thành công " + qua + " nhưng ví người thuê chưa được cộng tiền. Kiểm tra event deposit.confirmed và sổ cái."
+                        : ma + " (" + tien + ") đã chuyển xong " + qua + " nhưng sổ sách chưa ghi hoàn tất. Kiểm tra event payout.completed và sổ cái.";
                     break;
                 case "so_cai_khong_co_lenh":
                     tieuDe = nap ? "Ví được cộng tiền nạp nhưng không có lệnh nạp thành công" : "Sổ sách ghi đã chuyển tiền rút nhưng không có lệnh chuyển thành công";
                     moTa = nap
-                        ? "Ví người thuê được cộng " + tien + " cho " + ma + " " + qua + " nhưng không có lệnh nạp thành công tương ứng. Báo đội kỹ thuật kiểm tra."
-                        : "Sổ sách ghi đã chuyển " + tien + " cho " + ma + " " + qua + " nhưng không có lệnh chuyển thành công tương ứng. Báo đội kỹ thuật kiểm tra.";
+                        ? "Ví người thuê được cộng " + tien + " cho " + ma + " " + qua + " nhưng không có lệnh nạp thành công tương ứng. Kiểm tra lệnh nạp và bút toán sổ cái."
+                        : "Sổ sách ghi đã chuyển " + tien + " cho " + ma + " " + qua + " nhưng không có lệnh chuyển thành công tương ứng. Kiểm tra lệnh rút và bút toán sổ cái.";
                     break;
                 default:
                     tieuDe = "Số tiền thanh toán khác số tiền ghi sổ";
                     moTa = "Với " + ma + ": số tiền thanh toán " + qua + " là " + tien + " nhưng sổ sách ghi "
-                           + ViecCanXuLyTay.Tien(soTienBenKia ?? 0) + ". Báo đội kỹ thuật kiểm tra.";
+                           + CaKyThuat.Tien(soTienBenKia ?? 0) + ". Đối chiếu bút toán sổ cái với lệnh của payment.";
                     break;
             }
 
@@ -634,10 +636,10 @@ namespace Crowd.Payment.Api.Services
         {
             if (d.MismatchCount > 0)
             {
-                return "Lệch " + d.MismatchCount + " giao dịch — đã tạo việc cần xử lý cho admin.";
+                return "Lệch " + d.MismatchCount + " giao dịch — đã báo đội kỹ thuật.";
             }
 
-            return "Khớp sổ sách: " + d.SystemCount.ToString("N0", Vn) + " giao dịch (" + ViecCanXuLyTay.Tien(d.SystemTotalVnd) + ").";
+            return "Khớp sổ sách: " + d.SystemCount.ToString("N0", Vn) + " giao dịch (" + CaKyThuat.Tien(d.SystemTotalVnd) + ").";
         }
     }
 }

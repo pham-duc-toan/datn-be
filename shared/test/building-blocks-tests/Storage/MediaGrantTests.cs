@@ -16,7 +16,7 @@ namespace Crowd.BuildingBlocks.Tests.Storage
         private const string KhoaVector = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
 
         private const string TokenVector =
-            "ZGVmZ2hpamtsbW5vMzmoREPYerxZQGXK61RbzHPzNzumXcJDlvydecqSiHml2HHtfSOqNczCSQ7Mc_v-OXe6lAJwYxrIw57k3bOXpzq-6Tz7eQk3uULfcSO4HNRWSi0Glfe_9O3DBOZXMT5ztFOhTVh-i02AyfP2kT6LxREYsyzsSooHgVSggumHO_QBrKubWgFgB-sidD-r8C7t_KKeMiNk5_BSvgZjkH_C2LwTSjOy5sOJBjnGks5Ygbu0y--dA4dm-0w1JWX2tCv65xsy3pw4QDV2S0ZXcQ7GPHR8ojazbDif3jplp87ff54iS47Z0KcRHHbNPrTEMPLzfPRqicnmmqqzlWgGQ0yR_hNRpqIUSOD0hznhssiWLiCYu30Gh1oIFft5d2VZSnRD48clWwVWNSZmfok_xbtAJyrh4mYG";
+            "ZGVmZ2hpamtsbW5vMzmoREPYerxZQGXK61RbzHPzNzumXcJDlvydecqSiHml2HHtfSOqNczCSQ7Mc_v-OXe6lAJwYxrIw57k3bOXpzq-6Tz7eQk3uULfcSO4HNRWSi0Glfe_9O3DBOZXMT5ztFOhTVh-i02AyfP2kT6LxREYsyzsSooHgVSggumHO_QBrKubWgFgB-sidD-r8C7t_KKeMiNk5_BSvgZjkH_C2LwTSjOy5sOJBjnGks5Ygbu0y--dA4dm-0w1JWX2tCv65xsy3pw4QDV2S0ZXcQ7GPHR8ojazbDif3jplp87ff54iS47Z0KcRHHbNPrTEMPLzfPRuyofm1_rwxipbEg7Kq0dfqOUFWbbsjD_gtMiWLiOYuzDNSFqHKNmVKvj_FjTtge9h";
 
         private static readonly byte[] NonceVector = new byte[] { 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111 };
 
@@ -37,7 +37,6 @@ namespace Crowd.BuildingBlocks.Tests.Storage
             byte[] noiDung = MediaGrant.TaoNoiDung(
                 MauVector(),
                 NguoiXem.Labeler(Guid.Parse("44444444-4444-4444-4444-444444444444")),
-                CheDoXem.Watermark,
                 Guid.Parse("11111111-1111-1111-1111-111111111111"),
                 DateTimeOffset.FromUnixTimeSeconds(1760000000),
                 DateTimeOffset.FromUnixTimeSeconds(1760000300));
@@ -49,7 +48,7 @@ namespace Crowd.BuildingBlocks.Tests.Storage
         public void Khach_cong_link_khong_co_user_chi_co_phien()
         {
             Guid phien = Guid.NewGuid();
-            byte[] noiDung = MediaGrant.TaoNoiDung(MauVector(), NguoiXem.Khach(phien), CheDoXem.Watermark,
+            byte[] noiDung = MediaGrant.TaoNoiDung(MauVector(), NguoiXem.Khach(phien),
                 Guid.NewGuid(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddMinutes(5));
 
             using (JsonDocument doc = JsonDocument.Parse(noiDung))
@@ -57,6 +56,65 @@ namespace Crowd.BuildingBlocks.Tests.Storage
                 Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("u").ValueKind);
                 Assert.Equal(phien, doc.RootElement.GetProperty("gs").GetGuid());
                 Assert.Equal("guest", doc.RootElement.GetProperty("r").GetString());
+            }
+        }
+
+        [Fact]
+        public void Token_khong_con_truong_che_do_va_chu_watermark()
+        {
+            // C23: media-svc phat MOT kieu duy nhat nen token khong mang "m" (che do), "wt" / "ws" (chu watermark).
+            byte[] noiDung = MediaGrant.TaoNoiDung(MauVector(), NguoiXem.Labeler(Guid.NewGuid()),
+                Guid.NewGuid(), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddMinutes(5));
+
+            using (JsonDocument doc = JsonDocument.Parse(noiDung))
+            {
+                Assert.False(doc.RootElement.TryGetProperty("m", out _));
+                Assert.False(doc.RootElement.TryGetProperty("wt", out _));
+                Assert.False(doc.RootElement.TryGetProperty("ws", out _));
+                Assert.False(doc.RootElement.TryGetProperty("xt", out _));
+            }
+        }
+
+        [Fact]
+        public void Doan_video_a_b_chi_ghi_khi_co_va_ket_thuc_lon_hon_bat_dau()
+        {
+            MauCanXem video = new MauCanXem
+            {
+                SampleId = Guid.NewGuid(),
+                ProjectId = Guid.NewGuid(),
+                StorageKey = "p/a.mp4",
+                Modality = "video",
+                BatDau = 120,
+                KetThuc = 240.5,
+            };
+            byte[] coDoan = MediaGrant.TaoNoiDung(video, NguoiXem.Labeler(Guid.NewGuid()), Guid.NewGuid(),
+                DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddMinutes(5));
+            using (JsonDocument doc = JsonDocument.Parse(coDoan))
+            {
+                Assert.Equal(120, doc.RootElement.GetProperty("a").GetDouble());
+                Assert.Equal(240.5, doc.RootElement.GetProperty("b").GetDouble());
+            }
+
+            byte[] khongDoan = MediaGrant.TaoNoiDung(MauVector(), NguoiXem.Labeler(Guid.NewGuid()), Guid.NewGuid(),
+                DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddMinutes(5));
+            using (JsonDocument doc = JsonDocument.Parse(khongDoan))
+            {
+                Assert.False(doc.RootElement.TryGetProperty("a", out _));
+                Assert.False(doc.RootElement.TryGetProperty("b", out _));
+            }
+        }
+
+        [Fact]
+        public void Token_xem_truoc_dung_chung_co_co_xt_va_khong_gan_nguoi()
+        {
+            byte[] noiDung = MediaGrant.TaoNoiDung(MauVector(), NguoiXem.XemTruoc(), Guid.NewGuid(),
+                DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddDays(2), true);
+
+            using (JsonDocument doc = JsonDocument.Parse(noiDung))
+            {
+                Assert.Equal(1, doc.RootElement.GetProperty("xt").GetInt32());
+                Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("u").ValueKind);
+                Assert.Equal("preview", doc.RootElement.GetProperty("r").GetString());
             }
         }
 

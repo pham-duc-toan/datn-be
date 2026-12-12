@@ -143,11 +143,29 @@ def test_cong_cu_tranh_chap_khong_dung_de_cham_nhung_cong_cu_khac_van_cham():
     assert kq.agrees == {"a1": True, "a2": True}
 
 
-def test_nguong_va_f1_lay_tu_setting():
+def test_nguong_khop_lay_tu_thong_so_da_chot_cua_du_an():
     ds = [nhan(1, {"vat": [khung(10, 10)]}), nhan(2, {"vat": [khung(25, 10)]})]   # IoU 25 / 55 = 0.45
 
     assert danh_gia(KHUNG, ds).status == "disputed"                                             # mac dinh 0.5
-    assert danh_gia(KHUNG, ds, tham_so=ThamSoGop(nguong={"bbox": 0.4})).status == "agreed"      # setting ha nguong
-    # matchThreshold cua cong cu luon thang setting.
-    chat = {"modality": "image", "tools": [{"name": "vat", "kind": "bbox", "classes": ["xe"], "matchThreshold": 0.9}]}
-    assert danh_gia(chat, ds, tham_so=ThamSoGop(nguong={"bbox": 0.4})).status == "disputed"
+    assert danh_gia(KHUNG, ds, tham_so=ThamSoGop(nguong={"bbox": 0.4})).status == "agreed"      # nguong da chot ha thap
+    assert danh_gia(KHUNG, ds, tham_so=ThamSoGop(nguong={"bbox": 0.9})).status == "disputed"    # nguong da chot nang len
+    # Tap nhan cu con "matchThreshold" trong cong cu: bi BO QUA, chi thong so cua du an co hieu luc.
+    cu = {"modality": "image", "tools": [{"name": "vat", "kind": "bbox", "classes": ["xe"], "matchThreshold": 0.9}]}
+    assert danh_gia(cu, ds, tham_so=ThamSoGop(nguong={"bbox": 0.4})).status == "agreed"
+
+
+def test_cong_cu_so_lech_cho_phep_la_phan_tram_khoang_min_max():
+    so = {"modality": "pair", "tools": [{"name": "diem", "kind": "number", "min": 0, "max": 100}]}
+    ds = [nhan(1, {"diem": {"value": 50}}), nhan(2, {"diem": {"value": 52}}), nhan(3, {"diem": {"value": 56}})]
+
+    # Khong cho lech: chi ban dung trung vi (52) khop → khong qua nua so → tranh chap.
+    assert danh_gia(so, ds).status == "disputed"
+    # 5% cua khoang 0..100 = 5: 50, 52, 56 deu lech trung vi (52) khong qua 5 → ca ba khop.
+    kq = danh_gia(so, ds, tham_so=ThamSoGop(sai_lech_so_phan_tram=5))
+    assert kq.status == "agreed" and kq.final == {"diem": {"value": 52}}
+    assert kq.agrees == {"a1": True, "a2": True, "a3": True}
+    # 3%: 56 lech 4 > 3 → chi hai ban khop, van qua nua so.
+    assert danh_gia(so, ds, tham_so=ThamSoGop(sai_lech_so_phan_tram=3)).agrees == {"a1": True, "a2": True, "a3": False}
+    # Cong cu thieu mot dau khoang → khong co khoang de lay % → van phai bang nhau.
+    khong_khoang = {"modality": "pair", "tools": [{"name": "diem", "kind": "number", "min": 0}]}
+    assert danh_gia(khong_khoang, ds, tham_so=ThamSoGop(sai_lech_so_phan_tram=5)).status == "disputed"

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Event cong link di bang Kafka (kien truc 3.75): producer idempotent cho gate + consumer "ghi CSDL roi moi commit offset"
+       cho ledger / project. Tach rieng de chi service nao dung Kafka moi keo theo Confluent.Kafka (librdkafka). -->
+  <ItemGroup>
+    <ProjectReference Include="../building-blocks/Crowd.BuildingBlocks.csproj" />
+    <ProjectReference Include="../persistence/Crowd.BuildingBlocks.Persistence.csproj" />
+    <ProjectReference Include="../contracts/Crowd.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Confluent.Kafka" />
+  </ItemGroup>
+
+</Project>

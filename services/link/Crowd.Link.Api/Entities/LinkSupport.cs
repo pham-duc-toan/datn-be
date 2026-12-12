@@ -98,39 +98,6 @@ namespace Crowd.Link.Api.Entities
         }
     }
 
-    /// <summary>Bao cao vi pham tu trang vuot link. UNIQUE (link, ip) — mot IP chi bao cao mot lan.</summary>
-    public sealed class LinkReport
-    {
-        public const int CotLyDo = 500;
-
-        private LinkReport()
-        {
-            IpHash = string.Empty;
-            Reason = string.Empty;
-        }
-
-        public Guid Id { get; private set; }
-
-        public Guid LinkId { get; private set; }
-
-        public string IpHash { get; private set; }
-
-        public string Reason { get; private set; }
-
-        public DateTimeOffset CreatedAt { get; private set; }
-
-        public static LinkReport Tao(Guid linkId, string ipHash, string reason, DateTimeOffset luc)
-        {
-            LinkReport r = new LinkReport();
-            r.Id = Guid.CreateVersion7();
-            r.LinkId = linkId;
-            r.IpHash = ipHash;
-            r.Reason = reason;
-            r.CreatedAt = luc;
-            return r;
-        }
-    }
-
     /// <summary>Ma gioi thieu cua mot nguoi (FS-08) — tao lan dau ho xem trang gioi thieu.</summary>
     public sealed class ReferralCode
     {

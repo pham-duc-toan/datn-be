@@ -283,6 +283,8 @@ namespace Crowd.Payment.Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "CompletedAt" }, "ix_payouts_khong_chuyen")
                         .HasFilter("status = 'Failed'");
 
+                    b.HasIndex(new[] { "LabelerId", "Status" }, "ix_payouts_nguoi_rut");
+
                     b.HasIndex(new[] { "CompletedAt" }, "ix_payouts_thanh_cong")
                         .HasFilter("status = 'Succeeded'");
 

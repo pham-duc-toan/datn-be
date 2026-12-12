@@ -133,8 +133,8 @@
     },
     {
       // media-svc: xem file mẫu qua token trong URL (thẻ <img> không gửi được Authorization).
-      // Token mã hoá AES-GCM, sống 5 phút, gắn người xem — chính nó là quyền xem (FP-02/03, FP-06).
-      // Timeout 600 s: lần đầu mở video / âm thanh có watermark, media-svc mã hoá lại cả file (sau đó lấy từ bộ đệm).
+      // Token mã hoá AES-GCM, sống 5 phút, gắn người xem — chính nó là quyền xem (FP-03, FP-06).
+      // Phát một kiểu duy nhất: file gốc qua proxy có Range (C23). Timeout 600 s cho luồng video dài.
       "UpstreamPathTemplate": "/media/v/{everything}",
       "UpstreamHttpMethod": ["Get", "Post"],
       "DownstreamPathTemplate": "/media/v/{everything}",
@@ -153,15 +153,6 @@
       "DownstreamHostAndPorts": [{ "Host": "localhost", "Port": 8109 }],
       "Timeout": 120,
       "UpstreamHeaderTransform": { "X-Forwarded-For": "{RemoteIpAddress}" }
-    },
-    {
-      // media-svc: nhật ký lượt xem, giải mã watermark, trạng thái che PII — chỉ admin (service tự kiểm vai trò).
-      "UpstreamPathTemplate": "/media/admin/{everything}",
-      "UpstreamHttpMethod": ["Get", "Post"],
-      "DownstreamPathTemplate": "/media/admin/{everything}",
-      "DownstreamScheme": "http",
-      "DownstreamHostAndPorts": [{ "Host": "localhost", "Port": 8109 }],
-      "AuthenticationOptions": { "AuthenticationProviderKeys": ["Bearer"] }
     },
     {
       // gate-svc: thống kê cho người chia sẻ (FS-07).

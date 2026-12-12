@@ -189,12 +189,11 @@ try:
     r = requests.post(G + f"/tasks/admin/projects/{uuid.uuid4()}/purge", headers=admin)
     kiem("du an khong ton tai → 404", r.status_code == 404, r.text)
 
-    # Han khieu nai ngan de du an tu chot; ket thuc som → cham (3 bai, dung da so) → het han → completed.
-    dat_va_cho("task.appeal_window", 5, ("project",))
+    # Ket thuc som → cham (3 bai, dung da so) → chot NGAY (3.63) → completed.
     dat_va_cho("task.reaper_interval", 2, ("project",))
     ket_thuc_som(biz, P)
     xong = cho(lambda: requests.get(G + f"/projects/{P}", headers=biz["h"]).json()["status"] == "completed", 60)
-    kiem("ket thuc som → cham → het han khieu nai → completed", xong, requests.get(G + f"/projects/{P}", headers=biz["h"]).json()["status"])
+    kiem("ket thuc som → cham → completed ngay (khong cho han khieu nai)", xong, requests.get(G + f"/projects/{P}", headers=biz["h"]).json()["status"])
     kiem("project-svc + quality-svc da ghi nhan du an dong",
          cho(lambda: sql("project", f"select settled_at is not null from project_collections where project_id='{P}'") == "t"
              and sql("quality", f"select closed_at is not null from project_archives where project_id='{P}'") == "t", 30))

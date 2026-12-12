@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using Crowd.BuildingBlocks.Auth.Jwt;
 using Crowd.BuildingBlocks.Auth.Internal;
 using Crowd.Contracts.Grpc.Project;
+using Crowd.BuildingBlocks.KafkaEvents;
 using Crowd.BuildingBlocks.Persistence.Consumers;
 using Crowd.BuildingBlocks.Persistence.Outbox;
 using Crowd.BuildingBlocks.Persistence.ReadAccess;
@@ -46,10 +47,11 @@ builder.Services.AddCrowdSettings(cfg, "ledger-svc");
 builder.Services.AddOutbox<LedgerDbContext>(cfg);
 builder.Services.AddEventConsumer<LedgerDbContext, ProjectPublishRequested, ProjectPublishRequestedProcessor>(cfg, "ledger-svc.project-publish-requested");
 builder.Services.AddEventConsumer<LedgerDbContext, ProjectPublished, ProjectPublishedProcessor>(cfg, "ledger-svc.project-published");
-// Du an lam trung tam (docs 3.18): tra thuong theo BAI DAT, sau khi du an cham xong / khieu nai chap nhan.
+// Du an lam trung tam (docs 3.18): tra thuong theo BAI DAT, sau khi du an cham xong (project.graded).
 builder.Services.AddEventConsumer<LedgerDbContext, ProjectGraded, ProjectGradedProcessor>(cfg, "ledger-svc.project-graded");
-builder.Services.AddEventConsumer<LedgerDbContext, AttemptAppealResolved, AttemptAppealResolvedProcessor>(cfg, "ledger-svc.attempt-appeal-resolved");
 builder.Services.AddEventConsumer<LedgerDbContext, ProjectCancelled, ProjectCancelledProcessor>(cfg, "ledger-svc.project-cancelled");
+// Du an ve Nhap (tu choi / huy gui duyet / qua han): tra ky quy cua dung lan gui. KHONG dung project.cancelled (dong han).
+builder.Services.AddEventConsumer<LedgerDbContext, ProjectReturnedToDraft, ProjectReturnedToDraftProcessor>(cfg, "ledger-svc.project-returned-to-draft");
 builder.Services.AddEventConsumer<LedgerDbContext, ProjectCompleted, ProjectCompletedProcessor>(cfg, "ledger-svc.project-completed");
 builder.Services.AddEventConsumer<LedgerDbContext, DepositConfirmed, DepositConfirmedProcessor>(cfg, "ledger-svc.deposit-confirmed");
 builder.Services.AddEventConsumer<LedgerDbContext, PayoutCompleted, PayoutCompletedProcessor>(cfg, "ledger-svc.payout-completed");
@@ -57,7 +59,10 @@ builder.Services.AddEventConsumer<LedgerDbContext, PayoutFailed, PayoutFailedPro
 // Xac thuc email (FC-01): chua xac thuc thi chua rut tien duoc.
 
 // Cong link (P2): tra nguoi chia se, hoa hong gioi thieu, giu doanh thu link vi pham.
-builder.Services.AddEventConsumer<LedgerDbContext, ClickValidated, ClickValidatedProcessor>(cfg, "ledger-svc.click-validated");
+// click.validated di bang Kafka (kien truc 3.75), khong con qua RabbitMQ: topic gate.click-validated, khoa phan vung = nguoi chia se.
+// Cung ten handler "ledger-svc.click-validated" nen dau vet processed_events lien mach; ghi so cai xong moi commit offset.
+builder.Services.AddKafkaEventConsumer<LedgerDbContext, ClickValidated, ClickValidatedProcessor>(
+    cfg, GateKafka.TopicClickValidated, GateKafka.NhomLedgerClick);
 
 // Quan he gioi thieu: doc thang view v_referrals cua link bang role ledger_reader (kien truc 3.32).
 string docLink = cfg.GetConnectionString("LinkRead")
@@ -72,11 +77,11 @@ builder.Services.AddScoped<WalletService>();
 builder.Services.AddScoped<WithdrawalApprovalService>();
 builder.Services.AddScoped<ThongKeService>();
 
-// Hoa don dich vu (FB-05): hoi identity ten nguoi mua luc xuat (API noi bo), worker tu xuat dau thang.
+// Ban ke chi tieu (C30): hoi identity ho ten nguoi thue luc xuat (API noi bo).
 builder.Services.AddCrowdInternalApi(cfg);
 builder.Services.AddHttpClient<IdentityClient>();
 
-// Ten du an in len hoa don: hoi project-svc qua gRPC LedgerData luc xuat (3.24) — khong chep vao escrow.
+// Ten du an tren man thong ke chi tieu / ban ke: hoi project-svc qua gRPC LedgerData (3.24) — khong chep vao escrow.
 InternalApiOptions noiBo = new InternalApiOptions();
 cfg.GetSection(InternalApiOptions.Section).Bind(noiBo);
 if (string.IsNullOrWhiteSpace(noiBo.Key) || string.IsNullOrWhiteSpace(noiBo.ProjectGrpcUrl))
@@ -96,8 +101,8 @@ builder.Services.AddGrpc(options =>
     options.Interceptors.Add<InternalKeyInterceptor>();
 });
 builder.Services.AddScoped<TenDuAnClient>();
-builder.Services.AddScoped<InvoiceService>();
-builder.Services.AddHostedService<InvoiceWorker>();
+// Thong ke chi tieu cua nguoi thue (C30): doc bang tong hop business_spending_daily; xuat ban ke khi bam (khong worker, khong luu).
+builder.Services.AddScoped<ChiTieuService>();
 builder.Services.AddHostedService<GateBatchWorker>();
 // Doi soat bang job (kien truc 3.48): ban sao lich su tren ClickHouse (database "ledger" tren ch-gate), khep ngay,
 // doi chieu toan bo dinh ky, quet tien treo. Trang admin chi doc ket qua. ClickHouse chet thi chi job dung lai.

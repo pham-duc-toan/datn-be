@@ -147,8 +147,9 @@ namespace Crowd.Project.Api.Services
                 .Where(s => cauHoi.Contains(s.Id))
                 .ToDictionaryAsync(s => s.Id, ct);
 
-            // Cau hoi hien thi giong het mot task that: file (qua media-svc: anh / video chu noi mang ma labeler, am
-            // thanh watermark chim — FP-02/03) hoac noi dung (van ban / cap), kem metadata.
+            // Bai test khong co API lay lai link → link song bang han bai (tran 1 gio, MediaLinks.TinhHetHan).
+            // Cau hoi hien thi giong het mot task that: file (qua media-svc, file goc co Range — FP-03) hoac noi dung
+            // (van ban / cap), kem metadata.
             NguoiXem labeler = NguoiXem.Labeler(userId);
             List<EntranceQuestion> ds = new List<EntranceQuestion>();
             foreach (Guid id in lanMoi.QuestionSampleIds)
@@ -158,8 +159,7 @@ namespace Crowd.Project.Api.Services
                 ds.Add(new EntranceQuestion
                 {
                     SampleId = id,
-                    FileUrl = xem == null ? null : _media.TaoLink(xem, labeler, CheDoXem.Watermark),
-                    WatermarkText = xem == null ? null : _media.ChuDeLenTrinhPhat(xem, labeler, CheDoXem.Watermark),
+                    FileUrl = xem == null ? null : _media.TaoLink(xem, labeler, lanMoi.ExpiresAt),
                     Content = s.Content,
                     Question = s.Question,
                     Metadata = s.Metadata,
@@ -239,7 +239,7 @@ namespace Crowd.Project.Api.Services
                 thongTinMau[m.Key] = SampleMetadata.Tu(m.Value);
             }
 
-            bool dau = lan.Nop(traLoi, dapAn, tapNhan, duAn.EntrancePassPercent, NguongKhopTuSetting.Doc(_settings), thongTinMau, bayGio);
+            bool dau = lan.Nop(traLoi, dapAn, tapNhan, duAn.EntrancePassPercent, QuyDinhTuSetting.ThongSoChamCua(duAn, _settings).NguongKhop(), thongTinMau, bayGio);
 
             int soLanDaLam = await _db.EntranceAttempts.CountAsync(a => a.ProjectId == projectId && a.UserId == userId, ct);
             bool vuaThamGia = false;

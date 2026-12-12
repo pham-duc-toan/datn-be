@@ -8,6 +8,7 @@ namespace Crowd.Contracts.Project
     /// <summary>
     /// SAGA BUOC 1 (docs 3.4): nguoi thue bam publish, project-svc xin ledger
     /// giu tien ky quy. Ledger tra loi bang escrow.reserved hoac escrow.rejected.
+    /// v2: them SubmissionRound — du an bi tu choi / nguoi thue rut ve Nhap roi gui duyet lai thi ky quy lan moi.
     /// </summary>
     public sealed record ProjectPublishRequested : IEventPayload
     {
@@ -18,11 +19,17 @@ namespace Crowd.Contracts.Project
 
         public static int Version
         {
-            get { return 1; }
+            get { return 2; }
         }
 
-        /// <summary>Khoa idempotency cua ledger: moi du an ky quy DUNG MOT lan.</summary>
+        /// <summary>Cung SubmissionRound tao thanh khoa idempotency cua ledger: moi (du an, lan gui) ky quy DUNG MOT lan.</summary>
         public required Guid ProjectId { get; init; }
+
+        /// <summary>
+        /// Lan gui duyet thu may cua du an (1, 2, 3...): moi lan publish tang 1. Ledger ky quy theo (du an, lan gui),
+        /// ma giao dich escrow:{du an}:{lan}.
+        /// </summary>
+        public required int SubmissionRound { get; init; }
 
         /// <summary>Tai khoan nguoi thue bi tru tien.</summary>
         public required Guid OwnerId { get; init; }
@@ -200,10 +207,52 @@ namespace Crowd.Contracts.Project
     }
 
     /// <summary>
-    /// Du an ket thuc: da cham, het han khieu nai, khong con khieu nai mo (project-svc
-    /// chot dot thu bai). Ledger hoan phan ky quy con lai SAU KHI da tra du PassedAttemptCount nguoi:
-    /// project.graded / attempt.appeal_resolved va event nay di cac queue khac nhau, tien thuong co
-    /// the toi SAU (bai hoc NC-B-01, TLA+).
+    /// Du an tu Cho ky quy / Cho duyet VE NHAP de nguoi thue sua roi gui duyet lai — KHONG phai dong han nen khong dung
+    /// project.cancelled (reco, gate, tim kiem, thong bao hieu cancelled la "dong han"). Ledger tra ky quy cua DUNG lan
+    /// gui ve vi kha dung (idempotent, dung o moi thu tu toi — kien truc 3.71). Ba nguyen nhan (<see cref="By"/>):
+    /// admin tu choi, nguoi thue tu rut, qua han cho duyet.
+    /// </summary>
+    public sealed record ProjectReturnedToDraft : IEventPayload
+    {
+        /// <summary>Admin tu choi duyet — notification bao nguoi thue kem ly do.</summary>
+        public const string ByAdminRejected = "admin_rejected";
+
+        /// <summary>Nguoi thue bam "Huy gui duyet" — chinh ho vua bam, khong bao.</summary>
+        public const string ByOwnerWithdrew = "owner_withdrew";
+
+        /// <summary>Qua han cho duyet (project.approval_timeout), worker tu dua ve — notification bao nguoi thue.</summary>
+        public const string ByApprovalExpired = "approval_expired";
+
+        public static string EventType
+        {
+            get { return "project.returned_to_draft"; }
+        }
+
+        public static int Version
+        {
+            get { return 1; }
+        }
+
+        public required Guid ProjectId { get; init; }
+
+        /// <summary>Chu du an: ledger can de tra tien (khi chua kip co dong ky quy) va notification can de bao.</summary>
+        public required Guid OwnerId { get; init; }
+
+        /// <summary>Lan gui duyet bi rut ve (ProjectPublishRequested.SubmissionRound).</summary>
+        public required int SubmissionRound { get; init; }
+
+        /// <summary>admin_rejected | owner_withdrew | approval_expired.</summary>
+        public required string By { get; init; }
+
+        /// <summary>Ly do hien cho nguoi thue (admin_rejected: ly do admin ghi; approval_expired: cau mac dinh). owner_withdrew: null.</summary>
+        public string? Reason { get; init; }
+    }
+
+    /// <summary>
+    /// Du an ket thuc: da cham xong thi chot NGAY (project-svc nhan project.graded → ghi ket qua + chot
+    /// dot thu bai trong cung buoc; khong con khieu nai). Ledger hoan phan ky quy con lai SAU KHI da tra du
+    /// PassedAttemptCount nguoi: project.graded (toi ledger tu quality-svc) va event nay di cac queue khac
+    /// nhau, tien thuong co the toi SAU (bai hoc NC-B-01, TLA+).
     /// </summary>
     public sealed record ProjectCompleted : IEventPayload
     {
@@ -221,7 +270,7 @@ namespace Crowd.Contracts.Project
 
         public required Guid OwnerId { get; init; }
 
-        /// <summary>So bai DUOC THUONG cuoi cung (sau khieu nai, toi da so suat) — so nguoi ledger phai tra truoc khi hoan. Ten giu nguyen tu ban cu (khi moi bai dat deu duoc thuong).</summary>
+        /// <summary>So bai DUOC THUONG cuoi cung (toi da so suat) — so nguoi ledger phai tra truoc khi hoan. Ten giu nguyen tu ban cu (khi moi bai dat deu duoc thuong).</summary>
         public required int PassedAttemptCount { get; init; }
     }
 

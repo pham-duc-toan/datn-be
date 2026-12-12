@@ -22,7 +22,8 @@ namespace Crowd.Notification.Tests
         private static readonly string[] All = new string[] { "all" };
         private static readonly List<Guid> ChiTatCa = new List<Guid> { PhatChung.TatCa };
         private static readonly List<Guid> TatCaVaLabeler = new List<Guid> { PhatChung.TatCa, PhatChung.Labeler };
-        private static readonly List<Guid> CaBa = new List<Guid> { PhatChung.TatCa, PhatChung.Labeler, PhatChung.Business };
+        private static readonly List<Guid> TatCaVaAdmin = new List<Guid> { PhatChung.TatCa, PhatChung.Admin };
+        private static readonly List<Guid> CaBa =new List<Guid> { PhatChung.TatCa, PhatChung.Labeler, PhatChung.Business };
 
         [Fact]
         public void Ma_danh_rieng_theo_doi_tuong_va_khong_trung_uuid_v7()
@@ -45,7 +46,8 @@ namespace Crowd.Notification.Tests
         [Fact]
         public void Nguoi_dung_nhan_ma_tat_ca_va_ma_vai_tro_cua_minh()
         {
-            Assert.Equal(ChiTatCa, PhatChung.CuaNguoiDung(Admin));
+            // Admin nhan ma TatCa + ma rieng cua admin (viec van hanh cho ca nhom admin — C17).
+            Assert.Equal(TatCaVaAdmin, PhatChung.CuaNguoiDung(Admin));
             Assert.Equal(TatCaVaLabeler, PhatChung.CuaNguoiDung(Labeler));
             Assert.Equal(CaBa, PhatChung.CuaNguoiDung(HaiVaiTroLap));
             // "all" trong JWT (khong co that) khong nhan doi ma TatCa.

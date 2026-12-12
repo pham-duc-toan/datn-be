@@ -3,7 +3,7 @@
 Du an lam trung tam (kien truc 3.18): moi labeler lam MOT bai gom moi cau cua du an, nop ca bai; du an dong
 thu bai (du suat / het han / ket thuc som) thi quality-svc cham mot lan, ledger tra thuong bai dat.
 """
-import base64, hashlib, json, os, subprocess, sys, time, uuid
+import atexit, base64, hashlib, json, os, subprocess, sys, time, uuid
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -37,7 +37,7 @@ def cho(f, giay=30, buoc=0.5):
 
 
 def trang_thai_nap(pid, h):
-    """GET samples/status: dem mau theo tien trinh nap (queued / processing / ready / failed / preparingVideo)."""
+    """GET samples/status: dem mau theo tien trinh nap (queued / processing / ready / failed). Khong con preparingVideo (3.73)."""
     return requests.get(G + f"/projects/{pid}/samples/status", headers=h).json()
 
 
@@ -317,9 +317,50 @@ def _dong_neu_du_suat(aid, headers):
         _post_goc(G + f"/projects/{pid}/finish", headers=chu)
 
 
+# ---- Nguong dat (kien truc 3.70): KHONG con truong passThresholdPercent trong pricing ----
+# Nguong dat la setting chung `project.pass_threshold_percent` (mac dinh 80), chot vao du an luc DANG du an. Cac bo cu van
+# khai "nguong" theo tung du an → helper nho nguong cua du an (dat_gia / chon_nguong) va dat setting dung truoc khi bam
+# Dang. Setting duoc ghi vao GOC (dat) nen bo nao goi cung phai tra lai trong finally nhu moi setting khac.
+NGUONG_DU_AN = {}       # pid -> nguong (%) can chot luc dang
+
+
+def chon_nguong(pid, nguong):
+    """Nho nguong dat cho du an; setting that duoc dat truoc lan publish ke tiep cua du an nay."""
+    if nguong is not None:
+        NGUONG_DU_AN[pid] = nguong
+
+
+def ap_nguong_truoc_dang(pid):
+    n = NGUONG_DU_AN.get(pid)
+    if n is None:
+        return
+    hien = requests.get(G + "/admin/settings/project.pass_threshold_percent", headers=admin).json()["value"]
+    if hien != n:
+        dat_va_cho("project.pass_threshold_percent", n, ["project"])
+
+
+def _tra_nguong_dat():
+    """Cuoi tien trinh: tra project.pass_threshold_percent ve gia tri luc dau — bo nao quen tra GOC thi setting toan cuc van khong lech
+    (token admin trong bo co the da het han sau bo chay lau → dang nhap lai)."""
+    if "project.pass_threshold_percent" not in GOC:
+        return
+    try:
+        tk = hdr(login_raw("admin@crowd.local").json()["accessToken"])
+        requests.put(G + "/admin/settings/project.pass_threshold_percent", headers=tk,
+                     json={"value": GOC["project.pass_threshold_percent"], "reason": "e2e: tra lai nguong dat"})
+    except Exception:  # noqa: BLE001 — don dep cuoi tien trinh, khong lam hong ket qua bo test
+        pass
+
+
+atexit.register(_tra_nguong_dat)
+
+
 def _post_mo_phong(url, *args, **kwargs):
-    r = _post_goc(url, *args, **kwargs)
     duong = url.split("?", 1)[0]
+    m = _RE_PUBLISH.search(duong)
+    if m:
+        ap_nguong_truoc_dang(m.group(1))
+    r = _post_goc(url, *args, **kwargs)
     m = _RE_PUBLISH.search(duong)
     if m and r.status_code == 200 and kwargs.get("headers"):
         CHU_DU_AN[m.group(1)] = kwargs["headers"]
@@ -366,20 +407,62 @@ def tao_du_an(chu, ten, mau, red=None, tran=None, gia=None, gold_pct=0, dieu_kie
 
 
 def dat_gia(chu, pid, thuong, suat, nguong=60, deadline=None):
+    """Dat gia + so suat + han chot. `nguong` khong gui len API (3.70) — chi nho de dat setting chung truoc khi dang."""
     r = requests.patch(G + f"/projects/{pid}", headers=chu["h"],
-                     json={"pricing": {"rewardVnd": thuong, "slots": suat, "passThresholdPercent": nguong, "deadline": deadline or HAN_CHOT}})
+                     json={"pricing": {"rewardVnd": thuong, "slots": suat, "deadline": deadline or HAN_CHOT}})
     assert r.status_code == 200, r.text
+    chon_nguong(pid, nguong)
     return r
 
 
-def cho_video_san_sang(headers, pid, giay=300):
-    """Video vua nap: media-svc chuan hoa xong (video.prepared) project-svc moi cho publish."""
-    ok = cho(lambda: requests.get(G + f"/projects/{pid}/readiness", headers=headers).json().get("videoPreparingCount", 0) == 0, giay)
-    assert ok, "video chua chuan bi xong sau %ss" % giay
+# ---- Kafka (kien truc 3.75: click.validated / gate.solved di bang Kafka, loi thi sang topic .dlt) ----
+KAFKA_CONTAINER = TIEN_TO_CONTAINER + "kafka"
+KAFKA_BIN = "/opt/kafka/bin/"
+
+
+def kafka_gui(topic, khoa, noi_dung):
+    """Gui MOT ban ghi `khoa|noi_dung` vao topic Kafka bang kafka-console-producer trong container kafka."""
+    p = subprocess.run(["docker", "exec", "-i", KAFKA_CONTAINER, KAFKA_BIN + "kafka-console-producer.sh", "--bootstrap-server", "localhost:9092",
+                        "--topic", topic, "--property", "parse.key=true", "--property", "key.separator=|"],
+                       input=f"{khoa}|{noi_dung}\n", capture_output=True, text=True, encoding="utf-8", errors="replace")
+    assert p.returncode == 0, p.stderr[-300:]
+
+
+def kafka_gui_event(topic, khoa, event_type, version, payload):
+    """Gui mot EventEnvelope hop le (cung dang tren RabbitMQ) vao topic Kafka. Tra eventId."""
+    import datetime as _dt
+    eid = str(uuid.uuid4())
+    env = {"eventId": eid, "eventType": event_type, "version": version, "producer": "e2e",
+           "occurredAt": _dt.datetime.now(_dt.timezone.utc).isoformat(), "correlationId": str(uuid.uuid4()),
+           "causationId": None, "actor": None, "payload": payload}
+    kafka_gui(topic, khoa, json.dumps(env))
+    return eid
+
+
+def kafka_doc(topic, cho_ms=8000):
+    """Doc het topic tu dau (kafka-console-consumer; dung sau `cho_ms` khong co ban ghi moi) → text (kem header)."""
+    p = subprocess.run(["docker", "exec", KAFKA_CONTAINER, KAFKA_BIN + "kafka-console-consumer.sh", "--bootstrap-server", "localhost:9092",
+                        "--topic", topic, "--from-beginning", "--timeout-ms", str(cho_ms), "--property", "print.headers=true"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return p.stdout
+
+
+def thu_toi(email, chu_de, chua=None, giay=60):
+    """Thu trong Mailpit toi `email` co `chu_de` trong tieu de (va, neu co, noi dung chua `chua`). Tra danh sach thu khop
+    (rong → None). Dung cho email doi ky thuat (ops.alert_email): ca ky thuat / canh bao hang loi — kien truc 3.74."""
+    from moi_truong import MAILPIT
+
+    def tim():
+        r = requests.get(f"{MAILPIT}/api/v1/search", params={"query": f'to:"{email}" subject:"{chu_de}"', "limit": 50})
+        ds = [m for m in (r.json().get("messages", []) if r.status_code == 200 else []) if chu_de in m.get("Subject", "")]
+        if chua is not None:
+            ds = [m for m in ds if chua in requests.get(f"{MAILPIT}/api/v1/message/{m['ID']}").json().get("Text", "")]
+        return ds or None
+    return cho(tim, giay, 3)
 
 
 def publish_va_duyet(chu, pid):
-    cho_video_san_sang(chu["h"], pid)
+    # Video khong con buoc cat HLS (3.73): nap xong la san sang, dang khong phai cho gi tu media-svc.
     requests.post(G + f"/projects/{pid}/publish", headers=chu["h"]).raise_for_status()
     ok = cho(lambda: requests.get(G + f"/projects/{pid}", headers=chu["h"]).json()["status"] == "pendingApproval", 30)
     assert ok, requests.get(G + f"/projects/{pid}", headers=chu["h"]).text

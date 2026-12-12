@@ -31,7 +31,7 @@ namespace Crowd.Identity.Api.Helpers
     /// <summary>
     /// So cau DUOC CHAP NHAN cua labeler — hoi project-svc qua gRPC LabelerStatsData (kien truc 3.24), identity khong
     /// con giu bo dem cong don. Doc tren trang ca nhan / bang xep hang co BO NHO DEM trong tien trinh (setting
-    /// identity.stats_cache_ttl): doc nhieu, doi it (chi doi khi du an cham xong / khieu nai duoc chap nhan).
+    /// identity.stats_cache_ttl): doc nhieu, doi it (chi doi khi du an cham xong).
     /// Worker tinh cap (DemAsync) luon hoi moi va ghi de bo nho dem cua nguoi vua tinh.
     ///
     /// project-svc tat / qua han → DichVuKhongSanSangException (503); worker bat loi do va thu lai vong sau.

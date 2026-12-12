@@ -75,6 +75,43 @@ namespace Crowd.Ledger.Domain.Withdrawals
 
         public DateTimeOffset? ReviewedAt { get; private set; }
 
+        /// <summary>
+        /// Luc ledger phat withdrawal.payout_overdue (lenh da duyet qua lau chua chuyen — kien truc 3.66, C17). Co gia tri = da
+        /// bao admin mot lan, quet lai khong bao lan hai. null = chua bao.
+        /// </summary>
+        public DateTimeOffset? PayoutOverdueNotifiedAt { get; private set; }
+
+        /// <summary>Luc lenh duoc duyet (he thong tu duyet cung tinh la luc duyet); lenh cu chua ghi luc duyet thi lay luc tao.</summary>
+        public DateTimeOffset DuyetLuc
+        {
+            get { return ReviewedAt ?? CreatedAt; }
+        }
+
+        /// <summary>
+        /// Da duyet (tien o "dang chuyen"), qua <paramref name="nguong"/> ke tu luc duyet ma chua co ket qua, va chua bao admin.
+        /// </summary>
+        public bool CanBaoQuaHanChi(DateTimeOffset bayGio, TimeSpan nguong)
+        {
+            return State == WithdrawalState.Requested
+                   && !PayoutOverdueNotifiedAt.HasValue
+                   && DuyetLuc + nguong <= bayGio;
+        }
+
+        /// <summary>
+        /// Danh dau da bao admin lenh nay qua han chua chuyen. Tra true neu LAN NAY moi danh dau (service phat event);
+        /// false neu chua toi han, lenh da chot hoac da bao roi — nen moi lenh chi phat mot event.
+        /// </summary>
+        public bool DanhDauDaBaoQuaHanChi(DateTimeOffset bayGio, TimeSpan nguong)
+        {
+            if (!CanBaoQuaHanChi(bayGio, nguong))
+            {
+                return false;
+            }
+
+            PayoutOverdueNotifiedAt = bayGio;
+            return true;
+        }
+
         /// <summary>Lenh moi o trang thai CHO DUYET. Service goi Duyet ngay neu duoc tu duyet.</summary>
         public static Withdrawal Tao(
             Guid labelerId, long amount, string bankAccount, string idempotencyKey, QuyDinhRut quyDinh, DateTimeOffset luc)

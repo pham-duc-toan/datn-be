@@ -152,4 +152,33 @@ namespace Crowd.Contracts.Ledger
 
         public required long AmountVnd { get; init; }
     }
+
+    /// <summary>
+    /// Lenh rut DA DUYET qua ledger.stuck_payout_after ma chua co ket qua chuyen khoan (C17). ledger-svc phat MOT LAN moi
+    /// lenh (danh dau ben tren lenh, quet lai khong phat lan hai). Nguoi nghe: notification (tao MOT thong bao cho vai tro
+    /// admin, link toi man Chi tien rut loc dung lenh) — khong con la viec tay "rut_tien_treo".
+    /// </summary>
+    public sealed record WithdrawalPayoutOverdue : IEventPayload
+    {
+        public static string EventType
+        {
+            get { return "withdrawal.payout_overdue"; }
+        }
+
+        public static int Version
+        {
+            get { return 1; }
+        }
+
+        public required Guid WithdrawalId { get; init; }
+
+        /// <summary>Nguoi rut (labeler) — id nguoi nhan tien.</summary>
+        public required Guid UserId { get; init; }
+
+        /// <summary>So tien admin phai chuyen.</summary>
+        public required long AmountVnd { get; init; }
+
+        /// <summary>Luc lenh duoc duyet (admin duyet hoac he thong tu duyet).</summary>
+        public required DateTimeOffset ApprovedAt { get; init; }
+    }
 }

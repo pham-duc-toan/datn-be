@@ -7,7 +7,7 @@ namespace Crowd.Ledger.Domain.Escrows
         Active,
 
         /// <summary>
-        /// Du an da ket thuc nhung CON bai dat chua tra thuong (project.graded / khieu nai chap nhan toi
+        /// Du an da ket thuc nhung CON bai dat chua tra thuong (project.graded toi
         /// sau project.completed — cac queue khac nhau, NC-B-01). Van tra thuong cho cac bai do; tra DU
         /// thi hoan phan con lai va chuyen Closed. Khong chi cho cong link nua.
         /// </summary>
@@ -15,6 +15,14 @@ namespace Crowd.Ledger.Domain.Escrows
 
         /// <summary>Da tra phan con lai (huy/hoan thanh). Khong nhan chi tra nua.</summary>
         Closed,
+
+        /// <summary>
+        /// Lan gui duyet nay da bi rut ve Nhap (admin tu choi / nguoi thue huy gui duyet / qua han cho duyet) va ky quy da
+        /// tra ve vi kha dung. Dong nay chi con la dau vet: khong con "ky quy dang hieu luc" cua du an (moi du an co TOI
+        /// DA MOT dong khac Returned — chi muc duy nhat mot phan ux_project_escrows_dang_giu). Cung dung cho "bia mo":
+        /// project.returned_to_draft toi TRUOC yeu cau ky quy cua lan do → dong Returned ReservedVnd = 0, yeu cau toi sau bi bo qua.
+        /// </summary>
+        Returned,
     }
 
     /// <summary>
@@ -23,6 +31,10 @@ namespace Crowd.Ledger.Domain.Escrows
     /// ma khong hoi ai. So TIEN thi khong luu o day: so du tai khoan escrow:project:{id} la su that duy nhat.
     ///
     /// Ky quy = so suat x (thuong + phi) + ngan sach cong link.
+    ///
+    /// Ky quy theo (DU AN, LAN GUI DUYET): du an bi tu choi / rut ve Nhap roi publish lai thi ky quy lan moi. Khoa chinh la
+    /// (ProjectId, SubmissionRound); moi du an chi co TOI DA MOT dong "dang hieu luc" (State khac Returned) — moi cho tra
+    /// ky quy theo du an (tra thuong, cong link, hoan khi ket thuc, chi phi, doi soat) doc dong do.
     /// </summary>
     public sealed class ProjectEscrow
     {
@@ -32,6 +44,8 @@ namespace Crowd.Ledger.Domain.Escrows
 
         public Guid ProjectId { get; private set; }
 
+        /// <summary>Lan gui duyet (1, 2, 3...) cua du an ma dong ky quy nay thuoc ve (ProjectPublishRequested.SubmissionRound).</summary>
+        public int SubmissionRound { get; private set; }
         public Guid OwnerId { get; private set; }
 
         public long ReservedVnd { get; private set; }
@@ -67,15 +81,59 @@ namespace Crowd.Ledger.Domain.Escrows
         /// <summary>Closing: dong vi huy (refund.issued) hay hoan thanh (escrow.released).</summary>
         public bool ClosingIsCancel { get; private set; }
 
-        public static ProjectEscrow Tao(Guid projectId, Guid ownerId, long reservedVnd, DateTimeOffset luc)
+        public static ProjectEscrow Tao(Guid projectId, int submissionRound, Guid ownerId, long reservedVnd, DateTimeOffset luc)
         {
+            if (submissionRound < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(submissionRound), "Lan gui duyet bat dau tu 1.");
+            }
+
             ProjectEscrow e = new ProjectEscrow();
             e.ProjectId = projectId;
+            e.SubmissionRound = submissionRound;
             e.OwnerId = ownerId;
             e.ReservedVnd = reservedVnd;
             e.State = EscrowState.Active;
             e.ReservedAt = luc;
             return e;
+        }
+
+        /// <summary>
+        /// "Bia mo": project.returned_to_draft cua lan nay toi TRUOC yeu cau ky quy. Ghi dong Returned (chua giu dong nao)
+        /// de yeu cau toi sau bi bo qua — ledger khong bao gio giu tien cho mot lan gui da bi rut.
+        /// </summary>
+        public static ProjectEscrow TaoDaRut(Guid projectId, int submissionRound, Guid ownerId, DateTimeOffset luc)
+        {
+            ProjectEscrow e = Tao(projectId, submissionRound, ownerId, 0, luc);
+            e.State = EscrowState.Returned;
+            e.ClosedAt = luc;
+            return e;
+        }
+
+        /// <summary>Lan gui nay con "dang hieu luc" (khac Returned) — khop dieu kien chi muc duy nhat mot phan.</summary>
+        public bool DangHieuLuc
+        {
+            get { return State != EscrowState.Returned; }
+        }
+
+        /// <summary>
+        /// Du an ve Nhap (tu choi / huy gui duyet / qua han): chi khi con Active — chua duyet nen chua co dieu khoan, chua tra
+        /// dong nao. Da Closing / Closed (du an da chay roi ket thuc) thi KHONG the ve Nhap → nem loi.
+        /// </summary>
+        public void TraVeNhap(DateTimeOffset luc)
+        {
+            if (State != EscrowState.Active)
+            {
+                throw new InvalidOperationException("Chi tra ky quy ve Nhap duoc khi dang Active (dang " + State + ").");
+            }
+
+            if (DaCoDieuKhoan)
+            {
+                throw new InvalidOperationException("Du an da duoc duyet (da chot dieu khoan thuong) — khong the ve Nhap.");
+            }
+
+            State = EscrowState.Returned;
+            ClosedAt = luc;
         }
 
         /// <summary>project.published v2: chot so suat, thuong, phi, kenh cong link.</summary>

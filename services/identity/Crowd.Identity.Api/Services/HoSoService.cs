@@ -29,9 +29,17 @@ namespace Crowd.Identity.Api.Services
         private readonly IObjectStorage _kho;
         private readonly ISettings _settings;
         private readonly TimeProvider _clock;
+        private readonly KhoaDuLieu _khoa;
 
-        public HoSoService(IdentityDbContext db, KhoAnhDaiDien kho, ISettings settings, TimeProvider clock)
+        public HoSoService(IdentityDbContext db, KhoAnhDaiDien kho, ISettings settings, TimeProvider clock, KhoaDuLieu khoa)
         {
+            if (khoa == null)
+            {
+                throw new ArgumentNullException(nameof(khoa));
+            }
+
+            _khoa = khoa;
+
             if (db == null)
             {
                 throw new ArgumentNullException(nameof(db));
@@ -60,7 +68,37 @@ namespace Crowd.Identity.Api.Services
 
         public async Task<ProfileResponse> CuaToiAsync(Guid userId, CancellationToken ct)
         {
-            return await TaoResponseAsync(await LayAsync(userId, ct));
+            User u = await LayAsync(userId, ct);
+            await DamBaoMaNguoiXemAsync(u, ct);
+            return await TaoResponseAsync(u);
+        }
+
+        /// <summary>
+        /// Tai khoan tao truoc C24 chua co ma nguoi xem → tinh va luu luc dung toi ho so lan dau (mot UPDATE theo khoa chinh,
+        /// khong quet bang). Trung ma (hiem) thi tinh lai lan sau; hai request cung luc: ben thua doc lai ma ben thang.
+        /// </summary>
+        private async Task DamBaoMaNguoiXemAsync(User u, CancellationToken ct)
+        {
+            if (u.ViewerCode != null)
+            {
+                return;
+            }
+
+            for (int lanThu = 0; lanThu <= MaNguoiXem.SoLanThuToiDa; lanThu++)
+            {
+                u.DatMaNguoiXem(_khoa.TinhMaNguoiXem(u.Id, lanThu));
+                try
+                {
+                    await _db.SaveChangesAsync(ct);
+                    return;
+                }
+                catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "ux_users_viewer_code"))
+                {
+                    // Trung ma voi tai khoan khac: thuc the van o trang thai Modified, vong sau gan ma moi roi luu lai.
+                }
+            }
+
+            throw new InvalidOperationException("Khong sinh duoc ma nguoi xem khong trung sau " + MaNguoiXem.SoLanThuToiDa + " lan thu.");
         }
 
         public async Task<ProfileResponse> CapNhatAsync(Guid userId, UpdateProfileRequest body, CancellationToken ct)
@@ -304,6 +342,7 @@ namespace Crowd.Identity.Api.Services
                 AvatarUrl = await LinkAvatarAsync(u.AvatarKey),
                 Roles = u.Roles,
                 CreatedAt = u.CreatedAt,
+                ViewerCode = u.ViewerCode,
             };
         }
 

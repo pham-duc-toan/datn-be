@@ -1,7 +1,10 @@
 using System;
 using Crowd.BuildingBlocks.Settings;
+using Crowd.Labeling;
 using Crowd.Project.Domain.Common;
+using Crowd.Project.Domain.Projects;
 using Crowd.Project.Infrastructure.Datasets;
+using Crowd.Settings;
 
 namespace Crowd.Project.Api.Helpers
 {
@@ -22,8 +25,7 @@ namespace Crowd.Project.Api.Helpers
             {
                 DoDaiTenToiDa = Math.Min(s.SoNguyen(SettingKeys.ProjectNameMaxLength), CotDb.TenDuAn),
                 DoDaiMoTaToiDa = Math.Min(s.SoNguyen(SettingKeys.ProjectDescriptionMaxLength), CotDb.MoTaDuAn),
-                NguongDatToiThieu = s.SoNguyen(SettingKeys.ProjectPassThresholdMin),
-                NguongDatToiDa = s.SoNguyen(SettingKeys.ProjectPassThresholdMax),
+                ThongSoChamHienHanh = ThongSoChamHienHanh(s),
                 SoCauToiDa = s.SoNguyen(SettingKeys.ProjectMaxQuestions),
                 SoSuatToiThieu = s.SoNguyen(SettingKeys.ProjectMinSlots),
                 SoSuatToiDa = s.SoNguyen(SettingKeys.ProjectMaxSlots),
@@ -33,6 +35,42 @@ namespace Crowd.Project.Api.Helpers
                 ThuongToiThieu = s.SoLon(SettingKeys.ProjectMinRewardVnd),
                 HanChotToiDaNgay = s.SoNguyen(SettingKeys.ProjectMaxDurationDays),
             };
+        }
+
+        /// <summary>
+        /// Thong so cham theo setting luc nay: nguong dat t, lap suat trong, nguong khop theo cong cu, lech cong cu so, F1 gop.
+        /// Lap suat trong tren nguong dat thi ha xuong bang nguong dat (bai da dat khong can lap).
+        /// </summary>
+        public static ThongSoCham ThongSoChamHienHanh(ISettings s)
+        {
+            if (s == null)
+            {
+                throw new ArgumentNullException(nameof(s));
+            }
+
+            int nguongDat = s.SoNguyen(SettingKeys.ProjectPassThresholdPercent);
+            int? sanLapSuat = null;
+            if (s.DungSai(SettingKeys.ProjectFillSlotsEnabled))
+            {
+                sanLapSuat = Math.Min(s.SoNguyen(SettingKeys.ProjectFillSlotsMinPercent), nguongDat);
+            }
+
+            NguongKhop nguongKhop = NguongKhopTuSetting.Doc(s);
+            return new ThongSoCham(nguongDat, sanLapSuat, nguongKhop.TheoLoai, nguongKhop.SaiLechSoPhanTram, s.SoThuc(SettingKeys.QualityConsensusMinF1));
+        }
+
+        /// <summary>
+        /// Thong so cham co hieu luc cua du an: du an da dang giu ban DA CHOT; du an con Nhap theo setting luc nay
+        /// (LabelingProject.ThongSoChamDangDung).
+        /// </summary>
+        public static ThongSoCham ThongSoChamCua(LabelingProject duAn, ISettings s)
+        {
+            if (duAn == null)
+            {
+                throw new ArgumentNullException(nameof(duAn));
+            }
+
+            return duAn.ThongSoChamDangDung(ThongSoChamHienHanh(s));
         }
 
         public static QuyDinhDuLieu DuLieu(ISettings s)

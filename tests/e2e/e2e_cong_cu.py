@@ -131,9 +131,9 @@ try:
     P1, lo, mau = du_an(biz, "Anh tong hop", "image", TAP_NHAN_ANH, files=[os.path.join(M, "anh.png")])
     kiem("nap 1 anh 200x150", lo["sampleCount"] == 1 and mau["anh.png"]["metadata"] == {"width": 200, "height": 150}, (lo, mau))
     ls = requests.get(G + f"/projects/{P1}", headers=biz["h"]).json()["labelSchema"]
-    kiem("tap nhan luu dang chuan: thuoc tinh co maxLength / required, so co integer / tolerance",
+    kiem("tap nhan luu dang chuan: thuoc tinh co maxLength / required, so co integer (khong con tolerance — 3.70)",
          ls["tools"][0]["attributes"][0] == {"name": "noi_dung", "type": "text", "required": True, "maxLength": 50}
-         and ls["tools"][4] == {"name": "so_dong", "kind": "number", "required": True, "integer": True, "tolerance": 0, "min": 0, "max": 20,
+         and ls["tools"][4] == {"name": "so_dong", "kind": "number", "required": True, "integer": True, "min": 0, "max": 20,
                                 "question": "Chon dap an dung cho mau nay."}, ls)
 
     r = requests.patch(G + f"/projects/{P1}", headers=biz["h"], json={"labelSchema": {"modality": "image", "tools": [{"name": "xep", "kind": "ranking"}]}})
@@ -141,6 +141,13 @@ try:
     r = requests.patch(G + f"/projects/{P1}", headers=biz["h"], json={"labelSchema": {"modality": "image", "tools": [
         {"name": "v", "kind": "bbox", "classes": ["a"], "attributes": [{"name": "x", "type": "choice"}]}]}})
     kiem("thuoc tinh choice thieu options → 400", r.status_code == 400, r.text)
+    # 3.70: cach cham la setting chung cua admin, nguoi thue khong dat: matchThreshold / tolerance gui len duoc NHAN roi BO QUA (khong luu).
+    r = requests.patch(G + f"/projects/{P1}", headers=biz["h"], json={"labelSchema": {"modality": "image", "tools": [
+        {"name": "moc", "kind": "keypoint", "classes": ["goc"], "matchThreshold": 0.99, "question": "Danh dau goc."},
+        {"name": "so", "kind": "number", "min": 0, "max": 10, "tolerance": 5, "question": "Dem so."}]}})
+    ls_bo = requests.get(G + f"/projects/{P1}", headers=biz["h"]).json()["labelSchema"]
+    kiem("matchThreshold / tolerance do nguoi thue gui → 200 nhung KHONG luu (cach cham do admin dat, 3.70)",
+         r.status_code == 200 and "matchThreshold" not in json.dumps(ls_bo) and "tolerance" not in json.dumps(ls_bo), (r.status_code, r.text[:200], ls_bo))
     requests.patch(G + f"/projects/{P1}", headers=biz["h"], json={"labelSchema": dict(TAP_NHAN_ANH, tools=[dict(t, question="Doc chu va danh dau anh.") for t in TAP_NHAN_ANH["tools"]])}).raise_for_status()
 
     publish_va_duyet(biz, P1)
@@ -254,44 +261,38 @@ try:
                         f"where project_id = '{P2}' and graded_at is not null") == "0,1,1")
 
     # =================================================================================
-    print("\n[3] Van ban: doan + QUAN HE giua cac doan")
+    print("\n[3] Van ban: doan (NER); cong cu 'Quan he giua doan' da bo (3.70)")
     CAU = "Lan lam viec tai FPT o Ha Noi"
-    P3, _, _ = du_an(biz, "Quan he", "text", {"modality": "text", "tools": [
-        {"name": "ner", "kind": "span", "classes": ["PER", "ORG", "LOC"]},
-        {"name": "qh", "kind": "relation", "classes": ["lam_tai", "o_tai"], "spanTool": "ner", "required": False}]},
+    P3, _, _ = du_an(biz, "Doan van ban", "text", {"modality": "text", "tools": [
+        {"name": "ner", "kind": "span", "classes": ["PER", "ORG", "LOC"]}]},
         rows=[{"text": CAU, "name": "cau1"}])
     r = requests.patch(G + f"/projects/{P3}", headers=biz["h"], json={"labelSchema": {"modality": "text", "tools": [
-        {"name": "ner", "kind": "span", "classes": ["PER"]}, {"name": "qh", "kind": "relation", "classes": ["x"], "spanTool": "khong_co"}]}})
-    kiem("relation tro toi cong cu span khong ton tai → 400",
-         r.status_code == 400 and "tap_nhan_khong_hop_le" in r.text and "Đoạn văn bản" in r.text, r.text)
+        {"name": "ner", "kind": "span", "classes": ["PER"]}, {"name": "qh", "kind": "relation", "classes": ["x"], "spanTool": "ner"}]}})
+    kiem("cong cu 'Quan he giua doan' (relation) da bo → 400 cong_cu_da_bo, cau chi sang 'Doan van ban'",
+         r.status_code == 400 and "cong_cu_da_bo" in r.text and "Đoạn văn bản" in r.text, r.text)
     publish_va_duyet(biz, P3)
     for u in (l1, l2, l3):
         tham_gia(u, P3)
     DOAN = [{"labelId": "PER", "start": 0, "end": 3}, {"labelId": "ORG", "start": 17, "end": 20}, {"labelId": "LOC", "start": 23, "end": 29}]
-    LAM_TAI = {"labelId": "lam_tai", "from": {"start": 0, "end": 3}, "to": {"start": 17, "end": 20}}
-    O_TAI = {"labelId": "o_tai", "from": {"start": 17, "end": 20}, "to": {"start": 23, "end": 29}}
     t1 = nhan_task(l1, P3, 30)
     kiem("doan dung vi tri trong cau", (CAU[0:3], CAU[17:20], CAU[23:29]) == ("Lan", "FPT", "Ha Noi") and t1["content"]["text"] == CAU, t1)
-    tu_choi(l1, t1["assignmentId"], {"ner": DOAN, "qh": [dict(LAM_TAI, to={"start": 17, "end": 21})]}, "quan he tro toi vi tri khong phai mot doan")
-    tu_choi(l1, t1["assignmentId"], {"ner": DOAN, "qh": [dict(LAM_TAI, to={"start": 0, "end": 3})]}, "quan he noi mot doan voi chinh no")
-    tu_choi(l1, t1["assignmentId"], {"ner": DOAN, "qh": [LAM_TAI, LAM_TAI]}, "quan he ghi trung")
-    nop_nhan(l1, t1["assignmentId"], {"ner": DOAN, "qh": [LAM_TAI, O_TAI]}).raise_for_status()
-    nop_nhan(l2, nhan_task(l2, P3, 30)["assignmentId"], {"ner": DOAN, "qh": [LAM_TAI]}).raise_for_status()
-    nop_nhan(l3, nhan_task(l3, P3, 30)["assignmentId"], {"ner": list(reversed(DOAN)), "qh": [LAM_TAI]}).raise_for_status()
+    tu_choi(l1, t1["assignmentId"], {"ner": [{"labelId": "PER", "start": 0, "end": 999}]}, "doan vuot do dai cau")
+    # l1 chi danh dau 1 trong 3 doan (F1 = 0,5 < quality.consensus_min_f1 chot vao du an) → khac da so; l2 va l3 danh dau du (l3 thu tu nguoc).
+    nop_nhan(l1, t1["assignmentId"], {"ner": DOAN[:1]}).raise_for_status()
+    nop_nhan(l2, nhan_task(l2, P3, 30)["assignmentId"], {"ner": DOAN}).raise_for_status()
+    nop_nhan(l3, nhan_task(l3, P3, 30)["assignmentId"], {"ner": list(reversed(DOAN))}).raise_for_status()
     kq_bai = cham(biz, P3, 3)
-    kiem("ba bai: quan he 'lam_tai' qua ban; nguoi ghi thua quan he bi cham khac da so",
+    kiem("ba bai: hai bai danh dau du 3 doan khop nhau; bai thieu doan bi cham khac da so",
          kq_bai is not None and {ID[k]: v for k, v in giong(kq_bai).items()} == {"l1": False, "l2": True, "l3": True}, kq_bai)
     cho(lambda: len(ds_nhan(biz, P3, "accepted")) == 2, 30)
     tl = ket_qua(biz, P3)["samples"][0]["tools"]
-    kiem("ket qua (nhan cua 2 bai dat): 3 doan + 1 quan he, cach gop majority",
-         tl["ner"]["method"] == "majority" and len(tl["ner"]["final"]) == 3 and tl["qh"]["method"] == "majority"
-         and tl["qh"]["final"] == [LAM_TAI] and tl["qh"]["supports"] == [2], tl)
+    kiem("ket qua (nhan cua 2 bai dat): 3 doan, cach gop majority", tl["ner"]["method"] == "majority" and len(tl["ner"]["final"]) == 3, tl)
 
     # =================================================================================
     print("\n[4] Du lieu DANH SACH: xep hang (Borda) + thang diem (trung vi)")
     P4, lo, mau = du_an(biz, "Xep hang", "list", {"modality": "list", "tools": [
         {"name": "xep", "kind": "ranking"},
-        {"name": "diem", "kind": "number", "integer": True, "min": 1, "max": 5, "tolerance": 1}]},
+        {"name": "diem", "kind": "number", "integer": True, "min": 1, "max": 5}]},
         rows=[{"question": "Cau tra loi nao tot nhat?", "items": ["Tra loi A", "Tra loi B", "Tra loi C", "Tra loi D"], "name": "xh1"},
               {"items": ["chi mot muc"], "name": "hong1"}, {"items": ["a", 5], "name": "hong2"}, {"text": "khong co items", "name": "hong3"}])
     kiem("nap 1 mau danh sach, bo 3 dong sai (it muc / muc khong phai chuoi / thieu items)",
@@ -301,6 +302,9 @@ try:
          and mau["xh1"]["question"] == "Cau tra loi nao tot nhat?" and mau["xh1"]["metadata"] == {"itemCount": 4}, mau)
     r = requests.patch(G + f"/projects/{P4}", headers=biz["h"], json={"labelSchema": {"modality": "list", "tools": [{"name": "v", "kind": "bbox", "classes": ["a"]}]}})
     kiem("cong cu khung cho du lieu danh sach → 400", r.status_code == 400, r.text)
+    # 3.70: sai lech cho phep cua cong cu so = % khoang [min, max] do admin dat (labeling.number_tolerance_percent), chot vao du an luc DANG.
+    # 25% x (5 - 1) = lech toi da 1 diem (nhu "tolerance: 1" cu).
+    dat_va_cho("labeling.number_tolerance_percent", 25, ["quality", "project"])
     publish_va_duyet(biz, P4)
     for u in (l1, l2, l3):
         tham_gia(u, P4)
@@ -315,7 +319,7 @@ try:
     nop_nhan(l2, nhan_task(l2, P4, 30)["assignmentId"], {"xep": {"order": [1, 0, 2, 3]}, "diem": {"value": 5}}).raise_for_status()
     nop_nhan(l3, nhan_task(l3, P4, 30)["assignmentId"], {"xep": {"order": [0, 1, 3, 2]}, "diem": {"value": 4}}).raise_for_status()
     kq_bai = cham(biz, P4, 3)
-    kiem("ba thu tu lech nhau mot cap van khop thu tu gop (Kendall 5/6); diem lech 1 trong sai so",
+    kiem("ba thu tu lech nhau mot cap van khop thu tu gop (Kendall 5/6); diem lech 1 (25% khoang 1-5) trong sai so",
          kq_bai is not None and set(giong(kq_bai).values()) == {True}, kq_bai)
     cho(lambda: len(ds_nhan(biz, P4, "accepted")) == 3, 30)
     tl = ket_qua(biz, P4)["samples"][0]["tools"]
@@ -404,9 +408,10 @@ try:
 
     # =================================================================================
     print("\n[7] Setting: nguong ghep va F1 toi thieu doi luc dang chay")
-    kiem("catalog co cac nguong moi", all(requests.get(G + f"/admin/settings/{k}", headers=admin).status_code == 200 for k in (
+    kiem("catalog co cac nguong cham (admin dat, chot vao du an luc dang)", all(requests.get(G + f"/admin/settings/{k}", headers=admin).status_code == 200 for k in (
         "labeling.threshold.keypoint", "labeling.threshold.polyline", "labeling.threshold.mask", "labeling.threshold.track",
-        "labeling.threshold.relation", "labeling.threshold.ranking", "quality.consensus_min_f1")))
+        "labeling.threshold.ranking", "labeling.number_tolerance_percent", "quality.consensus_min_f1", "project.pass_threshold_percent")))
+    kiem("nguong cua cong cu relation da bo (labeling.threshold.relation → 404)", requests.get(G + "/admin/settings/labeling.threshold.relation", headers=admin).status_code == 404)
     # Ha nguong diem moc xuong 0,7 (lech toi 30% duong cheo van la mot diem): hai diem cach 67 px cua [2] gio se khop.
     dat_va_cho("labeling.threshold.keypoint", 0.7, ["quality", "project"])
     P7, _, _ = du_an(biz, "Nguong diem moc", "image", {"modality": "image", "tools": [{"name": "moc", "kind": "keypoint", "classes": ["tam"]}]},

@@ -2,8 +2,11 @@
 #   [THAT]    di dung luong that cua nguoi dung (tat container ha tang, vi thieu tien, file gia...);
 #   [TIN GIA] case khong the xay ra tu giao dien (da chung minh trong code) → gui thang mot tin vao hang doi de kiem
 #             "cau chi" van dut dung luc neu mot ngay co bug.
-# Moi case DLQ kiem: vao DLQ, the "Tinh trang he thong" bao loi, nguoi dung thay gi, CHAY LAI (chuyen tin tu DLQ ve
-# hang doi cu nhu doi ky thuat lam) thi xu ly dung MOT lan (khong tra tien hai lan).
+# Moi case DLQ kiem: vao DLQ, doi ky thuat nhan email canh bao hang loi (ops.alert_email — khong con the "Tinh trang he
+# thong" / trang viec tay cua admin, kien truc 3.74), nguoi dung thay gi, CHAY LAI (chuyen tin tu DLQ ve hang doi cu nhu
+# doi ky thuat lam) thi xu ly dung MOT lan (khong tra tien hai lan).
+# Da bo: case 5a / 5b (cat video HLS o media-svc — 3.73, khong con hang doi chuan-hoa). Case 10 (gate.solved) di bang Kafka
+# (3.75): tin hong vao topic .dlt + dung mot email ky thuat, khong con hang doi RabbitMQ.
 #
 # Chi chay voi stack Docker (E2E_PROFILE=demo), CHAY MOT MINH (tat / bat container ha tang).
 import json, os, subprocess, sys, time, uuid
@@ -125,31 +128,33 @@ def chay_lai_moi_dlq(tien_to):
 
 
 # ------------------------------------------------------------------ quan sat
-def suc_khoe():
-    return requests.get(G + "/admin/system-health", headers=admin).json()
-
-
 def es_dem(chuoi, muc):
     r = requests.post(URL_ES + "/crowd-logs/_count", json={"query": {"bool": {"must": [
         {"match_phrase": {"app.Message": chuoi}}, {"term": {"app.LogLevel": muc}}]}}}, timeout=20)
     return r.json().get("count", 0) if r.status_code == 200 else 0
 
 
-def viec_tay():
-    return requests.get(G + "/admin/manual-actions", headers=admin, params={"status": "all", "pageSize": 200}).json()["items"]
+def thu_toi_ops(chu_de, chua=None, giay=90):
+    """Email toi doi ky thuat (ops.alert_email = OPS) — xem tro_giup.thu_toi."""
+    return L.thu_toi(OPS, chu_de, chua, giay)
 
 
-def viec_cua(pid):
-    return [x for x in viec_tay() if x.get("projectId") == pid]
+def kafka_gui(topic, khoa, noi_dung):
+    return L.kafka_gui(topic, khoa, noi_dung)
+
+
+def kafka_doc(topic, cho_ms=8000):
+    return L.kafka_doc(topic, cho_ms)
 
 
 def tien_vi(u):
     return L.vi(u)
 
 
-def kiem_suc_khoe(ten):
-    st = L.cho(lambda: (lambda h: h if h.get("status") == "co_loi" else None)(suc_khoe()), 40, 2)
-    L.kiem(f"{ten}: trang 'Tinh trang he thong' cua admin bao co loi", bool(st), suc_khoe())
+def kiem_email_dlq(ten, hang_doi):
+    """Hang loi co tin → admin-svc canh bao (ops.dlq_alert) → email toi doi ky thuat (3.74: thay the the 'Tinh trang he thong')."""
+    th = thu_toi_ops(f"DLQ {hang_doi}")
+    L.kiem(f"{ten}: doi ky thuat nhan email canh bao hang loi {hang_doi}", bool(th), th and th[0]["Subject"])
 
 
 def nhan_vang(t):
@@ -163,7 +168,6 @@ try:
     L.dat_va_cho("consumers.retry_max_delay", 5, [])   # thu lai 1, 3, 5, 5, 5 giay → vao DLQ sau ~20 giay
     L.dat_va_cho("ops.dlq_check_interval", 10, [])
     L.dat_va_cho("ops.alert_email", OPS, ["notification"])
-    L.dat_va_cho("task.appeal_window", 5, ("project",))
     L.dat_va_cho("task.reaper_interval", 2, ("project",))
 
     biz = L.dang_ky(["business"], "dlqbiz")
@@ -196,7 +200,7 @@ try:
     finally:
         bat("db-ledger")
     L.cho(lambda: requests.get(G + "/ledger/me/balance", headers=biz["h"]).status_code == 200, 90, 2)
-    kiem_suc_khoe("[2]")
+    kiem_email_dlq("[2]", "ledger-svc.project-published")
     trang_thai = requests.get(G + f"/projects/{P2}", headers=biz["h"]).json()["status"]
     requests.post(G + f"/projects/{P2}/join", headers=lab2["h"])
     b2, rn = L.lam_bai(lab2, P2, nhan_vang)
@@ -242,7 +246,7 @@ try:
         L.kiem("[3] tin 'bat dau lam' cua reco vao DLQ", vao, dlq("reco-svc.attempt-started"))
     finally:
         bat("db-reco")
-    kiem_suc_khoe("[3]")
+    kiem_email_dlq("[3]", "reco-svc.attempt-started")
     ghi("Reco mat co so du lieu", "tat container db-reco, labeler bam Lam bai",
         "tin 'bat dau lam' cua reco vao DLQ", f"lam bai binh thuong; trang Cho du an tra ma {feed_khi_sap} trong luc sap")
     t3 = lay_khoi_dlq("reco-svc.attempt-started")
@@ -278,7 +282,7 @@ try:
     L.kiem("[4] Redis len lai: trang Cho du an chay lai", f.status_code == 200, f.text[:200])
 
     # ============================================================== [5][6] media
-    print("\n[5] [THAT] Kho file sap dung luc cat video  +  [6] [THAT] file video gia")
+    print("\n[5] [THAT] Kho file sap luc nap video  +  [6] [THAT] file video gia")
     r = requests.post(G + "/projects", headers=biz["h"], json={"name": f"[e2e-dlq] Video {L.TAG}", "description": "e2e", "modality": "video", "visibility": "public"})
     P5 = r.json()["id"]
     requests.patch(G + f"/projects/{P5}", headers=biz["h"], json={"labelSchema": {"modality": "video", "tools": [
@@ -293,42 +297,8 @@ try:
         with open(x, "rb") as fh:
             requests.put(slot["uploadUrl"], data=fh.read()).raise_for_status()
         keys.append(slot["key"])
-    # [5a] Kho file sap NGAN (~60 giay) luc cat video: thu vien kho file tu thu + he thong thu lai → tu lanh, KHONG vao DLQ.
-    print("\n[5a] [THAT] Kho file sap ngan (~60 giay) luc cat video → tu lanh")
-    P5a = requests.post(G + "/projects", headers=biz["h"], json={"name": f"[e2e-dlq] Video ngan {L.TAG}", "description": "e2e", "modality": "video", "visibility": "public"}).json()["id"]
-    requests.patch(G + f"/projects/{P5a}", headers=biz["h"], json={"labelSchema": {"modality": "video", "tools": [
-        {"name": "canh", "kind": "classification", "classes": ["ngay", "dem"]}]}}).raise_for_status()
-    r = requests.post(G + f"/projects/{P5a}/uploads", headers=biz["h"], json={"files": [{"name": "clip.mp4", "sizeBytes": os.path.getsize(files[0])}]})
-    slot5a = r.json()[0]
-    with open(files[0], "rb") as fh:
-        requests.put(slot5a["uploadUrl"], data=fh.read()).raise_for_status()
-    # Tat media truoc, nap mau khi kho file con song (buoc nap can kho file), roi moi tat kho file va bat media:
-    # viec cat video gap kho file sap dung luc dang lam.
-    tat("media")
-    try:
-        r5a = requests.post(G + f"/projects/{P5a}/samples", headers=biz["h"], json={"rows": [{"file": slot5a["key"]}]})
-        L.kiem("[5a] nap video thanh cong", r5a.status_code in (200, 201, 202), r5a.text[:200])
-        # Cho buoc nap (doc file tu kho, bam, do thoi luong) xong — chi con viec cat video (media dang tat) treo.
-        L.cho(lambda: [m["ingestState"] for m in requests.get(G + f"/projects/{P5a}/samples?page=1&pageSize=5",
-                                                               headers=biz["h"]).json()["items"]] == ["ready"], 90, 2)
-        tat("minio")
-    finally:
-        bat("media", cho_khoe=False)
-    try:
-        time.sleep(60)
-    finally:
-        bat("minio")
-    def video_xong_5a():
-        ds5 = requests.get(G + f"/projects/{P5a}/samples?page=1&pageSize=5", headers=biz["h"]).json()["items"]
-        rd = requests.get(G + f"/projects/{P5a}/readiness", headers=biz["h"]).json()
-        return len(ds5) == 1 and ds5[0]["ingestState"] == "ready" and rd.get("videoPreparingCount", 1) == 0 \
-            and "video_dang_chuan_bi" not in rd.get("missing", [])
-    xong5a = L.cho(video_xong_5a, 300, 3)
-    L.kiem("[5a] kho file sap ngan → video tu cat xong, khong vao DLQ", xong5a and dlq("media-svc.chuan-hoa") == 0,
-           (requests.get(G + f"/projects/{P5a}/readiness", headers=biz["h"]).json(), dlq("media-svc.chuan-hoa")))
-    ghi("Kho file sap ngan luc cat video", "tat minio ~60 giay ngay sau khi nap video", "tu lanh, KHONG vao DLQ",
-        "nguoi thue thay video dang xu ly mot luc roi xong")
-
+    # [5a] / [5b] (kho file sap luc CAT VIDEO) da bo: khong con buoc cat HLS o media-svc (3.73) nen khong con hang doi
+    # media-svc.chuan-hoa. Video nap xong la san sang, publish khong cho gi — [5d] kiem dieu do; [5c] van kiem kho file sap luc nap.
     # [5c] Q13: kho file sap DUNG LUC nap mau (doc file, bam, do thoi luong) → mau tu thu lai gian dan, kho len lai
     # thi san sang. Truoc Q13: mau hong luon, nguoi thue phai xoa va tai lai du file khong sao.
     print("\n[5c] [THAT] Kho file sap luc nap mau → tu thu lai, khong hong mau")
@@ -353,35 +323,20 @@ try:
     ghi("Kho file sap luc nap mau", "tat minio, them mau video, bat lai minio", "KHONG vao DLQ, mau tu thu lai",
         "nguoi thue thay mau 'dang xu ly' them mot luc roi san sang")
 
-    print("\n[5b] [THAT] Kho file sap LAU (> 5 phut) luc cat video → vao DLQ")
-    tat("media")
-    try:
-        r = requests.post(G + f"/projects/{P5}/samples", headers=biz["h"], json={"rows": [{"file": k} for k in keys]})
-        L.cho(lambda: (lambda t: t["queued"] + t["processing"] == 0)(requests.get(G + f"/projects/{P5}/samples/status", headers=biz["h"]).json()), 90)
-        ds = requests.get(G + f"/projects/{P5}/samples?page=1&pageSize=50", headers=biz["h"]).json()["items"]
-        hong = [m for m in ds if m["ingestState"] == "failed"]
-        L.kiem("[6] file WAV doi duoi .mp4 bi loai ngay luc nap, co ly do bang loi", len(hong) == 1, [(m["originalName"], m["ingestState"], m.get("ingestError")) for m in ds])
-        ghi("File video gia (hong)", "tai len file am thanh doi duoi .mp4", "danh dau mau loi, KHONG vao DLQ",
-            "nguoi thue thay mau loi: " + (hong[0].get("ingestError") if hong else "?"))
-        tat("minio")
-    finally:
-        bat("media", cho_khoe=False)
-    try:
-        # Moi luot thu ~50 giay (thu vien kho file tu thu 5 lan) x 5 luot → sap tren ~5 phut moi vao DLQ.
-        vao = L.cho(lambda: dlq("media-svc.chuan-hoa") >= 1, 540, 5)
-        L.kiem("[5b] viec cat video vao DLQ khi kho file sap lau", vao, dlq("media-svc.chuan-hoa"))
-        lam_moi_dang_nhap(biz)
-        rd = requests.get(G + f"/projects/{P5}/readiness", headers=biz["h"]).json()
-        rp = requests.post(G + f"/projects/{P5}/publish", headers=biz["h"])
-        L.kiem("[5b] bam Dang luc video chua xong → cau de hieu, khong lo ma", rp.status_code == 409 and "video_dang_chuan_bi" not in rp.json().get("detail", ""), rp.text[:200])
-        ghi("Kho file (MinIO) sap lau luc cat video", "tat media, nap video, tat minio (> 5 phut), bat media",
-            "viec cat video vao DLQ", f"video dang xu ly = {rd.get('videoPreparingCount')}; bam Dang → {rp.status_code} {rp.text[:160]}")
-    finally:
-        bat("minio")
-    kiem_suc_khoe("[5]")
-    chay_lai("media-svc.chuan-hoa", lay_khoi_dlq("media-svc.chuan-hoa"))
-    xong = L.cho(lambda: requests.get(G + f"/projects/{P5}/readiness", headers=biz["h"]).json().get("videoPreparingCount", 0) == 0, 180, 2)
-    L.kiem("[5] chay lai → video cat xong, nguoi thue dang du an duoc", xong, requests.get(G + f"/projects/{P5}/readiness", headers=biz["h"]).json())
+    print("\n[5d] [THAT] Video nap xong → san sang NGAY (khong con cat HLS), publish khong phai cho  +  [6] file video gia")
+    r = requests.post(G + f"/projects/{P5}/samples", headers=biz["h"], json={"rows": [{"file": k} for k in keys]})
+    L.cho(lambda: (lambda t: t["queued"] + t["processing"] == 0)(requests.get(G + f"/projects/{P5}/samples/status", headers=biz["h"]).json()), 90)
+    ds = requests.get(G + f"/projects/{P5}/samples?page=1&pageSize=50", headers=biz["h"]).json()["items"]
+    hong = [m for m in ds if m["ingestState"] == "failed"]
+    tot = [m for m in ds if m["ingestState"] == "ready"]
+    L.kiem("[6] file WAV doi duoi .mp4 bi loai ngay luc nap, co ly do bang loi", len(hong) == 1, [(m["originalName"], m["ingestState"], m.get("ingestError")) for m in ds])
+    rd = requests.get(G + f"/projects/{P5}/readiness", headers=biz["h"]).json()
+    L.kiem("[5d] clip that nap xong la san sang, readiness khong con dem video dang cat",
+           len(tot) == 1 and not ({"videoPreparingCount", "videoFailedCount"} & set(rd)) and "video_dang_chuan_bi" not in rd.get("missing", []), (rd, [m["ingestState"] for m in ds]))
+    L.kiem("[5d] khong co hang loi nao cho video (khong con hang doi cat video)", dlq("media-svc.chuan-hoa") <= 0 and not moi_dlq_co_tin(), (dlq("media-svc.chuan-hoa"), moi_dlq_co_tin()))
+    ghi("File video gia (hong)", "tai len file am thanh doi duoi .mp4", "danh dau mau loi, KHONG vao DLQ",
+        "nguoi thue thay mau loi: " + (hong[0].get("ingestError") if hong else "?"))
+    ghi("Video nap xong", "nap clip.mp4 that", "san sang ngay, khong co buoc cat video / hang doi nao", "bam Dang khong phai cho media-svc")
 
     # ============================================================== [7] thong bao nhom la — tang truoc
     lam_moi_dang_nhap(biz)
@@ -415,10 +370,28 @@ try:
     cau_chi(9, "quality nhan 'da thu xong' cho du an dang chay (lech trang thai)", "quality-svc.collection-finished", "project.collection_finished", 1,
             {"attempts": [], "excludedSampleIds": [], "finishedAt": bay_gio, "projectId": P3, "reason": "e2e"},
             "project-svc doi trang thai va gui tin trong cung mot giao dich")
-    cau_chi(10, "Nhan rong tu cong link", "project-svc.gate-solved", "gate.solved", 1,
-            {"labels": [{"sampleId": ids3["m1"], "storageKey": None, "sampleContent": None, "sampleMetadata": {}, "labelPayload": None}],
-             "linkId": str(uuid.uuid4()), "projectId": P3, "sessionId": str(uuid.uuid4()), "solvedAt": bay_gio},
-            "gate kiem tung cau tra loi theo bo nhan, thieu thi tra 400 cho khach")
+    # [10] gate.solved di bang KAFKA (3.75), khong con hang doi RabbitMQ project-svc.gate-solved: tin khong xu ly duoc sau cac lan
+    # thu → chep sang topic gate.solved.dlt + log Error + DUNG MOT email ky thuat (ban_ghi_kafka_vao_dlt). Doi ky thuat phat lai
+    # bang cach chep ban ghi ve topic goc — khong co "Move messages" nhu RabbitMQ.
+    print("\n[10] [TIN GIA] Nhan rong tu cong link (Kafka: gate.solved)")
+    eid10 = str(uuid.uuid4())
+    env10 = {"eventId": eid10, "eventType": "gate.solved", "version": 1, "producer": "e2e", "occurredAt": bay_gio,
+             "correlationId": str(uuid.uuid4()), "causationId": None, "actor": None,
+             "payload": {"labels": [{"sampleId": ids3["m1"], "storageKey": None, "sampleContent": None, "sampleMetadata": {}, "labelPayload": None}],
+                         "linkId": str(uuid.uuid4()), "projectId": P3, "sessionId": str(uuid.uuid4()), "solvedAt": bay_gio}}
+    t10 = time.time()
+    kafka_gui("gate.solved", P3, json.dumps(env10))
+    vao10 = L.cho(lambda: eid10 in kafka_doc("gate.solved.dlt"), 150, 3)
+    giay10 = time.time() - t10
+    L.kiem("[10] ban ghi khong xu ly duoc vao topic gate.solved.dlt sau cac lan thu", bool(vao10), giay10)
+    th10 = thu_toi_ops("Một bản ghi sự kiện không xử lý được", eid10)
+    L.kiem("[10] doi ky thuat nhan email ky thuat nhac ma event", bool(th10), th10 and th10[0]["Subject"])
+    time.sleep(20)
+    so_thu10 = len(thu_toi_ops("Một bản ghi sự kiện không xử lý được", eid10, 5) or [])
+    L.kiem("[10] chi DUNG MOT email cho ban ghi nay (khong gui lai)", so_thu10 == 1, so_thu10)
+    L.kiem("[10] khong vao hang loi RabbitMQ nao (tin Kafka khong qua RabbitMQ)", not moi_dlq_co_tin(), moi_dlq_co_tin())
+    ghi("Nhan rong tu cong link (Kafka gate.solved)", "gui thang ban ghi gia vao topic gate.solved (gate kiem bo nhan truoc khi gui)",
+        f"vao gate.solved.dlt sau {giay10:.0f} giay, 1 email ky thuat", "khong ai thay — chi doi ky thuat nhan email")
     cau_chi(11, "Thong bao toan he thong mang nhom nguoi nhan la", "notification-svc.system-announcement", "system.announcement", 1,
             {"announcementId": str(uuid.uuid4()), "audience": "vip", "body": "e2e", "sendEmail": False, "title": "e2e"},
             "trang admin chi nhan all / labeler / business — chi xay ra khi deploy lech phien ban")
@@ -450,21 +423,25 @@ try:
     L.kiem("[13] tra lai so du dung roi chay lai → tra dung mot lan",
            L.cho(lambda: L.sql("ledger", f"select count(*) from earnings where source_id='{b13['attemptId']}' and kind='ProjectReward'") == "1", 60))
 
-    # ============================================================== [14] ket khong ton tai → viec tay
+    # ============================================================== [14] ket khong ton tai → ca ky thuat (3.74)
     print("\n[14] [TIN GIA] Ket qua cham toi ledger cho du an khong co ky quy")
     P14 = str(uuid.uuid4())
     gui("ledger-svc.project-graded", "project.graded", 2, {"attempts": [{
         "attemptId": str(uuid.uuid4()), "labelerId": str(uuid.uuid4()), "comparableCount": 1, "matchedCount": 1, "agreementPercent": 100,
         "goldTotal": 0, "goldCorrect": 0, "passed": True, "rewarded": True, "answeredCount": 1}],
         "gradedAt": bay_gio, "majorityUsed": True, "ownerId": biz["id"], "passThresholdPercent": 60, "projectId": P14})
-    v = L.cho(lambda: viec_cua(P14), 60, 2)
+    # 3.74: khong con "viec can xu ly tay" cho admin → log Error + DUNG MOT email ky thuat (ca tat dinh), tin khong vao DLQ.
+    v = thu_toi_ops("Không trả được thưởng cho bài đạt", P14, 60)
     # Bo dem cua RabbitMQ cap nhat tre ~5 giay → cho bo dem ve 0 thay vi doc mot lan.
     sach14 = L.cho(lambda: dlq("ledger-svc.project-graded") == 0, 20, 2)
-    L.kiem("[14] thanh 'viec can xu ly tay', khong vao DLQ", bool(v) and sach14, (v, dlq("ledger-svc.project-graded")))
+    L.kiem("[14] thanh ca ky thuat (email doi ky thuat nhac du an), khong vao DLQ", bool(v) and sach14, (v and v[0]["Subject"], dlq("ledger-svc.project-graded")))
+    time.sleep(15)
+    so14 = len(thu_toi_ops("Không trả được thưởng cho bài đạt", P14, 5) or [])
+    L.kiem("[14] chi DUNG MOT email cho ca nay", so14 == 1, so14)
+    L.kiem("[14] admin khong con trang / API viec can xu ly tay (404)", requests.get(G + "/admin/manual-actions", headers=admin).status_code in (404, 405)
+           and requests.get(G + "/admin/system-health", headers=admin).status_code in (404, 405))
     ghi("Ket qua cham cho du an khong co ky quy", "gui thang tin gia (du an nao duoc cham cung da qua buoc ky quy)",
-        "viec can xu ly tay, KHONG vao DLQ", "admin: " + ((v[0]["title"] + " — " + v[0]["detail"][:120]) if v else "?"))
-    if v:
-        requests.post(G + f"/admin/manual-actions/{v[0]['actionId']}/resolve", headers=admin, json={"note": "e2e"})
+        "log Error + 1 email ky thuat, KHONG vao DLQ, khong con viec tay", "khong ai thay — chi doi ky thuat nhan email")
 
     # ============================================================== [15] huy / xoa luc dang giu tien
     lam_moi_dang_nhap(biz)
@@ -486,12 +463,17 @@ try:
     L.kiem("[15] ledger len lai → giu tien xong → cho duyet",
            L.cho(lambda: requests.get(G + f"/projects/{P15}", headers=biz["h"]).json()["status"] == "pendingApproval", 120, 2))
     can15 = requests.get(G + f"/projects/{P15}", headers=biz["h"]).json().get("can") or {}
-    L.kiem("[15] cho duyet: giao dien co nut Huy (co 'cancel' duoc phep)", (can15.get("cancel") or {}).get("allowed") is True, can15.get("cancel"))
-    requests.post(G + f"/projects/{P15}/cancel", headers=biz["h"], json={"reason": "doi y"})
-    L.kiem("[15] huy luc cho duyet → hoan du ky quy, khong DLQ",
-           L.cho(lambda: tien_vi(biz).get("businessAvailableVnd") == v15, 60, 2) and not moi_dlq_co_tin(), (v15, tien_vi(biz), moi_dlq_co_tin()))
-    ghi("Huy / xoa du an luc dang giu tien", "tat ledger, bam Dang, thu huy / xoa / duyet / tu choi",
-        "moi duong bi tu choi; bat ledger → cho duyet → huy → hoan du", "nguoi thue thay du an 'Dang ky quy' roi 'Cho duyet', huy duoc va nhan lai tien")
+    L.kiem("[15] cho duyet: giao dien co nut 'Huy gui duyet' (withdrawSubmission), con 'Huy du an' (cancel) bi dong — 3.71",
+           (can15.get("withdrawSubmission") or {}).get("allowed") is True and (can15.get("cancel") or {}).get("allowed") is False,
+           (can15.get("withdrawSubmission"), can15.get("cancel")))
+    r_huy = requests.post(G + f"/projects/{P15}/cancel", headers=biz["h"], json={"reason": "doi y"})
+    L.kiem("[15] 'Huy du an' luc cho duyet → 409 dang_gui_duyet_dung_huy_gui_duyet", r_huy.status_code == 409 and "dang_gui_duyet_dung_huy_gui_duyet" in r_huy.text, (r_huy.status_code, r_huy.text[:200]))
+    r_rut = requests.post(G + f"/projects/{P15}/withdraw-submission", headers=biz["h"])
+    L.kiem("[15] huy gui duyet → ve Nhap (khong dong han), hoan du ky quy, khong DLQ", r_rut.status_code == 200
+           and L.cho(lambda: requests.get(G + f"/projects/{P15}", headers=biz["h"]).json()["status"] == "draft", 20)
+           and L.cho(lambda: tien_vi(biz).get("businessAvailableVnd") == v15, 60, 2) and not moi_dlq_co_tin(), (r_rut.status_code, v15, tien_vi(biz), moi_dlq_co_tin()))
+    ghi("Huy gui duyet luc dang giu tien", "tat ledger, bam Dang, thu huy / xoa / duyet / tu choi",
+        "moi duong bi tu choi; bat ledger → cho duyet → huy gui duyet → ve Nhap, hoan du", "nguoi thue thay du an 'Dang ky quy' roi 'Cho duyet', bam Huy gui duyet va nhan lai tien")
 
     # ============================================================== [16][17] email moi (B9 / Q10: chan tu o nhap — ten du an <= 150, nguoi chua co tai khoan de trong ten)
     def moi_email(so, ten, email):

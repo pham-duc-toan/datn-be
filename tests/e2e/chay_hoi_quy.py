@@ -41,9 +41,11 @@ def chay(ten, file):
 
 # Gateway gioi han tan suat; E2E dang ky / dang nhap hang tram lan tu MOT IP → nang han muc, xong tra lai.
 HAN_MUC_CU = mo_rong_gioi_han(admin())
+# Nguong dat chung (project.pass_threshold_percent, 3.70): nhieu bo doi theo tung du an roi tra lai — ghi muc luc dau de dat lai o cuoi.
+NGUONG_CU = requests.get(G + "/admin/settings/project.pass_threshold_percent", headers=admin()).json()["value"]
 
 ok = True
-# Du an lam trung tam (kien truc 3.18): luong chinh lam bai → cham → thuong → khieu nai → chot.
+# Du an lam trung tam (kien truc 3.18): luong chinh lam bai → cham → thuong → chot ngay (khong con khieu nai, 3.63).
 ok &= chay("du_an_trung_tam", "e2e_du_an_trung_tam.py")
 ok &= chay("suat_thuong", "e2e_suat_thuong.py")
 # Cau tra loi mo cham theo nghia (3.19): ml-svc nhung cau; dung ml-svc → so chu sau han.
@@ -58,6 +60,7 @@ ok &= chay("ep_race_uy_tin", "ep_race_uy_tin.py")
 ok &= chay("dong_cho_chi", "e2e_dong_cho_chi.py")
 ok &= chay("xac_minh_thong_bao", "e2e_xac_minh_thong_bao.py")
 ok &= chay("hoan_thien", "e2e_hoan_thien.py")
+# Bao ve du lieu (3.73): file goc co Range, link het han 410, ma nguoi xem, khong con watermark o server.
 ok &= chay("bao_ve_du_lieu", "e2e_bao_ve_du_lieu.py")
 ok &= chay("luu_tru", "e2e_luu_tru.py")
 ok &= chay("cong_cu", "e2e_cong_cu.py")
@@ -65,18 +68,18 @@ ok &= chay("thanh_vien", "e2e_thanh_vien.py")
 # Dot hoan thien 10/2026
 ok &= chay("bao_mat_tai_khoan", "e2e_bao_mat_tai_khoan.py")
 ok &= chay("cong_thanh_toan", "e2e_cong_thanh_toan.py")
+# Thong ke chi tieu cua nguoi thue + xuat ban ke PDF (3.72; thay trang Hoa don).
 ok &= chay("hoa_don", "e2e_hoa_don.py")
 ok &= chay("bao_ve_du_an", "e2e_bao_ve_du_an.py")
 ok &= chay("nhap_nguon_ngoai", "e2e_nhap_nguon_ngoai.py")
 ok &= chay("du_an_quan_tri", "e2e_du_an_quan_tri.py")
 ok &= chay("log_elasticsearch", "e2e_log_elasticsearch.py")
-# Ba loai ket qua xu ly event (3.29): bo qua / viec can xu ly tay / loi ky thuat vao DLQ (tu don DLQ cua minh).
+# Ba loai ket qua xu ly event (3.29, 3.74): bo qua / ca ky thuat (log Error + email doi ky thuat, khong con viec tay) / loi ky thuat vao DLQ.
 ok &= chay("ba_loai_loi", "e2e_ba_loai_loi.py")
 ok &= chay("xuat_mo_rong", "e2e_xuat_mo_rong.py")
 # Viec nang khong nam trong request (3.41): ZIP anh upload thang + giai nen nen; tao file ket qua qua outbox + RabbitMQ.
 ok &= chay("viec_nen", "e2e_viec_nen.py")
 ok &= chay("cham_va_uy_tin", "e2e_cham_va_uy_tin.py")
-ok &= chay("watermark_av", "e2e_watermark_av.py")
 ok &= chay("hang_doi_duyet", "e2e_hang_doi_duyet.py")
 ok &= chay("thong_bao_realtime", "e2e_thong_bao_realtime.py")
 # Doc chu du lieu qua gRPC thay ban sao (3.24): mo bai hoi identity, quality gop ket qua, cap do qua project.
@@ -85,12 +88,20 @@ ok &= chay("grpc_phu_thuoc", "e2e_grpc_phu_thuoc.py")
 ok &= chay("cho_du_an", "e2e_cho_du_an.py")
 # Cau hoi cua mau thay huong dan (11/2026): cau hoi chung bat buoc, cau rieng tung mau, chong trung (noi dung, cau hoi).
 ok &= chay("cau_hoi", "e2e_cau_hoi.py")
+# Bao loi gop theo cau, chi nguoi thue loai cau, cau loai khong vao ket qua / file xuat, file trung bo han (3.65).
+ok &= chay("bao_loi_theo_cau", "e2e_bao_loi_theo_cau.py")
 # Goi y du an (3.39): feed reco-svc, du an moi chen trang ke, khong quan tam, mau xem truoc, bai xem thu, mo hinh hoc may.
 ok &= chay("goi_y", "e2e_goi_y.py")
 # Gop the chu de (Q12): mot cau UPDATE trong CSDL; chen 200.000 labeler gia, do thoi gian + bo nho identity.
 ok &= chay("gop_the", "e2e_gop_the.py")
 ok &= chay("ho_so_song_song", "e2e_ho_so_song_song.py")
 ok &= chay("tim_kiem", "e2e_tim_kiem.py")
+# Chan labeler (C25/C26 + chan qua danh sach, 3.68/3.74), gui duyet lai (C15/C16, 3.71), man chi rut + han link media (3.66/3.73),
+# cong link qua Kafka (G4, 3.75: khoa phan vung, .dlt, chong trung, khoi tao lai bo dem). chan_labeler tat quality mot luc (dang cham).
+ok &= chay("chan_labeler", "e2e_chan_labeler.py")
+ok &= chay("gui_duyet_lai", "e2e_gui_duyet_lai.py")
+ok &= chay("chi_rut_va_han_link", "e2e_chi_rut_va_han_link.py")
+ok &= chay("kafka_cong_link", "e2e_kafka_cong_link.py")
 # So cai dang lan chuyen (transfers) + doi soat bang job (3.48): ban sao ClickHouse, khep ngay, doi soat voi cong, tien treo.
 # doi_soat sua thang so du / tat payment-svc trong luc chay — dat cuoi, khong bo nao chay song song.
 ok &= chay("so_cai_chuyen_khoan", "e2e_so_cai_chuyen_khoan.py")
@@ -106,6 +117,8 @@ try:
 finally:
     dat("ledger.gate_payout_mode", "perClick")
     dat("ledger.gate_batch_interval", 60)
+# Bo pha hoai (G4): tat / bat db-ledger, db-project, kafka giua luc khach vuot link — dat CUOI, khong bo nao chay song song.
+ok &= chay("kafka_pha_hoai", "e2e_kafka_pha_hoai.py")
 print("\n== Kiem tra tong sau hoi quy")
 time.sleep(10)
 q = requests.get(f"{RABBIT_MGMT}/api/queues/%2F", auth=(RABBIT_USER, RABBIT_PASSWORD)).json()
@@ -135,4 +148,5 @@ for _ in range(90):
 print("  doi soat so cai:", "LANH" if rec.get("healthy") and full.get("status") == "khop" else rec)
 ok &= rec.get("healthy") is True and full.get("status") == "khop"
 tra_gioi_han(admin(), HAN_MUC_CU)
+dat("project.pass_threshold_percent", NGUONG_CU)
 print("TAT CA DAT" if ok else "CO LOI")

@@ -57,6 +57,14 @@ namespace Crowd.Notification.Api.Entities
             return e;
         }
 
+        /// <summary>Nhu <see cref="Tao"/> nhung id do nguoi goi dat (khoa tat dinh cua ca) — chong gui trung ben vung (3.74).</summary>
+        public static EmailGiaoDich TaoVoiId(Guid id, Guid userId, string toEmail, string displayName, string subject, string body, DateTimeOffset luc)
+        {
+            EmailGiaoDich e = Tao(userId, toEmail, displayName, subject, body, luc);
+            e.Id = id;
+            return e;
+        }
+
         public void DaGui(DateTimeOffset luc)
         {
             State = EmailState.Sent;

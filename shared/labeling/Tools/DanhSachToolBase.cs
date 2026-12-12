@@ -7,7 +7,7 @@ namespace Crowd.Labeling.Tools
 {
     /// <summary>
     /// Khung chung cho cong cu ket qua la DANH SACH doi tuong co lop (bbox, polygon,
-    /// keypoint, polyline, mask, span, relation, temporalSegment, track):
+    /// keypoint, polyline, mask, span, temporalSegment, track):
     ///   - so phan tu trong [minItems, maxItems];
     ///   - labelId cua tung phan tu co trong tap lop cua cong cu;
     ///   - kiem rieng tung phan tu (lop con lam) va thuoc tinh cua no;
@@ -16,13 +16,13 @@ namespace Crowd.Labeling.Tools
     ///
     /// So khop dap an (mac dinh): so phan tu bang nhau, va ghep tham lam moi phan
     /// tu cua dap an voi phan tu chua ghep CUNG LOP giong nhat; moi cap phai dat
-    /// do giong &gt;= nguong va khop thuoc tinh. Span / quan he: F1 giua hai danh sach (DiemF1).
+    /// do giong &gt;= nguong va khop thuoc tinh. Span: F1 giua hai danh sach (DiemF1).
     /// </summary>
     internal abstract class DanhSachToolBase : IToolKind
     {
         public abstract string Kind { get; }
 
-        /// <summary>Nguong do giong mac dinh khi cong cu khong khai matchThreshold.</summary>
+        /// <summary>Nguong do giong mac dinh khi du an khong chot nguong cho loai cong cu do.</summary>
         protected abstract double NguongMacDinh { get; }
 
         /// <summary>Kiem mot phan tu theo thong tin mau. Sai thi nem qua Sai(...).</summary>
@@ -58,10 +58,10 @@ namespace Crowd.Labeling.Tools
             return 1;
         }
 
-        /// <summary>Nguong de coi hai phan tu la MOT khi ghep cap cham dap an.</summary>
-        protected virtual double NguongGhep(ToolDefinition tool, double? nguongMacDinh)
+        /// <summary>Nguong de coi hai phan tu la MOT khi ghep cap cham dap an: setting theo loai cong cu, khong co thi mac dinh cua thu vien.</summary>
+        protected virtual double NguongGhep(NguongKhop nguong)
         {
-            return tool.MatchThreshold ?? nguongMacDinh ?? NguongMacDinh;
+            return nguong.Lay(Kind) ?? NguongMacDinh;
         }
 
         public JsonNode KiemVaChuanHoa(JsonNode ketQua, ToolDefinition tool, SampleMetadata mau)
@@ -104,7 +104,7 @@ namespace Crowd.Labeling.Tools
         {
         }
 
-        public virtual bool Khop(JsonNode nop, JsonNode dapAn, ToolDefinition tool, double? nguongMacDinh, SampleMetadata mau)
+        public virtual bool Khop(JsonNode nop, JsonNode dapAn, ToolDefinition tool, NguongKhop nguong, SampleMetadata mau)
         {
             List<JsonObject> a = DocDanhSach(nop);
             List<JsonObject> b = DocDanhSach(dapAn);
@@ -114,7 +114,7 @@ namespace Crowd.Labeling.Tools
                 return false;
             }
 
-            double nguong = NguongGhep(tool, nguongMacDinh);
+            double nguongGhep = NguongGhep(nguong);
             BoSoSanh so = new BoSoSanh(this, TyLe(mau, a.Concat(b)));
             bool[] daGhep = new bool[a.Count];
 
@@ -139,7 +139,7 @@ namespace Crowd.Labeling.Tools
                     }
                 }
 
-                if (tot < 0 || giongNhat < nguong || !ThuocTinh.Khop(dung, a[tot], tool))
+                if (tot < 0 || giongNhat < nguongGhep || !ThuocTinh.Khop(dung, a[tot], tool))
                 {
                     return false;
                 }

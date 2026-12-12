@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Crowd.BuildingBlocks.Auth.Http;
-using Crowd.BuildingBlocks.Settings;
 using Crowd.Contracts.Project;
 using Crowd.Contracts.Quality;
 using Crowd.Contracts.Tasking;
@@ -12,7 +11,6 @@ using Crowd.Project.Domain.Attempts;
 using Crowd.Project.Domain.Collections;
 using Crowd.Project.Domain.Projects;
 using Crowd.Project.Infrastructure.Persistence;
-using Crowd.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -23,8 +21,10 @@ namespace Crowd.Project.Api.Services
     ///
     ///   nhan bai ──(du nguoi | het han chot | ket thuc som)──▶ dong thu bai: du an → Dang cham,
     ///                                                          phat project.collection_finished (quality-svc)
-    ///        quality-svc cham ──▶ project.graded ──▶ ghi ket qua bai + nhan, mo han khieu nai
-    ///        het han khieu nai + khong con khieu nai mo ──▶ chot: du an → Hoan thanh, phat project.completed
+    ///        quality-svc cham ──▶ project.graded ──▶ ghi ket qua bai + nhan va CHOT NGAY trong cung buoc:
+    ///                                                du an → Hoan thanh, phat project.completed
+    ///
+    /// Ket qua cham la CUOI CUNG — khong con khieu nai, khong con han cho (bo khieu nai 12/2026).
     ///
     /// Truoc khi gop, task-svc phat project.collection_finished / project.settled roi project-svc NGHE de doi
     /// trang thai — hai event di hai queue, settled toi truoc thi project-svc phai nem loi cho giao lai. Nay
@@ -38,10 +38,9 @@ namespace Crowd.Project.Api.Services
     {
         private readonly ProjectDbContext _db;
         private readonly ProjectEventPublisher _events;
-        private readonly ISettings _settings;
         private readonly ILogger<ThuBaiService> _logger;
 
-        public ThuBaiService(ProjectDbContext db, ProjectEventPublisher events, ISettings settings, ILogger<ThuBaiService> logger)
+        public ThuBaiService(ProjectDbContext db, ProjectEventPublisher events, ILogger<ThuBaiService> logger)
         {
             if (db == null)
             {
@@ -53,11 +52,6 @@ namespace Crowd.Project.Api.Services
                 throw new ArgumentNullException(nameof(events));
             }
 
-            if (settings == null)
-            {
-                throw new ArgumentNullException(nameof(settings));
-            }
-
             if (logger == null)
             {
                 throw new ArgumentNullException(nameof(logger));
@@ -65,7 +59,6 @@ namespace Crowd.Project.Api.Services
 
             _db = db;
             _events = events;
-            _settings = settings;
             _logger = logger;
         }
 
@@ -96,8 +89,8 @@ namespace Crowd.Project.Api.Services
                 a.HetHan(luc);
             }
 
-            List<Attempt> daNop = await _db.Attempts
-                .Where(a => a.ProjectId == dot.ProjectId && a.State == AttemptState.Submitted)
+            // Chi bai DA NOP va CON TINH: bai bi huy do chu du an chan (VoidedByOwner) khong vao tap gui cham.
+            List<Attempt> daNop = await LamBaiQueries.BaiDaNopTinhDuoc(_db, dot.ProjectId)
                 .OrderBy(a => a.SubmittedAt)
                 .ToListAsync(ct);
             List<Guid> biLoai = await _db.Samples
@@ -133,8 +126,9 @@ namespace Crowd.Project.Api.Services
         }
 
         /// <summary>
-        /// project.graded: ghi ket qua vao tung bai (nhan cua bai dat → Accepted vao ket qua, truot → Excluded — suy ra tu bai),
-        /// mo han khieu nai (task.appeal_window). Han = 0 thi chot luon. Giao lai → khong lam gi.
+        /// project.graded: ghi ket qua vao tung bai (nhan cua bai dat → Accepted vao ket qua, truot → Excluded — suy ra tu bai)
+        /// roi CHOT NGAY trong cung buoc: dem so bai duoc thuong, du an Dang cham → Hoan thanh, phat project.completed
+        /// {so bai duoc thuong} — ledger tra du so do roi hoan ky quy con thua cho nguoi thue (NC-B-01). Giao lai → khong lam gi.
         /// </summary>
         /// <param name="dot">Dot thu bai DA KHOA FOR UPDATE.</param>
         public async Task GhiKetQuaChamAsync(CollectionRound dot, ProjectGraded p, DateTimeOffset luc, Caller caller, CancellationToken ct)
@@ -149,7 +143,7 @@ namespace Crowd.Project.Api.Services
                 throw new ArgumentNullException(nameof(p));
             }
 
-            if (!dot.GhiDaCham(p.GradedAt, _settings.ThoiGian(SettingKeys.TaskAppealWindow)))
+            if (!dot.GhiDaCham(p.GradedAt))
             {
                 return;
             }
@@ -182,61 +176,29 @@ namespace Crowd.Project.Api.Services
                 ApprovedLabelerIds = bai.Values.Where(a => a.Passed == true).Select(a => a.LabelerId).Distinct().ToList(),
             });
 
-            await ThuChotAsync(dot, luc, caller, ct);
-        }
-
-        /// <summary>
-        /// Chot so bai duoc thuong neu da HET HAN khieu nai va KHONG con khieu nai mo: du an Dang cham → Hoan
-        /// thanh, phat project.completed {so bai duoc thuong} — ledger hoan ky quy con lai SAU KHI da tra du so
-        /// do (NC-B-01). Tra ve true neu vua chot.
-        /// </summary>
-        /// <param name="dot">Dot thu bai DA KHOA FOR UPDATE.</param>
-        public async Task<bool> ThuChotAsync(CollectionRound dot, DateTimeOffset luc, Caller caller, CancellationToken ct)
-        {
-            if (dot == null)
-            {
-                throw new ArgumentNullException(nameof(dot));
-            }
-
-            if (!dot.GradedAt.HasValue || dot.SettledAt.HasValue || !dot.AppealDeadline.HasValue || luc < dot.AppealDeadline.Value)
-            {
-                return false;
-            }
-
-            bool conKhieuNai = await _db.Attempts.AnyAsync(
-                a => a.ProjectId == dot.ProjectId && a.AppealState == AppealState.Open, ct);
-            if (conKhieuNai)
-            {
-                return false;
-            }
-
             // Doc tu entity da theo doi (ket qua vua ghi trong cung transaction chua luu).
-            List<Attempt> daNop = await _db.Attempts
-                .Where(a => a.ProjectId == dot.ProjectId && a.State == AttemptState.Submitted)
-                .ToListAsync(ct);
+            List<Attempt> daNop = await LamBaiQueries.BaiDaNopTinhDuoc(_db, dot.ProjectId).ToListAsync(ct);
 
-            // So bai DUOC THUONG (toi da so suat) — ledger tra du so nay roi hoan phan ky quy con lai.
-            int soThuong = daNop.Count(a => a.DuocThuong);
-            if (!dot.Chot(soThuong, luc))
+            LabelingProject duAn = await _db.Projects.FirstAsync(x => x.Id == dot.ProjectId, ct);
+            KetQuaChot? kq = dot.ChotSauCham(duAn, daNop, luc);
+            if (kq == null)
             {
-                return false;
+                return;
             }
 
-            LabelingProject duAn = await _db.Projects.FirstAsync(p => p.Id == dot.ProjectId, ct);
-            if (duAn.HoanThanh(luc))
+            if (kq.DuAnVuaHoanThanh)
             {
                 _events.Phat(caller, new ProjectCompleted
                 {
                     ProjectId = duAn.Id,
                     OwnerId = duAn.OwnerId,
-                    PassedAttemptCount = soThuong,
+                    PassedAttemptCount = kq.SoNguoiDuocThuong,
                 });
             }
 
             _logger.LogInformation(
-                "Du an {ProjectId} chot ket qua → Hoan thanh: {SoThuong} bai duoc thuong, {SoDat} bai dat / {SoNop} bai nop",
-                dot.ProjectId, soThuong, daNop.Count(a => a.DatCuoiCung), daNop.Count);
-            return true;
+                "Du an {ProjectId} cham xong, chot ngay → Hoan thanh: {SoThuong} bai duoc thuong, {SoDat} bai dat / {SoNop} bai nop",
+                dot.ProjectId, kq.SoNguoiDuocThuong, kq.SoBaiDat, kq.SoBaiNop);
         }
     }
 }

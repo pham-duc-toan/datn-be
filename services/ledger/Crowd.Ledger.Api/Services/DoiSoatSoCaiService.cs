@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,9 +10,12 @@ using Crowd.BuildingBlocks.Auth.Http;
 using Crowd.BuildingBlocks.Persistence.Consumers;
 using Crowd.BuildingBlocks.Settings;
 using Crowd.Contracts.Admin;
+using Crowd.Contracts.Ledger;
 using Crowd.Ledger.Domain.DoiSoat;
+using Crowd.Ledger.Domain.Withdrawals;
 using Crowd.Ledger.Infrastructure.ClickHouse;
 using Crowd.Ledger.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -32,8 +36,11 @@ namespace Crowd.Ledger.Api.Services
     ///                khoan co bien dong trong ngay vs so du cuoi ngay; va khong tai khoan nao am (tru tai khoan cong).
     ///   Toan bo   (moi ledger.reconcile_full_every): so du MOI tai khoan (ke ca tai khoan lau khong giao dich — bat
     ///             truong hop sua thang cot balance) + kiem lai vai ngay cu ngau nhien (bat lich su ngay cu bi sua).
-    ///   Tien treo (moi vong): tien nam lau o tai khoan trung gian — lenh rut da duyet qua lau chua co ket qua, ky quy
-    ///             con tien cua du an da dong → viec cho admin. (Khong con khoan treo thu nhap — kien truc 3.52.)
+    ///   Tien treo (moi vong): tien nam lau o tai khoan trung gian — lenh rut da duyet qua lau chua co ket qua → event
+    ///             withdrawal.payout_overdue MOT LAN moi lenh (notification bao admin, C17; khong con viec tay);
+    ///             ky quy con tien cua du an da dong → ops.technical_alert MOT lan moi du an (email doi ky thuat, kien truc 3.74). (Khong con khoan treo thu nhap — kien truc 3.52.)
+    ///   Canh bao ky thuat (C12): lech van con sau khi chep lai → ops.reconciliation_alert (email doi ky thuat). Chong bao
+    ///             trung BEN o bang reconciliation_alerts: cung mot ngay lech nhac toi da mot lan moi 24 gio.
     ///
     /// Doc Postgres trong MOT transaction REPEATABLE READ READ ONLY cho moi phep so (so du + lich su sau nua dem cung
     /// mot anh chup). So lieu Postgres duoc day theo lo vao bang tam tren ClickHouse roi so bang SQL o do: so tai
@@ -64,10 +71,10 @@ namespace Crowd.Ledger.Api.Services
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ILogger<DoiSoatSoCaiService> _logger;
 
-        // Trang thai trong bo nho cua MOT tien trinh: moc da chep, viec / canh bao da phat (khoi dong lai thi phat lai
-        // mot lan — admin-svc bo trung theo action_id; email treo toi da mot lan / ngay / tien trinh).
-        private readonly HashSet<Guid> _viecDaPhat = new HashSet<Guid>();
-        private readonly HashSet<string> _canhBaoDaPhat = new HashSet<string>(StringComparer.Ordinal);
+        // Trang thai trong bo nho cua MOT tien trinh: moc da chep, ca ky thuat da phat (chi de khoi phat lai moi 5 phut — khoi
+        // dong lai thi phat lai mot lan, notification-svc chong trung BEN theo CaseKey, kien truc 3.74). Canh bao doi soat
+        // (BaoKyThuatAsync) KHONG o day: dedupe ben o bang reconciliation_alerts.
+        private readonly HashSet<string> _caDaPhat = new HashSet<string>(StringComparer.Ordinal);
         private DateTimeOffset? _mocChep;
         private bool _daTaoBang;
 
@@ -268,6 +275,7 @@ namespace Crowd.Ledger.Api.Services
                 if (daKhepLanNay.Count > 0)
                 {
                     await KiemSoDuCacNgayAsync(daKhepLanNay, ct);
+                    await DoiChieuChiTieuAsync(daKhepLanNay[0].Ngay, daKhepLanNay[daKhepLanNay.Count - 1].Ngay, ct);
                     daKhep = daKhepLanNay[daKhepLanNay.Count - 1].Ngay;
                 }
 
@@ -308,18 +316,17 @@ namespace Crowd.Ledger.Api.Services
                 DongDoiSoat loi = TaoDong(ngay, LoaiNgay, "loi", soLanChuyen, 0, so.SoLech,
                     "Chưa đối soát được ngày này: bản sao lịch sử chưa khớp sổ cái. Đội kỹ thuật đã được báo.",
                     new Dictionary<string, object> { { "banSaoLech", so.Mau } });
-                DongDoiSoat? truoc = await _kho.KetQuaAsync(LoaiNgay, ngay, ct);
                 await _kho.GhiKetQuaAsync(loi, ct);
-                if (truoc == null || truoc.TrangThai != "loi")
-                {
-                    await BaoKyThuatAsync(ngay, "chep_loi", (int)Math.Min(so.SoLech, int.MaxValue),
-                        "Bản sao lịch sử chuyển tiền trên ClickHouse không khớp Postgres ngay cả sau khi chép lại cả ngày ("
-                        + so.SoLech + " tài khoản). Ví dụ: " + string.Join("; ", so.Mau.GetRange(0, Math.Min(5, so.Mau.Count))), ct);
-                }
+
+                // Vong sau (5 phut) van ket o ngay nay → goi lai; BaoKyThuatAsync tu chan, nhac toi da mot lan moi 24 gio.
+                await BaoKyThuatAsync(ngay, "chep_loi", (int)Math.Min(so.SoLech, int.MaxValue),
+                    "Bản sao lịch sử chuyển tiền trên ClickHouse không khớp Postgres ngay cả sau khi chép lại cả ngày ("
+                    + so.SoLech + " tài khoản). Ví dụ: " + string.Join("; ", so.Mau.GetRange(0, Math.Min(5, so.Mau.Count))), ct);
 
                 return loi;
             }
 
+            await HetLoiAsync(ngay, "chep_loi", 0, ct);
             long soTaiKhoan = await _kho.DungSoDuNgayAsync(ngay, ct);
             return TaoDong(ngay, LoaiNgay, "khop", soLanChuyen, soTaiKhoan, 0, string.Empty, null);
         }
@@ -483,9 +490,9 @@ namespace Crowd.Ledger.Api.Services
                     { "mauLichSuBiSua", mauSai },
                 });
             await _kho.GhiKetQuaAsync(dong, ct);
-            HetLoi(den, "so_du_lech", lech.SoLech);
-            HetLoi(den, "tai_khoan_am", am.SoLech);
-            HetLoi(den, "lich_su_bi_sua", ngaySai.Count);
+            await HetLoiAsync(den, "so_du_lech", lech.SoLech, ct);
+            await HetLoiAsync(den, "tai_khoan_am", am.SoLech, ct);
+            await HetLoiAsync(den, "lich_su_bi_sua", ngaySai.Count, ct);
 
             if (lech.SoLech > 0)
             {
@@ -508,6 +515,39 @@ namespace Crowd.Ledger.Api.Services
             }
         }
 
+        /// <summary>
+        /// Bang tong hop chi tieu cua nguoi thue (C30, kien truc 3.74) vs so cai, CHI cho cac ngay vua khep (doc dung khoang
+        /// created_at / day cua cac ngay do, khong quet ca bang). Lech = loi ky thuat (ket qua dung ghi tien da dung, chi thong ke
+        /// sai) → email doi ky thuat, nhac toi da mot lan moi ngay nhu cac loi doi soat khac; sach thi xoa dong "da bao".
+        /// </summary>
+        private async Task DoiChieuChiTieuAsync(DateOnly tu, DateOnly den, CancellationToken ct)
+        {
+            ChiTieuDoiChieu.KetQua kq;
+            try
+            {
+                using (IServiceScope scope = _scopeFactory.CreateScope())
+                {
+                    LedgerDbContext db = scope.ServiceProvider.GetRequiredService<LedgerDbContext>();
+                    kq = await ChiTieuDoiChieu.KiemAsync(db, tu, den, ct);
+                }
+            }
+            catch (Exception ex) when (!(ex is OperationCanceledException))
+            {
+                // Phep kiem phu nay loi (khong phai lech) thi khong chan cac buoc doi soat tien con lai; vong sau kiem lai.
+                _logger.LogWarning(ex, "Doi soat: chua kiem duoc bang tong hop chi tieu cac ngay {Tu}..{Den}", tu, den);
+                return;
+            }
+
+            await HetLoiAsync(den, "chi_tieu_lech", kq.SoHangLech, ct);
+            if (kq.Khop)
+            {
+                return;
+            }
+
+            _logger.LogError("Doi soat: bang tong hop chi tieu lech so cai cac ngay {Tu}..{Den}: {MoTa}", tu, den, ChiTieuDoiChieu.MoTa(kq));
+            await BaoKyThuatAsync(den, "chi_tieu_lech", kq.SoHangLech, ChiTieuDoiChieu.MoTa(kq), ct);
+        }
+
         private async Task<bool> DenHanToanBoAsync(DateTimeOffset bayGio, CancellationToken ct)
         {
             List<DongDoiSoat> gan = await _kho.GanNhatAsync(LoaiToanBo, 1, ct);
@@ -523,7 +563,10 @@ namespace Crowd.Ledger.Api.Services
             TimeSpan sauRut = _settings.ThoiGian(SettingKeys.LedgerStuckPayoutAfter);
             TimeSpan sauKyQuy = _settings.ThoiGian(SettingKeys.LedgerStuckEscrowAfter);
 
-            List<ManualActionRequired> viec = new List<ManualActionRequired>();
+            // 1. Lenh rut da duyet (tien o payout:in_flight) qua lau chua co ket qua: MOT event moi lenh.
+            await BaoLenhRutQuaHanAsync(bayGio, sauRut, ct);
+
+            List<OpsTechnicalAlert> ca = new List<OpsTechnicalAlert>();
             long soRut = 0;
             long tienRut = 0;
             long soKyQuy = 0;
@@ -533,37 +576,19 @@ namespace Crowd.Ledger.Api.Services
             {
                 await c.OpenAsync(ct);
 
-                // 1. Lenh rut da duyet (tien o payout:in_flight) qua lau chua co ket qua tu cong.
+                // Thong ke cho ket qua "tien_treo": tong lenh rut dang qua han (ke ca lenh da bao admin) — di theo
+                // ix_withdrawals_dang_chi, chi cham cac lenh da duyet chua chot.
                 await using (NpgsqlCommand cmd = new NpgsqlCommand(
-                    "SELECT id, labeler_id, amount_vnd, COALESCE(reviewed_at, created_at) FROM withdrawals "
-                    + "WHERE state = 'Requested' AND created_at < @moc AND COALESCE(reviewed_at, created_at) < @moc "
-                    + "ORDER BY created_at LIMIT @n", c))
+                    "SELECT count(*), COALESCE(sum(amount_vnd), 0)::bigint FROM withdrawals "
+                    + "WHERE state = 'Requested' AND created_at <= @moc AND COALESCE(reviewed_at, created_at) <= @moc", c))
                 {
                     cmd.Parameters.AddWithValue("moc", (bayGio - sauRut).ToUniversalTime());
-                    cmd.Parameters.AddWithValue("n", ToiDaViecMoiLoai);
                     await using (NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct))
                     {
-                        while (await r.ReadAsync(ct))
+                        if (await r.ReadAsync(ct))
                         {
-                            Guid id = r.GetGuid(0);
-                            long net = r.GetInt64(2);
-                            soRut++;
-                            tienRut += net;
-                            viec.Add(new ManualActionRequired
-                            {
-                                ActionId = MaCoDinh.Tu("rut_tien_treo:" + id),
-                                Kind = "rut_tien_treo",
-                                Title = "Lệnh rút tiền đã duyệt nhưng chưa được chuyển khoản",
-                                Description = "Lệnh rút " + ViecCanXuLyTay.Tien(net) + " (số người nhận thực nhận) được duyệt lúc "
-                                              + GioVietNam(r.GetFieldValue<DateTimeOffset>(3)) + " nhưng sau hơn " + SoGio(sauRut)
-                                              + " vẫn chưa được xác nhận đã chuyển khoản. Tiền đã trừ khỏi ví người nhận và đang chờ chuyển. "
-                                              + "Vào mục Chi tiền rút: chuyển khoản cho người nhận rồi bấm \"Đã chuyển\" kèm mã giao dịch ngân hàng, "
-                                              + "hoặc bấm \"Không chuyển được\" để trả tiền lại vào ví.",
-                                UserId = r.GetGuid(1),
-                                AmountVnd = net,
-                                SourceEventType = "ledger.reconciliation",
-                                SourceEventId = MaCoDinh.Tu("rut_tien_treo:" + id),
-                            });
+                            soRut = r.GetInt64(0);
+                            tienRut = r.GetInt64(1);
                         }
                     }
                 }
@@ -585,32 +610,38 @@ namespace Crowd.Ledger.Api.Services
                             long conLai = r.GetInt64(2);
                             soKyQuy++;
                             tienKyQuy += conLai;
-                            viec.Add(new ManualActionRequired
+                            ca.Add(new OpsTechnicalAlert
                             {
-                                ActionId = MaCoDinh.Tu("ky_quy_con_tien:" + projectId),
+                                CaseKey = "ky_quy_con_tien:" + projectId.ToString("D"),
+                                Source = "ledger-svc",
                                 Kind = "ky_quy_con_tien",
                                 Title = "Dự án đã đóng nhưng ký quỹ còn tiền",
-                                Description = "Dự án đã đóng lúc " + GioVietNam(r.GetFieldValue<DateTimeOffset>(3)) + " nhưng ký quỹ của dự án vẫn còn "
-                                              + ViecCanXuLyTay.Tien(conLai) + " chưa trả lại người thuê. Xem lịch sử tiền của dự án, "
-                                              + "rồi báo đội kỹ thuật hoàn phần còn lại về ví người thuê.",
+                                Description = "Dự án " + projectId.ToString("D") + " đã đóng lúc " + GioVietNam(r.GetFieldValue<DateTimeOffset>(3))
+                                              + " nhưng tài khoản ký quỹ vẫn còn " + CaKyThuat.Tien(conLai) + " chưa trả lại người thuê. "
+                                              + "Chỉ xảy ra khi code đóng ký quỹ lỗi hoặc dữ liệu hỏng. Xem lịch sử chuyển tiền của dự án (bảng transfers), "
+                                              + "tìm vì sao phần còn lại không được hoàn, rồi hoàn về ví người thuê bằng bút toán sửa.",
                                 ProjectId = projectId,
                                 UserId = r.GetGuid(1),
                                 AmountVnd = conLai,
                                 SourceEventType = "ledger.reconciliation",
-                                SourceEventId = MaCoDinh.Tu("ky_quy_con_tien:" + projectId),
                             });
                         }
                     }
                 }
             }
 
-            List<ManualActionRequired> moi = viec.FindAll(v => !_viecDaPhat.Contains(v.ActionId));
+            List<OpsTechnicalAlert> moi = ca.FindAll(v => !_caDaPhat.Contains(v.CaseKey));
             if (moi.Count > 0)
             {
-                await PhatAsync(moi, ct);
-                foreach (ManualActionRequired v in moi)
+                foreach (OpsTechnicalAlert v in moi)
                 {
-                    _viecDaPhat.Add(v.ActionId);
+                    _logger.LogError("Doi soat: {Kind} — {Mo}", v.Kind, v.Description);
+                }
+
+                await PhatAsync(moi, ct);
+                foreach (OpsTechnicalAlert v in moi)
+                {
+                    _caDaPhat.Add(v.CaseKey);
                 }
             }
 
@@ -619,12 +650,12 @@ namespace Crowd.Ledger.Api.Services
             List<string> phan = new List<string>();
             if (soRut > 0)
             {
-                phan.Add(soRut + " lệnh rút đã duyệt quá " + SoGio(sauRut) + " chưa chuyển xong (" + ViecCanXuLyTay.Tien(tienRut) + ")");
+                phan.Add(soRut + " lệnh rút đã duyệt quá " + SoGio(sauRut) + " chưa chuyển xong (" + CaKyThuat.Tien(tienRut) + ")");
             }
 
             if (soKyQuy > 0)
             {
-                phan.Add(soKyQuy + " dự án đã đóng còn tiền ký quỹ (" + ViecCanXuLyTay.Tien(tienKyQuy) + ")");
+                phan.Add(soKyQuy + " dự án đã đóng còn tiền ký quỹ (" + CaKyThuat.Tien(tienKyQuy) + ")");
             }
 
             await _kho.GhiKetQuaAsync(TaoDong(homNay, LoaiTienTreo, tong == 0 ? "khop" : "lech", 0, 0, tong,
@@ -634,6 +665,79 @@ namespace Crowd.Ledger.Api.Services
                     { "lenhRutTreo", soRut }, { "tienLenhRutTreo", tienRut },
                     { "kyQuyConTien", soKyQuy }, { "tienKyQuyConTien", tienKyQuy },
                 }), ct);
+        }
+
+        /// <summary>
+        /// C17: lenh rut da duyet qua <paramref name="sauRut"/> chua chuyen → phat withdrawal.payout_overdue, MOT LAN moi lenh.
+        /// Danh dau (payout_overdue_notified_at) va event cung nam trong MOT transaction (outbox), nen quet lai bao nhieu
+        /// lan cung khong phat lan hai. Doc theo ix_withdrawals_cho_bao_qua_han (lenh da duyet, chua bao), toi da
+        /// <see cref="ToiDaViecMoiLoai"/> lenh moi vong — con du thi vong sau (5 phut) lam tiep. Tra so lenh vua bao.
+        /// </summary>
+        private async Task<int> BaoLenhRutQuaHanAsync(DateTimeOffset bayGio, TimeSpan sauRut, CancellationToken ct)
+        {
+            DateTimeOffset moc = bayGio - sauRut;
+            using (IServiceScope scope = _scopeFactory.CreateScope())
+            {
+                LedgerDbContext db = scope.ServiceProvider.GetRequiredService<LedgerDbContext>();
+                LedgerEventPublisher events = scope.ServiceProvider.GetRequiredService<LedgerEventPublisher>();
+                List<Withdrawal> ds = await db.Withdrawals
+                    .Where(w => w.State == WithdrawalState.Requested
+                                && w.PayoutOverdueNotifiedAt == null
+                                && w.CreatedAt <= moc
+                                && (w.ReviewedAt ?? w.CreatedAt) <= moc)
+                    .OrderBy(w => w.CreatedAt)
+                    .Take(ToiDaViecMoiLoai)
+                    .ToListAsync(ct);
+
+                int soBao = 0;
+                foreach (Withdrawal w in ds)
+                {
+                    if (!w.DanhDauDaBaoQuaHanChi(bayGio, sauRut))
+                    {
+                        continue;
+                    }
+
+                    events.Phat(Caller.HeThong(Guid.CreateVersion7(), null), TaoSuKienQuaHan(w));
+                    soBao++;
+                }
+
+                if (soBao == 0)
+                {
+                    return 0;
+                }
+
+                try
+                {
+                    await db.SaveChangesAsync(ct);
+                }
+                catch (DbUpdateConcurrencyException ex)
+                {
+                    // Admin vua chot mot lenh trong luc quet (xmin doi): ca lo khong luu, vong sau doc lai — lenh da chot
+                    // khong con nam trong tap can bao.
+                    _logger.LogInformation(ex, "Quet lenh rut qua han: co lenh vua doi trang thai, thu lai vong sau");
+                    return 0;
+                }
+
+                _logger.LogWarning("Doi soat: {So} lenh rut da duyet qua {Gio} chua chuyen — da bao admin", soBao, SoGio(sauRut));
+                return soBao;
+            }
+        }
+
+        /// <summary>Event "lenh rut qua han chua chuyen" cua mot lenh — hop dong cho notification.</summary>
+        public static WithdrawalPayoutOverdue TaoSuKienQuaHan(Withdrawal w)
+        {
+            if (w == null)
+            {
+                throw new ArgumentNullException(nameof(w));
+            }
+
+            return new WithdrawalPayoutOverdue
+            {
+                WithdrawalId = w.Id,
+                UserId = w.LabelerId,
+                AmountVnd = w.AmountVnd,
+                ApprovedAt = w.DuyetLuc,
+            };
         }
 
         // =====================================================================
@@ -806,35 +910,57 @@ namespace Crowd.Ledger.Api.Services
         // Phat event
         // =====================================================================
 
-        /// <summary>Lan kiem nay sach loai loi nay → quen "da bao": loi tai dien (da sua roi lai lech) se bao lai.</summary>
-        private void HetLoi(DateOnly ngay, string loai, long soLuong)
+        /// <summary>
+        /// Lan kiem nay sach loai loi nay → xoa dong "da bao" (bang reconciliation_alerts): loi tai dien (da sua roi lai
+        /// lech) se duoc bao lai ngay, khong phai cho het 24 gio.
+        /// </summary>
+        private async Task HetLoiAsync(DateOnly ngay, string loai, long soLuong, CancellationToken ct)
         {
-            if (soLuong == 0)
-            {
-                _canhBaoDaPhat.Remove(ngay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ":" + loai);
-            }
-        }
-
-        private async Task BaoKyThuatAsync(DateOnly ngay, string loai, int soLuong, string tomTat, CancellationToken ct)
-        {
-            string khoa = ngay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ":" + loai;
-            if (_canhBaoDaPhat.Contains(khoa))
+            if (soLuong != 0)
             {
                 return;
             }
 
-            await PhatAsync(new List<OpsReconciliationAlert>
+            string khoa = CanhBaoDoiSoat.TaoKhoa(ngay, loai);
+            using (IServiceScope scope = _scopeFactory.CreateScope())
             {
-                new OpsReconciliationAlert
+                LedgerDbContext db = scope.ServiceProvider.GetRequiredService<LedgerDbContext>();
+                await db.CanhBaoDoiSoats.Where(x => x.Key == khoa).ExecuteDeleteAsync(ct);
+            }
+        }
+
+        /// <summary>
+        /// Canh bao ky thuat (email doi ky thuat). Chong bao trung BEN: dong reconciliation_alerts ghi CUNG transaction voi
+        /// outbox, nen khoi dong lai / nhieu ban ledger van chi nhac toi da mot lan moi 24 gio cho cung mot (ngay, loai).
+        /// </summary>
+        private async Task BaoKyThuatAsync(DateOnly ngay, string loai, int soLuong, string tomTat, CancellationToken ct)
+        {
+            string khoa = CanhBaoDoiSoat.TaoKhoa(ngay, loai);
+            DateTimeOffset bayGio = _clock.GetUtcNow();
+            using (IServiceScope scope = _scopeFactory.CreateScope())
+            {
+                LedgerDbContext db = scope.ServiceProvider.GetRequiredService<LedgerDbContext>();
+                LedgerEventPublisher events = scope.ServiceProvider.GetRequiredService<LedgerEventPublisher>();
+                CanhBaoDoiSoat? cu = await db.CanhBaoDoiSoats.FirstOrDefaultAsync(x => x.Key == khoa, ct);
+                if (cu == null)
+                {
+                    db.CanhBaoDoiSoats.Add(CanhBaoDoiSoat.Tao(khoa, bayGio));
+                }
+                else if (!cu.DaBaoLai(bayGio))
+                {
+                    return;
+                }
+
+                events.Phat(Caller.HeThong(Guid.CreateVersion7(), null), new OpsReconciliationAlert
                 {
                     Area = "so_cai",
                     Day = ngay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                     Kind = loai,
                     Count = soLuong,
                     Summary = tomTat.Length > 1500 ? tomTat.Substring(0, 1500) : tomTat,
-                },
-            }, ct);
-            _canhBaoDaPhat.Add(khoa);
+                });
+                await db.SaveChangesAsync(ct);
+            }
         }
 
         private async Task PhatAsync<T>(List<T> ds, CancellationToken ct)

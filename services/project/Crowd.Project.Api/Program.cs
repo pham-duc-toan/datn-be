@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using Crowd.BuildingBlocks.Auth.Http;
 using Crowd.BuildingBlocks.Auth.Internal;
 using Crowd.BuildingBlocks.Auth.Jwt;
+using Crowd.BuildingBlocks.KafkaEvents;
 using Crowd.BuildingBlocks.Persistence.Consumers;
 using Crowd.BuildingBlocks.Persistence.Jobs;
 using Crowd.BuildingBlocks.Persistence.Outbox;
@@ -15,7 +16,6 @@ using Crowd.Contracts.Grpc.Identity;
 using Crowd.Contracts.Grpc.Quality;
 using Crowd.Contracts.Identity;
 using Crowd.Contracts.Ledger;
-using Crowd.Contracts.Media;
 using Crowd.Contracts.Project;
 using Crowd.Contracts.Quality;
 using Crowd.Project.Api.Consumers;
@@ -61,7 +61,7 @@ builder.Services.AddEventConsumer<ProjectDbContext, EscrowRejected, EscrowReject
     builder.Configuration, "project-svc.escrow-rejected");
 
 // Lam bai va nhan (truoc la task-svc, annotation-svc — nay cung database): chi con nghe event cua SERVICE KHAC.
-// quality-svc cham xong → ghi ket qua bai + nhan, mo han khieu nai.
+// quality-svc cham xong → ghi ket qua bai + nhan, chot ngay (du an Hoan thanh).
 builder.Services.AddEventConsumer<ProjectDbContext, ProjectGraded, ProjectGradedProcessor>(
     builder.Configuration, "project-svc.project-graded");
 // Tai khoan bi khoa → huy bai dang lam. Dieu kien MO bai (khoa, cap, uy tin) hoi identity qua gRPC luc mo
@@ -69,16 +69,13 @@ builder.Services.AddEventConsumer<ProjectDbContext, ProjectGraded, ProjectGraded
 builder.Services.AddEventConsumer<ProjectDbContext, UserBlocked, UserBlockedProcessor>(
     builder.Configuration, "project-svc.user-blocked");
 // gate-svc: khach vuot link da gan nhan → nhan Accepted (source LinkGateway).
-builder.Services.AddEventConsumer<ProjectDbContext, GateSolved, GateSolvedProcessor>(
-    builder.Configuration, "project-svc.gate-solved");
+// Nhan di bang Kafka (kien truc 3.75), khong con qua RabbitMQ: topic gate.solved, khoa phan vung = du an.
+builder.Services.AddKafkaEventConsumer<ProjectDbContext, GateSolved, GateSolvedProcessor>(
+    builder.Configuration, GateKafka.TopicGateSolved, GateKafka.NhomProjectNhan);
 
 // Email vua xac thuc → nhan loi moi cho gui toi email do.
 builder.Services.AddEventConsumer<ProjectDbContext, UserEmailVerified, UserEmailVerifiedProcessor>(
     builder.Configuration, "project-svc.user-email-verified");
-
-// media-svc chuan bi xong video vua nap → ghi trang thai mau; con video dang chuan bi thi chua publish / duyet.
-builder.Services.AddEventConsumer<ProjectDbContext, VideoPrepared, VideoPreparedProcessor>(
-    builder.Configuration, "project-svc.video-prepared");
 
 // Admin gop the chu de → doi ma the trong nhan du an.
 builder.Services.AddEventConsumer<ProjectDbContext, TagMerged, TagMergedProcessor>(
@@ -86,7 +83,7 @@ builder.Services.AddEventConsumer<ProjectDbContext, TagMerged, TagMergedProcesso
 // ---- Kho anh MinIO ----
 builder.Services.Configure<ObjectStorageOptions>(builder.Configuration.GetSection(ObjectStorageOptions.SectionName));
 builder.Services.AddSingleton<IObjectStorage, S3ObjectStorage>();
-// Link xem mau qua media-svc (FP-02/03): chu du an xem ban goc, labeler (bai test) xem ban co watermark.
+// Link xem mau qua media-svc (FP-03): mot kieu duy nhat, file goc qua proxy co Range (C23: khong con watermark).
 builder.Services.AddMediaLinks(builder.Configuration);
 
 // ---- Nghiep vu ----

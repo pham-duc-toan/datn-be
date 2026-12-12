@@ -597,7 +597,7 @@ QP -> MQ : project.graded
 MQ -> MF : ChiThuongDuAnAsync()
 MF -> MF : escrow → ví labeler,\nphí → nền tảng
 MQ -> TB : GhiKetQuaChamAsync()
-TB -> TB : ghi kết quả bài,\nmở hạn khiếu nại
+TB -> TB : ghi kết quả bài,\ndự án → Hoàn thành
 MQ -> NO : thông báo kết quả
 """
 

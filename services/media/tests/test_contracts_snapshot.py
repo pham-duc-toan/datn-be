@@ -54,3 +54,5 @@ def test_moi_payload_python_khop_truong_voi_csharp():
 
 def test_co_du_event_dong_du_an():
     loai = {c.EVENT_TYPE for c in _cac_payload()}
+    # C23: media-svc chi con nhan project.preview_requested (da bo samples.ingested / video.prepared).
+    assert loai == {"project.preview_requested"}

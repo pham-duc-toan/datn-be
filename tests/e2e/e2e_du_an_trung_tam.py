@@ -1,9 +1,9 @@
 # E2E DU AN LAM TRUNG TAM (kien truc 3.18) — tu tao tai khoan + du an moi moi lan chay.
 #
-# Phu: cau hinh gia CA DU AN (thuong / suat / nguong t trong [x, y]), ky quy = suat x (thuong + phi),
+# Phu: cau hinh gia CA DU AN (thuong / suat; nguong dat la setting chung cua admin chot luc dang — 3.70), ky quy = suat x (thuong + phi),
 # lam bai nhu bai kiem tra (luu nhap, quay lai, bo qua, nop ca bai, bao cau sai dinh dang), het suat,
 # ket thuc som, cham mot lan ca du an (da so + cau vang), tra thuong bai dat (vao vi ngay), loai nhan
-# bai truot, khieu nai ca bai (admin chap nhan → tra thuong), chot du an sau han khieu nai → hoan ky quy
+# bai truot, ket qua cham la cuoi cung (khong con khieu nai — 3.63), cham xong la CHOT NGAY → hoan ky quy
 # phan suat thua, it hon 3 bai → chi xet cau vang, huy du an chua co bai nop → hoan toan bo.
 import os
 import sys
@@ -15,7 +15,7 @@ import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from moi_truong import dat_cau_hoi_cong_cu  # noqa: E402
 from tro_giup import (  # noqa: E402
-    G, GOC, KQ, TAG, admin, cho, dang_ky, dat, dat_va_cho, kiem, nap_mau, sql, tham_gia, vi,
+    G, GOC, KQ, TAG, admin, cho, chon_nguong, dang_ky, dat, dat_va_cho, kiem, nap_mau, sql, tham_gia, vi,
 )
 from tro_giup import HAN_CHOT  # noqa: E402
 import tro_giup  # noqa: E402
@@ -38,8 +38,9 @@ def tao_du_an(chu, ten, mau, thuong, suat, nguong, vang=()):
         {"name": "nhan", "kind": "classification", "classes": list(LOP)}]}}).raise_for_status()
     dat_cau_hoi_cong_cu(chu["h"], pid)
     r = requests.patch(G + f"/projects/{pid}", headers=chu["h"], json={"pricing": {
-        "rewardVnd": thuong, "slots": suat, "passThresholdPercent": nguong, "deadline": HAN_CHOT}})
+        "rewardVnd": thuong, "slots": suat, "deadline": HAN_CHOT}})
     assert r.status_code == 200, r.text
+    chon_nguong(pid, nguong)   # nguong dat = setting project.pass_threshold_percent, dat dung muc truoc khi dang (3.70)
     nap_mau(pid, chu["h"], [{"text": v, "name": k} for k, v in mau.items()])
     ids = {m["originalName"]: m["id"] for m in requests.get(G + f"/projects/{pid}/samples?pageSize=200", headers=chu["h"]).json()["items"]}
     if vang:
@@ -103,8 +104,7 @@ def trang_thai(chu, pid):
 
 
 try:
-    # Han khieu nai + chu ky worker task ngan de chot du an trong luc test.
-    dat_va_cho("task.appeal_window", 15, ["project"])
+    # Chu ky worker task ngan cho cac viec nen cua project.
     dat_va_cho("task.reaper_interval", 2, ["project"])
 
     biz = dang_ky(["business"], "biz")
@@ -112,30 +112,35 @@ try:
     nap(biz, 3_000_000)
 
     # =================================================================================
-    print("\n[1] Cau hinh gia CA DU AN, nguong t trong [x, y], ky quy theo suat")
+    print("\n[1] Cau hinh gia CA DU AN, nguong dat la setting chung (3.70), ky quy theo suat")
     MAU = {"s1": "Tuyet voi", "s2": "Qua te", "s3": "Rat hai long", "s4": "That vong", "s5": "On",
            "g1": "Xuat sac", "g2": "Kinh khung"}
     DUNG = {"Tuyet voi": "a", "Qua te": "b", "Rat hai long": "a", "That vong": "b", "On": "a", "Xuat sac": "a", "Kinh khung": "b"}
     A, mau_a = tao_du_an(biz, "Chinh", MAU, 50000, 4, 80, vang=[("g1", "a"), ("g2", "b")])
 
+    # Nguoi thue KHONG con chon nguong: truong passThresholdPercent gui len duoc nhan roi bo qua, du an lay setting chung.
     r = requests.patch(G + f"/projects/{A}", headers=biz["h"], json={"pricing": {"rewardVnd": 50000, "slots": 4, "passThresholdPercent": 99,
                                                                           "deadline": HAN_CHOT}})
     rdy = requests.get(G + f"/projects/{A}/readiness", headers=biz["h"]).json()
-    kiem("t = 99 ngoai [60, 95] → bi chan (400 ngay khi luu, hoac readiness bao thieu)",
-         (r.status_code == 400 and "nguong" in r.text) or "nguong_dat_ngoai_khoang" in str(rdy["missing"]), (r.status_code, r.text, rdy))
-    r = requests.patch(G + f"/projects/{A}", headers=biz["h"], json={"pricing": {"rewardVnd": 5000, "slots": 4, "passThresholdPercent": 80,
-                                                                          "deadline": HAN_CHOT}})
+    pa = requests.get(G + f"/projects/{A}", headers=biz["h"]).json()
+    kiem("gui passThresholdPercent = 99 → 200 nhung BI BO QUA (khong con nguong do nguoi thue chon); readiness khong con noi ve nguong",
+         r.status_code == 200 and "nguong_dat_ngoai_khoang" not in str(rdy["missing"]) and pa["passThresholdPercent"] == 80, (r.status_code, r.text[:200], rdy["missing"], pa.get("passThresholdPercent")))
+    r = requests.patch(G + f"/projects/{A}", headers=biz["h"], json={"pricing": {"rewardVnd": 5000, "slots": 4, "deadline": HAN_CHOT}})
     rdy = requests.get(G + f"/projects/{A}/readiness", headers=biz["h"]).json()
     kiem("thuong 5.000 < toi thieu 10.000 → bi chan",
          (r.status_code == 400) or "thuong_duoi_toi_thieu" in str(rdy["missing"]), (r.status_code, r.text, rdy))
-    requests.patch(G + f"/projects/{A}", headers=biz["h"], json={"pricing": {"rewardVnd": 50000, "slots": 4, "passThresholdPercent": 80,
-                                                                      "deadline": HAN_CHOT}}).raise_for_status()
+    requests.patch(G + f"/projects/{A}", headers=biz["h"], json={"pricing": {"rewardVnd": 50000, "slots": 4, "deadline": HAN_CHOT}}).raise_for_status()
     rdy = requests.get(G + f"/projects/{A}/readiness", headers=biz["h"]).json()
     phi = rdy["platformFeePerPassVnd"]
-    kiem("readiness: 5 cau that, gioi han x/y tu setting", rdy["questionCount"] == 5 and rdy["limits"]["passThresholdMin"] == 60
-         and rdy["limits"]["passThresholdMax"] == 95 and rdy["ready"], rdy)
+    kiem("readiness: 5 cau that, gioi han so suat / tien thuong tu setting, KHONG con passThresholdMin / Max", rdy["questionCount"] == 5
+         and "passThresholdMin" not in rdy["limits"] and "passThresholdMax" not in rdy["limits"] and rdy["limits"]["minSlots"] >= 1 and rdy["ready"], rdy)
     kiem("ky quy uoc tinh = 4 suat x (50.000 + phi)", rdy["estimatedCostVnd"] == 4 * (50000 + phi), rdy)
     publish_va_duyet(biz, A)
+    # Nguong CHOT vao du an luc dang: admin doi setting sau do khong anh huong du an dang chay.
+    dat_va_cho("project.pass_threshold_percent", 90, ["project"])
+    kiem("admin doi nguong dat sau khi du an A da dang → A van giu 80 (da chot luc dang)",
+         requests.get(G + f"/projects/{A}", headers=biz["h"]).json()["passThresholdPercent"] == 80)
+    dat_va_cho("project.pass_threshold_percent", 80, ["project"])
     ky_quy = 4 * (50000 + phi)
     kiem("vi nguoi thue tru dung ky quy", cho(lambda: vi(biz)["businessAvailableVnd"] == 3_000_000 - ky_quy, 20), vi(biz))
     p = requests.get(G + f"/projects/{A}", headers=biz["h"]).json()
@@ -197,7 +202,8 @@ try:
     print("\n[3] Ket thuc som → cham MOT lan ca du an (da so + cau vang)")
     r = requests.post(G + f"/projects/{A}/finish", headers=biz["h"])
     kiem("chu du an ket thuc som", r.status_code in (200, 202), r.text)
-    kiem("du an sang Grading", cho(lambda: trang_thai(biz, A) == "grading", 30), trang_thai(biz, A))
+    kiem("du an di qua Grading roi Completed (cham xong la chot ngay, khong cho han khieu nai)",
+         cho(lambda: trang_thai(biz, A) in ("grading", "completed"), 30), trang_thai(biz, A))
     r = bat_dau(lab["l4"], A, giay=3)
     kiem("l4 vao lam khi da dong thu bai → bi tu choi", r.status_code in (403, 409), r.text)
 
@@ -206,7 +212,8 @@ try:
     g2 = cho(lambda: (bai_cua_toi(lab["l2"], A) or {}).get("passed") is not None and bai_cua_toi(lab["l2"], A), 30)
     kiem("l2 dat dung nguong: 80%", g2 and g2["passed"] and g2["agreementPercent"] == 80, g2)
     g3 = cho(lambda: (bai_cua_toi(lab["l3"], A) or {}).get("passed") is not None and bai_cua_toi(lab["l3"], A), 30)
-    kiem("l3 truot: 60% < 80%, co the khieu nai", g3 and not g3["passed"] and g3["agreementPercent"] == 60 and g3["canAppeal"], g3)
+    kiem("l3 truot: 60% < 80%, ket qua la cuoi cung (khong con truong khieu nai)",
+         g3 and not g3["passed"] and g3["agreementPercent"] == 60 and not any(k.startswith("appeal") or k == "canAppeal" for k in g3), g3)
 
     kiem("l1, l2 nhan thuong 50.000 vao so du kha dung ngay",
          cho(lambda: kha_dung(lab["l1"]) == 50000 and kha_dung(lab["l2"]) == 50000, 30), (vi(lab["l1"]), vi(lab["l2"])))
@@ -223,28 +230,31 @@ try:
          and tq.get("majorityUsed") is True, tq)
 
     # =================================================================================
-    print("\n[4] Khieu nai CA BAI → admin chap nhan → tra thuong, nhan vao ket qua")
-    r = requests.post(G + f"/tasks/attempts/{b3['attemptId']}/appeal", headers=lab["l3"]["h"], json={"message": "Cau 'Qua te' mo ho"})
-    kiem("l3 khieu nai ca bai", r.status_code == 200 and r.json()["appealState"] == "open", r.text)
-    kiem("khieu nai lan hai → 409", requests.post(G + f"/tasks/attempts/{b3['attemptId']}/appeal", headers=lab["l3"]["h"],
-                                                   json={"message": "x"}).status_code == 409)
-    kiem("danh sach khieu nai cua admin co don khieu nai ca bai", cho(lambda: any(
-        d.get("attemptId") == b3["attemptId"] for d in requests.get(G + "/tasks/admin/appeals?state=open", headers=admin).json()), 30))
-    r = requests.post(G + f"/tasks/admin/attempts/{b3['attemptId']}/appeal/resolve", headers=admin, json={"accept": True, "note": "Cau mo ho"})
-    kiem("admin chap nhan khieu nai", r.status_code == 200, r.text)
-    kiem("l3 duoc tra thuong 50.000", cho(lambda: kha_dung(lab["l3"]) == 50000, 30), vi(lab["l3"]))
-    kiem("nhan cua l3 vao ket qua: 10 + 4 = 14",
-         cho(lambda: requests.get(G + f"/annotations/projects/{A}?status=accepted&pageSize=1", headers=biz["h"]).json()["total"] == 14, 30))
+    print("\n[4] Khong con khieu nai: API khieu nai / phan xu da bo, l3 van truot, ket qua khong doi")
+    kiem("POST /tasks/attempts/{id}/appeal → 404 (da bo)", requests.post(G + f"/tasks/attempts/{b3['attemptId']}/appeal",
+         headers=lab["l3"]["h"], json={"message": "x"}).status_code in (404, 405))
+    kiem("GET /tasks/admin/appeals → 404 (da bo)", requests.get(G + "/tasks/admin/appeals?state=open", headers=admin).status_code in (404, 405))
+    kiem("POST appeal/resolve → 404 (da bo)", requests.post(G + f"/tasks/admin/attempts/{b3['attemptId']}/appeal/resolve",
+         headers=admin, json={"accept": True, "note": "x"}).status_code in (404, 405))
+    ct = requests.get(G + f"/tasks/attempts/{b3['attemptId']}", headers=lab["l3"]["h"]).json()
+    kiem("chi tiet bai l3 khong con truong appeal*", not any(k.startswith("appeal") or k == "canAppeal" for k in ct), ct)
+    kiem("l3 khong duoc tra thuong", kha_dung(lab["l3"]) == 0, vi(lab["l3"]))
+    kiem("ket qua van 10 nhan (chi bai dat)",
+         requests.get(G + f"/annotations/projects/{A}?status=accepted&pageSize=1", headers=biz["h"]).json()["total"] == 10)
+    sl2 = requests.get(G + f"/tasks/projects/{A}/slots", headers=biz["h"]).json()
+    pg2 = requests.get(G + f"/tasks/projects/{A}/progress", headers=biz["h"]).json()
+    kiem("slots / progress khong con appealDeadline, openAppeals", not ({"appealDeadline", "openAppeals"} & (set(sl2) | set(pg2))), (sl2, pg2))
+    kiem("giai doan dot thu bai: settled (khong con graded)", sl2.get("phase") == "settled" and pg2.get("phase") == "settled", (sl2, pg2))
 
     # =================================================================================
-    print("\n[5] Het han khieu nai → chot du an → hoan ky quy phan suat thua")
-    kiem("du an Completed sau han khieu nai", cho(lambda: trang_thai(biz, A) == "completed", 90), trang_thai(biz, A))
-    kiem("hoan 1 suat thua ve vi: con lai = nap − 3 x (thuong + phi)",
-         cho(lambda: vi(biz)["businessAvailableVnd"] == 3_000_000 - 3 * (50000 + phi), 30), vi(biz))
+    print("\n[5] Cham xong → chot NGAY (khong cho han) → hoan ky quy phan suat thua")
+    kiem("du an Completed ngay sau cham", cho(lambda: trang_thai(biz, A) == "completed", 30), trang_thai(biz, A))
+    kiem("hoan 1 suat thua ve vi: con lai = nap − 2 x (thuong + phi) (chi 2 bai dat duoc tra)",
+         cho(lambda: vi(biz)["businessAvailableVnd"] == 3_000_000 - 2 * (50000 + phi), 30), vi(biz))
     cp = requests.get(G + f"/ledger/projects/{A}/cost", headers=biz["h"])
     if cp.status_code == 200:
         c = cp.json()
-        kiem("chi phi du an: 3 bai da tra, ky quy dong", c.get("paidAttempts") == 3 and c.get("escrowState") == "closed", c)
+        kiem("chi phi du an: 2 bai dat da tra, ky quy dong", c.get("paidAttempts") == 2 and c.get("escrowState") == "closed", c)
 
     # =================================================================================
     print("\n[6] It hon 3 bai nop → chi xet cau vang")
@@ -266,8 +276,8 @@ try:
 
     # =================================================================================
     print("\n[7] Huy du an: co bai nop → 409; chua co bai → hoan toan bo ky quy")
-    # Du an B chot (hoan suat thua) sau han khieu nai — doi xong de so du khong doi giua chung.
-    kiem("du an B (it bai) cung chot", cho(lambda: trang_thai(biz, B) == "completed", 90), trang_thai(biz, B))
+    # Du an B chot (hoan suat thua) ngay sau cham — doi xong de so du khong doi giua chung.
+    kiem("du an B (it bai) cung chot", cho(lambda: trang_thai(biz, B) == "completed", 30), trang_thai(biz, B))
     r = requests.post(G + f"/projects/{A}/cancel", headers=biz["h"], json={"reason": "e2e"})
     kiem("huy du an da co bai nop → bi tu choi", r.status_code in (400, 409), r.text)
     C, _ = tao_du_an(biz, "Huy", {"u1": "Tuyet voi", "u2": "Qua te"}, 15000, 3, 70)

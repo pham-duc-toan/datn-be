@@ -37,7 +37,6 @@ namespace Crowd.Labeling.Tools
                 new PolylineTool(),
                 new MaskTool(),
                 new TrackTool(),
-                new RelationTool(),
                 new RankingTool(),
             })
             {

@@ -16,7 +16,14 @@ class ProjectRequest(_message.Message):
     def __init__(self, project_id: _Optional[str] = ...) -> None: ...
 
 class ProjectInfo(_message.Message):
-    __slots__ = ("project_id", "owner_id", "modality", "label_schema_json", "pass_threshold_percent", "slots", "fill_slots_min_percent", "question_count", "status", "published_at", "finish_reason", "collection_finished_at", "excluded_sample_ids")
+    __slots__ = ("project_id", "owner_id", "modality", "label_schema_json", "pass_threshold_percent", "slots", "fill_slots_min_percent", "question_count", "status", "published_at", "finish_reason", "collection_finished_at", "excluded_sample_ids", "match_thresholds", "number_tolerance_percent", "consensus_min_f1")
+    class MatchThresholdsEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: float
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[float] = ...) -> None: ...
     PROJECT_ID_FIELD_NUMBER: _ClassVar[int]
     OWNER_ID_FIELD_NUMBER: _ClassVar[int]
     MODALITY_FIELD_NUMBER: _ClassVar[int]
@@ -30,6 +37,9 @@ class ProjectInfo(_message.Message):
     FINISH_REASON_FIELD_NUMBER: _ClassVar[int]
     COLLECTION_FINISHED_AT_FIELD_NUMBER: _ClassVar[int]
     EXCLUDED_SAMPLE_IDS_FIELD_NUMBER: _ClassVar[int]
+    MATCH_THRESHOLDS_FIELD_NUMBER: _ClassVar[int]
+    NUMBER_TOLERANCE_PERCENT_FIELD_NUMBER: _ClassVar[int]
+    CONSENSUS_MIN_F1_FIELD_NUMBER: _ClassVar[int]
     project_id: str
     owner_id: str
     modality: str
@@ -43,10 +53,13 @@ class ProjectInfo(_message.Message):
     finish_reason: str
     collection_finished_at: _timestamp_pb2.Timestamp
     excluded_sample_ids: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, project_id: _Optional[str] = ..., owner_id: _Optional[str] = ..., modality: _Optional[str] = ..., label_schema_json: _Optional[str] = ..., pass_threshold_percent: _Optional[int] = ..., slots: _Optional[int] = ..., fill_slots_min_percent: _Optional[int] = ..., question_count: _Optional[int] = ..., status: _Optional[str] = ..., published_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., finish_reason: _Optional[str] = ..., collection_finished_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., excluded_sample_ids: _Optional[_Iterable[str]] = ...) -> None: ...
+    match_thresholds: _containers.ScalarMap[str, float]
+    number_tolerance_percent: float
+    consensus_min_f1: float
+    def __init__(self, project_id: _Optional[str] = ..., owner_id: _Optional[str] = ..., modality: _Optional[str] = ..., label_schema_json: _Optional[str] = ..., pass_threshold_percent: _Optional[int] = ..., slots: _Optional[int] = ..., fill_slots_min_percent: _Optional[int] = ..., question_count: _Optional[int] = ..., status: _Optional[str] = ..., published_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., finish_reason: _Optional[str] = ..., collection_finished_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., excluded_sample_ids: _Optional[_Iterable[str]] = ..., match_thresholds: _Optional[_Mapping[str, float]] = ..., number_tolerance_percent: _Optional[float] = ..., consensus_min_f1: _Optional[float] = ...) -> None: ...
 
 class AttemptInfo(_message.Message):
-    __slots__ = ("attempt_id", "labeler_id", "sample_ids", "label_count", "answered_total", "gold_total", "gold_correct", "started_at", "submitted_at", "graded", "comparable_count", "matched_count", "agreement_percent", "passed", "rewarded", "appeal_state", "client_ip", "device_id")
+    __slots__ = ("attempt_id", "labeler_id", "sample_ids", "label_count", "answered_total", "gold_total", "gold_correct", "started_at", "submitted_at", "graded", "comparable_count", "matched_count", "agreement_percent", "passed", "rewarded", "client_ip", "device_id")
     ATTEMPT_ID_FIELD_NUMBER: _ClassVar[int]
     LABELER_ID_FIELD_NUMBER: _ClassVar[int]
     SAMPLE_IDS_FIELD_NUMBER: _ClassVar[int]
@@ -62,7 +75,6 @@ class AttemptInfo(_message.Message):
     AGREEMENT_PERCENT_FIELD_NUMBER: _ClassVar[int]
     PASSED_FIELD_NUMBER: _ClassVar[int]
     REWARDED_FIELD_NUMBER: _ClassVar[int]
-    APPEAL_STATE_FIELD_NUMBER: _ClassVar[int]
     CLIENT_IP_FIELD_NUMBER: _ClassVar[int]
     DEVICE_ID_FIELD_NUMBER: _ClassVar[int]
     attempt_id: str
@@ -80,10 +92,9 @@ class AttemptInfo(_message.Message):
     agreement_percent: int
     passed: bool
     rewarded: bool
-    appeal_state: str
     client_ip: str
     device_id: str
-    def __init__(self, attempt_id: _Optional[str] = ..., labeler_id: _Optional[str] = ..., sample_ids: _Optional[_Iterable[str]] = ..., label_count: _Optional[int] = ..., answered_total: _Optional[int] = ..., gold_total: _Optional[int] = ..., gold_correct: _Optional[int] = ..., started_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., submitted_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., graded: bool = ..., comparable_count: _Optional[int] = ..., matched_count: _Optional[int] = ..., agreement_percent: _Optional[int] = ..., passed: bool = ..., rewarded: bool = ..., appeal_state: _Optional[str] = ..., client_ip: _Optional[str] = ..., device_id: _Optional[str] = ...) -> None: ...
+    def __init__(self, attempt_id: _Optional[str] = ..., labeler_id: _Optional[str] = ..., sample_ids: _Optional[_Iterable[str]] = ..., label_count: _Optional[int] = ..., answered_total: _Optional[int] = ..., gold_total: _Optional[int] = ..., gold_correct: _Optional[int] = ..., started_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., submitted_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., graded: bool = ..., comparable_count: _Optional[int] = ..., matched_count: _Optional[int] = ..., agreement_percent: _Optional[int] = ..., passed: bool = ..., rewarded: bool = ..., client_ip: _Optional[str] = ..., device_id: _Optional[str] = ...) -> None: ...
 
 class AttemptList(_message.Message):
     __slots__ = ("attempts",)

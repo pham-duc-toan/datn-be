@@ -1,18 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
 using Crowd.BuildingBlocks.Persistence.Idempotency;
 using Crowd.BuildingBlocks.Persistence.Outbox;
 using Crowd.Ledger.Domain.Accounts;
+using Crowd.Ledger.Domain.ChiTieu;
+using Crowd.Ledger.Domain.DoiSoat;
 using Crowd.Ledger.Domain.Earnings;
 using Crowd.Ledger.Domain.Escrows;
 using Crowd.Ledger.Domain.GateClicks;
-using Crowd.Ledger.Domain.Invoices;
 using Crowd.Ledger.Domain.Transfers;
 using Crowd.Ledger.Domain.Withdrawals;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace Crowd.Ledger.Infrastructure.Persistence
 {
@@ -39,9 +38,10 @@ namespace Crowd.Ledger.Infrastructure.Persistence
 
         public DbSet<ProjectEscrow> Escrows => Set<ProjectEscrow>();
 
+        public DbSet<CanhBaoDoiSoat> CanhBaoDoiSoats => Set<CanhBaoDoiSoat>();
 
 
-        public DbSet<Invoice> Invoices => Set<Invoice>();
+        public DbSet<ChiTieuNgay> ChiTieuNgays => Set<ChiTieuNgay>();
 
         public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
 
@@ -135,19 +135,40 @@ namespace Crowd.Ledger.Infrastructure.Persistence
                 b.Property(x => x.FailureReason).HasColumnName("failure_reason").HasMaxLength(Withdrawal.DoDaiLyDoToiDa);
                 b.Property(x => x.ReviewedBy).HasColumnName("reviewed_by");
                 b.Property(x => x.ReviewedAt).HasColumnName("reviewed_at");
+                b.Property(x => x.PayoutOverdueNotifiedAt).HasColumnName("payout_overdue_notified_at");
+                b.Ignore(x => x.DuyetLuc);
                 b.Property<uint>("RowVersion").IsRowVersion();
                 b.HasIndex(x => new { x.LabelerId, x.IdempotencyKey }).IsUnique().HasDatabaseName("ux_withdrawals_idempotency");
                 b.HasIndex(x => x.CreatedAt).HasFilter("state = 'PendingApproval'").HasDatabaseName("ix_withdrawals_cho_duyet");
 
-                // Doi soat (3.48): lenh rut da duyet, tien dang tren duong (payout:in_flight) — quet lenh treo qua han.
+                // Doi soat (3.48): lenh rut da duyet, tien dang tren duong (payout:in_flight) — dem lenh treo qua han.
                 b.HasIndex(x => x.CreatedAt, "ix_withdrawals_dang_chi").HasFilter("state = 'Requested'");
+
+                // C17: lenh da duyet CHUA bao admin — vong quet chi doc dung nhung lenh can bao (moi lenh mot lan), khong
+                // phai di qua cac lenh da bao.
+                b.HasIndex(x => x.CreatedAt, "ix_withdrawals_cho_bao_qua_han")
+                    .HasFilter("state = 'Requested' AND payout_overdue_notified_at IS NULL");
+            });
+
+            // C12: lan canh bao ky thuat cuoi cua tung loi doi soat — chong bao trung ben, nhac toi da mot lan moi ngay.
+            modelBuilder.Entity<CanhBaoDoiSoat>(b =>
+            {
+                b.ToTable("reconciliation_alerts");
+                b.HasKey(x => x.Key);
+                b.Property(x => x.Key).HasColumnName("key").HasMaxLength(CanhBaoDoiSoat.DoDaiKhoaToiDa).ValueGeneratedNever();
+                b.Property(x => x.LastAlertAt).HasColumnName("last_alert_at").IsRequired();
+                b.Property(x => x.AlertCount).HasColumnName("alert_count").IsRequired();
             });
 
             modelBuilder.Entity<ProjectEscrow>(b =>
             {
                 b.ToTable("project_escrows");
                 b.Property(x => x.ProjectId).HasColumnName("project_id").ValueGeneratedNever();
-                b.HasKey(x => x.ProjectId);
+
+                // Ky quy theo (du an, lan gui duyet): du an bi tu choi / rut ve Nhap roi gui lai thi ky quy lan moi.
+                b.Property(x => x.SubmissionRound).HasColumnName("submission_round").ValueGeneratedNever();
+                b.HasKey(x => new { x.ProjectId, x.SubmissionRound });
+                b.Ignore(x => x.DangHieuLuc);
                 b.Property(x => x.OwnerId).HasColumnName("owner_id").IsRequired();
                 b.Property(x => x.ReservedVnd).HasColumnName("reserved_vnd").IsRequired();
                 b.Property(x => x.Slots).HasColumnName("slots").IsRequired();
@@ -163,6 +184,10 @@ namespace Crowd.Ledger.Infrastructure.Persistence
                 b.Ignore(x => x.DaCoDieuKhoan);
                 b.Property(x => x.GateSpentVnd).HasColumnName("gate_spent_vnd").IsRequired();
                 b.HasIndex(x => x.OwnerId).HasDatabaseName("ix_project_escrows_owner");
+
+                // CHI MOT ky quy dang hieu luc moi du an (State khac Returned): bat dung cho hai yeu cau ky quy lan khac nhau cua
+                // cung du an giu tien chong len nhau, va la chi muc cho moi cho tra ky quy "theo du an" (khoa, tra thuong...).
+                b.HasIndex(x => x.ProjectId).IsUnique().HasFilter("state <> 'Returned'").HasDatabaseName("ux_project_escrows_dang_giu");
             });
 
             modelBuilder.Entity<GateClick>(b =>
@@ -184,57 +209,29 @@ namespace Crowd.Ledger.Infrastructure.Persistence
                 b.HasIndex(x => x.ReceivedAt).HasFilter("state = 'Queued'").HasDatabaseName("ix_gate_clicks_cho_gop");
             });
 
-            // Hoa don dich vu (FB-05): dong hang + bang ke chi ho luu jsonb (chup luc xuat, khong sua).
-            modelBuilder.Entity<Invoice>(b =>
+            // Thong ke chi tieu cua nguoi thue (C30): tong hop theo (nguoi thue, ngay VN, du an), cong TRONG cung transaction ghi so
+            // (LedgerWriter.GhiAsync) — man thong ke doc bang nay, khong quet so cai. Khoa chinh bat dau bang (business_id, day) nen
+            // vua la chi muc cho moi truy van "nguoi thue + khoang ngay".
+            modelBuilder.Entity<ChiTieuNgay>(b =>
             {
-                b.ToTable("invoices");
-                b.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
-                b.HasKey(x => x.Id);
-                b.Property(x => x.BusinessId).HasColumnName("business_id").IsRequired();
-                b.Property(x => x.Period).HasColumnName("period").HasMaxLength(7).IsRequired();
-                b.Property(x => x.Serial).HasColumnName("serial").HasMaxLength(20).IsRequired();
-                b.Property(x => x.Number).HasColumnName("number").IsRequired();
-                b.Property(x => x.IssuedAt).HasColumnName("issued_at").IsRequired();
-                b.Property(x => x.BuyerName).HasColumnName("buyer_name").HasMaxLength(200).IsRequired();
-                b.Property(x => x.BuyerEmail).HasColumnName("buyer_email").HasMaxLength(320).IsRequired();
-                b.Property(x => x.SellerName).HasColumnName("seller_name").HasMaxLength(200).IsRequired();
-                b.Property(x => x.SellerAddress).HasColumnName("seller_address").HasMaxLength(300).IsRequired();
-                b.Property(x => x.TotalVnd).HasColumnName("total_vnd").IsRequired();
-                b.Property(x => x.AmountInWords).HasColumnName("amount_in_words").HasMaxLength(500).IsRequired();
-                b.Property(x => x.PassThroughVnd).HasColumnName("pass_through_vnd").IsRequired();
-                b.Ignore(x => x.Items);
-                b.Ignore(x => x.PassThrough);
-                b.Ignore(x => x.SoHienThi);
-                b.Property<List<InvoiceItem>>("_items").HasColumnName("items").HasColumnType("jsonb")
-                    .HasConversion(JsonDanhSach<InvoiceItem>(), SoSanhDanhSach<InvoiceItem>()).IsRequired();
-                b.Property<List<PassThroughItem>>("_passThrough").HasColumnName("pass_through").HasColumnType("jsonb")
-                    .HasConversion(JsonDanhSach<PassThroughItem>(), SoSanhDanhSach<PassThroughItem>()).IsRequired();
+                b.ToTable("business_spending_daily");
+                b.Property(x => x.BusinessId).HasColumnName("business_id").ValueGeneratedNever();
+                b.Property(x => x.Day).HasColumnName("day").ValueGeneratedNever();
+                b.Property(x => x.ProjectId).HasColumnName("project_id").ValueGeneratedNever();
+                b.HasKey(x => new { x.BusinessId, x.Day, x.ProjectId });
+                b.Property(x => x.DepositedVnd).HasColumnName("deposited_vnd").IsRequired();
+                b.Property(x => x.ReservedVnd).HasColumnName("reserved_vnd").IsRequired();
+                b.Property(x => x.RewardPaidVnd).HasColumnName("reward_paid_vnd").IsRequired();
+                b.Property(x => x.GatePaidVnd).HasColumnName("gate_paid_vnd").IsRequired();
+                b.Property(x => x.PlatformFeeVnd).HasColumnName("platform_fee_vnd").IsRequired();
+                b.Property(x => x.RefundedVnd).HasColumnName("refunded_vnd").IsRequired();
 
-                b.HasIndex(x => new { x.BusinessId, x.Period }).IsUnique().HasDatabaseName("ux_invoices_business_period");
-                b.HasIndex(x => new { x.Serial, x.Number }).IsUnique().HasDatabaseName("ux_invoices_so");
-                b.HasIndex(x => x.Period).HasDatabaseName("ix_invoices_period");
+                // Bang du an cua mot nguoi thue trong khoang ngay: loc theo du an, nhom theo du an.
+                b.HasIndex(x => new { x.BusinessId, x.ProjectId, x.Day }).HasDatabaseName("ix_business_spending_daily_du_an");
             });
 
             modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
             modelBuilder.ApplyConfiguration(new ProcessedEventConfiguration());
-        }
-
-        private static readonly JsonSerializerOptions JsonCot = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-
-        private static Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<List<T>, string> JsonDanhSach<T>()
-        {
-            return new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<List<T>, string>(
-                v => JsonSerializer.Serialize(v, JsonCot),
-                s => JsonSerializer.Deserialize<List<T>>(s, JsonCot) ?? new List<T>());
-        }
-
-        private static ValueComparer<List<T>> SoSanhDanhSach<T>()
-        {
-            // Hoa don khong sua sau khi xuat: so sanh theo chuoi JSON la du.
-            return new ValueComparer<List<T>>(
-                (a, b) => JsonSerializer.Serialize(a, JsonCot) == JsonSerializer.Serialize(b, JsonCot),
-                v => JsonSerializer.Serialize(v, JsonCot).GetHashCode(StringComparison.Ordinal),
-                v => JsonSerializer.Deserialize<List<T>>(JsonSerializer.Serialize(v, JsonCot), JsonCot) ?? new List<T>());
         }
     }
 }

@@ -72,7 +72,7 @@ class QualityDataServicer(object):
         raise NotImplementedError('Method not implemented!')
 
     def ListSubmittedAttempts(self, request, context):
-        """Moi bai DA NOP cua du an (thu tu nop), kem ket qua cham ma project-svc dang giu (sau khieu nai).
+        """Moi bai DA NOP cua du an (thu tu nop), kem ket qua cham ma project-svc dang giu (ket qua cuoi cung).
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')

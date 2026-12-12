@@ -47,12 +47,11 @@ rectangle "Module Ví và thanh toán" {
   usecase "Nạp tiền vào ví" as N1
   usecase "Xem số dư khả dụng\nvà số dư ký quỹ" as N2
   usecase "Xem lịch sử giao dịch" as N3
-  usecase "Xuất hoá đơn phí dịch vụ" as N4
+  usecase "Thống kê chi tiêu,\nxuất bảng kê PDF" as N4
   usecase "Xem thống kê thu nhập" as N5
   usecase "Yêu cầu rút tiền" as N6
   usecase "Duyệt nạp chuyển khoản" as N7
   usecase "Duyệt lệnh rút tiền" as N8
-  usecase "Đối soát sổ cái" as N9
 }
 DN --> N1
 DN --> N2
@@ -64,7 +63,6 @@ LB --> N5
 LB --> N6
 AD --> N7
 AD --> N8
-AD --> N9
 N1 --> CTT
 N8 --> CTT
 @enduml

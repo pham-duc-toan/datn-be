@@ -1,7 +1,7 @@
 // So lieu thong ke ngay cho trang tong quan admin (kien truc 3.57). MOI service chu du lieu phuc vu CUNG hai RPC nay
 // tren cong gRPC noi bo cua minh (metadata x-internal-key):
 //   identity  9101   new_users, identities_verified, accounts_blocked
-//   project   9102   projects_published, projects_graded, projects_completed, attempts_submitted, appeals_opened
+//   project   9102   projects_published, projects_graded, projects_completed, attempts_submitted
 //   ledger    9105   deposits_vnd, labeler_payouts_vnd, withdrawals_vnd   (ban sao so cai tren ClickHouse)
 //   quality   9201   fraud_cases_confirmed
 //

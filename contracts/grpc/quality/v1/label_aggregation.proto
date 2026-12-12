@@ -4,7 +4,7 @@
 // lan — Python o quality-svc (cham bai) va C# o project-svc (ket qua giao nguoi thue), giu khop nhau bang bo
 // vi du contracts/labeling/testdata/gop.vectors.json. Nay chi con ban Python (app/gop.py): project-svc gui
 // nhan DA CHOT cua cac mau can tinh, quality gop va tra ket qua theo tung cong cu. Dau vao la cua project-svc
-// (nhan Accepted: bai dat + khach cong link, doi theo khieu nai) nen quality KHONG luu gi o day — tinh xong
+// (nhan Accepted: bai dat + khach cong link) nen quality KHONG luu gi o day — tinh xong
 // tra ve; project-svc giu ket qua trong bang dem sample_results (dau van tay dau vao), chi hoi lai mau doi.
 //
 // Sua file nay → sinh lai stub Python (services/quality/sinh_grpc.py); C# tu sinh luc build (Grpc.Tools).
@@ -24,12 +24,15 @@ service LabelAggregation {
 message AggregateRequest {
   // Crowd.Labeling.LabelSchema (JSON).
   string label_schema_json = 1;
-  // Nguong ghep doi tuong mac dinh theo loai cong cu (setting labeling.threshold.<loai>); thieu loai nao thi
-  // dung mac dinh cua thu vien. matchThreshold cua cong cu luon duoc uu tien.
+  // Nguong ghep doi tuong theo loai cong cu (labeling.threshold.<loai> DA CHOT trong du an luc publish); thieu loai
+  // nao thi dung mac dinh cua thu vien. Cong cu khong con khai nguong rieng (matchThreshold da bo).
   map<string, double> thresholds = 2;
   // Setting quality.consensus_min_f1: cong cu dang danh sach — F1 toi thieu de mot nguoi tinh la khop.
   double min_f1 = 3;
   repeated SampleLabels samples = 4;
+  // Cong cu so: lech toi da van tinh la khop, % cua khoang [min, max] cua cong cu (labeling.number_tolerance_percent
+  // DA CHOT trong du an). 0 = phai bang nhau. Thay cho "tolerance" nguoi thue tung nhap.
+  double number_tolerance_percent = 5;
 }
 
 message SampleLabels {

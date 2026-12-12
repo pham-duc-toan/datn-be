@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Security.Cryptography;
-using System.Text;
 
 namespace Crowd.Payment.Domain.DoiSoat
 {
@@ -163,22 +161,6 @@ namespace Crowd.Payment.Domain.DoiSoat
                         : new KeyValuePair<GiaoDichDoiChieu, GiaoDichDoiChieu>(kia, g));
                 }
             }
-        }
-
-        /// <summary>Ma viec co dinh (kieu UUID v5): chay lai job khong tao trung viec cho admin.</summary>
-        public static Guid MaViec(string khoa)
-        {
-            if (string.IsNullOrEmpty(khoa))
-            {
-                throw new ArgumentException("Thieu khoa.", nameof(khoa));
-            }
-
-            byte[] bam = SHA256.HashData(Encoding.UTF8.GetBytes(khoa));
-            byte[] b = new byte[16];
-            Array.Copy(bam, b, 16);
-            b[6] = (byte)((b[6] & 0x0F) | 0x50);
-            b[8] = (byte)((b[8] & 0x3F) | 0x80);
-            return new Guid(b, bigEndian: true);
         }
 
         public static readonly TimeSpan LechVietNam = TimeSpan.FromHours(7);

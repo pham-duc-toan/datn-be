@@ -3,7 +3,7 @@
 #
 #     14 x PostgreSQL   nghiep vu quan he / JSONB / vector
 #      1 x ClickHouse   gate-svc: click_events, workload OLAP that su (+ reco, ledger, admin)
-#      1 x Kafka        hang doi ben vung cua lich su request (kien truc 3.56)
+#      1 x Kafka        hang doi ben vung cua lich su request (kien truc 3.56) + event cong link (3.75)
 #      4 x Redis        gateway, task, gate, collab - KHONG dung chung
 #      1 x RabbitMQ     event bus (dung chung la dung muc dich)
 #      1 x MinIO        object storage, moi service mot bucket + key rieng
@@ -177,6 +177,22 @@ services:
       --partitions 3 --replication-factor 1 &&
       /opt/kafka/bin/kafka-configs.sh --bootstrap-server kafka:29092 --alter --entity-type topics --entity-name request-log
       --add-config max.message.bytes=67108864,retention.ms=604800000
+      && /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists --topic gate.click-validated
+      --partitions 6 --replication-factor 1
+      && /opt/kafka/bin/kafka-configs.sh --bootstrap-server kafka:29092 --alter --entity-type topics --entity-name gate.click-validated
+      --add-config retention.ms=604800000
+      && /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists --topic gate.click-validated.dlt
+      --partitions 3 --replication-factor 1
+      && /opt/kafka/bin/kafka-configs.sh --bootstrap-server kafka:29092 --alter --entity-type topics --entity-name gate.click-validated.dlt
+      --add-config retention.ms=2592000000
+      && /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists --topic gate.solved
+      --partitions 6 --replication-factor 1
+      && /opt/kafka/bin/kafka-configs.sh --bootstrap-server kafka:29092 --alter --entity-type topics --entity-name gate.solved
+      --add-config retention.ms=604800000
+      && /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists --topic gate.solved.dlt
+      --partitions 3 --replication-factor 1
+      && /opt/kafka/bin/kafka-configs.sh --bootstrap-server kafka:29092 --alter --entity-type topics --entity-name gate.solved.dlt
+      --add-config retention.ms=2592000000
       "
 
   # ================= POSTGRES rieng tung service =================

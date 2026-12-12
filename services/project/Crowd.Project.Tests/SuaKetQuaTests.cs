@@ -48,7 +48,7 @@ namespace Crowd.Project.Tests
             string giaTri;
             using (JsonDocument d = JsonDocument.Parse(duLieu))
             {
-                giaTri = LabelPayload.ChuanHoaMotPhan(TapNhan, d.RootElement, Anh, null);
+                giaTri = LabelPayload.ChuanHoaMotPhan(TapNhan, d.RootElement, Anh);
             }
 
             List<string> congCu = ((JsonObject)JsonNode.Parse(giaTri)!).Select(k => k.Key).ToList();
@@ -110,7 +110,7 @@ namespace Crowd.Project.Tests
             SampleResult goc = KetQuaGoc(GopGoc);
             SampleOverride s = Sua(goc, "{\"loai\":{\"labelIds\":[\"meo\"]}}");
 
-            // Khieu nai duoc chap nhan them mot nhan "cho" → so dong chot "cho".
+            // Co them mot nhan "cho" vao ket qua → so dong chot "cho".
             SampleResult moi = KetQuaGoc(GopGoc.Replace("\"final\":null,\"votes\":{\"cho\":1,\"meo\":1}", "\"final\":{\"labelIds\":[\"cho\"]},\"votes\":{\"cho\":2,\"meo\":1}", StringComparison.Ordinal));
             Assert.True(SuaKetQua.ApDung(TapNhan, moi, s).SoDongDaDoi);
 

@@ -1,5 +1,7 @@
 # Ví dụ dễ hiểu: một dự án đi từ lúc tạo đến lúc trả thưởng
 
+> **Cập nhật 12/2026 (C20 — bỏ khiếu nại, kiến trúc 3.63):** ví dụ dưới đây được viết khi còn hạn khiếu nại 3 ngày. Luật hiện nay: **chấm xong là chốt luôn** — ngay khi project-svc nhận `project.graded` thì dự án sang Hoàn thành, phát `project.completed` và ký quỹ thừa hoàn người thuê ngay (không còn bước chờ 3 ngày, không còn `appeal_deadline` / `appeal_state`, không còn đoạn "Nếu Chi khiếu nại"). Các bước 13–15 và các mốc "04/12" chưa viết lại theo luật mới.
+
 Tài liệu đi theo **một dự án giả định** qua từng bước. Ở mỗi bước, tài liệu ghi:
 
 - chuyện gì xảy ra ngoài đời;
@@ -189,7 +191,7 @@ payment-svc ──[deposit.confirmed]──► ledger-svc, notification-svc
 | Câu hỏi và công cụ | `label_schema` | null | Chưa cấu hình (bước 2) |
 | Tiền | `reward_vnd` | 0 | Tiền thưởng cho mỗi bài đạt (bước 3) |
 | | `slots` | 0 | Số suất thưởng (bước 3) |
-| | `pass_threshold_percent` | 80 | Ngưỡng đạt, mặc định 80 (bước 3) |
+| | `pass_threshold_percent` | 80 | Ngưỡng đạt do **admin đặt** (setting chung `project.pass_threshold_percent`, mặc định 80); người thuê không chọn. Chốt vào dự án lúc publish |
 | | `platform_fee_percent` | 0 | Phí nền tảng. **Chỉ chốt lúc publish**; sau đó admin đổi phí thì dự án này vẫn giữ mức cũ |
 | | `question_count` | 0 | Số câu thật trong một bài. Chốt lúc publish |
 | Kênh làm việc | `allow_professional` | true | Người làm vào web làm trực tiếp |
@@ -248,7 +250,7 @@ payment-svc ──[deposit.confirmed]──► ledger-svc, notification-svc
 
 **Gọi:** `PATCH /projects/DA1`
 ```json
-{ "pricing": { "rewardVnd": 20000, "slots": 3, "passThresholdPercent": 75, "deadline": "2026-12-31T00:00:00Z" } }
+{ "pricing": { "rewardVnd": 20000, "slots": 3, "deadline": "2026-12-31T00:00:00Z" } }
 ```
 
 **`projects`** đổi:
@@ -257,10 +259,10 @@ payment-svc ──[deposit.confirmed]──► ledger-svc, notification-svc
 |---|---|---|
 | `reward_vnd` | 0 → **20.000** | Mỗi bài đạt được 20.000 đ. Trả **theo cả bài**, không theo từng câu |
 | `slots` | 0 → **3** | Tối đa 3 bài đạt được trả tiền. Hệ thống chỉ cho chọn trong khoảng 3–50 |
-| `pass_threshold_percent` | 80 → **75** | Bài đạt khi giống số đông ≥ 75% **và** đúng hết câu vàng. Chỉ cho chọn trong khoảng 60–95 |
+| `pass_threshold_percent` | 80 (không đổi ở bước này) | Người thuê không còn nhập ngưỡng đạt. Ở ví dụ này admin đã đặt setting `project.pass_threshold_percent` = 75, nên lúc publish dự án chốt **75**: bài đạt khi giống số đông ≥ 75% **và** đúng hết câu vàng (3.70) |
 | `deadline` | null → 31/12 | Sau ngày này dự án tự đóng thu bài |
 
-Nếu nhập thưởng 5.000 đ (dưới mức tối thiểu 10.000 đ) hoặc ngưỡng 99% thì API trả lỗi 400 ngay.
+Nếu nhập thưởng 5.000 đ (dưới mức tối thiểu 10.000 đ) thì API trả lỗi 400 ngay.
 
 ---
 
@@ -365,7 +367,7 @@ Trong **một transaction**, project-svc:
 
 ```
 project-svc ──[project.publish_requested]──► ledger-svc, admin-svc
-   nội dung: { projectId: DA1, ownerId: NT1, projectName: "Khen hay chê?", escrowAmountVnd: 78000 }
+   nội dung: { projectId: DA1, submissionRound: 1, ownerId: NT1, projectName: "Khen hay chê?", escrowAmountVnd: 78000 }
 ```
 
 API trả về ngay `status: "pendingEscrow"`, chưa chờ ledger xử lý xong.
@@ -380,13 +382,13 @@ Trong **một transaction**, ledger-svc:
 
    | id | type | reference | from_account | to_account | amount |
    |---|---|---|---|---|---|
-   | #2 | EscrowReserve | escrow:DA1 | business:NT1:available | escrow:project:DA1 | 78.000 |
+   | #2 | EscrowReserve | escrow:DA1:1 | business:NT1:available | escrow:project:DA1 | 78.000 |
 
 4. Tạo dòng `project_escrows`:
 
    | Cột | Giá trị | Ý nghĩa |
    |---|---|---|
-   | project_id, owner_id | DA1, NT1 | |
+   | project_id, submission_round, owner_id | DA1, 1, NT1 | Ký quỹ theo (dự án, lần gửi duyệt): nếu dự án bị từ chối rồi gửi lại thì có thêm dòng lần 2 (kiến trúc 3.71) |
    | reserved_vnd | 78.000 | Đã giữ bao nhiêu |
    | state | **Active** | `Active` → (`Closing`) → `Closed` |
    | slots, reward_vnd, platform_fee_vnd | 0, 0, 0 | Chưa biết. Sẽ điền khi dự án chạy (bước 7) |
@@ -893,7 +895,7 @@ project-svc ──[project.completed]──► ledger-svc, quality-svc, notifica
 
 **ledger-svc** kiểm: đã trả đủ 2 bài chưa? Đủ rồi. Vậy trả phần còn lại cho chị Lan.
 
-Lần chuyển #7 (`type = EscrowRelease`, `reference = release:DA1`, "Trả ký quỹ còn dư khi hoàn thành"):
+Lần chuyển #7 (`type = EscrowRelease`, `reference = release:DA1:1`, "Trả ký quỹ còn dư khi hoàn thành"):
 
 | id | from_account | to_account | amount |
 |---|---|---|---|

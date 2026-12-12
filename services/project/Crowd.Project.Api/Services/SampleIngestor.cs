@@ -39,31 +39,28 @@ namespace Crowd.Project.Api.Services
     ///   video    san; khong co ffprobe thi lay "durationSec" client khai. Tap nhan co segmentSeconds thi CAT
     ///            thanh nhieu mau (mau cho giu doan dau, cac doan sau them moi).
     ///
-    /// File hong / sai loai / trung noi dung → mau failed kem ly do (chu du an thay trong danh sach mau); mot file
-    /// hong khong lam hong cac file khac.
+    /// File hong / sai loai → mau failed kem ly do (chu du an thay trong danh sach mau); mot file hong khong lam hong
+    /// cac file khac. File TRUNG noi dung (va cau hoi) voi cau da co → BO HAN: xoa dong cau + file tren kho, chi cong vao
+    /// bo dem "bo qua vi trung" cua du an (BoMauTrungAsync) — khong de lai cau loi nao.
     /// </summary>
     public sealed class SampleIngestor
     {
         private readonly ProjectDbContext _db;
         private readonly IObjectStorage _storage;
         private readonly IMediaProbe _probe;
-        private readonly ProjectEventPublisher _events;
         private readonly TimeProvider _clock;
         private readonly ILogger<SampleIngestor> _logger;
         private readonly ISettings _settings;
         private readonly NhapNguonNgoaiService _nhapNgoai;
-        private readonly IMediaLinks _media;
 
         public SampleIngestor(
             ProjectDbContext db,
             IObjectStorage storage,
             IMediaProbe probe,
-            ProjectEventPublisher events,
             TimeProvider clock,
             ILogger<SampleIngestor> logger,
             ISettings settings,
-            NhapNguonNgoaiService nhapNgoai,
-            IMediaLinks media)
+            NhapNguonNgoaiService nhapNgoai)
         {
             if (nhapNgoai == null)
             {
@@ -71,15 +68,6 @@ namespace Crowd.Project.Api.Services
             }
 
             _nhapNgoai = nhapNgoai;
-
-
-
-            if (media == null)
-            {
-                throw new ArgumentNullException(nameof(media));
-            }
-
-            _media = media;
 
             if (settings == null)
             {
@@ -103,11 +91,6 @@ namespace Crowd.Project.Api.Services
                 throw new ArgumentNullException(nameof(probe));
             }
 
-            if (events == null)
-            {
-                throw new ArgumentNullException(nameof(events));
-            }
-
             if (clock == null)
             {
                 throw new ArgumentNullException(nameof(clock));
@@ -121,7 +104,6 @@ namespace Crowd.Project.Api.Services
             _db = db;
             _storage = storage;
             _probe = probe;
-            _events = events;
             _clock = clock;
             _logger = logger;
         }
@@ -237,8 +219,10 @@ namespace Crowd.Project.Api.Services
                     s => s.ProjectId == mau.ProjectId && s.Sha256 == mau.Sha256 && s.Question == cauHoi && s.Id != mau.Id, ct);
                 if (trung)
                 {
-                    mau.NapLoi("Trùng nội dung (và câu hỏi) với một mẫu đã có trong dự án.", doDaiLoi);
-                    doanThem.Clear();
+                    // File trung bo han: xoa dong cau + file vua tai len, chi ghi them vao bo dem "bo qua vi trung" cua du an.
+                    // Cac doan cat (doanThem) chua duoc them vao DbContext nen khong luu gi.
+                    await BoMauTrungAsync(mau.ProjectId, mau.Id, ct);
+                    return;
                 }
             }
 
@@ -247,34 +231,15 @@ namespace Crowd.Project.Api.Services
                 _db.Samples.AddRange(doanThem);
             }
 
-            if (mau.IngestState == TrangThaiNap.SanSang && mau.Modality == Modalities.Video)
-            {
-                // Chi video moi can nghe: media-svc cat san HLS tung doan mau, phan giua in chu dung chung (ten doanh
-                // nghiep chu du an — hoi identity; worker nen goi gRPC duoc, identity khong tra loi thi chu chi con domain).
-                List<IngestedSample> trongLo = new List<IngestedSample> { ChoMedia(mau) };
-                foreach (Sample s in doanThem)
-                {
-                    trongLo.Add(ChoMedia(s));
-                }
-
-                string chuChung = _media.ChuDungChung();
-                _events.Phat(Caller.HeThong(Guid.NewGuid(), null), new SamplesIngested
-                {
-                    ProjectId = mau.ProjectId,
-                    Samples = trongLo,
-                    WatermarkText = chuChung,
-                });
-            }
-
             try
             {
                 await _db.SaveChangesAsync(ct);
             }
             catch (DbUpdateException ex) when (LaTrungDauVanTay(ex))
             {
-                // Hai mau cung noi dung xu ly song song: mau ket thuc sau thua o rang buoc UNIQUE.
-                _db.ChangeTracker.Clear();
-                await GhiLoiAsync(mau.ProjectId, mau.Id, "Trùng nội dung với một mẫu đã có trong dự án.", ct);
+                // Hai mau cung noi dung xu ly song song: mau ket thuc sau thua o rang buoc UNIQUE — xu ly nhu mau trung thuong.
+                // SaveChanges that bai la rollback ca lo (ke ca cac doan cat va event da them), nen khong con gi dung chung file.
+                await BoMauTrungAsync(mau.ProjectId, mau.Id, ct);
                 return;
             }
 
@@ -461,18 +426,6 @@ namespace Crowd.Project.Api.Services
         // Ham phu tro
         // =====================================================================
 
-        private static IngestedSample ChoMedia(Sample s)
-        {
-            return new IngestedSample
-            {
-                SampleId = s.Id,
-                Modality = s.Modality,
-                StorageKey = s.StorageKey,
-                Content = s.Content,
-                Metadata = s.Metadata,
-            };
-        }
-
         private async Task ThuLaiHoacBaoLoiAsync(Guid projectId, Guid sampleId, Exception ex, CancellationToken ct)
         {
             _db.ChangeTracker.Clear();
@@ -495,13 +448,71 @@ namespace Crowd.Project.Api.Services
             }
         }
 
-        /// <summary>Ghi loi len mau (sau khi ChangeTracker da sach): doc lai mau tu database roi danh dau failed.</summary>
-        private async Task GhiLoiAsync(Guid projectId, Guid sampleId, string lyDo, CancellationToken ct)
+        /// <summary>
+        /// File TRUNG noi dung (va cau hoi) voi mot cau da co: bo han, khong de lai cau "loi" nao.
+        ///   1. Xoa dong cau + cong 1 vao ingest_duplicate_counters cua du an (cung transaction) — man Du lieu doc so nay de
+        ///      bao "bo qua N file trung".
+        ///   2. Xoa file vua tai len tren kho. Chi xoa khi KHONG cau nao khac dung chung khoa: audio / video co the bi cat
+        ///      thanh nhieu doan chung mot khoa. O ca hai noi goi (nhanh "trung" va nhanh bat UNIQUE) cac doan cat chua duoc
+        ///      luu, nen thuong khong co ai dung chung — van kiem lai voi audio / video cho chac (anh thi khoa luon rieng).
+        ///      Xoa file that bai thi chi ghi log (file mo coi, don sau), khong lam hong viec nap.
+        /// Goi sau khi ChangeTracker sach, hoac tu nhanh da biet mau khong con thay doi nao can giu.
+        /// </summary>
+        private async Task BoMauTrungAsync(Guid projectId, Guid sampleId, CancellationToken ct)
         {
             _db.ChangeTracker.Clear();
-            Sample hong = await _db.Samples.IgnoreQueryFilters().FirstAsync(s => s.ProjectId == projectId && s.Id == sampleId, ct);
-            hong.NapLoi(lyDo, QuyDinhTuSetting.DuLieu(_settings).DoDaiLoiToiDa);
-            await _db.SaveChangesAsync(ct);
+
+            string? khoaFile = null;
+            bool coTheXoaFile = false;
+            using (IDbContextTransaction tx = await _db.Database.BeginTransactionAsync(ct))
+            {
+                Sample? trung = await _db.Samples.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(s => s.ProjectId == projectId && s.Id == sampleId, ct);
+                if (trung == null)
+                {
+                    return;
+                }
+
+                khoaFile = trung.StorageKey;
+                string modality = trung.Modality;
+                _db.Samples.Remove(trung);
+                await _db.SaveChangesAsync(ct);
+
+                DateTimeOffset bayGio = _clock.GetUtcNow();
+                await _db.Database.ExecuteSqlInterpolatedAsync(
+                    $@"INSERT INTO ingest_duplicate_counters (project_id, skipped_count, updated_at)
+                       VALUES ({projectId}, 1, {bayGio})
+                       ON CONFLICT (project_id) DO UPDATE
+                       SET skipped_count = ingest_duplicate_counters.skipped_count + 1, updated_at = EXCLUDED.updated_at",
+                    ct);
+
+                if (khoaFile != null)
+                {
+                    coTheXoaFile = true;
+                    if (modality != Modalities.Image)
+                    {
+                        string khoa = khoaFile;
+                        coTheXoaFile = !await _db.Samples.IgnoreQueryFilters()
+                            .AnyAsync(s => s.ProjectId == projectId && s.StorageKey == khoa, ct);
+                    }
+                }
+
+                await tx.CommitAsync(ct);
+            }
+
+            _logger.LogInformation("Mau {SampleId} cua du an {ProjectId} trung noi dung — bo han (khong de lai cau loi)", sampleId, projectId);
+
+            if (coTheXoaFile && khoaFile != null)
+            {
+                try
+                {
+                    await _storage.XoaAsync(khoaFile, CancellationToken.None);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Khong xoa duoc file cua mau trung {Key}", khoaFile);
+                }
+            }
         }
 
         private static bool LaTrungDauVanTay(DbUpdateException ex)

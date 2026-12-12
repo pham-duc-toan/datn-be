@@ -14,9 +14,8 @@ namespace Crowd.Project.Api.Grpc
     /// gRPC noi bo cho identity-svc (kien truc 3.24, contracts/grpc/project/v1/labeler_stats.proto, LabelerStatsData): so cau
     /// duoc chap nhan cua labeler tinh THANG tren project.attempts — identity khong con giu bo dem cong don.
     ///
-    /// Bai duoc chap nhan: passed = true (tinh tu graded_at) hoac khieu nai duoc chap nhan (tu
-    /// appeal_resolved_at). Chi muc ix_attempts_chap_nhan (loc san hai dieu kien do). Khoa noi bo kiem o
-    /// InternalKeyInterceptor.
+    /// Bai duoc chap nhan: passed = true (tinh tu graded_at). Chi muc ix_attempts_chap_nhan (loc san
+    /// dieu kien do). Khoa noi bo kiem o InternalKeyInterceptor.
     /// </summary>
     public sealed class LabelerStatsService : LabelerStatsData.LabelerStatsDataBase
     {
@@ -76,8 +75,7 @@ namespace Crowd.Project.Api.Grpc
             if (request.Since != null)
             {
                 DateTimeOffset tu = request.Since.ToDateTimeOffset();
-                q = q.Where(a => (a.Passed == true && a.GradedAt >= tu)
-                                 || (a.Passed != true && a.AppealResolvedAt >= tu));
+                q = q.Where(a => a.GradedAt >= tu);
             }
 
             var top = await q
@@ -98,10 +96,10 @@ namespace Crowd.Project.Api.Grpc
             return kq;
         }
 
-        /// <summary>Bai DUOC CHAP NHAN: cham dat, hoac truot nhung khieu nai duoc chap nhan.</summary>
+        /// <summary>Bai DUOC CHAP NHAN: cham dat.</summary>
         private static IQueryable<Attempt> ChapNhan(IQueryable<Attempt> q)
         {
-            return q.Where(a => a.Passed == true || a.AppealState == AppealState.Accepted);
+            return q.Where(a => a.Passed == true);
         }
     }
 }

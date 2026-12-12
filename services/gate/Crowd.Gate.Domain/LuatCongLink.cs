@@ -10,7 +10,7 @@ namespace Crowd.Gate.Domain
         /// <summary>Dat cau vang va duoc tinh tien cho nguoi chia se.</summary>
         TinhTien,
 
-        /// <summary>Truot cau vang: cap bo cau moi, khong token, khong tien.</summary>
+        /// <summary>Truot cau vang: khong token, khong tien; khach lam bo cau hoi moi tren CUNG link (kien truc 3.68).</summary>
         TruotCauVang,
 
         /// <summary>Dat nhung IP nay da tinh mot luot cho link trong cua so (24 gio).</summary>
@@ -156,6 +156,61 @@ namespace Crowd.Gate.Domain
         }
 
         /// <summary>
+        /// Sau MOT lan truot cau vang (kien truc 3.68): lan truot thu <paramref name="lanTruot"/> cua IP (da tinh lan nay)
+        /// tren gioi han <paramref name="gioiHan"/> (gate.max_fails_before_block). Du gioi han → chan IP; chua du → con
+        /// bao nhieu lan thu truoc khi bi chan. Link KHONG doi: moi lan vuot la mot bo cau hoi moi cung link do.
+        /// </summary>
+        public static KetQuaTruot DanhGiaTruot(long lanTruot, int gioiHan)
+        {
+            if (gioiHan < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(gioiHan), "Gioi han lan truot phai >= 1.");
+            }
+
+            if (lanTruot >= gioiHan)
+            {
+                return new KetQuaTruot(true, 0);
+            }
+
+            return new KetQuaTruot(false, (int)(gioiHan - Math.Max(0, lanTruot)));
+        }
+
+        /// <summary>
+        /// Sap xep lai danh sach ung vien: cau KHONG nam trong <paramref name="cauCu"/> (cau cua phien truot gan nhat cua IP)
+        /// len truoc, giu nguyen thu tu tuong doi (nen tinh ngau nhien khong mat). Cau cu nam cuoi — chi duoc dung khi
+        /// khong du cau moi (bo cau hoi nho): khach khong bao gio bi ket. Khong tron them cau nao, khong bo cau nao.
+        /// </summary>
+        public static List<Guid> UuTienCauMoi(IReadOnlyList<Guid> ungVien, IReadOnlyCollection<Guid> cauCu)
+        {
+            if (ungVien == null)
+            {
+                throw new ArgumentNullException(nameof(ungVien));
+            }
+
+            if (cauCu == null)
+            {
+                throw new ArgumentNullException(nameof(cauCu));
+            }
+
+            List<Guid> moi = new List<Guid>(ungVien.Count);
+            List<Guid> cu = new List<Guid>();
+            foreach (Guid id in ungVien)
+            {
+                if (cauCu.Contains(id))
+                {
+                    cu.Add(id);
+                }
+                else
+                {
+                    moi.Add(id);
+                }
+            }
+
+            moi.AddRange(cu);
+            return moi;
+        }
+
+        /// <summary>
         /// Tien mot luot (kien truc 3.51 — phi MOT DAU): nguoi thue tra (don gia + phi) moi nhan nhu kenh
         /// chuyen nghiep; nguoi chia se nhan TRON don gia; nen tang giu dung phan phi nguoi thue tra.
         /// Vi du don gia 1.000, phi 300 (30%): sharer 1.000, nen tang 300, ky quy 1.300.
@@ -177,6 +232,22 @@ namespace Crowd.Gate.Domain
         {
             return checked(soCauThat * (donGiaVnd + phiMoiNhanVnd));
         }
+    }
+
+    /// <summary>Ket qua danh gia mot lan truot cau vang cua IP.</summary>
+    public sealed class KetQuaTruot
+    {
+        public KetQuaTruot(bool biChan, int conLanThu)
+        {
+            BiChan = biChan;
+            ConLanThu = conLanThu;
+        }
+
+        /// <summary>true = du so lan truot, IP bi chan tam.</summary>
+        public bool BiChan { get; }
+
+        /// <summary>So lan thu con lai truoc khi bi chan (0 khi da bi chan).</summary>
+        public int ConLanThu { get; }
     }
 
     public sealed class TienLuot

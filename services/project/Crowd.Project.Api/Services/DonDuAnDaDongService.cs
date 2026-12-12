@@ -20,7 +20,7 @@ namespace Crowd.Project.Api.Services
     /// Don du lieu VAN HANH cua du an da dong (hoan thanh / huy): bao loi mau. (Nhap khong con o backend —
     /// frontend giu trong localStorage.)
     ///
-    /// Du an dong la diem cuoi (khong mo lai). Thu con can ve sau GIU NGUYEN: bai lam (ket qua cham, khieu nai,
+    /// Du an dong la diem cuoi (khong mo lai). Thu con can ve sau GIU NGUYEN: bai lam (ket qua cham,
     /// lich su), nhan da nop (ket qua, file xuat), mau va cau vang (ket qua tro toi). Truoc khi gop, task-svc
     /// con phai xoa ca ban sao cau hoi (tasks) va cau vang (gold_samples) — nay khong con ban sao nao.
     ///
@@ -117,15 +117,14 @@ namespace Crowd.Project.Api.Services
                     Submitted = tienDo.Submitted,
                     Expired = tienDo.Expired,
                     Cancelled = tienDo.Cancelled,
+                    VoidedByOwner = tienDo.VoidedByOwner,
                     Phase = tienDo.Phase,
                     FinishReason = tienDo.FinishReason,
                     Deadline = tienDo.Deadline,
                     CollectionFinishedAt = tienDo.CollectionFinishedAt,
                     GradedAt = tienDo.GradedAt,
-                    AppealDeadline = tienDo.AppealDeadline,
                     SettledAt = tienDo.SettledAt,
                     PassedCount = tienDo.PassedCount,
-                    OpenAppeals = tienDo.OpenAppeals,
                     // Du an da dong: khong con uoc tinh.
                     EstimatedCompletionAt = null,
                     FrozenAt = _clock.GetUtcNow(),

@@ -11,14 +11,14 @@ namespace Crowd.Project.Domain.Reports
         /// <summary>Chu du an xem va thay mau khong co van de.</summary>
         Dismissed,
 
-        /// <summary>Mau bi loai khoi du an (samples.excluded_at) — do chu du an hoac tu dong khi nhieu nguoi bao.</summary>
+        /// <summary>Mau bi loai khoi du an (samples.excluded_at) — do chu du an.</summary>
         Excluded,
     }
 
     /// <summary>
     /// Labeler bao mot CAU loi trong bai lam (FL-07): file khong mo duoc, noi dung khong phu hop, mo ta
-    /// khong ro... — de lai ghi chu cho chu du an. Chu du an (hoac du nguoi bao) loai mau → cau do bi bo
-    /// khoi phan cham. Moi bai bao mot cau toi da mot lan (UNIQUE (attempt, sample)).
+    /// khong ro... — de lai ghi chu cho chu du an. Chu du an loai mau → cau do bi bo khoi phan cham va khoi file
+    /// ket qua. Moi bai bao mot cau toi da mot lan (UNIQUE (attempt, sample)).
     /// </summary>
     public sealed class SampleReport
     {
@@ -52,7 +52,7 @@ namespace Crowd.Project.Domain.Reports
 
         public DateTimeOffset? ResolvedAt { get; private set; }
 
-        /// <summary>null = he thong tu loai (du nguoi bao).</summary>
+        /// <summary>Chu du an da xu ly; null = luot bao den sau khi cau da bi loai (dong ngay, khong ai xu ly).</summary>
         public Guid? ResolvedBy { get; private set; }
 
         public static SampleReport Tao(

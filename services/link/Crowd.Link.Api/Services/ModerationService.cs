@@ -5,7 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Crowd.BuildingBlocks.Auth.Http;
 using Crowd.BuildingBlocks.Persistence;
-using Crowd.BuildingBlocks.Settings;
 using Crowd.Contracts.Link;
 using Crowd.Link.Api.Dtos;
 using Crowd.Link.Api.Entities;
@@ -18,9 +17,8 @@ using Microsoft.Extensions.Logging;
 namespace Crowd.Link.Api.Services
 {
     /// <summary>
-    /// Kiem duyet link dich (VD-L-01): quet luc tao, bao cao tu trang vuot link,
-    /// hang doi kiem duyet cho admin, ten mien bi chan. Vi pham da xac nhan thi vo
-    /// hieu hoa ngay (tien da tra khong thu hoi — kien truc 3.52).
+    /// Kiem duyet link dich (VD-L-01): quet luc tao, ten mien bi chan, admin tra link theo ma roi vo
+    /// hieu hoa. Vi pham thi vo hieu hoa ngay (tien da tra khong thu hoi — kien truc 3.52).
     /// </summary>
     public sealed class ModerationService
     {
@@ -28,7 +26,6 @@ namespace Crowd.Link.Api.Services
         private readonly LinkEventPublisher _events;
         private readonly LinkService _links;
         private readonly IUrlSafetyChecker _quet;
-        private readonly ISettings _settings;
         private readonly TimeProvider _clock;
         private readonly ILogger<ModerationService> _logger;
 
@@ -37,7 +34,6 @@ namespace Crowd.Link.Api.Services
             LinkEventPublisher events,
             LinkService links,
             IUrlSafetyChecker quet,
-            ISettings settings,
             TimeProvider clock,
             ILogger<ModerationService> logger)
         {
@@ -61,11 +57,6 @@ namespace Crowd.Link.Api.Services
                 throw new ArgumentNullException(nameof(quet));
             }
 
-            if (settings == null)
-            {
-                throw new ArgumentNullException(nameof(settings));
-            }
-
             if (clock == null)
             {
                 throw new ArgumentNullException(nameof(clock));
@@ -80,7 +71,6 @@ namespace Crowd.Link.Api.Services
             _events = events;
             _links = links;
             _quet = quet;
-            _settings = settings;
             _clock = clock;
             _logger = logger;
         }
@@ -152,96 +142,55 @@ namespace Crowd.Link.Api.Services
         }
 
         // =====================================================================
-        // BAO CAO (khach vang lai)
+        // ADMIN
         // =====================================================================
 
-        public async Task BaoCaoAsync(string code, string? lyDo, string ipHash, CancellationToken ct)
+        /// <summary>
+        /// Chuan hoa ma admin go vao o tim: cat khoang trang hai dau, GIU NGUYEN hoa thuong (ma phan biet hoa thuong).
+        /// Rong hoac dai qua cot ma → null (khong co link nao khop, khong can hoi CSDL).
+        /// </summary>
+        public static string? ChuanHoaMaTraCuu(string? code)
         {
-            string ly = lyDo == null ? string.Empty : lyDo.Trim();
-            if (ly.Length == 0 || ly.Length > LinkReport.CotLyDo)
+            string ma = code == null ? string.Empty : code.Trim();
+            if (ma.Length == 0 || ma.Length > ShortLink.CotMa)
             {
-                throw new LinkException(400, "thieu_ly_do", "Lý do báo cáo 1–" + LinkReport.CotLyDo + " ký tự.");
+                return null;
             }
 
-            ShortLink? l = await _db.Links.FirstOrDefaultAsync(x => x.Code == code, ct);
+            return ma;
+        }
+
+        /// <summary>
+        /// Tra link theo ma (admin tim link xau de vo hieu hoa — khong con hang doi bao cao). Ma phan biet hoa thuong,
+        /// khop dung unique index ux_links_code.
+        /// </summary>
+        public async Task<LinkResponse> TraTheoMaAsync(string code, CancellationToken ct)
+        {
+            string? ma = ChuanHoaMaTraCuu(code);
+            if (ma == null)
+            {
+                throw new LinkException(404, "khong_tim_thay", "Không tìm thấy link.");
+            }
+
+            ShortLink? l = await _db.Links.AsNoTracking().FirstOrDefaultAsync(x => x.Code == ma, ct);
             if (l == null)
             {
                 throw new LinkException(404, "khong_tim_thay", "Không tìm thấy link.");
             }
 
-            DateTimeOffset bayGio = _clock.GetUtcNow();
-            _db.Reports.Add(LinkReport.Tao(l.Id, ipHash, ly, bayGio));
-            bool vuaVuotNguong = l.GhiBaoCao(_settings.SoNguyen(SettingKeys.LinkReportReviewThreshold), bayGio);
-            if (vuaVuotNguong)
-            {
-                // Cung SaveChanges voi bao cao: IP bao cao lan hai (unique) thi event cung khong ra.
-                _events.Phat(Caller.HeThong(Guid.CreateVersion7(), null), new LinkReviewRequested
-                {
-                    LinkId = l.Id,
-                    OwnerId = l.OwnerId,
-                    Code = l.Code,
-                    ReportCount = l.ReportCount,
-                });
-            }
-
-            try
-            {
-                await _db.SaveChangesAsync(ct);
-            }
-            catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "ux_link_reports_link_ip"))
-            {
-                // Cung IP bao cao lan hai: khong dem them, tra ve nhu thanh cong (khong lo gi cho ke spam).
-                return;
-            }
-
-            if (vuaVuotNguong)
-            {
-                _logger.LogWarning("Link {Code} bi bao cao {So} lan — vao hang doi kiem duyet", l.Code, l.ReportCount);
-            }
-        }
-
-        // =====================================================================
-        // ADMIN
-        // =====================================================================
-
-        public async Task<PagedResponse<ReviewLinkResponse>> HangDoiAsync(int page, int pageSize, CancellationToken ct)
-        {
-            if (page < 1)
-            {
-                page = 1;
-            }
-
-            if (pageSize < 1 || pageSize > 100)
-            {
-                pageSize = 20;
-            }
-
-            IQueryable<ShortLink> q = _db.Links.AsNoTracking().Where(l => l.NeedsReview);
-            int tong = await q.CountAsync(ct);
-            List<ShortLink> ds = await q.OrderByDescending(l => l.ReportCount).ThenBy(l => l.UpdatedAt)
-                .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
-
-            List<Guid> ids = ds.Select(l => l.Id).ToList();
-            List<LinkReport> baoCao = await _db.Reports.AsNoTracking()
-                .Where(r => ids.Contains(r.LinkId))
-                .OrderByDescending(r => r.CreatedAt)
-                .ToListAsync(ct);
-
-            List<ReviewLinkResponse> items = new List<ReviewLinkResponse>();
-            foreach (ShortLink l in ds)
-            {
-                List<string> lyDo = baoCao.Where(r => r.LinkId == l.Id).Take(5).Select(r => r.Reason).ToList();
-                items.Add(new ReviewLinkResponse { Link = _links.TaoResponse(l), OwnerId = l.OwnerId, ReportCount = l.ReportCount, RecentReasons = lyDo });
-            }
-
-            return new PagedResponse<ReviewLinkResponse> { Items = items, Page = page, PageSize = pageSize, Total = tong };
+            return _links.TaoResponse(l);
         }
 
         /// <summary>
         /// Vo hieu hoa vi vi pham: link ngung phuc vu ngay. Tien da tra cho nguoi chia se KHONG thu hoi — tien vao vi kha dung
         /// ngay tu luc chi (kien truc 3.52, khong con treo); chot chan con lai la duyet lenh rut lon.
         /// </summary>
-        public async Task<LinkResponse> VoHieuHoaAsync(Guid id, DisableLinkRequest? body, Caller caller, CancellationToken ct)
+        public Task<LinkResponse> VoHieuHoaAsync(Guid id, DisableLinkRequest? body, Caller caller, CancellationToken ct)
+        {
+            return VoHieuHoaAsync(id, body, caller, 1, ct);
+        }
+
+        private async Task<LinkResponse> VoHieuHoaAsync(Guid id, DisableLinkRequest? body, Caller caller, int lan, CancellationToken ct)
         {
             string ly = body == null || body.Reason == null ? string.Empty : body.Reason.Trim();
             if (ly.Length == 0)
@@ -261,23 +210,23 @@ namespace Crowd.Link.Api.Services
             }
 
             _events.PhatVoHieu(l, caller);
-            await _db.SaveChangesAsync(ct);
-            return _links.TaoResponse(l);
-        }
-
-        public async Task<LinkResponse> BoQuaBaoCaoAsync(Guid id, Caller caller, CancellationToken ct)
-        {
-            ShortLink? l = await _db.Links.FirstOrDefaultAsync(x => x.Id == id, ct);
-            if (l == null)
+            try
             {
-                throw new LinkException(404, "khong_tim_thay", "Không tìm thấy link.");
+                await _db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateConcurrencyException) when (lan < SoLanThuVoHieu)
+            {
+                // Link vua tao con dang quet (LinkScanWorker cap nhat cung dong) → lan luu cua admin vap khoa lac quan.
+                // Admin khong lam gi sai: doc lai link roi thu lai thay vi tra 409 xung_dot_dong_thoi.
+                _db.ChangeTracker.Clear();
+                return await VoHieuHoaAsync(id, body, caller, lan + 1, ct);
             }
 
-            l.BoQuaBaoCao(_clock.GetUtcNow());
-            _events.Phat(caller, new LinkReviewDismissed { LinkId = l.Id, OwnerId = l.OwnerId });
-            await _db.SaveChangesAsync(ct);
             return _links.TaoResponse(l);
         }
+
+        /// <summary>So lan thu vo hieu hoa khi dong link vua bi viec quet cap nhat cung luc.</summary>
+        private const int SoLanThuVoHieu = 3;
 
         public async Task<IReadOnlyList<BlockedDomainResponse>> DanhSachTenMienChanAsync(CancellationToken ct)
         {

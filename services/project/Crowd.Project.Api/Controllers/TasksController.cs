@@ -93,15 +93,7 @@ namespace Crowd.Project.Api.Controllers
             return NoContent();
         }
 
-        /// <summary>POST /tasks/attempts/{id}/appeal {"message"} — bai TRUOT khieu nai ket qua ca bai (trong han).</summary>
-        [HttpPost("attempts/{attemptId:guid}/appeal")]
-        [Authorize(Roles = CrowdRoles.Labeler)]
-        public async Task<IActionResult> KhieuNai(Guid attemptId, [FromBody] AppealRequest body, CancellationToken ct)
-        {
-            return Ok(await _service.KhieuNaiAsync(attemptId, body, Labeler(), ct));
-        }
-
-        /// <summary>GET /tasks/me/attempts — moi bai cua toi (ket qua, khieu nai).</summary>
+        /// <summary>GET /tasks/me/attempts — moi bai cua toi (ket qua cham).</summary>
         [HttpGet("me/attempts")]
         [Authorize(Roles = CrowdRoles.Labeler)]
         public async Task<IActionResult> BaiCuaToi(CancellationToken ct)
@@ -126,18 +118,25 @@ namespace Crowd.Project.Api.Controllers
             return Ok(await _baoLoi.BaoLoiAsync(attemptId, body, Labeler(), ct));
         }
 
-        /// <summary>GET /tasks/projects/{projectId}/reports?status=open|dismissed|excluded|all — chu du an.</summary>
+        /// <summary>
+        /// GET /tasks/projects/{projectId}/reports?status=open|dismissed|excluded|all&amp;page=&amp;pageSize= — chu du an:
+        /// cac CAU bi bao (moi cau mot dong, khong lo nguoi bao), kem tong luot bao.
+        /// </summary>
         [HttpGet("projects/{projectId:guid}/reports")]
-        public async Task<IActionResult> DanhSachBaoLoi(Guid projectId, [FromQuery] string? status, CancellationToken ct)
+        public async Task<IActionResult> DanhSachBaoLoi(
+            Guid projectId, [FromQuery] string? status, [FromQuery] int page, [FromQuery] int pageSize, CancellationToken ct)
         {
-            return Ok(await _baoLoi.DanhSachAsync(projectId, status, Caller.TuHttp(HttpContext, ActorRole.Business), ct));
+            return Ok(await _baoLoi.DanhSachAsync(projectId, status, page, pageSize, Caller.TuHttp(HttpContext, ActorRole.Business), ct));
         }
 
-        /// <summary>POST /tasks/reports/{id}/resolve {"action": "dismiss|exclude"} — chu du an.</summary>
-        [HttpPost("reports/{reportId:guid}/resolve")]
-        public async Task<IActionResult> XuLyBaoLoi(Guid reportId, [FromBody] ResolveReportRequest body, CancellationToken ct)
+        /// <summary>
+        /// POST /tasks/projects/{projectId}/samples/{sampleId}/reports/resolve {"action": "dismiss|exclude"} — chu du an
+        /// xu ly ca cau: dismiss dong moi luot bao, exclude loai cau + dong moi luot bao.
+        /// </summary>
+        [HttpPost("projects/{projectId:guid}/samples/{sampleId:guid}/reports/resolve")]
+        public async Task<IActionResult> XuLyBaoLoi(Guid projectId, Guid sampleId, [FromBody] ResolveReportRequest body, CancellationToken ct)
         {
-            return Ok(await _baoLoi.XuLyAsync(reportId, body, Caller.TuHttp(HttpContext, ActorRole.Business), ct));
+            return Ok(await _baoLoi.XuLyTheoCauAsync(projectId, sampleId, body, Caller.TuHttp(HttpContext, ActorRole.Business), ct));
         }
 
         // ---- Chu du an ----
@@ -149,7 +148,7 @@ namespace Crowd.Project.Api.Controllers
             return Ok(await _service.TienDoAsync(projectId, Caller.TuHttp(HttpContext, ActorRole.Business), ct));
         }
 
-        /// <summary>GET /tasks/projects/{projectId}/attempts — moi bai cua du an (ket qua cham, khieu nai).</summary>
+        /// <summary>GET /tasks/projects/{projectId}/attempts — moi bai cua du an (ket qua cham).</summary>
         [HttpGet("projects/{projectId:guid}/attempts")]
         public async Task<IActionResult> BaiCuaDuAn(Guid projectId, CancellationToken ct)
         {
@@ -158,28 +157,12 @@ namespace Crowd.Project.Api.Controllers
 
         // ---- Admin ----
 
-        /// <summary>GET /tasks/admin/appeals?state=open|accepted|rejected — hang doi khieu nai ca bai.</summary>
-        [HttpGet("admin/appeals")]
-        [Authorize(Roles = CrowdRoles.Admin)]
-        public async Task<IActionResult> DanhSachKhieuNai([FromQuery] string? state, CancellationToken ct)
-        {
-            return Ok(await _service.DanhSachKhieuNaiAsync(state, ct));
-        }
-
         /// <summary>GET /tasks/admin/attempts/{id} — admin xem mot bai bat ky: cau tra loi tung cau, ket qua cham.</summary>
         [HttpGet("admin/attempts/{attemptId:guid}")]
         [Authorize(Roles = CrowdRoles.Admin)]
         public async Task<IActionResult> XemBaiChoAdmin(Guid attemptId, CancellationToken ct)
         {
             return Ok(await _service.LayChoAdminAsync(attemptId, Caller.TuHttp(HttpContext, ActorRole.Admin), ct));
-        }
-
-        /// <summary>POST /tasks/admin/attempts/{id}/appeal/resolve {"accept","note"} — phan xu khieu nai.</summary>
-        [HttpPost("admin/attempts/{attemptId:guid}/appeal/resolve")]
-        [Authorize(Roles = CrowdRoles.Admin)]
-        public async Task<IActionResult> PhanXu(Guid attemptId, [FromBody] ResolveAppealRequest body, CancellationToken ct)
-        {
-            return Ok(await _service.PhanXuAsync(attemptId, body, Caller.TuHttp(HttpContext, ActorRole.Admin), ct));
         }
 
         /// <summary>

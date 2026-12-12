@@ -21,7 +21,9 @@ namespace Crowd.Identity.Api.Services
     ///     khoan khac chua" → HMAC-SHA256 co khoa. Khong dung SHA-256 tran: CCCD chi 12 chu so
     ///     (10^12 kha nang), bam tran thi do nguoc trong vai gio.
     ///
-    /// Hai khoa con tach tu MOT khoa goc bang HKDF (moi muc dich mot khoa, lo mot cai khong keo cai kia).
+    ///   - ma nguoi xem (C24): HMAC-SHA256 co khoa cua id tai khoan → 8 ky tu (MaNguoiXem).
+    ///
+    /// Cac khoa con tach tu MOT khoa goc bang HKDF (moi muc dich mot khoa, lo mot cai khong keo cai kia).
     /// </summary>
     public sealed class KhoaDuLieu
     {
@@ -30,6 +32,7 @@ namespace Crowd.Identity.Api.Services
 
         private readonly byte[] _khoaMaHoa;
         private readonly byte[] _khoaBam;
+        private readonly byte[] _khoaMaNguoiXem;
 
         public KhoaDuLieu(IOptions<KhoaDuLieuOptions> options)
         {
@@ -56,6 +59,13 @@ namespace Crowd.Identity.Api.Services
 
             _khoaMaHoa = HKDF.DeriveKey(HashAlgorithmName.SHA256, goc, 32, null, Encoding.ASCII.GetBytes("crowd-identity/totp-secret"));
             _khoaBam = HKDF.DeriveKey(HashAlgorithmName.SHA256, goc, 32, null, Encoding.ASCII.GetBytes("crowd-identity/id-number"));
+            _khoaMaNguoiXem = HKDF.DeriveKey(HashAlgorithmName.SHA256, goc, 32, null, Encoding.ASCII.GetBytes("crowd-identity/viewer-code"));
+        }
+
+        /// <summary>Ma nguoi xem 8 ky tu cua tai khoan (tat dinh; lanThu &gt; 0 chi dung khi trung ma luc tao).</summary>
+        public string TinhMaNguoiXem(Guid userId, int lanThu)
+        {
+            return MaNguoiXem.Tinh(_khoaMaNguoiXem, userId, lanThu);
         }
 
         /// <summary>Ma hoa → base64(nonce 12 | ban ma | tag 16).</summary>

@@ -121,20 +121,48 @@ namespace Crowd.Ledger.Api.Services
         /// Du tien → giu ky quy + escrow.reserved. Thieu → escrow.rejected kem so
         /// cu the. Thieu tien la KET QUA NGHIEP VU binh thuong, khong phai loi —
         /// khong nem ngoai le (nem thi message quay vong vo ich roi vao DLQ).
+        ///
+        /// Ky quy theo (DU AN, LAN GUI DUYET) (kien truc 3.71). Event den o MOI thu tu deu dung:
+        ///   - cung lan da co dong (event giao lai, hoac "bia mo" do project.returned_to_draft toi truoc) → bo qua;
+        ///   - da co dong cua lan MOI HON (yeu cau cu toi muon) → bo qua: du an da gui lai, lan nay da bi rut;
+        ///   - con ky quy dang giu cua lan CU HON → project chi gui lai sau khi lan cu da ve Nhap, nen
+        ///     project.returned_to_draft cua lan cu dang tren duong: tra no ve vi truoc roi moi giu tien lan moi
+        ///     (cung ket qua, du event kia toi truoc hay sau — toi sau thi thay dong Returned va bo qua).
         /// </summary>
         public async Task DatKyQuyAsync(ProjectPublishRequested p, Caller caller, CancellationToken ct)
         {
             // Khoa vi nguoi thue: cac yeu cau ky quy cua CUNG nguoi thue xep hang (ke ca event
-            // giao lai cua cung du an), nguoi thue khac chay song song.
+            // giao lai cua cung du an), nguoi thue khac chay song song. project.returned_to_draft cung khoa hang nay truoc.
             await _writer.KhoaTaiKhoanAsync(new List<string> { AccountCodes.BusinessAvailable(p.OwnerId) }, ct);
 
-            if (await _db.Escrows.AnyAsync(x => x.ProjectId == p.ProjectId, ct))
+            // Dong dang hieu luc khoa truoc, roi nap moi dong cua du an (it dong: moi lan gui mot dong) cho luat thuan quyet dinh.
+            ProjectEscrow? lanCu = await _writer.KhoaKyQuyAsync(p.ProjectId, ct);
+            List<ProjectEscrow> cacDong = await _db.Escrows.Where(x => x.ProjectId == p.ProjectId).ToListAsync(ct);
+
+            ViecKhiYeuCauKyQuy viec = KyQuyTheoLan.KhiYeuCau(cacDong, p.SubmissionRound);
+            if (viec == ViecKhiYeuCauKyQuy.BoQua)
             {
-                _logger.LogInformation("Du an {ProjectId} da ky quy tu truoc — bo qua", p.ProjectId);
+                _logger.LogInformation(
+                    "Du an {ProjectId} lan gui {Round} da co ky quy (hoac da bi rut / da gui lai) — bo qua", p.ProjectId, p.SubmissionRound);
                 return;
             }
 
-            // Doc so du SAU khi khoa vi: khong giao dich nao chen vao giua
+            if (viec == ViecKhiYeuCauKyQuy.LanCuDaDuyet)
+            {
+                throw new RuleViolationException(
+                    "ky_quy_lan_cu_dang_chay",
+                    "Dự án " + p.ProjectId + " gửi duyệt lần " + p.SubmissionRound + " nhưng ký quỹ lần " + (lanCu == null ? 0 : lanCu.SubmissionRound) + " đã được duyệt / đã đóng.");
+            }
+
+            if (viec == ViecKhiYeuCauKyQuy.TraLanCuRoiGiu && lanCu != null)
+            {
+                _logger.LogInformation(
+                    "Du an {ProjectId} gui lai lan {Round}: tra ky quy lan {LanCu} ve vi truoc (project.returned_to_draft dang toi)",
+                    p.ProjectId, p.SubmissionRound, lanCu.SubmissionRound);
+                await HoanVeNhapAsync(lanCu, caller, ct);
+            }
+
+            // Doc so du SAU khi khoa vi (va sau khi tra lan cu): khong giao dich nao chen vao giua
             // "doc thay du" va "tru tien" (VD-M-01).
             long kheDung = await _writer.SoDuAsync(AccountCodes.BusinessAvailable(p.OwnerId), ct);
 
@@ -143,6 +171,7 @@ namespace Crowd.Ledger.Api.Services
                 _events.Phat(caller, new EscrowRejected
                 {
                     ProjectId = p.ProjectId,
+                    SubmissionRound = p.SubmissionRound,
                     OwnerId = p.OwnerId,
                     Reason = "Số dư khả dụng " + HoaDonRenderer.Tien(kheDung) + " đ, cần ký quỹ " + HoaDonRenderer.Tien(p.EscrowAmountVnd) + " đ. Hãy nạp thêm tiền.",
                 });
@@ -150,11 +179,70 @@ namespace Crowd.Ledger.Api.Services
             }
 
             DateTimeOffset bayGio = _clock.GetUtcNow();
-            await _writer.GhiAsync(Postings.DatKyQuy(p.ProjectId, p.OwnerId, p.EscrowAmountVnd, bayGio), ct);
-            ProjectEscrow kyQuy = ProjectEscrow.Tao(p.ProjectId, p.OwnerId, p.EscrowAmountVnd, bayGio);
+            await _writer.GhiAsync(Postings.DatKyQuy(p.ProjectId, p.SubmissionRound, p.OwnerId, p.EscrowAmountVnd, bayGio), ct);
+            ProjectEscrow kyQuy = ProjectEscrow.Tao(p.ProjectId, p.SubmissionRound, p.OwnerId, p.EscrowAmountVnd, bayGio);
             _db.Escrows.Add(kyQuy);
 
-            _events.Phat(caller, new EscrowReserved { ProjectId = p.ProjectId, AmountVnd = p.EscrowAmountVnd });
+            _events.Phat(caller, new EscrowReserved { ProjectId = p.ProjectId, SubmissionRound = p.SubmissionRound, AmountVnd = p.EscrowAmountVnd });
+        }
+
+        /// <summary>
+        /// project.returned_to_draft: du an ve Nhap (admin tu choi / nguoi thue huy gui duyet / qua han) → tra ky quy cua DUNG
+        /// lan gui ve vi kha dung. Idempotent va dung o moi thu tu toi:
+        ///   - dong cua lan nay dang giu tien (Active) → tra het so du ky quy, dong chuyen Returned;
+        ///   - da Returned (event giao lai, hoac yeu cau ky quy lan sau da tra truoc) → khong lam gi;
+        ///   - CHUA co dong nao (yeu cau ky quy cua lan nay chua toi) → ghi "bia mo" Returned; yeu cau toi sau bi bo qua
+        ///     (DatKyQuyAsync), khong bao gio giu tien cho lan da bi rut;
+        ///   - da Closing / Closed (du an da chay roi ket thuc) → khong the ve Nhap: bo qua kem canh bao.
+        /// Khong phat RefundIssued: notification bao "da ve Nhap, ky quy da hoan" tu chinh project.returned_to_draft.
+        /// </summary>
+        public async Task TraVeNhapAsync(ProjectReturnedToDraft p, Caller caller, CancellationToken ct)
+        {
+            // Cung hang khoa voi DatKyQuyAsync: yeu cau ky quy va viec rut ve Nhap cua cung nguoi thue xep hang.
+            await _writer.KhoaTaiKhoanAsync(new List<string> { AccountCodes.BusinessAvailable(p.OwnerId) }, ct);
+
+            ProjectEscrow? e = await _writer.KhoaKyQuyTheoLanAsync(p.ProjectId, p.SubmissionRound, ct);
+            switch (KyQuyTheoLan.KhiVeNhap(e))
+            {
+                case ViecKhiVeNhap.GhiBiaMo:
+                    _db.Escrows.Add(ProjectEscrow.TaoDaRut(p.ProjectId, p.SubmissionRound, p.OwnerId, _clock.GetUtcNow()));
+                    _logger.LogInformation(
+                        "Du an {ProjectId} lan gui {Round} ve Nhap truoc khi ky quy toi — ghi bia mo, yeu cau ky quy se bi bo qua",
+                        p.ProjectId, p.SubmissionRound);
+                    break;
+
+                case ViecKhiVeNhap.HoanVeNhap:
+                    await HoanVeNhapAsync(e!, caller, ct);
+                    break;
+
+                case ViecKhiVeNhap.BoQuaCanhBao:
+                    _logger.LogWarning(
+                        "Du an {ProjectId} lan gui {Round} ve Nhap nhung ky quy da o trang thai {State} — bo qua",
+                        p.ProjectId, p.SubmissionRound, e!.State);
+                    break;
+
+                default:
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Tra toan bo so du ky quy cua mot lan gui ve vi kha dung nguoi thue (refund:{du an}:{lan}) va dong dong do Returned.
+        /// Truoc khi gui duyet nay duoc duyet chua co dong nao ra khoi ky quy, nen so du = so da giu.
+        /// </summary>
+        private async Task HoanVeNhapAsync(ProjectEscrow e, Caller caller, CancellationToken ct)
+        {
+            long conLai = await _writer.SoDuAsync(AccountCodes.ProjectEscrow(e.ProjectId), ct);
+            DateTimeOffset bayGio = _clock.GetUtcNow();
+
+            if (conLai > 0)
+            {
+                await _writer.GhiAsync(Postings.TraKyQuy(e.ProjectId, e.SubmissionRound, e.OwnerId, conLai, true, bayGio), ct);
+            }
+
+            e.TraVeNhap(bayGio);
+            _logger.LogInformation(
+                "Du an {ProjectId} ve Nhap: da tra {ConLai}d ky quy lan {Round} ve vi nguoi thue", e.ProjectId, conLai, e.SubmissionRound);
         }
 
         /// <summary>
@@ -396,6 +484,15 @@ namespace Crowd.Ledger.Api.Services
         /// </summary>
         public async Task ChiThuongDuAnAsync(ProjectGraded p, Caller caller, CancellationToken ct)
         {
+            // Khong bai nao duoc thuong: khong co gi de tra. Cham xong la chot ngay (C20) nen project.completed co the toi TRUOC
+            // va da hoan ky quy (so bai dat = 0) — kiem ky quy o day se thanh "ky quy da dong" gia. Hoan ky quy do
+            // project.completed lo, ca hai thu tu toi deu dung.
+            if (!p.Attempts.Any(x => x.Rewarded))
+            {
+                _logger.LogInformation("Du an {ProjectId}: khong bai nao duoc thuong — khong tra gi", p.ProjectId);
+                return;
+            }
+
             ProjectEscrow escrow = await KyQuyDeTraAsync(p.ProjectId, ct);
 
             // Mot giao dich ghi nhieu posting: khoa het tai khoan se cham MOT luot theo thu tu ma.
@@ -419,32 +516,6 @@ namespace Crowd.Ledger.Api.Services
 
             _logger.LogInformation("Du an {ProjectId}: tra thuong {Moi} bai dat (tong {Tong})", p.ProjectId, moi, daTra + moi);
             await DongNeuDaTraDuAsync(escrow, daTra + moi, caller, ct);
-        }
-
-        /// <summary>
-        /// attempt.appeal_resolved: khieu nai ca bai duoc chap nhan VA con suat (project-svc xet duoi khoa du an —
-        /// Rewarded) → tra thuong. Chap nhan ma het suat: bai thanh dat nhung khong co tien.
-        /// </summary>
-        public async Task ChiThuongKhieuNaiAsync(AttemptAppealResolved p, Caller caller, CancellationToken ct)
-        {
-            if (!p.Accepted || !p.Rewarded)
-            {
-                return;
-            }
-
-            ProjectEscrow escrow = await KyQuyDeTraAsync(p.ProjectId, ct);
-            await _writer.KhoaTaiKhoanAsync(
-                new List<string>
-                {
-                    AccountCodes.ProjectEscrow(p.ProjectId),
-                    AccountCodes.PlatformFee,
-                    AccountCodes.LabelerAvailable(p.LabelerId),
-                },
-                ct);
-
-            int daTra = await DemBaiDaTraAsync(p.ProjectId, ct);
-            bool moi = await ChiMotBaiAsync(escrow, p.AttemptId, p.LabelerId, daTra, caller, ct);
-            await DongNeuDaTraDuAsync(escrow, moi ? daTra + 1 : daTra, caller, ct);
         }
 
         /// <summary>
@@ -519,9 +590,8 @@ namespace Crowd.Ledger.Api.Services
         /// khoan escrow:project (VD-M-10) — khong tinh lai tu thuong x so bai, nen khong the lech voi thuc
         /// te da chi.
         ///
-        /// NHUNG chi khi da tra DU soBaiDat (project.completed mang so bai dat cuoi cung, ke ca khieu nai
-        /// duoc chap nhan): project.graded / attempt.appeal_resolved va project.completed di cac QUEUE khac
-        /// nhau, co the toi SAU. Hoan ngay thi tra thuong toi sau gap ky_quy_da_dong → DLQ, labeler dat ma
+        /// NHUNG chi khi da tra DU soBaiDat (project.completed mang so bai duoc thuong cuoi cung):
+        /// project.graded va project.completed di cac QUEUE khac nhau, nen thuong co the toi SAU. Hoan ngay thi tra thuong toi sau gap ky_quy_da_dong → DLQ, labeler dat ma
         /// khong bao gio duoc tra (TLA+ NC-B-01). Chua du → Closing: van tra cho bai dat, tra du thi hoan
         /// phan con lai. Huy du an chi duoc khi chua co bai nop nao → soBaiDat = 0.
         /// </summary>
@@ -530,7 +600,7 @@ namespace Crowd.Ledger.Api.Services
             ProjectEscrow? escrow = await _writer.KhoaKyQuyAsync(projectId, ct);
             if (escrow == null || escrow.State != EscrowState.Active)
             {
-                // Huy luc con Nhap (chua tung ky quy), dang dong / da dong, hoac event giao lai.
+                // Huy luc con Nhap (chua tung ky quy, hoac ky quy da tra ve khi ve Nhap), dang dong / da dong, hoac event giao lai.
                 return;
             }
 
@@ -555,7 +625,7 @@ namespace Crowd.Ledger.Api.Services
 
             if (conLai > 0)
             {
-                await _writer.GhiAsync(Postings.TraKyQuy(projectId, escrow.OwnerId, conLai, laHuy, bayGio), ct);
+                await _writer.GhiAsync(Postings.TraKyQuy(projectId, escrow.SubmissionRound, escrow.OwnerId, conLai, laHuy, bayGio), ct);
             }
 
             escrow.Dong(bayGio);

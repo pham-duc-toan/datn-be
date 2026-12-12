@@ -3,6 +3,7 @@
 # ma nop sau thi chi tinh tien cac cau con hieu luc; tien da tra truoc do khong dong toi.
 # Kien truc 3.54 (G1): CAU VANG bi loai cung roi khoi cong — khong phat nua, khong dung de cham; phien mo truoc luc loai ma
 # khong con cau vang nao de kiem thi 409 cau_hoi_doi (khong danh truot oan khach, khong mo link dich chua kiem).
+# Tu 3.65 KHONG con tu loai khi du nguoi bao: chi nguoi thue loai cau (POST .../samples/{s}/reports/resolve exclude).
 # Chay: python e2e_cong_bo_cau_loai.py   (stack demo: E2E_PROFILE=demo)
 import os, sys
 import requests
@@ -32,11 +33,15 @@ def cau_cua(s):
     return {q["sampleId"] for q in s["questions"]}
 
 
+def nguoi_thue_loai(sid):
+    """Nguoi thue bam "Loai cau" o man bao loi (3.65): dong moi luot bao + dat excluded_at."""
+    return requests.post(G + f"/tasks/projects/{pid}/samples/{sid}/reports/resolve", headers=biz["h"], json={"action": "exclude"})
+
+
 try:
     print("\n[1] Du an van ban bat cong link: gate nap 4 cau that + 2 cau vang")
     dat_va_cho("gate.cache_refresh_interval", 2, ("gate",))
     dat_va_cho("gate.countdown", 0, ("gate",))
-    dat_va_cho("task.report_auto_exclude", 2, ("project",))
     biz = dang_ky(["business"], "cong-loai")
     nap_chuyen_khoan(biz, 500000)
     cho(lambda: vi(biz)["businessAvailableVnd"] >= 500000, 30)
@@ -72,7 +77,7 @@ try:
             break
     kiem("truoc khi loai: gate van phat cau vang v1", vang_truoc is not None)
 
-    print("\n[2] Hai labeler bao cung cau t1 → project-svc tu loai; gate bo cau o lan doc lai ke tiep")
+    print("\n[2] Hai labeler bao cung cau t1 → KHONG tu loai; nguoi thue loai → gate bo cau o lan doc lai ke tiep")
     bai = []
     for ten in ("cong-loai-l1", "cong-loai-l2"):
         u = dang_ky(["labeler"], ten)
@@ -81,6 +86,12 @@ try:
         bai.append((u, x))
         requests.post(G + f"/tasks/attempts/{x['attemptId']}/reports", headers=u["h"],
                       json={"sampleId": ids["t1"], "reason": "inappropriate"}).raise_for_status()
+    kiem("du 2 nguoi bao van KHONG tu loai (3.65): t1 con trong v_gate_samples, chua co trong v_gate_excluded",
+         sql("project", f"select excluded_at is null from samples where id = '{ids['t1']}'") == "t"
+         and sql("project", f"select count(*) from v_gate_excluded where sample_id = '{ids['t1']}'") == "0"
+         and sql("project", f"select count(*) from v_gate_samples where sample_id = '{ids['t1']}'") == "1")
+    r = nguoi_thue_loai(ids["t1"])
+    kiem("nguoi thue loai cau t1 → 200 excluded", r.status_code == 200 and r.json()["status"] == "excluded", r.text)
     kiem("cau t1 da loai (excluded_at), view v_gate_excluded co cau, v_gate_samples khong con",
          sql("project", f"select excluded_at is not null from samples where id = '{ids['t1']}'") == "t"
          and sql("project", f"select count(*) from v_gate_excluded where sample_id = '{ids['t1']}'") == "1"
@@ -105,17 +116,31 @@ try:
         n = requests.post(URL_GATE + f"/g/sessions/{s['sessionId']}/submit", headers={"X-Forwarded-For": ip}, json={"answers": tra})
         kiem("nop phien cu → 200 (khach van qua link)", n.status_code == 200, n.text)
         so_that = len([q for q in s["questions"] if q["sampleId"] in {ids["t2"], ids["t3"], ids["t4"]}])
-        kiem("event gate.solved chi dem cau con hieu luc (bo cau t1)",
-             cho(lambda: sql("gate", "select coalesce(max(jsonb_array_length(envelope_json->'payload'->'labels')), -1) from outbox "
-                                     f"where event_type = 'gate.solved' and envelope_json->'payload'->>'projectId' = '{pid}'") == str(so_that), 20),
-             sql("gate", f"select envelope_json->'payload' from outbox where event_type = 'gate.solved' "
-                         f"and envelope_json->'payload'->>'projectId' = '{pid}'"))
+        # 3.75: gate.solved di bang Kafka (topic gate.solved), khong con outbox Postgres cua gate.
+        def so_nhan_gate_solved():
+            import json as _j
+            tot = -1
+            for dong in kafka_doc("gate.solved", 6000).splitlines():
+                i = dong.find("{")
+                if i < 0:
+                    continue
+                try:
+                    p = _j.loads(dong[i:])["payload"]
+                except (ValueError, KeyError):
+                    continue
+                if p.get("projectId") == pid:
+                    tot = max(tot, len(p.get("labels", [])))
+            return tot
+        kiem("event gate.solved (Kafka) chi dem cau con hieu luc (bo cau t1)",
+             cho(lambda: so_nhan_gate_solved() == so_that, 40, 3), so_nhan_gate_solved())
 
     print("\n[4] Cau VANG v1 bi loai (3.54): gate khong phat, khong cham bang no; phien cu het cau vang → 409 cau_hoi_doi")
     for u, x in bai:
         r = requests.post(G + f"/tasks/attempts/{x['attemptId']}/reports", headers=u["h"],
                           json={"sampleId": ids["v1"], "reason": "inappropriate"})
         kiem("labeler bao loi cau vang v1", r.status_code in (200, 201), r.text)
+    r = nguoi_thue_loai(ids["v1"])
+    kiem("nguoi thue loai cau vang v1 → 200 excluded", r.status_code == 200 and r.json()["status"] == "excluded", r.text)
     kiem("cau v1 da loai, view v_gate_gold khong con v1 (loc excluded_at)",
          sql("project", f"select excluded_at is not null from samples where id = '{ids['v1']}'") == "t"
          and sql("project", f"select count(*) from v_gate_gold where sample_id = '{ids['v1']}'") == "0")

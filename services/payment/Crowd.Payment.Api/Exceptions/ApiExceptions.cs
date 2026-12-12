@@ -32,6 +32,15 @@ namespace Crowd.Payment.Api.Exceptions
         }
     }
 
+    /// <summary>Mot nguon du lieu cua service khac chua doc duoc (vd danh sach tai khoan bi khoa) → 503, thu lai sau.</summary>
+    public sealed class DichVuTamThoiKhongDungDuocException : Exception
+    {
+        public DichVuTamThoiKhongDungDuocException(string message)
+            : base(message)
+        {
+        }
+    }
+
     /// <summary>
     /// Khong du dieu kien (403) kem MA ly do de frontend giai thich cho labeler:
     /// "chua_du_uy_tin", "bi_chan_khoi_du_an"...
@@ -108,6 +117,11 @@ namespace Crowd.Payment.Api.Exceptions
             {
                 status = StatusCodes.Status503ServiceUnavailable;
                 code = "cong_chua_xac_nhan";
+            }
+            else if (exception is DichVuTamThoiKhongDungDuocException)
+            {
+                status = StatusCodes.Status503ServiceUnavailable;
+                code = "du_lieu_tam_thoi_khong_doc_duoc";
             }
             else if (exception is CongThanhToanException)
             {

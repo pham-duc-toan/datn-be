@@ -108,6 +108,27 @@ namespace Crowd.Identity.Api.Services
             return new PagedResponse<AdminUserResponse> { Items = items, Page = trang, PageSize = co, Total = tong };
         }
 
+        /// <summary>
+        /// Admin tra ma nguoi xem doc tren anh / video lo ra ngoai → tai khoan (C24). MOT lan doc theo chi muc unique
+        /// ux_users_viewer_code, khong quet bang.
+        /// </summary>
+        public async Task<AdminUserResponse> TraMaNguoiXemAsync(string? ma, CancellationToken ct)
+        {
+            string? chuan = MaNguoiXem.ChuanHoa(ma);
+            if (chuan == null)
+            {
+                throw new InvalidValueException("ma_khong_hop_le", "Mã người xem gồm đúng 8 ký tự chữ và số (không có chữ O, I và số 0, 1).");
+            }
+
+            User? u = await _db.Users.AsNoTracking().FirstOrDefaultAsync(x => x.ViewerCode == chuan, ct);
+            if (u == null)
+            {
+                throw new NotFoundException("Không có tài khoản nào mang mã này.");
+            }
+
+            return await TaoResponseAsync(u, ct);
+        }
+
         public async Task<AdminUserResponse> KhoaAsync(Guid userId, string? lyDo, Caller caller, CancellationToken ct)
         {
             string ly = (lyDo ?? string.Empty).Trim();

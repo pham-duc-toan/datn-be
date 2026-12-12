@@ -31,6 +31,7 @@ namespace Crowd.Project.Domain.Projects
         /// <summary>EF Core dung constructor nay de dung lai doi tuong tu database.</summary>
         private List<string> _domains;
         private List<string> _languages;
+        private Dictionary<string, double> _matchThresholds;
 
         private LabelingProject()
         {
@@ -39,6 +40,7 @@ namespace Crowd.Project.Domain.Projects
             Description = string.Empty;
             _domains = new List<string>();
             _languages = new List<string>();
+            _matchThresholds = new Dictionary<string, double>(StringComparer.Ordinal);
             PreviewEnabled = true;
         }
 
@@ -79,18 +81,87 @@ namespace Crowd.Project.Domain.Projects
         /// <summary>So suat: toi da bay nhieu labeler lam bai. 0 = chua cau hinh.</summary>
         public int Slots { get; private set; }
 
+        // ---- THONG SO CHAM DA CHOT (kien truc 3.70) ----
+        // Nguoi thue khong chon cach cham: cac so duoi day la setting CHUNG cua admin, chot vao du an luc nguoi thue
+        // DANG du an (YeuCauPublish) va khong doi nua — du an dang chay giu luat da chot khi admin doi setting. Khi
+        // con Nhap, cac cot nay chi la gia tri tam (dich vu dung ThongSoChamDangDung de hien / xem truoc theo setting luc nay).
+
         /// <summary>
         /// t — ti le % cau tra loi giong da so toi thieu de DAT (cung voi: khong sai cau vang nao).
-        /// Nguoi thue chon trong khoang [x, y] admin dat (project.pass_threshold_min / _max).
+        /// Setting project.pass_threshold_percent luc dang du an.
         /// </summary>
         public int PassThresholdPercent { get; private set; }
 
         /// <summary>
         /// Lap suat trong: cham xong ma so bai DAT it hon so suat thi cac suat con lai trao cho bai giong da so
         /// nhieu nhat (cung % thi nop som hon), bai phai dung het cau vang va giong da so tu muc nay tro len.
-        /// null = khong lap (bai khong dat thi khong duoc thuong).
+        /// null = khong lap (bai khong dat thi khong duoc thuong). Setting project.fill_slots_* luc dang du an.
         /// </summary>
         public int? FillSlotsMinPercent { get; private set; }
+
+        /// <summary>
+        /// Cong cu so: lech toi da van tinh khop, % khoang [min, max] cua cong cu (labeling.number_tolerance_percent
+        /// luc dang du an).
+        /// </summary>
+        public double NumberTolerancePercent { get; private set; }
+
+        /// <summary>
+        /// Cong cu dang danh sach: F1 toi thieu de mot nguoi tinh la khop khi gop ket qua (quality.consensus_min_f1 luc dang
+        /// du an, kien truc 3.74). quality-svc va gop ket qua giao nguoi thue deu dung gia tri da chot nay.
+        /// </summary>
+        public double ConsensusMinF1 { get; private set; } = ThongSoCham.F1GopMacDinh;
+
+        /// <summary>Nguong khop theo loai cong cu (labeling.threshold.* luc dang du an): khung, da giac, diem moc...</summary>
+        public IReadOnlyDictionary<string, double> MatchThresholds
+        {
+            get { return _matchThresholds; }
+        }
+
+        /// <summary>Thong so cham da chot trong du an (khi con Nhap: gia tri tam — xem ThongSoChamDangDung).</summary>
+        public ThongSoCham ThongSoChamDaChot()
+        {
+            return new ThongSoCham(PassThresholdPercent, FillSlotsMinPercent, _matchThresholds, NumberTolerancePercent, ConsensusMinF1);
+        }
+
+        /// <summary>
+        /// Thong so cham dang CO HIEU LUC: du an da dang (tu Cho ky quy tro di) giu ban da chot; du an con Nhap chua chot
+        /// nen theo setting luc nay (hienHanh) — de xem truoc / bai test cua du an Nhap cham dung nhu se cham sau khi dang.
+        /// </summary>
+        public ThongSoCham ThongSoChamDangDung(ThongSoCham hienHanh)
+        {
+            if (hienHanh == null)
+            {
+                throw new ArgumentNullException(nameof(hienHanh));
+            }
+
+            return Status == ProjectStatus.Draft ? hienHanh : ThongSoChamDaChot();
+        }
+
+        /// <summary>
+        /// Chot thong so cham vao du an. Chi khi con Nhap hoac dang Cho ky quy (luc dang du an): sau do du an co the da co
+        /// nguoi nop bai theo luat nay nen khong doi giua chung. Seed goi sau YeuCauPublish de ghi nguong rieng cua kich ban.
+        /// </summary>
+        public void ChotThongSoCham(ThongSoCham thongSo, DateTimeOffset luc)
+        {
+            if (thongSo == null)
+            {
+                throw new ArgumentNullException(nameof(thongSo));
+            }
+
+            if (Status != ProjectStatus.Draft && Status != ProjectStatus.PendingEscrow)
+            {
+                throw new RuleViolationException(
+                    "khong_doi_thong_so_cham",
+                    "Dự án đã đăng, cách chấm đã chốt — không đổi giữa chừng để không đổi luật với người đã nộp bài.");
+            }
+
+            PassThresholdPercent = thongSo.NguongDatPhanTram;
+            FillSlotsMinPercent = thongSo.SanLapSuatPhanTram;
+            NumberTolerancePercent = thongSo.SaiLechSoPhanTram;
+            ConsensusMinF1 = thongSo.F1GopToiThieu;
+            _matchThresholds = new Dictionary<string, double>(thongSo.NguongKhopTheoLoai, StringComparer.Ordinal);
+            UpdatedAt = luc;
+        }
 
         public DateTimeOffset? Deadline { get; private set; }
 
@@ -253,8 +324,23 @@ namespace Crowd.Project.Domain.Projects
         /// </summary>
         public int PlatformFeePercent { get; private set; }
 
-        /// <summary>true tu luc ledger xac nhan giu tien. Huy luc do thi phai hoan tien.</summary>
+        /// <summary>
+        /// true tu luc ledger xac nhan giu tien. Huy luc do thi phai hoan tien. Ve Nhap (tu choi / huy gui duyet / qua han)
+        /// thi ky quy da tra ve vi → false lai.
+        /// </summary>
         public bool WasEscrowed { get; private set; }
+
+        /// <summary>
+        /// Lan gui duyet (1, 2, 3...): moi lan publish tang 1, kem trong project.publish_requested. Ledger ky quy theo
+        /// (du an, lan gui). 0 = chua tung publish.
+        /// </summary>
+        public int SubmissionRound { get; private set; }
+
+        /// <summary>
+        /// Nguyen nhan du an dang o Nhap sau khi bi rut ve (VeNhapBoi: admin_rejected / owner_withdrew / approval_expired /
+        /// escrow_rejected); ly do chu nam o StatusReason. Xoa khi publish lai. null = Nhap binh thuong.
+        /// </summary>
+        public string? ReturnedBy { get; private set; }
 
         public DateTimeOffset CreatedAt { get; private set; }
 
@@ -311,7 +397,7 @@ namespace Crowd.Project.Domain.Projects
             duAn.AllowProfessional = true;
             duAn.EntranceQuestionCount = quyDinh.SoCauTestMacDinh;
             duAn.EntrancePassPercent = quyDinh.NguongDauMacDinh;
-            duAn.PassThresholdPercent = Math.Clamp(80, quyDinh.NguongDatToiThieu, quyDinh.NguongDatToiDa);
+            duAn.ChotThongSoCham(quyDinh.ThongSoChamHienHanh, luc);
 
             return duAn;
         }
@@ -344,38 +430,18 @@ namespace Crowd.Project.Domain.Projects
         }
 
         /// <summary>
-        /// Tien theo CA DU AN (docs 3.18): thuong moi nguoi dat, so suat, nguong t, han chot.
+        /// Tien theo CA DU AN (docs 3.18): thuong moi nguoi dat, so suat, han chot.
         /// Ky quy = so suat x (thuong + phi) (+ ngan sach cong link) — tinh tu dong, khong nhap tay.
+        /// Nguong dat t va lap suat trong KHONG con do nguoi thue chon (kien truc 3.70): setting chung, chot luc dang du an.
         /// </summary>
         public void DatCauHinhGia(
             long rewardVnd,
             int slots,
-            int passThresholdPercent,
-            DateTimeOffset deadline,
-            DateTimeOffset luc,
-            QuyDinhDuAn quyDinh)
-        {
-            DatCauHinhGia(rewardVnd, slots, passThresholdPercent, null, deadline, luc, quyDinh);
-        }
-
-        /// <param name="fillSlotsMinPercent">Lap suat trong (xem FillSlotsMinPercent): null = khong lap; 0..t.</param>
-        public void DatCauHinhGia(
-            long rewardVnd,
-            int slots,
-            int passThresholdPercent,
-            int? fillSlotsMinPercent,
             DateTimeOffset deadline,
             DateTimeOffset luc,
             QuyDinhDuAn quyDinh)
         {
             ChiKhiNhap("đổi cấu hình giá");
-
-            if (fillSlotsMinPercent.HasValue && (fillSlotsMinPercent.Value < 0 || fillSlotsMinPercent.Value > passThresholdPercent))
-            {
-                throw new InvalidValueException(
-                    "san_lap_suat_khong_hop_le",
-                    "Mức giống đa số tối thiểu để lấp suất trống phải từ 0% đến ngưỡng đạt (" + passThresholdPercent + "%).");
-            }
 
             if (rewardVnd <= 0)
             {
@@ -396,13 +462,6 @@ namespace Crowd.Project.Domain.Projects
                     "Số suất thưởng phải từ " + quyDinh.SoSuatToiThieu + " đến " + quyDinh.SoSuatToiDa + " người.");
             }
 
-            if (passThresholdPercent < quyDinh.NguongDatToiThieu || passThresholdPercent > quyDinh.NguongDatToiDa)
-            {
-                throw new InvalidValueException(
-                    "nguong_dat_ngoai_khoang",
-                    "Ngưỡng đạt phải từ " + quyDinh.NguongDatToiThieu + "% đến " + quyDinh.NguongDatToiDa + "%.");
-            }
-
             if (deadline <= luc)
             {
                 throw new InvalidValueException("deadline_da_qua", "Hạn chót phải ở tương lai.");
@@ -417,8 +476,6 @@ namespace Crowd.Project.Domain.Projects
 
             RewardVnd = rewardVnd;
             Slots = slots;
-            PassThresholdPercent = passThresholdPercent;
-            FillSlotsMinPercent = fillSlotsMinPercent;
             Deadline = deadline;
             UpdatedAt = luc;
         }
@@ -748,7 +805,6 @@ namespace Crowd.Project.Domain.Projects
         /// <param name="soCauThat">So mau KHONG phai cau vang (moi labeler lam het).</param>
         /// <param name="coDuLieuDangXuLy">Con lo du lieu dang xu ly — chua biet het so cau.</param>
         /// <param name="congCuChoCongLink">Loai cong cu khach vang lai lam duoc (gate.allowed_tools); null = khong kiem.</param>
-        /// <param name="soVideoDangChuanBi">File video media-svc chua chuan bi xong (Sample.MediaState) — chan publish.</param>
         /// <summary>Cau tieng Viet ngan cho tung ma thieu (nguoi dung doc, khong lo ma).</summary>
         public static string MoTaConThieu(IReadOnlyList<string> thieu)
         {
@@ -777,13 +833,11 @@ namespace Crowd.Project.Domain.Projects
             { "chua_cau_hinh_gia", "chưa đặt tiền thưởng, số suất hoặc hạn chót" },
             { "chua_co_du_lieu", "chưa có dữ liệu" },
             { "du_lieu_dang_xu_ly", "dữ liệu đang được xử lý" },
-            { "video_dang_chuan_bi", "video đang được chuẩn bị" },
             { "deadline_da_qua", "hạn chót đã qua" },
             { "han_chot_qua_xa", "hạn chót xa hơn mức cho phép" },
             { "thieu_cau_hoi_vang_cho_test", "thiếu câu hỏi vàng cho bài test đầu vào" },
             { "thuong_duoi_toi_thieu", "tiền thưởng mỗi suất dưới mức tối thiểu" },
             { "so_suat_khong_hop_le", "số suất nằm ngoài giới hạn" },
-            { "nguong_dat_ngoai_khoang", "ngưỡng đạt nằm ngoài khoảng cho phép" },
             { "qua_nhieu_cau", "quá nhiều câu hỏi trong một bài" },
             { "chua_cau_hinh_cong_link", "cổng link chưa có đơn giá hoặc ngân sách" },
             { "cong_cu_khong_hop_cong_link", "có công cụ không dùng được trên cổng link" },
@@ -792,7 +846,7 @@ namespace Crowd.Project.Domain.Projects
 
         public IReadOnlyList<string> NhungGiConThieu(
             int soCauThat, int soCauVangChoTest, bool coDuLieuDangXuLy, QuyDinhDuAn quyDinh,
-            IReadOnlyCollection<string>? congCuChoCongLink, DateTimeOffset luc, int soVideoDangChuanBi = 0)
+            IReadOnlyCollection<string>? congCuChoCongLink, DateTimeOffset luc)
         {
             if (quyDinh == null)
             {
@@ -814,11 +868,6 @@ namespace Crowd.Project.Domain.Projects
             if (coDuLieuDangXuLy)
             {
                 thieu.Add("du_lieu_dang_xu_ly");
-            }
-
-            if (soVideoDangChuanBi > 0)
-            {
-                thieu.Add("video_dang_chuan_bi");
             }
 
             if (LabelSchema == null)
@@ -859,11 +908,6 @@ namespace Crowd.Project.Domain.Projects
                 {
                     thieu.Add("so_suat_khong_hop_le");
                 }
-
-                if (PassThresholdPercent < quyDinh.NguongDatToiThieu || PassThresholdPercent > quyDinh.NguongDatToiDa)
-                {
-                    thieu.Add("nguong_dat_ngoai_khoang");
-                }
             }
 
             if (soCauThat <= 0)
@@ -887,21 +931,15 @@ namespace Crowd.Project.Domain.Projects
         /// Canh bao KHONG chan publish:
         ///   - tap nhan co cau tra loi mo (freeText) → "cham_cau_tra_loi_mo_lau": khi du an ket thuc, quality-svc cho
         ///     ml-svc phan tich nghia tung cau roi moi cham (kien truc 3.19), tien cong cua labeler co muon hon;
-        ///   - co file video media-svc khong chuan bi duoc (file hong) → "video_khong_xu_ly_duoc". Khong chan: chua co
-        ///     cach xoa tung mau, chan thi nguoi thue ket — admin xem canh bao roi quyet duyet / tu choi.
         /// Thieu cau vang kiem tra KHONG con canh bao (10/2026): cau vang la tuy chon, nguoi thue khong can bi nhac.
+        /// (C23: bo canh bao "video_khong_xu_ly_duoc" — khong con buoc chuan bi video.)
         /// </summary>
-        public static IReadOnlyList<string> CanhBao(LabelSchema? tapNhan, int soVideoLoi)
+        public static IReadOnlyList<string> CanhBao(LabelSchema? tapNhan)
         {
             List<string> ds = new List<string>();
             if (tapNhan != null && tapNhan.Tools.Any(t => t.Kind == ToolKinds.FreeText))
             {
                 ds.Add("cham_cau_tra_loi_mo_lau");
-            }
-
-            if (soVideoLoi > 0)
-            {
-                ds.Add("video_khong_xu_ly_duoc");
             }
 
             return ds;
@@ -937,7 +975,7 @@ namespace Crowd.Project.Domain.Projects
         /// </summary>
         public void YeuCauPublish(
             int soCauThat, int soCauVangChoTest, int phanTramPhi, bool coDuLieuDangXuLy, QuyDinhDuAn quyDinh,
-            IReadOnlyCollection<string>? congCuChoCongLink, DateTimeOffset luc, int soVideoDangChuanBi = 0)
+            IReadOnlyCollection<string>? congCuChoCongLink, DateTimeOffset luc)
         {
             ChiKhiNhap("publish");
 
@@ -946,7 +984,7 @@ namespace Crowd.Project.Domain.Projects
                 throw new InvalidValueException("phi_khong_hop_le", "Phí nền tảng phải từ 0 đến 100%.");
             }
 
-            IReadOnlyList<string> thieu = NhungGiConThieu(soCauThat, soCauVangChoTest, coDuLieuDangXuLy, quyDinh, congCuChoCongLink, luc, soVideoDangChuanBi);
+            IReadOnlyList<string> thieu = NhungGiConThieu(soCauThat, soCauVangChoTest, coDuLieuDangXuLy, quyDinh, congCuChoCongLink, luc);
             if (thieu.Count > 0)
             {
                 throw new RuleViolationException(
@@ -956,6 +994,15 @@ namespace Crowd.Project.Domain.Projects
 
             PlatformFeePercent = phanTramPhi;
             QuestionCount = soCauThat;
+
+            // CHOT cach cham theo setting chung luc nay (cung moc voi phi nen tang): tu day du an giu luat nay, admin doi setting
+            // sau do chi anh huong du an dang sau. Chon moc dang (khong phai luc duyet): luc duyet nguoi thue da ky quy xong,
+            // con luc dang thi chua ai nop bai nen chot o day khong doi luat cua ai; sua roi dang lai (ve Nhap) thi chot lai.
+            ChotThongSoCham(quyDinh.ThongSoChamHienHanh, luc);
+
+            // Moi lan publish la mot lan gui duyet moi; ly do tu choi / nguyen nhan ve Nhap lan truoc het hieu luc.
+            SubmissionRound++;
+            ReturnedBy = null;
             DoiTrangThai(ProjectStatus.PendingEscrow, null, luc);
         }
 
@@ -973,6 +1020,7 @@ namespace Crowd.Project.Domain.Projects
         public void KyQuyBiTuChoi(string lyDo, DateTimeOffset luc)
         {
             ChiKhi(ProjectStatus.PendingEscrow, "từ chối ký quỹ");
+            ReturnedBy = VeNhapBoi.KyQuyBiTuChoi;
             DoiTrangThai(ProjectStatus.Draft, lyDo, luc);
         }
 
@@ -993,16 +1041,47 @@ namespace Crowd.Project.Domain.Projects
         }
 
         /// <summary>
-        /// Admin tu choi: Cho duyet → Huy. Da ky quy nen service phat
-        /// project.cancelled de ledger hoan tien (compensation cua saga).
+        /// Admin tu choi: Cho duyet → NHAP kem ly do (C15) — nguoi thue sua roi gui duyet lai, khong phai tao du an moi.
+        /// Service phat project.returned_to_draft (khong phai project.cancelled) de ledger tra ky quy cua lan gui nay.
         /// </summary>
         public void TuChoiDuyet(string lyDo, DateTimeOffset luc)
         {
             ChiKhi(ProjectStatus.PendingApproval, "từ chối duyệt");
-            BatBuocCoLyDo(lyDo);
+            if (string.IsNullOrWhiteSpace(lyDo))
+            {
+                throw new InvalidValueException("thieu_ly_do", "Phải ghi lý do từ chối để người thuê biết cần sửa gì (dự án sẽ về Nháp để họ sửa).");
+            }
 
-            ClosedAt = luc;
-            DoiTrangThai(ProjectStatus.Cancelled, lyDo, luc);
+            VeNhap(VeNhapBoi.AdminTuChoi, lyDo.Trim(), luc);
+        }
+
+        /// <summary>
+        /// Nguoi thue bam "Huy gui duyet" (C16): Cho ky quy / Cho duyet → NHAP, sua xong publish lai. Khong dong du an
+        /// ("Huy du an" van la mot viec khac, chi o Nhap). Cho ky quy cung rut duoc: ledger xu ly dung o moi thu tu toi
+        /// (kien truc 3.71), event escrow.reserved cua lan nay toi sau thi bi bo qua.
+        /// </summary>
+        public void RutGuiDuyet(DateTimeOffset luc)
+        {
+            Nem(ChanRutGuiDuyet());
+            VeNhap(VeNhapBoi.NguoiThueRut, null, luc);
+        }
+
+        public RuleViolationException? ChanRutGuiDuyet()
+        {
+            if (Status == ProjectStatus.PendingEscrow || Status == ProjectStatus.PendingApproval)
+            {
+                return null;
+            }
+
+            return KhongTheKhi("huỷ gửi duyệt");
+        }
+
+        private void VeNhap(string boi, string? lyDo, DateTimeOffset luc)
+        {
+            WasEscrowed = false;
+            SubmittedForApprovalAt = null;
+            ReturnedBy = boi;
+            DoiTrangThai(ProjectStatus.Draft, lyDo, luc);
         }
 
         /// <summary>Qua han cho duyet chua? Worker nen dung de tim du an can tu huy.</summary>
@@ -1013,7 +1092,7 @@ namespace Crowd.Project.Domain.Projects
                    && luc - SubmittedForApprovalAt.Value >= hanChoDuyet;
         }
 
-        /// <summary>Compensation cua saga: khong ai duyet trong han → huy + hoan ky quy.</summary>
+        /// <summary>Compensation cua saga: khong ai duyet trong han → ve Nhap + hoan ky quy (nguoi thue sua roi gui lai duoc).</summary>
         public void HuyDoQuaHanChoDuyet(TimeSpan hanChoDuyet, DateTimeOffset luc)
         {
             if (!DaQuaHanChoDuyet(hanChoDuyet, luc))
@@ -1023,8 +1102,7 @@ namespace Crowd.Project.Domain.Projects
                     "Dự án chưa quá hạn chờ duyệt.");
             }
 
-            ClosedAt = luc;
-            DoiTrangThai(ProjectStatus.Cancelled, "Quá hạn chờ duyệt — đã tự huỷ và hoàn ký quỹ.", luc);
+            VeNhap(VeNhapBoi.QuaHanChoDuyet, "Quá hạn chờ duyệt — đã về Nháp và hoàn ký quỹ.", luc);
         }
 
         public void TamDung(DateTimeOffset luc)
@@ -1052,7 +1130,7 @@ namespace Crowd.Project.Domain.Projects
         }
 
         /// <summary>
-        /// Dong thu bai (du suat / het han / ket thuc som — ThuBaiService, cung transaction):
+        /// Dong thu bai (het han / ket thuc som — ThuBaiService, cung transaction):
         /// Dang chay / Tam dung → Dang cham. Event den lai (da cham / da xong) → false, khong lam gi.
         /// </summary>
         public bool BatDauCham(DateTimeOffset luc)
@@ -1073,7 +1151,7 @@ namespace Crowd.Project.Domain.Projects
         }
 
         /// <summary>
-        /// Da cham, het han khieu nai, khong con khieu nai mo (ThuBaiService chot): Dang cham → Hoan thanh.
+        /// Da cham xong, chot ngay (CollectionRound.ChotSauCham trong ThuBaiService): Dang cham → Hoan thanh.
         /// Event den lai → false.
         /// </summary>
         public bool HoanThanh(DateTimeOffset luc)
@@ -1093,9 +1171,8 @@ namespace Crowd.Project.Domain.Projects
         /// Nguoi thue huy du an. Du an da chay phai TAM DUNG truoc va CHUA CO BAI NAO NOP (service dem
         /// attempts cung transaction) — co bai nop thi phai "ket thuc som" de cham, khong de ai lam khong cong.
         ///
-        /// KHONG cho huy luc Cho ky quy: yeu cau giu tien dang tren duong toi
-        /// ledger. Huy luc nay thi escrow.reserved toi SAU se giu tien cho mot du
-        /// an da chet. Doi vai giay cho ledger tra loi roi hay huy.
+        /// "Huy du an" (dong han) CHI o Nhap hoac Tam dung (va Dang chay phai tam dung truoc). Dang Cho ky quy / Cho duyet
+        /// thi dung "Huy gui duyet" (RutGuiDuyet) — ve Nhap de sua, khong dong du an (C16).
         /// </summary>
         public void Huy(string? lyDo, DateTimeOffset luc)
         {
@@ -1363,9 +1440,14 @@ namespace Crowd.Project.Domain.Projects
                 return CanTamDungTruoc("huỷ");
             }
 
-            bool duocHuy = Status == ProjectStatus.Draft
-                           || Status == ProjectStatus.PendingApproval
-                           || Status == ProjectStatus.Paused;
+            if (Status == ProjectStatus.PendingEscrow || Status == ProjectStatus.PendingApproval)
+            {
+                return new RuleViolationException(
+                    "dang_gui_duyet_dung_huy_gui_duyet",
+                    "Dự án đang trong quá trình gửi duyệt — bấm “Huỷ gửi duyệt” để đưa về Nháp (tiền ký quỹ được hoàn) rồi sửa hoặc huỷ dự án.");
+            }
+
+            bool duocHuy = Status == ProjectStatus.Draft || Status == ProjectStatus.Paused;
             return duocHuy ? null : KhongTheKhi("huỷ");
         }
 
@@ -1379,7 +1461,7 @@ namespace Crowd.Project.Domain.Projects
 
             return new RuleViolationException(
                 "khong_the_xoa_du_an",
-                "Dự án chưa kết thúc — hãy huỷ hoặc kết thúc dự án trước khi xoá.");
+                "Dự án chưa kết thúc — hãy huỷ gửi duyệt, huỷ hoặc kết thúc dự án trước khi xoá.");
         }
 
         public RuleViolationException? ChanThemThanhVien()
@@ -1392,6 +1474,36 @@ namespace Crowd.Project.Domain.Projects
             return PublishedAt == null
                 ? new RuleViolationException("du_an_chua_duoc_duyet", "Dự án chưa được admin duyệt — chưa thêm thành viên hay tạo mã mời được.")
                 : null;
+        }
+
+        /// <summary>
+        /// Chu du an CHAN mot labeler. Dang cham thi khong cho: ket qua cham da dung bai cua nguoi do de so da so voi moi
+        /// bai khac, huy giua chung la phai cham lai ca du an. Cac trang thai con lai cho chan (kien truc 3.68).
+        /// </summary>
+        public RuleViolationException? ChanChanThanhVien()
+        {
+            if (Status == ProjectStatus.Grading)
+            {
+                return new RuleViolationException(
+                    "dang_cham_khong_chan_duoc",
+                    "Dự án đang chấm — chặn sau khi chấm xong (bài đã nộp sẽ được tính).");
+            }
+
+            return null;
+        }
+
+        public void KiemTraChoChanThanhVien()
+        {
+            Nem(ChanChanThanhVien());
+        }
+
+        /// <summary>
+        /// Chan luc du an CHUA ket thuc (Dang chay / Tam dung) thi huy MOI bai cua nguoi bi chan, ke ca bai da nop.
+        /// Hoan thanh / Da huy: chi chan, khong huy bai nao (ket qua va tien da tra giu nguyen). Dang cham: khong chan duoc.
+        /// </summary>
+        public bool ChanThiHuyBaiDaNop()
+        {
+            return !DaKetThuc() && Status != ProjectStatus.Grading;
         }
 
         private static void Nem(RuleViolationException? loi)

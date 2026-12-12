@@ -691,7 +691,7 @@ namespace Crowd.Seeding
                 EscrowedAgo = NgayGio(8, 23),
                 PublishedAgo = NgayGio(8, 22),
                 GradedAgo = NgayGio(4, 0),
-                CompletedAgo = NgayGio(1, 0),
+                CompletedAgo = NgayGio(4, 0),
                 Samples = mau,
                 Members = new SeedMember[]
                 {

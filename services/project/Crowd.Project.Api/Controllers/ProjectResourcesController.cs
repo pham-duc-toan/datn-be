@@ -348,13 +348,15 @@ namespace Crowd.Project.Api.Controllers
         }
 
         /// <summary>
-        /// GET /projects/{id}/samples?page=&amp;pageSize=&amp;ids=a,b,c&amp;trangThai= — kem ten file goc va link xem file
-        /// 5 phut (hoac noi dung text). ids: chi lay cac mau nay (toi da 100). trangThai: dang_xu_ly | loi | san_sang
-        /// (bo trong = tat ca, ke ca mau chua nap xong / loi).
+        /// GET /projects/{id}/samples?page=&amp;pageSize=&amp;ids=a,b,c&amp;state= — kem ten file goc va link xem file
+        /// 5 phut (hoac noi dung text). ids: chi lay cac mau nay (toi da 100). state: ready | failed | processing | all
+        /// (mac dinh all = ca mau chua nap xong / loi — man Du lieu; cho chon cau vang, bai test, xem truoc goi state=ready).
+        /// trangThai (san_sang | loi | dang_xu_ly) la ten cu cua cung bo loc.
         /// </summary>
         [HttpGet("samples")]
         public async Task<IActionResult> Mau(
-            Guid projectId, [FromQuery] int page, [FromQuery] int pageSize, [FromQuery] string? ids, [FromQuery] string? trangThai, CancellationToken ct)
+            Guid projectId, [FromQuery] int page, [FromQuery] int pageSize, [FromQuery] string? ids, [FromQuery] string? state,
+            [FromQuery] string? trangThai, CancellationToken ct)
         {
             List<Guid>? loc = null;
             if (!string.IsNullOrWhiteSpace(ids))
@@ -373,7 +375,7 @@ namespace Crowd.Project.Api.Controllers
             }
 
             return Ok(await _service.DanhSachMauAsync(
-                projectId, page, pageSize, loc, trangThai, Caller.TuHttp(HttpContext, ActorRole.Business), ct));
+                projectId, page, pageSize, loc, state, trangThai, Caller.TuHttp(HttpContext, ActorRole.Business), ct));
         }
     }
 

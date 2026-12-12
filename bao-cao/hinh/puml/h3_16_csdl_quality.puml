@@ -57,6 +57,7 @@ entity pending_attempts {
   --
   project_id : uuid
   queued_at, fraud_checked_at : timestamptz
+  freetext_done_at : timestamptz
 }
 entity sample_majorities {
   * project_id : uuid <<PK>>
@@ -98,10 +99,34 @@ entity review_results {
   labeler_id : uuid
   questions : jsonb
 }
+entity freetext_vectors {
+  * attempt_id : uuid <<PK>>
+  * sample_id : uuid <<PK>>
+  * tool : varchar <<PK>>
+  --
+  project_id : uuid
+  model : varchar
+  vector : real[]
+}
+entity project_archives {
+  * project_id : uuid <<PK>>
+  --
+  closed_at : timestamptz
+  archived_at, purged_at : timestamptz
+}
+entity project_reports {
+  * project_id : uuid <<PK>>
+  --
+  summary, labelers : jsonb
+  created_at : timestamptz
+}
 project_gradings ||-down-o{ sample_majorities
+project_gradings ||-down-o| project_archives
+project_archives ||-right-o| project_reports
 project_gradings ||-down-o{ jobs
 jobs ||-down-o{ review_results
 project_gradings -[hidden]right- pending_attempts
 pending_attempts -[hidden]right- reputations
 reputations -[hidden]right- fraud_cases
+sample_majorities -[hidden]right- freetext_vectors
 @enduml

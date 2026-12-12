@@ -45,7 +45,7 @@ namespace Crowd.BuildingBlocks.Persistence.Tests.Consumers
         [Fact]
         public void Tien_viet_cho_mo_ta()
         {
-            Assert.Equal("500.000 đ", ViecCanXuLyTay.Tien(500000));
+            Assert.Equal("500.000 đ", CaKyThuat.Tien(500000));
         }
     }
 }

@@ -55,7 +55,7 @@ namespace Crowd.Gate.Infrastructure.Source
         {
             List<DuAnCong> ds = new List<DuAnCong>();
             await using (NpgsqlCommand cmd = _project.CreateCommand(
-                "SELECT project_id, owner_id, modality, label_schema::text, unit_price_vnd, platform_fee_vnd, status FROM v_gate_projects"))
+                "SELECT project_id, owner_id, modality, label_schema::text, unit_price_vnd, platform_fee_vnd, status, match_thresholds::text, number_tolerance_percent FROM v_gate_projects"))
             await using (NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct))
             {
                 while (await r.ReadAsync(ct))
@@ -68,11 +68,31 @@ namespace Crowd.Gate.Infrastructure.Source
                         r.IsDBNull(3) ? "{}" : r.GetString(3),
                         r.GetInt64(4),
                         r.GetInt64(5),
-                        trangThai));
+                        trangThai,
+                        DocNguongKhop(r.IsDBNull(7) ? null : r.GetString(7), r.IsDBNull(8) ? 0 : r.GetDouble(8))));
                 }
             }
 
             return ds;
+        }
+
+        /// <summary>
+        /// Nguong khop da chot (jsonb {"bbox":0.5,...}) + lech cong cu so (% khoang min-max) → NguongKhop. Rong / loi doc →
+        /// mac dinh cua thu vien (du an chua co so da chot).
+        /// </summary>
+        public static NguongKhop DocNguongKhop(string? json, double saiLechSoPhanTram)
+        {
+            Dictionary<string, double> theoLoai = new Dictionary<string, double>(StringComparer.Ordinal);
+            if (!string.IsNullOrWhiteSpace(json))
+            {
+                Dictionary<string, double>? doc = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, double>>(json);
+                if (doc != null)
+                {
+                    theoLoai = doc;
+                }
+            }
+
+            return new NguongKhop(theoLoai, saiLechSoPhanTram < 0 ? 0 : saiLechSoPhanTram);
         }
 
         /// <summary>Mau + cau vang kiem tra cua MOT du an (sau publish khong doi — moi du an nap mot lan).</summary>

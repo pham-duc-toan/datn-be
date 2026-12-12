@@ -41,7 +41,8 @@ class GiaLap(pb_grpc.QualityDataServicer):
                            label_schema_json='{"tools":[{"name":"loai","kind":"classification"}]}',
                            pass_threshold_percent=70, slots=3, question_count=5, status="Grading",
                            published_at=_ts(LUC), finish_reason="het_han", collection_finished_at=_ts(LUC + timedelta(hours=1)),
-                           excluded_sample_ids=[str(MAU)])
+                           excluded_sample_ids=[str(MAU)], match_thresholds={"bbox": 0.6, "span": 1.0}, number_tolerance_percent=2.5,
+                           consensus_min_f1=0.65)
         return r
 
     async def ListSubmittedAttempts(self, request, context):
@@ -50,7 +51,7 @@ class GiaLap(pb_grpc.QualityDataServicer):
             attempt_id=str(BAI), labeler_id=str(NGUOI), sample_ids=[str(MAU)], label_count=1, answered_total=4,
             gold_total=3, gold_correct=3, started_at=_ts(LUC), submitted_at=_ts(LUC + timedelta(seconds=40)),
             graded=True, comparable_count=1, matched_count=1, agreement_percent=100, passed=True, rewarded=True,
-            appeal_state="None", client_ip="203.113.5.9")])
+            client_ip="203.113.5.9")])
 
     async def StreamLabels(self, request, context):
         self._ghi_khoa(context)
@@ -88,6 +89,9 @@ async def test_du_an_doi_kieu_va_gui_khoa_noi_bo(may_chu):
     assert d.fill_slots_min_percent is None  # optional khong gui → None, khong phai 0
     assert d.finish_reason == "het_han" and d.collection_finished_at == LUC + timedelta(hours=1)
     assert d.excluded_sample_ids == frozenset({str(MAU)})
+    # Thong so cham da chot trong du an (khong doc setting luc cham).
+    assert d.match_thresholds == {"bbox": 0.6, "span": 1.0} and d.number_tolerance_percent == 2.5
+    assert d.consensus_min_f1 == 0.65   # F1 gop cung chot luc publish (3.74)
     assert may_chu.khoa == ["khoa-test"]
 
 

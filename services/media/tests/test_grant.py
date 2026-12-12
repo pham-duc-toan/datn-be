@@ -12,7 +12,7 @@ TOKEN_VECTOR = (
     "ZGVmZ2hpamtsbW5vMzmoREPYerxZQGXK61RbzHPzNzumXcJDlvydecqSiHml2HHtfSOqNczCSQ7Mc_v-OXe6lAJwYxrIw57k3bOXpzq-6Tz7eQk3"
     "uULfcSO4HNRWSi0Glfe_9O3DBOZXMT5ztFOhTVh-i02AyfP2kT6LxREYsyzsSooHgVSggumHO_QBrKubWgFgB-sidD-r8C7t_KKeMiNk5_BSvgZj"
     "kH_C2LwTSjOy5sOJBjnGks5Ygbu0y--dA4dm-0w1JWX2tCv65xsy3pw4QDV2S0ZXcQ7GPHR8ojazbDif3jplp87ff54iS47Z0KcRHHbNPrTEMPLz"
-    "fPRqicnmmqqzlWgGQ0yR_hNRpqIUSOD0hznhssiWLiCYu30Gh1oIFft5d2VZSnRD48clWwVWNSZmfok_xbtAJyrh4mYG"
+    "fPRuyofm1_rwxipbEg7Kq0dfqOUFWbbsjD_gtMiWLiOYuzDNSFqHKNmVKvj_FjTtge9h"
 )
 
 
@@ -26,7 +26,7 @@ def test_giai_dung_vector_csharp():
     assert q.modality == "image"
     assert q.user_id == uuid.UUID("44444444-4444-4444-4444-444444444444")
     assert q.guest_session_id is None
-    assert q.role == "labeler" and q.mode == "watermarked"
+    assert q.role == "labeler"
     assert q.issued_at == datetime.fromtimestamp(1760000000, timezone.utc)
     assert q.het_han(datetime.fromtimestamp(1760000300, timezone.utc))
     assert not q.het_han(datetime.fromtimestamp(1760000299, timezone.utc))
@@ -64,27 +64,39 @@ def _ma_hoa(khoa: bytes, noi_dung: dict) -> str:
 
 def _noi_dung_goc() -> dict:
     return {"v": 1, "g": str(uuid.uuid4()), "s": str(uuid.uuid4()), "p": str(uuid.uuid4()), "k": "p/a.mp4", "mo": "video",
-            "u": str(uuid.uuid4()), "gs": None, "r": "labeler", "m": "watermarked", "iat": 1760000000, "exp": 1760000300}
+            "u": str(uuid.uuid4()), "gs": None, "r": "labeler", "iat": 1760000000, "exp": 1760000300}
 
 
-def test_truong_watermark_noi_va_doan_video():
+def test_doan_video_a_b_tuy_chon():
     khoa = doc_khoa(KHOA_VECTOR)
-    nd = _noi_dung_goc() | {"wt": "nguồn: u - Công ty A - gannhan.vn", "ws": "nguồn: Công ty A - gannhan.vn", "a": 120.0, "b": 240.5}
-    q = giai_ma(khoa, _ma_hoa(khoa, nd))
-    assert q.chu_ca_nhan == "nguồn: u - Công ty A - gannhan.vn"
-    assert q.chu_chung == "nguồn: Công ty A - gannhan.vn"
+    q = giai_ma(khoa, _ma_hoa(khoa, _noi_dung_goc() | {"a": 120.0, "b": 240.5}))
     assert (q.bat_dau, q.ket_thuc) == (120.0, 240.5)
-
-
-def test_token_kieu_cu_khong_co_truong_moi():
-    khoa = doc_khoa(KHOA_VECTOR)
     q = giai_ma(khoa, _ma_hoa(khoa, _noi_dung_goc()))
-    assert q.chu_ca_nhan is None and q.chu_chung is None and q.bat_dau is None and q.ket_thuc is None
+    assert q.bat_dau is None and q.ket_thuc is None
+
+
+def test_token_cu_con_truong_watermark_van_doc_duoc_truong_thua_bi_bo_qua():
+    # C23: token tao truoc khi bo watermark con song vai phut — co "m", "wt", "ws" — phai doc binh thuong.
+    khoa = doc_khoa(KHOA_VECTOR)
+    cu = _noi_dung_goc() | {"m": "watermarked", "wt": "nguồn: u - gannhan.vn", "ws": "nguồn: gannhan.vn"}
+    q = giai_ma(khoa, _ma_hoa(khoa, cu))
+    assert q.storage_key == "p/a.mp4" and q.role == "labeler"
+    assert not hasattr(q, "mode") and not hasattr(q, "chu_ca_nhan")
 
 
 def test_co_xem_truoc_dung_chung():
     khoa = doc_khoa(KHOA_VECTOR)
-    nd = _noi_dung_goc() | {"u": None, "r": "preview", "xt": 1, "ws": "nguồn: Công ty A - gannhan.vn"}
+    nd = _noi_dung_goc() | {"u": None, "r": "preview", "xt": 1}
     q = giai_ma(khoa, _ma_hoa(khoa, nd))
-    assert q.xem_truoc and q.user_id is None and q.chu_chung == "nguồn: Công ty A - gannhan.vn"
+    assert q.xem_truoc and q.user_id is None
     assert not giai_ma(khoa, _ma_hoa(khoa, _noi_dung_goc())).xem_truoc
+
+
+def test_thieu_truong_bat_buoc_hoac_sai_phien_ban_thi_tu_choi():
+    khoa = doc_khoa(KHOA_VECTOR)
+    for sai in ({"v": 2}, {"k": None}):
+        nd = _noi_dung_goc() | sai
+        if sai.get("k", 1) is None:
+            nd.pop("k")
+        with pytest.raises(TokenKhongHopLe):
+            giai_ma(khoa, _ma_hoa(khoa, nd))

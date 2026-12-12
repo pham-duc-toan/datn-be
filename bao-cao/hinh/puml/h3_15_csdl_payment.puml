@@ -53,7 +53,9 @@ entity payment_intents {
   provider_txn_id : varchar
   checkout_url : varchar
   transfer_code : varchar
-  created_at, completed_at : timestamptz
+  failure_code : varchar
+  reviewed_by : uuid
+  created_at, completed_at, transferred_at : timestamptz
 }
 entity payouts {
   * id : uuid <<PK>>
@@ -67,5 +69,17 @@ entity payouts {
   reviewed_by : uuid
   created_at, completed_at : timestamptz
 }
+entity gateway_reconciliations {
+  * day : date <<PK>>
+  * provider : varchar <<PK>>
+  --
+  system_count, ledger_count, mismatch_count : int
+  system_total_vnd, ledger_total_vnd : bigint
+  ledger_status : varchar
+  summary : varchar
+  detail : jsonb
+  checked_at : timestamptz
+}
 payment_intents -[hidden]right- payouts
+payouts -[hidden]right- gateway_reconciliations
 @enduml

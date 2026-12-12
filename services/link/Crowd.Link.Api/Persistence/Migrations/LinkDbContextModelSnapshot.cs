@@ -191,41 +191,6 @@ namespace Crowd.Link.Api.Persistence.Migrations
                     b.ToTable("campaigns", (string)null);
                 });
 
-            modelBuilder.Entity("Crowd.Link.Api.Entities.LinkReport", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("IpHash")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("ip_hash");
-
-                    b.Property<Guid>("LinkId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("link_id");
-
-                    b.Property<string>("Reason")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("reason");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("LinkId", "IpHash")
-                        .IsUnique()
-                        .HasDatabaseName("ux_link_reports_link_ip");
-
-                    b.ToTable("link_reports", (string)null);
-                });
-
             modelBuilder.Entity("Crowd.Link.Api.Entities.Referral", b =>
                 {
                     b.Property<Guid>("ReferredId")
@@ -347,10 +312,6 @@ namespace Crowd.Link.Api.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
-                    b.Property<bool>("NeedsReview")
-                        .HasColumnType("boolean")
-                        .HasColumnName("needs_review");
-
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid")
                         .HasColumnName("owner_id");
@@ -359,10 +320,6 @@ namespace Crowd.Link.Api.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("password_hash");
-
-                    b.Property<int>("ReportCount")
-                        .HasColumnType("integer")
-                        .HasColumnName("report_count");
 
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
@@ -397,10 +354,6 @@ namespace Crowd.Link.Api.Persistence.Migrations
 
                     b.HasIndex("Domain")
                         .HasDatabaseName("ix_links_domain");
-
-                    b.HasIndex("UpdatedAt")
-                        .HasDatabaseName("ix_links_cho_kiem_duyet")
-                        .HasFilter("needs_review");
 
                     b.HasIndex("OwnerId", "CreatedAt")
                         .HasDatabaseName("ix_links_owner");

@@ -72,6 +72,15 @@ namespace Crowd.Payment.Api.Dtos
 
         public required Guid LabelerId { get; init; }
 
+        /// <summary>
+        /// Tai khoan nguoi rut dang bi khoa (admin xem truoc khi chuyen tien). Chi co o danh sach cua admin;
+        /// null = khong ro (khong doc duoc du lieu tai khoan luc nay, hoac phan hoi cua thao tac xac nhan).
+        /// </summary>
+        public bool? AccountLocked { get; init; }
+
+        /// <summary>Ly do khoa (khi AccountLocked = true).</summary>
+        public string? AccountLockReason { get; init; }
+
         /// <summary>So tien phai chuyen (= so tien labeler xin rut).</summary>
         public required long AmountVnd { get; init; }
 

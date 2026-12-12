@@ -7,7 +7,7 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class AggregateRequest(_message.Message):
-    __slots__ = ("label_schema_json", "thresholds", "min_f1", "samples")
+    __slots__ = ("label_schema_json", "thresholds", "min_f1", "samples", "number_tolerance_percent")
     class ThresholdsEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -19,11 +19,13 @@ class AggregateRequest(_message.Message):
     THRESHOLDS_FIELD_NUMBER: _ClassVar[int]
     MIN_F1_FIELD_NUMBER: _ClassVar[int]
     SAMPLES_FIELD_NUMBER: _ClassVar[int]
+    NUMBER_TOLERANCE_PERCENT_FIELD_NUMBER: _ClassVar[int]
     label_schema_json: str
     thresholds: _containers.ScalarMap[str, float]
     min_f1: float
     samples: _containers.RepeatedCompositeFieldContainer[SampleLabels]
-    def __init__(self, label_schema_json: _Optional[str] = ..., thresholds: _Optional[_Mapping[str, float]] = ..., min_f1: _Optional[float] = ..., samples: _Optional[_Iterable[_Union[SampleLabels, _Mapping]]] = ...) -> None: ...
+    number_tolerance_percent: float
+    def __init__(self, label_schema_json: _Optional[str] = ..., thresholds: _Optional[_Mapping[str, float]] = ..., min_f1: _Optional[float] = ..., samples: _Optional[_Iterable[_Union[SampleLabels, _Mapping]]] = ..., number_tolerance_percent: _Optional[float] = ...) -> None: ...
 
 class SampleLabels(_message.Message):
     __slots__ = ("sample_id", "metadata_json", "label_data_json")

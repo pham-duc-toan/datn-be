@@ -134,8 +134,8 @@ namespace Crowd.Project.Api.Services
 
         /// <summary>
         /// Dung bai xem thu: toi da 5 cau that + 2 cau vang kiem tra, xao thu tu — giong cach bai that tron cau vang vao
-        /// cau that. Du an o moi trang thai (ke ca Nhap) mien la da co tap nhan va mau. File qua media-svc co watermark
-        /// mang ma chu du an (dung y nhung gi labeler thay).
+        /// cau that. Du an o moi trang thai (ke ca Nhap) mien la da co tap nhan va mau. File qua media-svc nhu labeler
+        /// thay (dung y nhung gi labeler nhan).
         /// </summary>
         public async Task<TrialAttemptResponse> TaoBaiXemThuAsync(Guid projectId, Caller caller, CancellationToken ct)
         {
@@ -172,12 +172,10 @@ namespace Crowd.Project.Api.Services
             {
                 Sample s = de[i];
                 string? fileUrl = null;
-                string? chuNoi = null;
                 if (s.StorageKey != null)
                 {
                     MauCanXem mau = MauService.MauXem(s);
-                    fileUrl = _media.TaoLink(mau, nguoi, CheDoXem.Watermark);
-                    chuNoi = _media.ChuDeLenTrinhPhat(mau, nguoi, CheDoXem.Watermark);
+                    fileUrl = _media.TaoLink(mau, nguoi);
                 }
 
                 cau.Add(new AttemptQuestion
@@ -186,7 +184,6 @@ namespace Crowd.Project.Api.Services
                     SampleId = s.Id,
                     Modality = s.Modality,
                     FileUrl = fileUrl,
-                    WatermarkText = chuNoi,
                     Content = s.Content,
                     Question = s.Question,
                     Metadata = s.Metadata,
@@ -201,7 +198,7 @@ namespace Crowd.Project.Api.Services
                 LabelSchema = duAn.LabelSchema.ToRawJson(),
                 SchemaVersion = LabelPayload.PhienBanHienTai,
                 RewardVnd = duAn.RewardVnd,
-                PassThresholdPercent = duAn.PassThresholdPercent,
+                PassThresholdPercent = QuyDinhTuSetting.ThongSoChamCua(duAn, _settings).NguongDatPhanTram,
                 SensitiveContent = duAn.SensitiveContent,
                 RealQuestionCount = soCauThat + soCauVangDe,
                 PreviewSampleId = that.Count > 0 ? that[0].Id : null,
@@ -242,7 +239,7 @@ namespace Crowd.Project.Api.Services
                 .Where(g => g.ProjectId == projectId && g.Purpose == GoldPurpose.QualityCheck && ids.Contains(g.SampleId))
                 .ToDictionaryAsync(g => g.SampleId, ct);
 
-            NguongKhop nguong = NguongKhopTuSetting.Doc(_settings);
+            NguongKhop nguong = QuyDinhTuSetting.ThongSoChamCua(duAn, _settings).NguongKhop();
             LabelSchema tapNhan = duAn.LabelSchema;
             List<InvalidAnswer> cauSai = new List<InvalidAnswer>();
             List<TrialGoldResult> ketQua = new List<TrialGoldResult>();

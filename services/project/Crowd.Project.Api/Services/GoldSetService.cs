@@ -11,6 +11,7 @@ using Crowd.Project.Api.Dtos;
 using Crowd.Project.Api.Exceptions;
 using Crowd.Project.Api.Helpers;
 using Crowd.Project.Domain.Common;
+using Crowd.Project.Domain.Datasets;
 using Crowd.Project.Domain.Gold;
 using Crowd.Project.Domain.Projects;
 using Crowd.Project.Infrastructure.Persistence;
@@ -126,6 +127,19 @@ namespace Crowd.Project.Api.Services
                 .ToDictionaryAsync(s => s.Id, s => s.Metadata, ct);
             if (metadataMau.Count != mauYeuCau.Count)
             {
+                // Bo loc toan cuc chi cho thay cau da nap xong. Cau co nhung dang cho / bi loi nap → noi ro de nguoi thue
+                // khong bi hieu nham la "cau khong thuoc du an".
+                string? chuaXong = await _db.Samples.IgnoreQueryFilters().AsNoTracking()
+                    .Where(s => s.ProjectId == projectId && mauYeuCau.Contains(s.Id) && s.IngestState != TrangThaiNap.SanSang)
+                    .Select(s => s.OriginalName)
+                    .FirstOrDefaultAsync(ct);
+                if (chuaXong != null)
+                {
+                    throw new InvalidValueException(
+                        "mau_chua_san_sang",
+                        "Mẫu “" + chuaXong + "” chưa nạp xong hoặc bị lỗi — chỉ chọn mẫu đã sẵn sàng làm câu hỏi vàng.");
+                }
+
                 throw new InvalidValueException("mau_khong_thuoc_du_an", "Có mẫu không thuộc dự án này.");
             }
 

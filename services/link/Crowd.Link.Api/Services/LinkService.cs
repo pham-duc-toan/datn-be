@@ -414,6 +414,7 @@ namespace Crowd.Link.Api.Services
             {
                 Id = l.Id,
                 Code = l.Code,
+                OwnerId = l.OwnerId,
                 ShortUrl = _options.ShortBaseUrl + l.Code,
                 DestinationUrl = l.DestinationUrl,
                 Domain = l.Domain,

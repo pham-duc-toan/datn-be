@@ -98,6 +98,16 @@ namespace Crowd.Identity.Api.Controllers
             return Ok(await _service.DanhSachAsync(search, role, status, page, pageSize, ct));
         }
 
+        /// <summary>
+        /// GET /users/admin/viewer-code/{code} — tra "ma nguoi xem" 8 ky tu doc tren anh / video lo ra ngoai → tai khoan (C24).
+        /// 400 ma_khong_hop_le (sai dinh dang), 404 neu khong co tai khoan mang ma do.
+        /// </summary>
+        [HttpGet("viewer-code/{code}")]
+        public async Task<IActionResult> TraMaNguoiXem(string code, CancellationToken ct)
+        {
+            return Ok(await _service.TraMaNguoiXemAsync(code, ct));
+        }
+
         /// <summary>GET /users/admin/profiles?ids=a,b — toi da 100 id; id khong ton tai thi bo qua.</summary>
         [HttpGet("profiles")]
         public async Task<IActionResult> HoSo([FromQuery] string? ids, CancellationToken ct)

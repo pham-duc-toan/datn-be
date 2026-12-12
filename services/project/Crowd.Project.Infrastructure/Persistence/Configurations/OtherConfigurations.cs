@@ -154,8 +154,6 @@ namespace Crowd.Project.Infrastructure.Persistence.Configurations
             builder.Property(x => x.IngestSource).HasColumnName("ingest_source").HasMaxLength(2048);
             builder.Property(x => x.IngestAttempts).HasColumnName("ingest_attempts").IsRequired().HasDefaultValue(0);
             builder.Property(x => x.IngestNextAt).HasColumnName("ingest_next_at");
-            builder.Property(x => x.MediaState).HasColumnName("media_state").HasMaxLength(20);
-            builder.Property(x => x.MediaError).HasColumnName("media_error").HasMaxLength(CotDb.LoiMedia);
             builder.Property(x => x.ExcludedAt).HasColumnName("excluded_at");
             builder.Property(x => x.ExcludedReason).HasColumnName("excluded_reason").HasMaxLength(20);
             builder.Property(x => x.Question).HasColumnName("question").HasMaxLength(CotDb.CauHoiMau);
@@ -175,12 +173,36 @@ namespace Crowd.Project.Infrastructure.Persistence.Configurations
             // Worker tim mau cho nap / dang nap.
             builder.HasIndex(x => x.IngestState).HasFilter("ingest_state IN ('queued','processing')").HasDatabaseName("ix_samples_dang_nap");
 
+            // Cau da bi nguoi thue loai (excluded_at): ket qua / file xuat / cham bai / gate deu "lay moi cau da loai cua mot
+            // du an" — chi muc mot phan, khong quet het cac cau cua du an.
+            builder.HasIndex(x => x.ProjectId).HasFilter("excluded_at IS NOT NULL").HasDatabaseName("ix_samples_da_loai");
+
             // Mau chua nap xong / bi loi KHONG phai cau hoi: moi truy van nghiep vu (dung de, nop bai, xuat file,
             // dem san sang publish...) chi thay mau ready. Cho chu du an xem tien trinh nap thi IgnoreQueryFilters().
             builder.HasQueryFilter(x => x.IngestState == TrangThaiNap.SanSang);
 
             // Moi mau la file HOAC noi dung, khong bao gio ca hai hay khong co gi.
             builder.ToTable(t => t.HasCheckConstraint("ck_samples_file_hoac_noi_dung", "(storage_key IS NULL) <> (content IS NULL)"));
+        }
+    }
+
+    public sealed class DemFileTrungConfiguration : IEntityTypeConfiguration<DemFileTrung>
+    {
+        public void Configure(EntityTypeBuilder<DemFileTrung> builder)
+        {
+            if (builder == null)
+            {
+                throw new ArgumentNullException(nameof(builder));
+            }
+
+            builder.ToTable("ingest_duplicate_counters");
+            builder.HasKey(x => x.ProjectId);
+            builder.Property(x => x.ProjectId).HasColumnName("project_id").ValueGeneratedNever();
+            builder.Property(x => x.SkippedCount).HasColumnName("skipped_count").IsRequired();
+            builder.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
+
+            // Doc: tra cuu theo khoa chinh. Ghi: SampleIngestor upsert (INSERT ... ON CONFLICT DO UPDATE) — khong qua EF tracking.
+            builder.HasOne<LabelingProject>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
         }
     }
 

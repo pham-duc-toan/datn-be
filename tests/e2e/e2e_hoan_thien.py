@@ -213,7 +213,6 @@ try:
 
     # =================================================================================
     print("\n[5] Tu luu cau tra loi, bao loi cau (FL-05, FL-07); tien do (FB-20)")
-    dat_va_cho("task.report_auto_exclude", 2, ("project",))
     PN, ids_n = tao_du_an(biz, "NHAP", {"n1": "Nhap 1", "n2": "Nhap 2", "n3": "Nhap 3"}, thuong=THUONG, suat=3)
     publish_va_duyet(biz, PN)
     tham_gia(l2, PN)
@@ -231,17 +230,25 @@ try:
     r = requests.post(G + f"/tasks/attempts/{aid}/reports", headers=l2["h"], json={"sampleId": q1, "reason": "other"})
     kiem("bao loi 'other' khong ghi chu → 400", r.status_code == 400 and code(r) == "thieu_ghi_chu", r.text)
     r = requests.post(G + f"/tasks/attempts/{aid}/reports", headers=l2["h"], json={"sampleId": q1, "reason": "broken", "note": "khong doc duoc"})
-    kiem("bao loi cau → 200 (bai van mo)", r.status_code == 200 and r.json()["reportsOnSample"] == 1, r.text)
+    kiem("bao loi cau → 200, tra luot bao cua chinh minh (bai van mo)", r.status_code == 200 and r.json()["sampleId"] == q1
+         and r.json()["state"] == "open", r.text)
     r = requests.post(G + f"/tasks/attempts/{aid}/reports", headers=l2["h"], json={"sampleId": q1, "reason": "broken", "note": "lan hai"})
     kiem("bao lai cung cau → 409 da_bao_loi", r.status_code == 409 and code(r) == "da_bao_loi", r.text)
     kiem("nop bai (cau bao loi bo trong) → 200", nop_bai(l2, aid).status_code == 200)
     rp = requests.get(G + f"/tasks/projects/{PN}/reports", headers=biz["h"]).json()
-    kiem("chu du an thay bao loi dang mo", len(rp) == 1 and rp[0]["reason"] == "broken" and rp[0]["note"] == "khong doc duoc", rp)
+    kiem("chu du an thay MOT cau bi bao (gop theo cau, 3.65): 1 luot, ly do broken, khong co nguoi bao",
+         rp.get("total") == 1 and rp.get("totalReports") == 1 and len(rp["items"]) == 1 and rp["items"][0]["sampleId"] == q1
+         and rp["items"][0]["reportCount"] == 1 and rp["items"][0]["reasons"] == [{"reason": "broken", "count": 1}]
+         and rp["items"][0]["status"] == "open" and "reporterId" not in str(rp) and l2["id"] not in str(rp), rp)
     kiem("labeler xem bao loi cua du an → 404", requests.get(G + f"/tasks/projects/{PN}/reports", headers=l2["h"]).status_code == 404)
-    r = requests.post(G + f"/tasks/reports/{rp[0]['id']}/resolve", headers=biz["h"], json={"action": "xoa"})
-    kiem("hanh dong la → 400", r.status_code == 400, r.text)
-    r = requests.post(G + f"/tasks/reports/{rp[0]['id']}/resolve", headers=biz["h"], json={"action": "dismiss"})
-    kiem("bo qua bao loi → dismissed", r.status_code == 200 and r.json()["state"] == "dismissed", r.text)
+    kiem("API xu ly tung luot bao da bo → 404", requests.post(G + f"/tasks/reports/{uuid.uuid4()}/resolve", headers=biz["h"],
+                                                              json={"action": "dismiss"}).status_code in (404, 405))
+    dg = G + f"/tasks/projects/{PN}/samples/{q1}/reports/resolve"
+    r = requests.post(dg, headers=biz["h"], json={"action": "xoa"})
+    kiem("hanh dong la → 400 hanh_dong_khong_hop_le", r.status_code == 400 and code(r) == "hanh_dong_khong_hop_le", r.text)
+    kiem("labeler xu ly bao loi → 403 / 404", requests.post(dg, headers=l2["h"], json={"action": "dismiss"}).status_code in (403, 404))
+    r = requests.post(dg, headers=biz["h"], json={"action": "dismiss"})
+    kiem("bo qua theo cau → dismissed, dong 1 luot", r.status_code == 200 and r.json()["status"] == "dismissed" and r.json()["closedReports"] == 1, r.text)
 
     P1M, ids_m = tao_du_an(biz, "BAOLOI", {"b1": "Bao loi 1", "b2": "Bao loi 2"}, thuong=THUONG, suat=3)
     publish_va_duyet(biz, P1M)
@@ -250,12 +257,20 @@ try:
         x = bat_dau(u, P1M, 20)
         requests.post(G + f"/tasks/attempts/{x['attemptId']}/reports", headers=u["h"],
                       json={"sampleId": ids_m["b1"], "reason": "inappropriate"}).raise_for_status()
-    kiem("2 nguoi bao cung cau → tu loai, moi bao loi cua cau → excluded",
-         all(x["state"] == "excluded" for x in requests.get(G + f"/tasks/projects/{P1M}/reports?status=all", headers=biz["h"]).json()))
+    ds_bl = requests.get(G + f"/tasks/projects/{P1M}/reports?status=all", headers=biz["h"]).json()
+    kiem("2 nguoi bao cung cau → KHONG tu loai (3.65): 1 cau, 2 luot, van open",
+         ds_bl["total"] == 1 and ds_bl["totalReports"] == 2 and ds_bl["items"][0]["status"] == "open", ds_bl)
+    kiem("cau bi bao van nam trong danh sach cau cua du an (khong bi loai)",
+         sql("project", f"select excluded_at is null from samples where id='{ids_m['b1']}'") == "t")
+    r = requests.post(G + f"/tasks/projects/{P1M}/samples/{ids_m['b1']}/reports/resolve", headers=biz["h"], json={"action": "exclude"})
+    kiem("nguoi thue loai cau → excluded, dong 2 luot", r.status_code == 200 and r.json()["status"] == "excluded" and r.json()["closedReports"] == 2, r.text)
+    kiem("moi luot bao cua cau da loai → excluded",
+         sql("project", f"select string_agg(distinct state::text, ',') from sample_reports where sample_id='{ids_m['b1']}'").lower() == "excluded")
     td = requests.get(G + f"/tasks/projects/{P1}/progress", headers=biz["h"]).json()
     # 3.38: khong con "du suat" — 3 bai nop bang 3 suat thi chu du an ket thuc som (lop mo phong cua tro_giup).
     kiem("tien do P1: 3/3 suat da nop → ket thuc som → da cham", td["slots"] == 3 and td["submitted"] == 3
-         and td["finishReason"] == "ket_thuc_som" and td["phase"] in ("graded", "settled") and td["appealDeadline"], td)
+         and td["finishReason"] == "ket_thuc_som" and td["phase"] in ("finished", "settled") and "appealDeadline" not in td
+         and "openAppeals" not in td, td)
     ds_bai = requests.get(G + f"/tasks/projects/{P1}/attempts", headers=biz["h"]).json()
     kiem("bai cua du an: 3 bai dat", sum(1 for x in ds(ds_bai) if x.get("passed") is True) == 3, ds_bai)
 
@@ -285,7 +300,7 @@ try:
     kiem("endpoint xuat dong bo cu da bo", requests.get(G + f"/annotations/projects/{P1}/export?format=json", headers=biz["h"]).status_code in (404, 405))
 
     # =================================================================================
-    print("\n[7] Khong con tranh chap tung nhan (3.18): thay bang khieu nai ca bai")
+    print("\n[7] Khong con tranh chap tung nhan (3.18); khieu nai ca bai cung da bo (3.63)")
     kiem("API tranh chap cu da go → 404", requests.post(G + "/ledger/disputes", headers=biz["h"], json={"annotationId": str(uuid.uuid4()), "reason": "x"}).status_code == 404)
     kiem("doi soat so cai lanh", requests.get(G + "/ledger/admin/reconciliation", headers=admin).json()["healthy"])
 

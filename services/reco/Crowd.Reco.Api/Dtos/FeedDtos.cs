@@ -4,7 +4,7 @@ using Crowd.Labeling;
 
 namespace Crowd.Reco.Api.Dtos
 {
-    /// <summary>Mot mau xem truoc tren the (P1). File qua media-svc co watermark mang ma nguoi xem.</summary>
+    /// <summary>Mot mau xem truoc tren the (P1). File qua media-svc (file goc, hoac ban xem truoc dung chung).</summary>
     public sealed class FeedPreview
     {
         public required Guid SampleId { get; init; }
@@ -12,8 +12,6 @@ namespace Crowd.Reco.Api.Dtos
         public required string Modality { get; init; }
 
         public string? FileUrl { get; init; }
-
-        public string? WatermarkText { get; init; }
 
         /// <summary>Noi dung van ban / cap / danh sach (mau khong co file). Lon qua 4 KB thi chi con Snippet.</summary>
         public RawJson? Content { get; init; }

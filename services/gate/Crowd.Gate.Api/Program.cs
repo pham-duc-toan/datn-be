@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using Crowd.BuildingBlocks.Auth.Http;
 using Crowd.BuildingBlocks.Auth.Internal;
 using Crowd.BuildingBlocks.Auth.Jwt;
+using Crowd.BuildingBlocks.KafkaEvents;
 using Crowd.BuildingBlocks.Persistence.Outbox;
 using Crowd.BuildingBlocks.Security;
 using Crowd.BuildingBlocks.Storage;
@@ -46,7 +47,10 @@ builder.Services.AddDbContext<GateDbContext>(options =>
 
 // Setting dong (admin-svc quan ly): GOI TRUOC AddOutbox de nap xong truoc moi worker.
 builder.Services.AddCrowdSettings(cfg, "gate-svc");
+// Postgres cua gate chi con outbox cho ops.technical_alert (kien truc 3.75); gate.solved / click.validated gui THANG Kafka.
 builder.Services.AddOutbox<GateDbContext>(cfg);
+builder.Services.AddKafkaEvents(cfg);
+builder.Services.AddSingleton<GateKafkaPublisher>();
 
 builder.Services.Configure<GateOptions>(cfg.GetSection(GateOptions.SectionName));
 
@@ -70,6 +74,7 @@ ConfigurationOptions redisCfg = ConfigurationOptions.Parse(gate.Redis);
 redisCfg.AbortOnConnectFail = false;
 builder.Services.AddSingleton<IConnectionMultiplexer>(ConnectionMultiplexer.Connect(redisCfg));
 builder.Services.AddSingleton<RedisGateStore>();
+builder.Services.AddSingleton<IKhoGate>(sp => sp.GetRequiredService<RedisGateStore>());
 builder.Services.AddSingleton(new ClickStore(gate.ClickHouse));
 
 // ---- Anh cua cau hoi: link xem co han tu MinIO ----
@@ -79,6 +84,7 @@ builder.Services.AddSingleton<IObjectStorage, S3ObjectStorage>();
 builder.Services.AddMediaLinks(cfg);
 
 builder.Services.AddSingleton<GateCatalog>();
+builder.Services.AddSingleton<ICatalogCong>(sp => sp.GetRequiredService<GateCatalog>());
 builder.Services.AddSingleton<GateTokenService>();
 // Lich su request (kien truc 3.56): loi goi toi ben thu ba → ban ghi day du (header, body) vao Kafka.
 builder.Services.AddRequestLog(builder.Configuration);
@@ -91,7 +97,7 @@ builder.Services.AddScoped<GateEventPublisher>();
 // Warm-up: hosted service chay truoc khi Kestrel mo cong — nap xong bo nho moi nhan request (xem them chot 503 duoi).
 builder.Services.AddHostedService<CatalogWarmup>();
 builder.Services.AddHostedService<CatalogRefreshWorker>();
-// Relay stream gate:events (kien truc 3.54): HAI nhom doc doc lap — nhan + tien (outbox) khong bi thong ke (ClickHouse) keo theo.
+// Relay stream gate:events (kien truc 3.54, 3.75): HAI nhom doc doc lap — nhan + tien (gui Kafka) khong bi thong ke (ClickHouse) keo theo.
 builder.Services.AddHostedService<OutboxRelayWorker>();
 builder.Services.AddHostedService<ThongKeRelayWorker>();
 builder.Services.AddHostedService<DonStreamWorker>();

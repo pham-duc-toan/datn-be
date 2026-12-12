@@ -22,8 +22,6 @@ namespace Crowd.Link.Api.Persistence
 
         public DbSet<BlockedDomain> BlockedDomains => Set<BlockedDomain>();
 
-        public DbSet<LinkReport> Reports => Set<LinkReport>();
-
         public DbSet<ReferralCode> ReferralCodes => Set<ReferralCode>();
 
         public DbSet<Referral> Referrals => Set<Referral>();
@@ -57,15 +55,12 @@ namespace Crowd.Link.Api.Persistence
                 b.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20).IsRequired();
                 b.Property(x => x.StatusReason).HasColumnName("status_reason").HasMaxLength(ShortLink.CotLyDo);
                 b.Property(x => x.CreatorIpHash).HasColumnName("creator_ip_hash").HasMaxLength(64);
-                b.Property(x => x.ReportCount).HasColumnName("report_count").IsRequired();
-                b.Property(x => x.NeedsReview).HasColumnName("needs_review").IsRequired();
                 b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
                 b.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
                 b.Property<uint>("RowVersion").IsRowVersion();
                 b.HasIndex(x => x.Code).IsUnique().HasDatabaseName("ux_links_code");
                 b.HasIndex(x => new { x.OwnerId, x.CreatedAt }).HasDatabaseName("ix_links_owner");
                 b.HasIndex(x => x.CreatedAt).HasFilter("status = 'PendingScan'").HasDatabaseName("ix_links_cho_quet");
-                b.HasIndex(x => x.UpdatedAt).HasFilter("needs_review").HasDatabaseName("ix_links_cho_kiem_duyet");
                 b.HasIndex(x => x.Domain).HasDatabaseName("ix_links_domain");
             });
 
@@ -99,18 +94,6 @@ namespace Crowd.Link.Api.Persistence
                 b.Property(x => x.Reason).HasColumnName("reason").HasMaxLength(500).IsRequired();
                 b.Property(x => x.CreatedBy).HasColumnName("created_by");
                 b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
-            });
-
-            modelBuilder.Entity<LinkReport>(b =>
-            {
-                b.ToTable("link_reports");
-                b.HasKey(x => x.Id);
-                b.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
-                b.Property(x => x.LinkId).HasColumnName("link_id").IsRequired();
-                b.Property(x => x.IpHash).HasColumnName("ip_hash").HasMaxLength(64).IsRequired();
-                b.Property(x => x.Reason).HasColumnName("reason").HasMaxLength(LinkReport.CotLyDo).IsRequired();
-                b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
-                b.HasIndex(x => new { x.LinkId, x.IpHash }).IsUnique().HasDatabaseName("ux_link_reports_link_ip");
             });
 
             modelBuilder.Entity<ReferralCode>(b =>

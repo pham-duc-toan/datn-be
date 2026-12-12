@@ -25,7 +25,7 @@ namespace Crowd.Labeling.Tools
             return new JsonObject { ["choice"] = chon };
         }
 
-        public bool Khop(JsonNode nop, JsonNode dapAn, ToolDefinition tool, double? nguongMacDinh, SampleMetadata mau)
+        public bool Khop(JsonNode nop, JsonNode dapAn, ToolDefinition tool, NguongKhop nguong, SampleMetadata mau)
         {
             return DocChon(nop) == DocChon(dapAn);
         }

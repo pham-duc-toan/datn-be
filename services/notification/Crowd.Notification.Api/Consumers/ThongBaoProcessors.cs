@@ -144,6 +144,46 @@ namespace Crowd.Notification.Api.Consumers
         }
     }
 
+    /// <summary>
+    /// project.returned_to_draft (C15/C16): du an ve Nhap. Admin tu choi / qua han cho duyet → MOT thong bao (+ email theo tuy
+    /// chon loai du_an) cho chu du an, da gom cau "ky quy da hoan" (ledger khong phat refund.issued cho duong nay). Nguoi
+    /// thue tu huy gui duyet → khong bao (chinh ho vua bam, giao dien hien thong bao nhanh).
+    /// </summary>
+    public sealed class ProjectReturnedToDraftProcessor : ThongBaoProcessor<ProjectReturnedToDraft>
+    {
+        public ProjectReturnedToDraftProcessor(ThongBaoWriter writer, NotificationDbContext db)
+            : base(writer, db)
+        {
+        }
+
+        protected override Task XuLyPayloadAsync(ProjectReturnedToDraft p, CancellationToken ct)
+        {
+            NoiDung? n = NoiDungCanBao(p);
+            return n == null ? Task.CompletedTask : Writer.GhiAsync(p.OwnerId, LoaiThongBao.DuAn, n, ct);
+        }
+
+        /// <summary>Noi dung thong bao cho chu du an; null = khong bao (nguoi thue tu huy gui duyet).</summary>
+        public static NoiDung? NoiDungCanBao(ProjectReturnedToDraft p)
+        {
+            if (p == null)
+            {
+                throw new ArgumentNullException(nameof(p));
+            }
+
+            if (p.By == ProjectReturnedToDraft.ByAdminRejected)
+            {
+                return NoiDungThongBao.DuAnBiTuChoi(p.ProjectId, p.Reason);
+            }
+
+            if (p.By == ProjectReturnedToDraft.ByApprovalExpired)
+            {
+                return NoiDungThongBao.DuAnChoDuyetQuaHan(p.ProjectId);
+            }
+
+            return null;
+        }
+    }
+
     public sealed class EscrowReleasedProcessor : ThongBaoProcessor<EscrowReleased>
     {
         public EscrowReleasedProcessor(ThongBaoWriter writer, NotificationDbContext db)
@@ -224,19 +264,6 @@ namespace Crowd.Notification.Api.Consumers
             }
 
             await Writer.GhiAsync(p.OwnerId, LoaiThongBao.DuAn, NoiDungThongBao.DuAnDaCham(p.ProjectId, dat, thuong, p.Attempts.Count), ct);
-        }
-    }
-
-    public sealed class AttemptAppealResolvedProcessor : ThongBaoProcessor<AttemptAppealResolved>
-    {
-        public AttemptAppealResolvedProcessor(ThongBaoWriter writer, NotificationDbContext db)
-            : base(writer, db)
-        {
-        }
-
-        protected override Task XuLyPayloadAsync(AttemptAppealResolved p, CancellationToken ct)
-        {
-            return Writer.GhiAsync(p.LabelerId, LoaiThongBao.KetQuaBai, NoiDungThongBao.KetQuaKhieuNai(p.AttemptId, p.Accepted, p.Rewarded, p.Note), ct);
         }
     }
 

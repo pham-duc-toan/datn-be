@@ -11,7 +11,7 @@ namespace Crowd.Project.Tests
     /// la ly do project-svc tach Domain thanh project rieng.
     ///
     /// Du an lam trung tam (docs 3.18): tien theo CA DU AN (thuong moi nguoi dat x so suat), nguong t
-    /// trong [x, y], dong thu bai → Dang cham → Hoan thanh.
+    /// (setting chung), dong thu bai → Dang cham → Hoan thanh.
     /// </summary>
     public sealed class LabelingProjectTests
     {
@@ -31,7 +31,7 @@ namespace Crowd.Project.Tests
         {
             LabelingProject p = DuAnMoi();
             p.DatLabelSchema(PhanLoaiAnh("cho", "meo"), Luc);
-            p.DatCauHinhGia(100000, 5, 80, Luc.AddDays(30), Luc, QuyDinhMau.DuAn);
+            p.DatCauHinhGia(100000, 5, Luc.AddDays(30), Luc, QuyDinhMau.DuAn);
             return p;
         }
 
@@ -63,7 +63,7 @@ namespace Crowd.Project.Tests
             Assert.True(p.AllowProfessional);
             Assert.False(p.WasEscrowed);
 
-            // Nguong mac dinh 80% nam trong [x, y] = [60, 95].
+            // Nguong dat mac dinh 80% la setting chung (project.pass_threshold_percent), chot vao du an luc tao / dang.
             Assert.Equal(80, p.PassThresholdPercent);
         }
 
@@ -122,58 +122,101 @@ namespace Crowd.Project.Tests
             Assert.Contains("qua_nhieu_cau", Thieu(p, 501, 0));
         }
 
-        [Fact]
-        public void Nguong_dat_phai_trong_khoang_x_y_admin_dat()
+        /// <summary>Thong so cham cua mot "lan admin doi setting": t = 90, lap suat tu 60%, khung 0,7, lech so 10%.</summary>
+        private static ThongSoCham SettingMoi()
         {
-            LabelingProject p = DuAnMoi();
-
-            InvalidValueException duoi = Assert.Throws<InvalidValueException>(() =>
-                p.DatCauHinhGia(100000, 5, 59, Luc.AddDays(30), Luc, QuyDinhMau.DuAn));
-            Assert.Equal("nguong_dat_ngoai_khoang", duoi.Code);
-
-            Assert.Throws<InvalidValueException>(() => p.DatCauHinhGia(100000, 5, 96, Luc.AddDays(30), Luc, QuyDinhMau.DuAn));
-
-            p.DatCauHinhGia(100000, 5, 60, Luc.AddDays(30), Luc, QuyDinhMau.DuAn);
-            p.DatCauHinhGia(100000, 5, 95, Luc.AddDays(30), Luc, QuyDinhMau.DuAn);
-            Assert.Equal(95, p.PassThresholdPercent);
+            return new ThongSoCham(90, 60, new Dictionary<string, double> { { "bbox", 0.7 } }, 10, 0.65);
         }
 
         [Fact]
-        public void San_lap_suat_trong_tu_0_den_nguong_dat()
+        public void Thong_so_cham_chot_luc_dang_du_an_theo_setting_chung()
         {
-            LabelingProject p = DuAnMoi();
-
-            InvalidValueException vuot = Assert.Throws<InvalidValueException>(() =>
-                p.DatCauHinhGia(100000, 5, 80, 81, Luc.AddDays(30), Luc, QuyDinhMau.DuAn));
-            Assert.Equal("san_lap_suat_khong_hop_le", vuot.Code);
-            Assert.Throws<InvalidValueException>(() => p.DatCauHinhGia(100000, 5, 80, -1, Luc.AddDays(30), Luc, QuyDinhMau.DuAn));
-
-            p.DatCauHinhGia(100000, 5, 80, 50, Luc.AddDays(30), Luc, QuyDinhMau.DuAn);
-            Assert.Equal(50, p.FillSlotsMinPercent);
-
-            p.DatCauHinhGia(100000, 5, 80, Luc.AddDays(30), Luc, QuyDinhMau.DuAn);
+            // Setting luc tao du an: t = 80, khong lap suat, lech so 0 (mac dinh catalog).
+            LabelingProject p = DuAnSanSang();
+            Assert.Equal(80, p.PassThresholdPercent);
             Assert.Null(p.FillSlotsMinPercent);
+            Assert.Equal(0, p.NumberTolerancePercent);
+            Assert.Equal(0.8, p.ConsensusMinF1);
+
+            // Admin doi setting trong luc du an con Nhap: chua chot nen xem truoc theo setting moi...
+            QuyDinhDuAn qdMoi = QuyDinhMau.DuAnVoi(SettingMoi());
+            Assert.Equal(90, p.ThongSoChamDangDung(qdMoi.ThongSoChamHienHanh).NguongDatPhanTram);
+
+            // ...va luc nguoi thue DANG du an thi chot dung setting luc do.
+            p.YeuCauPublish(100, 0, Phi, false, qdMoi, null, Luc);
+            Assert.Equal(90, p.PassThresholdPercent);
+            Assert.Equal(60, p.FillSlotsMinPercent);
+            Assert.Equal(10, p.NumberTolerancePercent);
+            Assert.Equal(0.7, p.MatchThresholds["bbox"]);
+            Assert.Equal(0.7, p.ThongSoChamDaChot().NguongKhop().Lay("bbox"));
+            Assert.Equal(10, p.ThongSoChamDaChot().NguongKhop().SaiLechSoPhanTram);
+            // F1 gop chot cung luc (3.74): quality-svc va gop ket qua giao nguoi thue dung gia tri nay.
+            Assert.Equal(0.65, p.ConsensusMinF1);
+            Assert.Equal(0.65, p.ThongSoChamDaChot().F1GopToiThieu);
         }
 
         [Fact]
-        public void Admin_thu_hep_khoang_sau_khi_cau_hinh_thi_chan_publish()
+        public void Du_an_dang_chay_giu_thong_so_cham_khi_admin_doi_setting_chi_du_an_dang_sau_dung_moi()
+        {
+            LabelingProject dangChay = DuAnDangChay();
+            Assert.Equal(ProjectStatus.Running, dangChay.Status);
+            Assert.Equal(80, dangChay.PassThresholdPercent);
+
+            // Admin doi setting: du an dang chay van chi thay ban da chot (khong theo hienHanh), khong chot lai duoc.
+            ThongSoCham moi = SettingMoi();
+            Assert.Equal(80, dangChay.ThongSoChamDangDung(moi).NguongDatPhanTram);
+            Assert.Null(dangChay.ThongSoChamDangDung(moi).SanLapSuatPhanTram);
+            RuleViolationException chan = Assert.Throws<RuleViolationException>(() => dangChay.ChotThongSoCham(moi, Luc));
+            Assert.Equal("khong_doi_thong_so_cham", chan.Code);
+            Assert.Equal(80, dangChay.PassThresholdPercent);
+            Assert.Equal(0.8, dangChay.ConsensusMinF1);
+
+            // Du an dang SAU khi doi setting dung ban moi.
+            LabelingProject sau = DuAnSanSang();
+            sau.YeuCauPublish(100, 0, Phi, false, QuyDinhMau.DuAnVoi(moi), null, Luc);
+            Assert.Equal(90, sau.PassThresholdPercent);
+            Assert.Equal(80, dangChay.PassThresholdPercent);
+        }
+
+        [Fact]
+        public void Bi_tu_choi_ve_Nhap_roi_dang_lai_thi_chot_lai_theo_setting_luc_do()
         {
             LabelingProject p = DuAnSanSang();
-            QuyDinhDuAn hep = new QuyDinhDuAn
-            {
-                DoDaiTenToiDa = 200,
-                DoDaiMoTaToiDa = 5000,
-                NguongDatToiThieu = 85,
-                NguongDatToiDa = 95,
-                SoCauToiDa = 500,
-                SoSuatToiThieu = 3,
-                SoSuatToiDa = 50,
-                SoCauTestMacDinh = 10,
-                NguongDauMacDinh = 80,
-                SoCauTestToiDa = 500,
-            };
+            Publish(p, 100);
+            Assert.Equal(80, p.PassThresholdPercent);
 
-            Assert.Contains("nguong_dat_ngoai_khoang", p.NhungGiConThieu(100, 0, false, hep, null, Luc));
+            p.KyQuyBiTuChoi("het tien", Luc);
+            Assert.Equal(ProjectStatus.Draft, p.Status);
+
+            p.YeuCauPublish(100, 0, Phi, false, QuyDinhMau.DuAnVoi(SettingMoi()), null, Luc);
+            Assert.Equal(90, p.PassThresholdPercent);
+        }
+
+        [Fact]
+        public void Thong_so_cham_kiem_gia_tri_nguong_dat_1_den_100_va_san_lap_suat_tu_0_den_nguong_dat()
+        {
+            Dictionary<string, double> khong = new Dictionary<string, double>();
+
+            Assert.Equal("nguong_dat_khong_hop_le", Assert.Throws<InvalidValueException>(() => new ThongSoCham(0, null, khong, 0)).Code);
+            Assert.Throws<InvalidValueException>(() => new ThongSoCham(101, null, khong, 0));
+            Assert.Equal("san_lap_suat_khong_hop_le", Assert.Throws<InvalidValueException>(() => new ThongSoCham(80, 81, khong, 0)).Code);
+            Assert.Throws<InvalidValueException>(() => new ThongSoCham(80, -1, khong, 0));
+            Assert.Throws<InvalidValueException>(() => new ThongSoCham(80, null, khong, -0.5));
+
+            Assert.Equal("f1_gop_khong_hop_le", Assert.Throws<InvalidValueException>(() => new ThongSoCham(80, null, khong, 0, 1.5)).Code);
+            Assert.Throws<InvalidValueException>(() => new ThongSoCham(80, null, khong, 0, -0.1));
+            Assert.Equal(0, new ThongSoCham(80, null, khong, 0, 0).F1GopToiThieu);
+            Assert.Equal(ThongSoCham.F1GopMacDinh, new ThongSoCham(80, null, khong, 0).F1GopToiThieu);
+
+            ThongSoCham t = new ThongSoCham(80, 80, khong, 0);
+            Assert.Equal(80, t.SanLapSuatPhanTram);
+        }
+
+        [Fact]
+        public void Nguoi_thue_khong_con_khoang_nguong_dat_nen_khong_co_loi_nguong_ngoai_khoang()
+        {
+            LabelingProject p = DuAnSanSang();
+            Assert.DoesNotContain("nguong_dat_ngoai_khoang", Thieu(p, 100, 0));
         }
 
         [Fact]
@@ -182,7 +225,7 @@ namespace Crowd.Project.Tests
             // Mac dinh project.max_duration_days = 30 (khong gioi han nguoi lam nen thu bai chi dong khi het han — 3.38).
             LabelingProject p = DuAnMoi();
             InvalidValueException xa = Assert.Throws<InvalidValueException>(() =>
-                p.DatCauHinhGia(100000, 5, 80, Luc.AddDays(31), Luc, QuyDinhMau.DuAn));
+                p.DatCauHinhGia(100000, 5, Luc.AddDays(31), Luc, QuyDinhMau.DuAn));
             Assert.Equal("han_chot_qua_xa", xa.Code);
 
             // Dat dung 30 ngay roi de nhap 10 ngay moi publish: con 20 ngay nen van qua; han tinh lai tu luc publish.
@@ -193,8 +236,7 @@ namespace Crowd.Project.Tests
             {
                 DoDaiTenToiDa = 200,
                 DoDaiMoTaToiDa = 5000,
-                NguongDatToiThieu = 60,
-                NguongDatToiDa = 95,
+                ThongSoChamHienHanh = QuyDinhMau.ThongSoCham,
                 SoCauToiDa = 500,
                 SoSuatToiThieu = 3,
                 SoSuatToiDa = 50,
@@ -239,11 +281,11 @@ namespace Crowd.Project.Tests
             LabelingProject p = DuAnMoi();
 
             InvalidValueException it = Assert.Throws<InvalidValueException>(() =>
-                p.DatCauHinhGia(100000, 2, 80, Luc.AddDays(30), Luc, QuyDinhMau.DuAn));
+                p.DatCauHinhGia(100000, 2, Luc.AddDays(30), Luc, QuyDinhMau.DuAn));
             Assert.Equal("so_suat_khong_hop_le", it.Code);
 
             InvalidValueException re = Assert.Throws<InvalidValueException>(() =>
-                p.DatCauHinhGia(999, 5, 80, Luc.AddDays(30), Luc, QuyDinhMau.DuAn));
+                p.DatCauHinhGia(999, 5, Luc.AddDays(30), Luc, QuyDinhMau.DuAn));
             Assert.Equal("thuong_duoi_toi_thieu", re.Code);
         }
 
@@ -300,11 +342,19 @@ namespace Crowd.Project.Tests
             Assert.False(daKyQuy.XoaHanDuoc());
             Assert.False(DuAnDangChay().XoaHanDuoc());
 
-            LabelingProject huySauKyQuy = DuAnSanSang();
-            Publish(huySauKyQuy, 100);
-            huySauKyQuy.XacNhanDaKyQuy(Luc);
+            // Da chay roi huy (tam dung truoc) → da tung publish, khong xoa han duoc.
+            LabelingProject huySauKyQuy = DuAnDangChay();
+            huySauKyQuy.TamDung(Luc);
             huySauKyQuy.Huy("khong lam nua", Luc);
             Assert.False(huySauKyQuy.XoaHanDuoc());
+
+            // Bi tu choi ve Nhap roi huy → chua tung chay, ky quy da hoan → xoa han duoc.
+            LabelingProject tuChoiRoiHuy = DuAnSanSang();
+            Publish(tuChoiRoiHuy, 100);
+            tuChoiRoiHuy.XacNhanDaKyQuy(Luc);
+            tuChoiRoiHuy.TuChoiDuyet("sai de", Luc);
+            tuChoiRoiHuy.Huy("khong lam nua", Luc);
+            Assert.True(tuChoiRoiHuy.XoaHanDuoc());
         }
 
         [Fact]
@@ -332,9 +382,8 @@ namespace Crowd.Project.Tests
             Assert.Equal(Luc.AddDays(5), p.HiddenByOwnerAt);
 
             // Da huy sau khi ky quy → cung chi an.
-            LabelingProject huySauKyQuy = DuAnSanSang();
-            Publish(huySauKyQuy, 100);
-            huySauKyQuy.XacNhanDaKyQuy(Luc);
+            LabelingProject huySauKyQuy = DuAnDangChay();
+            huySauKyQuy.TamDung(Luc);
             huySauKyQuy.Huy("khong lam nua", Luc);
             huySauKyQuy.AnVoiChu(Luc);
             Assert.Equal(Luc, huySauKyQuy.HiddenByOwnerAt);
@@ -362,7 +411,7 @@ namespace Crowd.Project.Tests
         [Fact]
         public void Khong_co_cau_vang_kiem_tra_khong_con_canh_bao()
         {
-            Assert.Empty(LabelingProject.CanhBao(null, 0));
+            Assert.Empty(LabelingProject.CanhBao(null));
         }
 
         [Fact]
@@ -374,22 +423,23 @@ namespace Crowd.Project.Tests
             LabelSchema khongMo = LabelSchema.Doc(
                 "{\"modality\":\"image\",\"tools\":[{\"name\":\"loai\",\"kind\":\"classification\",\"classes\":[\"a\",\"b\"]}]}");
 
-            Assert.Contains("cham_cau_tra_loi_mo_lau", LabelingProject.CanhBao(coMo, 0));
-            Assert.Empty(LabelingProject.CanhBao(khongMo, 0));
+            Assert.Contains("cham_cau_tra_loi_mo_lau", LabelingProject.CanhBao(coMo));
+            Assert.Empty(LabelingProject.CanhBao(khongMo));
         }
 
         [Fact]
-        public void Video_dang_chuan_bi_thi_chua_publish_duoc_video_loi_chi_canh_bao()
+        public void Du_an_video_publish_duoc_khong_con_cho_chuan_bi_media()
         {
+            // C23: bo watermark → khong con buoc media-svc cat HLS; khong con ma "video_dang_chuan_bi" / canh bao video loi.
             LabelingProject p = DuAnSanSang();
 
-            Assert.Contains("video_dang_chuan_bi", p.NhungGiConThieu(100, 0, false, QuyDinhMau.DuAn, null, Luc, 2));
-            Assert.Empty(p.NhungGiConThieu(100, 0, false, QuyDinhMau.DuAn, null, Luc, 0));
-            Assert.Throws<RuleViolationException>(() => p.YeuCauPublish(100, 0, Phi, false, QuyDinhMau.DuAn, null, Luc, 1));
-            Assert.Equal(ProjectStatus.Draft, p.Status);
+            Assert.DoesNotContain("video_dang_chuan_bi", p.NhungGiConThieu(100, 0, false, QuyDinhMau.DuAn, null, Luc));
+            Assert.Empty(p.NhungGiConThieu(100, 0, false, QuyDinhMau.DuAn, null, Luc));
+            Assert.DoesNotContain("video_khong_xu_ly_duoc", LabelingProject.CanhBao(null));
+            Assert.Empty(LabelingProject.CanhBao(null));
 
-            Assert.Contains("video_khong_xu_ly_duoc", LabelingProject.CanhBao(null, 1));
-            Assert.Empty(LabelingProject.CanhBao(null, 0));
+            p.YeuCauPublish(100, 0, Phi, false, QuyDinhMau.DuAn, null, Luc);
+            Assert.Equal(ProjectStatus.PendingEscrow, p.Status);
         }
 
         [Fact]
@@ -439,21 +489,144 @@ namespace Crowd.Project.Tests
             LabelingProject p = DuAnSanSang();
             Publish(p, 100);
 
-            Assert.Throws<RuleViolationException>(() => p.DatCauHinhGia(100000, 5, 80, Luc.AddDays(1), Luc, QuyDinhMau.DuAn));
+            Assert.Throws<RuleViolationException>(() => p.DatCauHinhGia(100000, 5, Luc.AddDays(1), Luc, QuyDinhMau.DuAn));
             Assert.Throws<RuleViolationException>(() => p.KiemTraCoTheNapDuLieu());
         }
 
         [Fact]
-        public void Khong_cho_huy_khi_dang_cho_ky_quy()
+        public void Khong_cho_huy_du_an_khi_dang_gui_duyet_phai_dung_huy_gui_duyet()
         {
-            LabelingProject p = DuAnSanSang();
-            Publish(p, 100);
+            LabelingProject choKyQuy = DuAnSanSang();
+            Publish(choKyQuy, 100);
+            Assert.Equal("dang_gui_duyet_dung_huy_gui_duyet", Assert.Throws<RuleViolationException>(() => choKyQuy.Huy("doi y", Luc)).Code);
 
-            Assert.Throws<RuleViolationException>(() => p.Huy("doi y", Luc));
+            LabelingProject choDuyet = DuAnSanSang();
+            Publish(choDuyet, 100);
+            choDuyet.XacNhanDaKyQuy(Luc);
+            Assert.Equal("dang_gui_duyet_dung_huy_gui_duyet", Assert.Throws<RuleViolationException>(() => choDuyet.Huy("doi y", Luc)).Code);
         }
 
         [Fact]
-        public void Qua_72_gio_cho_duyet_thi_tu_huy()
+        public void Admin_tu_choi_thi_ve_Nhap_kem_ly_do_hoan_ky_quy_khong_dong_du_an()
+        {
+            LabelingProject p = DuAnSanSang();
+            Publish(p, 100);
+            p.XacNhanDaKyQuy(Luc);
+            Assert.Equal(1, p.SubmissionRound);
+
+            p.TuChoiDuyet("  Câu hỏi chưa rõ nghĩa  ", Luc.AddHours(1));
+
+            Assert.Equal(ProjectStatus.Draft, p.Status);
+            Assert.Equal("Câu hỏi chưa rõ nghĩa", p.StatusReason);
+            Assert.Equal(VeNhapBoi.AdminTuChoi, p.ReturnedBy);
+            Assert.False(p.WasEscrowed);
+            Assert.Null(p.SubmittedForApprovalAt);
+            Assert.Null(p.ClosedAt);
+            Assert.False(p.DaKetThuc());
+
+            // Nguoi thue sua duoc ngay (khong phai tao du an moi).
+            p.CapNhatThongTin("Ten moi", "mo ta", ProjectVisibility.Public, Luc.AddHours(2), QuyDinhMau.DuAn);
+            Assert.Equal("Ten moi", p.Name);
+        }
+
+        [Fact]
+        public void Admin_tu_choi_bat_buoc_co_ly_do_va_chi_khi_cho_duyet()
+        {
+            LabelingProject p = DuAnSanSang();
+            Publish(p, 100);
+            p.XacNhanDaKyQuy(Luc);
+
+            Assert.Equal("thieu_ly_do", Assert.Throws<InvalidValueException>(() => p.TuChoiDuyet("   ", Luc)).Code);
+            Assert.Equal(ProjectStatus.PendingApproval, p.Status);
+
+            Assert.Throws<RuleViolationException>(() => DuAnSanSang().TuChoiDuyet("x", Luc));
+            Assert.Throws<RuleViolationException>(() => DuAnDangChay().TuChoiDuyet("x", Luc));
+        }
+
+        [Fact]
+        public void Nguoi_thue_huy_gui_duyet_luc_cho_duyet_thi_ve_Nhap_khong_ly_do()
+        {
+            LabelingProject p = DuAnSanSang();
+            Publish(p, 100);
+            p.XacNhanDaKyQuy(Luc);
+
+            p.RutGuiDuyet(Luc.AddHours(1));
+
+            Assert.Equal(ProjectStatus.Draft, p.Status);
+            Assert.Null(p.StatusReason);
+            Assert.Equal(VeNhapBoi.NguoiThueRut, p.ReturnedBy);
+            Assert.False(p.WasEscrowed);
+            Assert.Null(p.SubmittedForApprovalAt);
+            Assert.False(p.DaKetThuc());
+        }
+
+        [Fact]
+        public void Nguoi_thue_huy_gui_duyet_luc_cho_ky_quy_cung_duoc()
+        {
+            LabelingProject p = DuAnSanSang();
+            Publish(p, 100);
+            Assert.Equal(ProjectStatus.PendingEscrow, p.Status);
+
+            p.RutGuiDuyet(Luc);
+
+            Assert.Equal(ProjectStatus.Draft, p.Status);
+            Assert.Equal(VeNhapBoi.NguoiThueRut, p.ReturnedBy);
+            Assert.False(p.WasEscrowed);
+        }
+
+        [Fact]
+        public void Huy_gui_duyet_chi_khi_cho_ky_quy_hoac_cho_duyet()
+        {
+            Assert.Throws<RuleViolationException>(() => DuAnSanSang().RutGuiDuyet(Luc));
+            Assert.Throws<RuleViolationException>(() => DuAnDangChay().RutGuiDuyet(Luc));
+
+            LabelingProject tamDung = DuAnDangChay();
+            tamDung.TamDung(Luc);
+            Assert.Throws<RuleViolationException>(() => tamDung.RutGuiDuyet(Luc));
+        }
+
+        [Fact]
+        public void Publish_lai_tang_lan_gui_va_xoa_ly_do_tu_choi()
+        {
+            LabelingProject p = DuAnSanSang();
+            Publish(p, 100);
+            Assert.Equal(1, p.SubmissionRound);
+            p.XacNhanDaKyQuy(Luc);
+            p.TuChoiDuyet("sai de", Luc);
+            Assert.Equal("sai de", p.StatusReason);
+
+            Publish(p, 100);
+            Assert.Equal(2, p.SubmissionRound);
+            Assert.Equal(ProjectStatus.PendingEscrow, p.Status);
+            Assert.Null(p.StatusReason);
+            Assert.Null(p.ReturnedBy);
+
+            // Huy gui duyet roi gui lai: lan 3, van chay duoc toi Dang chay.
+            p.XacNhanDaKyQuy(Luc);
+            p.RutGuiDuyet(Luc);
+            Publish(p, 100);
+            Assert.Equal(3, p.SubmissionRound);
+            p.XacNhanDaKyQuy(Luc);
+            p.Duyet(Luc);
+            Assert.Equal(ProjectStatus.Running, p.Status);
+            Assert.Equal(3, p.SubmissionRound);
+        }
+
+        [Fact]
+        public void Du_an_chua_tung_publish_co_lan_gui_0_va_ky_quy_bi_tu_choi_ghi_nguyen_nhan()
+        {
+            LabelingProject p = DuAnSanSang();
+            Assert.Equal(0, p.SubmissionRound);
+
+            Publish(p, 100);
+            p.KyQuyBiTuChoi("So du khong du", Luc);
+
+            Assert.Equal(VeNhapBoi.KyQuyBiTuChoi, p.ReturnedBy);
+            Assert.Equal(1, p.SubmissionRound);
+        }
+
+        [Fact]
+        public void Qua_72_gio_cho_duyet_thi_tu_ve_Nhap()
         {
             TimeSpan han = TimeSpan.FromHours(72);
             LabelingProject p = DuAnSanSang();
@@ -464,8 +637,15 @@ namespace Crowd.Project.Tests
             Assert.Throws<RuleViolationException>(() => p.HuyDoQuaHanChoDuyet(han, Luc.AddHours(71)));
 
             p.HuyDoQuaHanChoDuyet(han, Luc.AddHours(72));
-            Assert.Equal(ProjectStatus.Cancelled, p.Status);
-            Assert.True(p.WasEscrowed);
+            Assert.Equal(ProjectStatus.Draft, p.Status);
+            Assert.Equal(VeNhapBoi.QuaHanChoDuyet, p.ReturnedBy);
+            Assert.Contains("về Nháp", p.StatusReason, StringComparison.Ordinal);
+            Assert.False(p.WasEscrowed);
+            Assert.Null(p.ClosedAt);
+
+            // Sua roi gui lai duoc.
+            Publish(p, 100);
+            Assert.Equal(2, p.SubmissionRound);
         }
 
         [Fact]
@@ -477,7 +657,7 @@ namespace Crowd.Project.Tests
             Assert.Equal(ProjectStatus.Paused, p.Status);
             p.TiepTuc(Luc);
 
-            // Hoan thanh chi den sau khi chot (het han khieu nai), sau Dang cham.
+            // Hoan thanh chi den sau khi cham xong va chot, sau Dang cham.
             Assert.Throws<RuleViolationException>(() => p.HoanThanh(Luc));
 
             Assert.True(p.BatDauCham(Luc.AddDays(1)));
@@ -536,7 +716,7 @@ namespace Crowd.Project.Tests
         {
             LabelingProject p = LabelingProject.Tao(Owner, "rieng", null, Modalities.Image, ProjectVisibility.Private, Luc, QuyDinhMau.DuAn);
             p.DatLabelSchema(PhanLoaiAnh("a", "b"), Luc);
-            p.DatCauHinhGia(100000, 3, 80, Luc.AddDays(1), Luc, QuyDinhMau.DuAn);
+            p.DatCauHinhGia(100000, 3, Luc.AddDays(1), Luc, QuyDinhMau.DuAn);
             Publish(p, 1);
             p.XacNhanDaKyQuy(Luc);
             p.Duyet(Luc);
@@ -560,7 +740,7 @@ namespace Crowd.Project.Tests
         public void Chi_phi_tran_so_thi_nem_loi_thay_vi_thanh_so_am()
         {
             LabelingProject p = DuAnMoi();
-            p.DatCauHinhGia(long.MaxValue / 4, 50, 80, Luc.AddDays(1), Luc, QuyDinhMau.DuAn);
+            p.DatCauHinhGia(long.MaxValue / 4, 50, Luc.AddDays(1), Luc, QuyDinhMau.DuAn);
 
             Assert.Throws<OverflowException>(() => p.ChiPhiUocTinhVnd(Phi));
         }

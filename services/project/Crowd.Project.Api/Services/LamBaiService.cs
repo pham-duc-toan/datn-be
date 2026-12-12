@@ -49,7 +49,6 @@ namespace Crowd.Project.Api.Services
     {
         private readonly ProjectDbContext _db;
         private readonly ProjectEventPublisher _events;
-        private readonly ThuBaiService _thuBai;
         private readonly ProjectAccessService _access;
         private readonly IMediaLinks _media;
         private readonly IdentityClient _identity;
@@ -59,7 +58,6 @@ namespace Crowd.Project.Api.Services
         public LamBaiService(
             ProjectDbContext db,
             ProjectEventPublisher events,
-            ThuBaiService thuBai,
             ProjectAccessService access,
             IMediaLinks media,
             IdentityClient identity,
@@ -74,11 +72,6 @@ namespace Crowd.Project.Api.Services
             if (events == null)
             {
                 throw new ArgumentNullException(nameof(events));
-            }
-
-            if (thuBai == null)
-            {
-                throw new ArgumentNullException(nameof(thuBai));
             }
 
             if (access == null)
@@ -109,7 +102,6 @@ namespace Crowd.Project.Api.Services
 
             _db = db;
             _events = events;
-            _thuBai = thuBai;
             _access = access;
             _media = media;
             _identity = identity;
@@ -254,11 +246,18 @@ namespace Crowd.Project.Api.Services
         public async Task<AttemptResponse> LayAsync(Guid attemptId, Caller caller, CancellationToken ct)
         {
             Attempt a = await LayCuaMinhAsync(attemptId, caller, ct);
+            if (a.State == AttemptState.VoidedByOwner)
+            {
+                // Bi chan thi khong con xem duoc noi dung du an (kien truc 3.68); lich su bai van doc duoc.
+                throw new ForbiddenException(
+                    "bai_bi_huy_do_chan", "Bạn đã bị chủ dự án chặn khỏi dự án này — bài làm đã bị huỷ và không còn xem được.");
+            }
+
             return await TaoResponseAsync(a, ct);
         }
 
         /// <summary>
-        /// Admin xem mot bai bat ky (ho so gian lan, khieu nai): cau hoi + cau tra loi da nop + tom tat ket qua cham.
+        /// Admin xem mot bai bat ky (ho so gian lan): cau hoi + cau tra loi da nop + tom tat ket qua cham.
         /// Bai dang lam khong co cau tra loi (nhap nam o may labeler). Link file mang ma cua admin.
         /// </summary>
         public async Task<AdminAttemptResponse> LayChoAdminAsync(Guid attemptId, Caller caller, CancellationToken ct)
@@ -270,12 +269,11 @@ namespace Crowd.Project.Api.Services
             }
 
             LabelingProject p = await _db.Projects.AsNoTracking().FirstAsync(x => x.Id == a.ProjectId, ct);
-            CollectionRound dot = await _db.CollectionRounds.AsNoTracking().FirstAsync(d => d.ProjectId == a.ProjectId, ct);
             AttemptResponse bai = await TaoResponseAsync(a, ct, NguoiXem.Admin(caller.LayUserId()));
             return new AdminAttemptResponse
             {
                 ProjectName = p.Name,
-                Summary = TaoTomTat(a, p, dot, SoCauDaLam(a), _clock.GetUtcNow()),
+                Summary = TaoTomTat(a, p, SoCauDaLam(a)),
                 Attempt = bai,
             };
         }
@@ -364,7 +362,8 @@ namespace Crowd.Project.Api.Services
                     throw new InvalidValueException("bai_qua_lon", "Toàn bộ câu trả lời vượt giới hạn kích thước một bài.");
                 }
 
-                NguongKhop nguong = NguongKhopTuSetting.Doc(_settings);
+                // Cham cau vang theo thong so DA CHOT trong du an (kien truc 3.70), khong theo setting luc nay.
+                NguongKhop nguong = duAn.ThongSoChamDaChot().NguongKhop();
                 List<InvalidAnswer> cauSai = new List<InvalidAnswer>();
                 List<LabelAnnotation> nhanMoi = new List<LabelAnnotation>();
                 JsonObject traLoiVang = new JsonObject();
@@ -506,139 +505,15 @@ namespace Crowd.Project.Api.Services
         }
 
         // =====================================================================
-        // KHIEU NAI CA BAI
-        // =====================================================================
-
-        public async Task<AttemptSummary> KhieuNaiAsync(Guid attemptId, AppealRequest body, Caller caller, CancellationToken ct)
-        {
-            if (body == null)
-            {
-                throw new ArgumentNullException(nameof(body));
-            }
-
-            Guid labelerId = caller.LayUserId();
-            DateTimeOffset bayGio = _clock.GetUtcNow();
-
-            var tx = await _db.Database.BeginTransactionAsync(ct);
-            try
-            {
-                Attempt? a = await LamBaiQueries.KhoaBaiAsync(_db, attemptId, ct);
-                if (a == null || a.LabelerId != labelerId)
-                {
-                    throw new NotFoundException("Không tìm thấy bài làm.");
-                }
-
-                CollectionRound dot = await _db.CollectionRounds.AsNoTracking().FirstAsync(d => d.ProjectId == a.ProjectId, ct);
-                LabelingProject duAn = await _db.Projects.AsNoTracking().FirstAsync(p => p.Id == a.ProjectId, ct);
-                if (dot.SettledAt.HasValue || !dot.AppealDeadline.HasValue)
-                {
-                    throw new RuleViolationException("het_han_khieu_nai", "Dự án đã chốt kết quả.");
-                }
-
-                a.KhieuNai(body.Message, dot.AppealDeadline.Value, bayGio);
-
-                _events.Phat(caller, new AttemptAppealOpened
-                {
-                    AttemptId = a.Id,
-                    ProjectId = a.ProjectId,
-                    LabelerId = a.LabelerId,
-                    Message = a.AppealMessage!,
-                    AgreementPercent = a.AgreementPercent ?? 0,
-                    PassThresholdPercent = duAn.PassThresholdPercent,
-                });
-
-                await _db.SaveChangesAsync(ct);
-                await tx.CommitAsync(ct);
-
-                return TaoTomTat(a, duAn, dot, a.AnsweredCount ?? 0, bayGio);
-            }
-            finally
-            {
-                await tx.DisposeAsync();
-            }
-        }
-
-        /// <summary>
-        /// Admin phan xu khieu nai. Chap nhan → nhan cua bai vao ket qua, ledger tra thuong (neu con suat). Het
-        /// han va het khieu nai → chot du an. Tat ca trong MOT transaction.
-        /// </summary>
-        public async Task<AttemptSummary> PhanXuAsync(Guid attemptId, ResolveAppealRequest body, Caller caller, CancellationToken ct)
-        {
-            if (body == null)
-            {
-                throw new ArgumentNullException(nameof(body));
-            }
-
-            DateTimeOffset bayGio = _clock.GetUtcNow();
-            Attempt? xem = await _db.Attempts.AsNoTracking().FirstOrDefaultAsync(a => a.Id == attemptId, ct);
-            if (xem == null)
-            {
-                throw new NotFoundException("Không tìm thấy bài làm.");
-            }
-
-            var tx = await _db.Database.BeginTransactionAsync(ct);
-            try
-            {
-                CollectionRound dot = (await LamBaiQueries.KhoaDotAsync(_db, xem.ProjectId, ct))!;
-                Attempt a = (await LamBaiQueries.KhoaBaiAsync(_db, attemptId, ct))!;
-                LabelingProject duAn = await _db.Projects.AsNoTracking().FirstAsync(p => p.Id == a.ProjectId, ct);
-
-                // Chap nhan khieu nai: duoc thuong neu CON suat (khong lay lai tien cua bai da tra). Dem duoi khoa dot.
-                int daThuong = await _db.Attempts.CountAsync(x => x.ProjectId == a.ProjectId && x.Rewarded == true, ct);
-                Guid admin = caller.LayUserId();
-                // Chap nhan → appeal_state = Accepted: moi nhan cua bai tu dong tinh la Accepted (trang thai nhan suy
-                // ra tu bai — LabelAnnotation.TrangThai), khong UPDATE nhan nao.
-                a.PhanXu(body.Accept, body.Note, admin, daThuong < duAn.Slots, bayGio);
-
-                int daLam = a.AnsweredCount ?? 0;
-                _events.Phat(caller, new AttemptAppealResolved
-                {
-                    AttemptId = a.Id,
-                    ProjectId = a.ProjectId,
-                    LabelerId = a.LabelerId,
-                    Accepted = body.Accept,
-                    Rewarded = body.Accept && a.DuocThuong,
-                    Note = a.AppealNote,
-                    AnsweredCount = daLam,
-                });
-
-                await _db.SaveChangesAsync(ct);
-                if (await _thuBai.ThuChotAsync(dot, bayGio, caller, ct))
-                {
-                    await _db.SaveChangesAsync(ct);
-                }
-
-                await tx.CommitAsync(ct);
-                return TaoTomTat(a, duAn, dot, daLam, bayGio);
-            }
-            finally
-            {
-                await tx.DisposeAsync();
-            }
-        }
-
-        /// <summary>GET /tasks/admin/appeals?state=open — hang doi khieu nai ca bai.</summary>
-        public async Task<IReadOnlyList<AttemptSummary>> DanhSachKhieuNaiAsync(string? state, CancellationToken ct)
-        {
-            AppealState loc = AppealState.Open;
-            if (!string.IsNullOrWhiteSpace(state) && (!Enum.TryParse(state, true, out loc) || !Enum.IsDefined(loc) || loc == AppealState.None))
-            {
-                throw new InvalidValueException("trang_thai_khong_hop_le", "state: open | accepted | rejected.");
-            }
-
-            List<Attempt> ds = await _db.Attempts.AsNoTracking()
-                .Where(a => a.AppealState == loc)
-                .OrderByDescending(a => a.AppealedAt)
-                .Take(200)
-                .ToListAsync(ct);
-            return await TomTatNhieuAsync(ds, ct);
-        }
-
-        // =====================================================================
         // DOC
         // =====================================================================
 
-        /// <summary>GET /tasks/me/attempts — moi bai cua toi, moi nhat truoc.</summary>
+        /// <summary>
+        /// GET /tasks/me/attempts — moi bai cua toi, moi nhat truoc, kem TEN DU AN (C25, kien truc 3.68). Du an da chan nguoi
+        /// goi (hoac khong con) → projectName = null, projectAvailable = false: van GIU dong bai, giao dien hien "Du an nay
+        /// khong con ton tai", khong co link vao du an. Ten du an va danh sach du an chan minh lay theo LO (hai truy van cho
+        /// toi da 200 bai) — khong hoi tung du an.
+        /// </summary>
         public async Task<IReadOnlyList<AttemptSummary>> BaiCuaToiAsync(Caller caller, CancellationToken ct)
         {
             Guid uid = caller.LayUserId();
@@ -647,13 +522,18 @@ namespace Crowd.Project.Api.Services
                 .OrderByDescending(a => a.StartedAt)
                 .Take(200)
                 .ToListAsync(ct);
-            return await TomTatNhieuAsync(ds, ct);
+
+            List<Guid> duAnIds = ds.Select(a => a.ProjectId).Distinct().ToList();
+            HashSet<Guid> biChan = new HashSet<Guid>(await _db.ProjectMembers.AsNoTracking()
+                .Where(m => m.UserId == uid && m.State == MemberState.Blocked && duAnIds.Contains(m.ProjectId))
+                .Select(m => m.ProjectId)
+                .ToListAsync(ct));
+            return await TomTatNhieuAsync(ds, biChan, ct);
         }
 
         /// <summary>GET /tasks/projects/{id}/slots — ai xem du an deu xem duoc. Khong lo so nguoi lam (3.38).</summary>
         public async Task<SlotsResponse> SuatAsync(Guid projectId, Caller caller, CancellationToken ct)
         {
-            DateTimeOffset bayGio = _clock.GetUtcNow();
             LabelingProject? duAn = await _db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == projectId, ct);
             CollectionRound? dot = await _db.CollectionRounds.AsNoTracking().FirstOrDefaultAsync(d => d.ProjectId == projectId, ct);
             if (duAn == null || dot == null)
@@ -671,7 +551,7 @@ namespace Crowd.Project.Api.Services
                     .FirstOrDefaultAsync(ct);
                 if (a != null)
                 {
-                    cuaToi = TaoTomTat(a, duAn, dot, SoCauDaLam(a), bayGio);
+                    cuaToi = TaoTomTat(a, duAn, SoCauDaLam(a));
                 }
             }
 
@@ -686,12 +566,11 @@ namespace Crowd.Project.Api.Services
                 Phase = dot.GiaiDoan(),
                 CollectionFinishedAt = duAn.GradingStartedAt,
                 GradedAt = dot.GradedAt,
-                AppealDeadline = dot.AppealDeadline,
                 Mine = cuaToi,
             };
         }
 
-        /// <summary>GET /tasks/projects/{id}/attempts — chu du an / admin xem moi bai (ket qua, khieu nai).</summary>
+        /// <summary>GET /tasks/projects/{id}/attempts — chu du an / admin xem moi bai (ket qua cham).</summary>
         public async Task<IReadOnlyList<AttemptSummary>> BaiCuaDuAnAsync(Guid projectId, Caller caller, CancellationToken ct)
         {
             await _access.LayChoChuAsync(projectId, caller, ct);
@@ -701,7 +580,7 @@ namespace Crowd.Project.Api.Services
                 .OrderByDescending(a => a.StartedAt)
                 .Take(1000)
                 .ToListAsync(ct);
-            return await TomTatNhieuAsync(ds, ct);
+            return await TomTatNhieuAsync(ds, null, ct);
         }
 
         /// <summary>Tien do du an (FB-20) — chi chu du an hoac admin.</summary>
@@ -761,7 +640,6 @@ namespace Crowd.Project.Api.Services
             }
 
             int daNop = So(AttemptState.Submitted);
-            int khieuNai = await _db.Attempts.AsNoTracking().CountAsync(a => a.ProjectId == id && a.AppealState == AppealState.Open, ct);
 
             return new ProgressResponse
             {
@@ -772,15 +650,14 @@ namespace Crowd.Project.Api.Services
                 Submitted = daNop,
                 Expired = So(AttemptState.Expired),
                 Cancelled = So(AttemptState.Cancelled),
+                VoidedByOwner = So(AttemptState.VoidedByOwner),
                 Phase = dot.GiaiDoan(),
                 FinishReason = dot.FinishReason,
                 Deadline = duAn.Deadline,
                 CollectionFinishedAt = duAn.GradingStartedAt,
                 GradedAt = dot.GradedAt,
-                AppealDeadline = dot.AppealDeadline,
                 SettledAt = dot.SettledAt,
                 PassedCount = dot.PassedCount,
-                OpenAppeals = khieuNai,
                 EstimatedCompletionAt = dot.DaDongThuBai ? duAn.GradingStartedAt : duAn.Deadline,
             };
         }
@@ -848,31 +725,36 @@ namespace Crowd.Project.Api.Services
             return a.AnsweredCount.HasValue ? a.AnsweredCount.Value : 0;
         }
 
-        private async Task<IReadOnlyList<AttemptSummary>> TomTatNhieuAsync(List<Attempt> ds, CancellationToken ct)
+        /// <param name="duAnBiChan">
+        /// Du an da chan nguoi xem danh sach (chi GET /tasks/me/attempts truyen); null = khong co khai niem do (chu du an xem
+        /// bai cua du an minh).
+        /// </param>
+        private async Task<IReadOnlyList<AttemptSummary>> TomTatNhieuAsync(List<Attempt> ds, HashSet<Guid>? duAnBiChan, CancellationToken ct)
         {
-            DateTimeOffset bayGio = _clock.GetUtcNow();
             List<Guid> duAnIds = ds.Select(a => a.ProjectId).Distinct().ToList();
             Dictionary<Guid, LabelingProject> duAn = await _db.Projects.AsNoTracking()
                 .Where(p => duAnIds.Contains(p.Id))
                 .ToDictionaryAsync(p => p.Id, ct);
-            Dictionary<Guid, CollectionRound> dot = await _db.CollectionRounds.AsNoTracking()
-                .Where(d => duAnIds.Contains(d.ProjectId))
-                .ToDictionaryAsync(d => d.ProjectId, ct);
 
             List<AttemptSummary> kq = new List<AttemptSummary>();
             foreach (Attempt a in ds)
             {
                 LabelingProject? p;
-                CollectionRound? d;
-                if (!duAn.TryGetValue(a.ProjectId, out p) || !dot.TryGetValue(a.ProjectId, out d))
-                {
-                    continue;
-                }
-
-                kq.Add(TaoTomTat(a, p, d, SoCauDaLam(a), bayGio));
+                duAn.TryGetValue(a.ProjectId, out p);
+                bool biChan = duAnBiChan != null && duAnBiChan.Contains(a.ProjectId);
+                kq.Add(TaoTomTat(a, p, biChan, SoCauDaLam(a)));
             }
 
             return kq;
+        }
+
+        /// <summary>
+        /// Du an co hien ten / cho vao cho nguoi dang xem bai cua minh khong: khong khi du an da chan nguoi do, hoac khong con
+        /// ton tai (C25). Mot cho quyet dinh cho ca ten lan co — giao dien chi doc hai truong nay.
+        /// </summary>
+        public static bool DuAnKhaDung(LabelingProject? duAn, bool biChan)
+        {
+            return duAn != null && !biChan;
         }
 
         private static string Ten<T>(T e)
@@ -882,16 +764,24 @@ namespace Crowd.Project.Api.Services
             return char.ToLowerInvariant(s[0]) + s.Substring(1);
         }
 
-        private static AttemptSummary TaoTomTat(Attempt a, LabelingProject p, CollectionRound dot, int daLam, DateTimeOffset bayGio)
+        private static AttemptSummary TaoTomTat(Attempt a, LabelingProject p, int daLam)
+        {
+            return TaoTomTat(a, p, false, daLam);
+        }
+
+        /// <param name="p">null = du an khong con (dong bai van giu, thuong / nguong ve 0).</param>
+        /// <param name="biChan">Du an da chan nguoi xem — ten bi giau, projectAvailable = false.</param>
+        public static AttemptSummary TaoTomTat(Attempt a, LabelingProject? p, bool biChan, int daLam)
         {
             bool daCham = a.GradedAt.HasValue;
-            bool coTheKhieuNai = daCham && a.Passed == false && !a.DuocThuong && a.AppealState == AppealState.None
-                                 && dot.AppealDeadline.HasValue && bayGio <= dot.AppealDeadline.Value && !dot.SettledAt.HasValue;
+            bool khaDung = DuAnKhaDung(p, biChan);
 
             return new AttemptSummary
             {
                 AttemptId = a.Id,
                 ProjectId = a.ProjectId,
+                ProjectName = khaDung ? p!.Name : null,
+                ProjectAvailable = khaDung,
                 LabelerId = a.LabelerId,
                 State = Ten(a.State),
                 StartedAt = a.StartedAt,
@@ -900,8 +790,8 @@ namespace Crowd.Project.Api.Services
                 EndedAt = a.EndedAt,
                 QuestionCount = a.QuestionOrder.Count,
                 AnsweredCount = daLam,
-                RewardVnd = p.RewardVnd,
-                PassThresholdPercent = p.PassThresholdPercent,
+                RewardVnd = p == null ? 0 : p.RewardVnd,
+                PassThresholdPercent = p == null ? 0 : p.PassThresholdPercent,
                 ComparableCount = a.ComparableCount,
                 MatchedCount = a.MatchedCount,
                 AgreementPercent = a.AgreementPercent,
@@ -911,13 +801,6 @@ namespace Crowd.Project.Api.Services
                 FinalPassed = daCham ? a.DatCuoiCung : null,
                 Rewarded = daCham ? a.DuocThuong : null,
                 GradedAt = a.GradedAt,
-                AppealState = Ten(a.AppealState),
-                AppealMessage = a.AppealMessage,
-                AppealedAt = a.AppealedAt,
-                AppealNote = a.AppealNote,
-                AppealResolvedAt = a.AppealResolvedAt,
-                AppealDeadline = dot.AppealDeadline,
-                CanAppeal = coTheKhieuNai,
             };
         }
 
@@ -972,15 +855,12 @@ namespace Crowd.Project.Api.Services
                     continue;
                 }
 
-                // FP-02/03: file qua media-svc — anh / video mang chu noi co ma labeler, am thanh watermark chim; client
-                // khong biet khoa MinIO, khong tai duoc ban goc.
+                // FP-03: file qua media-svc (token ma hoa, het han ngan) — client khong biet khoa MinIO.
                 string? fileUrl = null;
-                string? chuNoi = null;
                 if (s.StorageKey != null)
                 {
                     MauCanXem mau = MauService.MauXem(s);
-                    fileUrl = _media.TaoLink(mau, labeler, CheDoXem.Watermark);
-                    chuNoi = _media.ChuDeLenTrinhPhat(mau, labeler, CheDoXem.Watermark);
+                    fileUrl = _media.TaoLink(mau, labeler);
                 }
 
                 KeyValuePair<string, DateTimeOffset> x;
@@ -991,7 +871,6 @@ namespace Crowd.Project.Api.Services
                     SampleId = s.Id,
                     Modality = s.Modality,
                     FileUrl = fileUrl,
-                    WatermarkText = chuNoi,
                     Content = s.Content,
                     Question = s.Question,
                     Metadata = s.Metadata,
@@ -1023,7 +902,7 @@ namespace Crowd.Project.Api.Services
         /// <summary>
         /// Dung / sai tung CAU VANG cua bai — CHI sau khi bai duoc cham (truoc do khong ai biet cau nao la vang).
         /// Khong tra dap an vang, chi dung / sai (kien truc 3.45). Cau vang bo trong = sai. Bai nop truoc khi co cot
-        /// gold_correct_samples: cham lai theo nguong hien tai tu cau tra loi da luu.
+        /// gold_correct_samples: cham lai theo nguong da chot cua du an tu cau tra loi da luu.
         /// </summary>
         private async Task<Dictionary<Guid, bool>> KetQuaCauVangAsync(
             Attempt a, LabelingProject p, Dictionary<Guid, Sample> cauHoi,
@@ -1059,7 +938,7 @@ namespace Crowd.Project.Api.Services
 
                 if (nguong == null)
                 {
-                    nguong = NguongKhopTuSetting.Doc(_settings);
+                    nguong = p.ThongSoChamDaChot().NguongKhop();
                 }
 
                 SampleMetadata thongTinMau = SampleMetadata.Tu(mau.Metadata);

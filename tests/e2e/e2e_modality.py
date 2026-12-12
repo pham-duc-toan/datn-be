@@ -101,6 +101,14 @@ def nop(h, aid, payload):
     return r
 
 
+def lop(task, cong_cu, i=0):
+    """Ten lop thu i cua cong cu trong tap nhan THAT cua cau (seed doi ma lop sang ten hien thi — TenLopMau)."""
+    for c in task["labelSchema"]["tools"]:
+        if c["name"] == cong_cu:
+            return c["classes"][i]
+    raise Exception("khong co cong cu " + cong_cu)
+
+
 def du_an_seed(khoa):
     # Du an seed (ten tieng Viet that) tim theo ID tat dinh cua kich ban — cung cong thuc SeedIds.Tu.
     r = requests.get(G + "/projects/" + seed_id("project:" + khoa), headers=biz1)
@@ -133,11 +141,11 @@ if t:
     text = t["content"]["text"]
     kiem("task co labelSchema 2 cong cu", len(t["labelSchema"]["tools"]) == 2, t["labelSchema"])
     kiem("task khong co fileUrl (text)", t.get("fileUrl") is None, t)
-    r = nop(lab1, t["assignmentId"], {"cam_xuc": {"labelIds": ["tich_cuc"]}, "thuc_the": [{"labelId": "DIA_DIEM", "start": 0, "end": len(text) + 5}]})
+    r = nop(lab1, t["assignmentId"], {"cam_xuc": {"labelIds": [lop(t, "cam_xuc")]}, "thuc_the": [{"labelId": lop(t, "thuc_the", 1), "start": 0, "end": len(text) + 5}]})
     kiem("span vuot do dai van ban → 400", r.status_code == 400, r.text)
     r = nop(lab1, t["assignmentId"], {"cam_xuc": {"labelIds": ["vui_ve"]}, "thuc_the": []})
     kiem("lop khong co trong tap nhan → 400", r.status_code == 400, r.text)
-    r = nop(lab1, t["assignmentId"], {"cam_xuc": {"labelIds": ["tich_cuc"]}, "thuc_the": [{"labelId": "DIA_DIEM", "start": 0, "end": min(3, len(text))}]})
+    r = nop(lab1, t["assignmentId"], {"cam_xuc": {"labelIds": [lop(t, "cam_xuc")]}, "thuc_the": [{"labelId": lop(t, "thuc_the", 1), "start": 0, "end": min(3, len(text))}]})
     kiem("nop hop le 200", r.status_code == 200, r.text)
 
 # =====================================================================
@@ -153,12 +161,18 @@ if t:
     dai = md["durationSec"]
     kiem("metadata co durationSec", dai > 0, md)
     am = requests.get(t["fileUrl"])
-    kiem("fileUrl tai duoc am thanh (ban watermark FLAC, khong phai ban goc WAV)",
-         am.status_code == 200 and am.headers.get("Content-Type", "").startswith("audio/flac") and am.content[:4] == b"fLaC",
-         (am.status_code, am.headers.get("Content-Type"), am.content[:4]))
-    r = nop(lab1, t["assignmentId"], {"loi_noi": {"text": "xin chao"}, "doan": [{"labelId": "giong_noi", "start": 0, "end": dai + 3}]})
+    # C23 (3.73): khong con ban FLAC nhung dau chim — fileUrl la FILE GOC cua mau (co Range de tua), khong ma hoa lai.
+    kiem("fileUrl tai duoc am thanh = file goc (khong con ban FLAC watermark rieng tung nguoi), co Accept-Ranges",
+         am.status_code == 200 and am.headers.get("Content-Type", "").startswith("audio/") and len(am.content) > 100
+         and am.headers.get("Accept-Ranges") == "bytes", (am.status_code, am.headers.get("Content-Type"), am.content[:4]))
+    am2 = requests.get(t["fileUrl"])
+    kiem("tai lai (cung link) → cung noi dung: khong con dau chim rieng moi lan phat", am2.status_code == 200 and am2.content == am.content)
+    rg = requests.get(t["fileUrl"], headers={"Range": "bytes=0-99"})
+    kiem("tua am thanh: Range bytes=0-99 → 206 dung 100 byte dau cua file", rg.status_code == 206 and rg.content == am.content[:100]
+         and rg.headers.get("Content-Range", "").startswith("bytes 0-99/"), (rg.status_code, rg.headers.get("Content-Range"), len(rg.content)))
+    r = nop(lab1, t["assignmentId"], {"loi_noi": {"text": "xin chao"}, "doan": [{"labelId": lop(t, "doan"), "start": 0, "end": dai + 3}]})
     kiem("doan vuot thoi luong mau → 400", r.status_code == 400, r.text)
-    r = nop(lab1, t["assignmentId"], {"loi_noi": {"text": "xin chao"}, "doan": [{"labelId": "giong_noi", "start": 0, "end": min(2, dai)}]})
+    r = nop(lab1, t["assignmentId"], {"loi_noi": {"text": "xin chao"}, "doan": [{"labelId": lop(t, "doan"), "start": 0, "end": min(2, dai)}]})
     kiem("nop hop le 200", r.status_code == 200, r.text)
 
 # =====================================================================
@@ -229,10 +243,11 @@ def mau(pid):
 
 def chay_du_an(pid, so_mau, ngan_sach=None, chon=None):
     r = requests.patch(G + "/projects/%s" % pid, headers=biz1,
-                     json={"pricing": {"rewardVnd": 10000, "slots": 3, "passThresholdPercent": 60, "deadline": HAN_CHOT}})
+                     json={"pricing": {"rewardVnd": 10000, "slots": 3, "deadline": HAN_CHOT}})
     kiem("dat gia (ca du an)", r.status_code == 200, r.text)
-    # Video vua nap: cho media-svc chuan hoa xong (video.prepared) moi publish duoc.
-    cho(lambda: requests.get(G + "/projects/%s/readiness" % pid, headers=biz1).json().get("videoPreparingCount", 0) == 0, 300)
+    # Video nap xong la san sang ngay (3.73: khong con cat HLS / video.prepared) → bam Dang khong phai cho gi tu media-svc.
+    rd = requests.get(G + "/projects/%s/readiness" % pid, headers=biz1).json()
+    kiem("readiness khong con videoPreparingCount / videoFailedCount", not ({"videoPreparingCount", "videoFailedCount"} & set(rd)), rd)
     r = requests.post(G + "/projects/%s/publish" % pid, headers=biz1)
     kiem("publish", r.status_code == 200, r.text)
     st = cho(lambda: (lambda s: s if s == "pendingApproval" else None)(
@@ -356,6 +371,8 @@ kiem("xin link .wav cho du an video → 400 (loc so bo theo duoi)", r.status_cod
 keys = upload(pid, [os.path.join(M, "clip.mp4"), os.path.join(M, "am-thanh-gia.mp4")])
 d = nap_manifest(pid, [{"file": keys[0]}, {"file": keys[1]}])
 kiem("mp4 that nhan, WAV doi ten .mp4 bi ffprobe loai (khong co hinh)", d and d["sampleCount"] == 1 and "không phải video" in (d.get("errorSummary") or ""), d)
+tt = requests.get(G + "/projects/%s/samples/status" % pid, headers=biz1).json()
+kiem("trang thai nap khong con preparingVideo (3.73)", "preparingVideo" not in tt and tt["ready"] == 1, tt)
 ms = mau(pid)
 kiem("metadata video 320x240, ~12 giay", ms and ms[0]["metadata"]["width"] == 320 and ms[0]["metadata"]["height"] == 240 and abs(ms[0]["metadata"]["durationSec"] - 12) < 0.5, ms and ms[0]["metadata"])
 t = chay_du_an(pid, 1)

@@ -103,6 +103,17 @@ namespace Crowd.Project.Api.Controllers
             return Ok(await _service.YeuCauPublishAsync(id, ChuDuAn(), ct));
         }
 
+        /// <summary>
+        /// POST /projects/{id}/withdraw-submission — "Huy gui duyet" (C16): Cho ky quy / Cho duyet → Nhap, hoan ky quy, sua
+        /// xong publish lai. Endpoint RIENG, khong doi nghia /cancel: cancel la DONG HAN du an (chi o Nhap / Tam dung), hai nut
+        /// co hau qua khac nhau nen khong de mot dong tu thay nghia theo trang thai.
+        /// </summary>
+        [HttpPost("{id:guid}/withdraw-submission")]
+        public async Task<IActionResult> RutGuiDuyet(Guid id, CancellationToken ct)
+        {
+            return Ok(await _service.RutGuiDuyetAsync(id, ChuDuAn(), ct));
+        }
+
         [HttpPost("{id:guid}/pause")]
         public async Task<IActionResult> TamDung(Guid id, CancellationToken ct)
         {
@@ -117,7 +128,7 @@ namespace Crowd.Project.Api.Controllers
 
         /// <summary>
         /// POST /projects/{id}/finish — "Ket thuc som": dong thu bai ngay (bai dang lam do bi huy), cham
-        /// voi cac bai da nop. Du an tu Hoan thanh khi cham xong va het han khieu nai.
+        /// voi cac bai da nop. Du an tu Hoan thanh ngay khi cham xong.
         /// </summary>
         [HttpPost("{id:guid}/finish")]
         public async Task<IActionResult> KetThucSom(Guid id, CancellationToken ct)
@@ -136,6 +147,7 @@ namespace Crowd.Project.Api.Controllers
             return NoContent();
         }
 
+        /// <summary>POST /projects/{id}/cancel — "Huy du an" (dong han): chi o Nhap / Tam dung. Dang gui duyet → 409, dung withdraw-submission.</summary>
         [HttpPost("{id:guid}/cancel")]
         public async Task<IActionResult> Huy(Guid id, [FromBody] ReasonRequest? body, CancellationToken ct)
         {
@@ -185,6 +197,7 @@ namespace Crowd.Project.Api.Controllers
             return Ok(await _service.DuyetAsync(id, Admin(), ct));
         }
 
+        /// <summary>POST /projects/{id}/reject {"reason"} — tu choi: du an VE NHAP kem ly do de nguoi thue sua (khong dong du an), ky quy duoc hoan.</summary>
         [HttpPost("{id:guid}/reject")]
         public async Task<IActionResult> TuChoi(Guid id, [FromBody] ReasonRequest? body, CancellationToken ct)
         {

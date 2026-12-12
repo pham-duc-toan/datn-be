@@ -13,7 +13,8 @@ namespace Crowd.Project.Api.Workers
 {
     /// <summary>
     /// COMPENSATION cua saga publish (docs 3.4): du an nam Cho duyet qua 72 gio
-    /// ma khong ai duyet thi tu huy, phat project.cancelled de ledger hoan tien.
+    /// ma khong ai duyet thi tu ve Nhap, phat project.returned_to_draft (by = approval_expired) de ledger hoan tien
+    /// va notification bao nguoi thue. Khong dong du an: nguoi thue sua roi gui duyet lai duoc.
     ///
     /// Khong co worker nay, tien nguoi thue bi giu vo thoi han chi vi admin
     /// quen — dung loai loi "khong ai phat hien" ma saga can chan.
@@ -72,7 +73,7 @@ namespace Crowd.Project.Api.Workers
 
                         if (soDaHuy > 0)
                         {
-                            _logger.LogWarning("Da tu huy {SoDuAn} du an qua han cho duyet", soDaHuy);
+                            _logger.LogWarning("Da dua {SoDuAn} du an qua han cho duyet ve Nhap", soDaHuy);
                         }
                     }
                 }

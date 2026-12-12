@@ -17,7 +17,6 @@ namespace Crowd.Labeling
     ///   polyline         |   x   |      |       |       |      |      | [{labelId,points:[[x,y]...]}]  (khong khep kin)
     ///   mask             |   x   |      |       |       |      |      | [{labelId,rle:{size:[h,w],counts:[...]}}]
     ///   span (NER)       |       |  x   |       |       |      |      | [{labelId,start,end}]
-    ///   relation         |       |  x   |       |       |      |      | [{labelId,from:{start,end},to:{start,end}}]
     ///   transcription    |   x   |      |   x   |   x   |      |      | {"text":"..."}  (chep lai noi dung CO SAN: loi noi, chu trong anh)
     ///   temporalSegment  |       |      |   x   |   x   |      |      | [{labelId,start,end}] (giay)
     ///   track            |       |      |       |   x   |      |      | [{labelId,keyframes:[{t,x,y,w,h}...]}]
@@ -46,8 +45,13 @@ namespace Crowd.Labeling
         public const string Polyline = "polyline";
         public const string Mask = "mask";
         public const string Track = "track";
-        public const string Relation = "relation";
         public const string Ranking = "ranking";
+
+        /// <summary>
+        /// Loai cong cu DA BO ("Quan he giua doan"): khong con trong bang duoi day; tap nhan khai loai nay bi tu choi
+        /// bang ma rieng (LabelSchema.Doc → "cong_cu_da_bo") thay vi loi "loai la" chung chung.
+        /// </summary>
+        public const string DaBoQuanHe = "relation";
 
         private static readonly Dictionary<string, string[]> DungDuocCho = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
@@ -60,7 +64,6 @@ namespace Crowd.Labeling
             { Polyline, new string[] { Modalities.Image } },
             { Mask, new string[] { Modalities.Image } },
             { Span, new string[] { Modalities.Text } },
-            { Relation, new string[] { Modalities.Text } },
             { Transcription, new string[] { Modalities.Image, Modalities.Audio, Modalities.Video } },
             { TemporalSegment, new string[] { Modalities.Audio, Modalities.Video } },
             { Track, new string[] { Modalities.Video } },
@@ -88,13 +91,13 @@ namespace Crowd.Labeling
         public static bool LaDanhSach(string kind)
         {
             return kind == Bbox || kind == Polygon || kind == Span || kind == TemporalSegment
-                   || kind == Keypoint || kind == Polyline || kind == Mask || kind == Track || kind == Relation;
+                   || kind == Keypoint || kind == Polyline || kind == Mask || kind == Track;
         }
 
         /// <summary>Cong cu ma moi doi tuong mang duoc thuoc tinh rieng ("attributes").</summary>
         public static bool CoThuocTinh(string kind)
         {
-            return LaDanhSach(kind) && kind != Relation;
+            return LaDanhSach(kind);
         }
 
         /// <summary>Cong cu chon lop (co "classes").</summary>

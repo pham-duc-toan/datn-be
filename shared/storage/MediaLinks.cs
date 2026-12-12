@@ -26,19 +26,6 @@ namespace Crowd.BuildingBlocks.Storage
         public string GrantKey { get; set; } = string.Empty;
     }
 
-    /// <summary>Nguoi xem nhan ban nao cua mau (FP-02 / FP-03).</summary>
-    public enum CheDoXem
-    {
-        /// <summary>Ban goc — chi chu du an va admin.</summary>
-        Goc,
-
-        /// <summary>
-        /// Ban co watermark — labeler, reviewer, khach cong link. Anh / video: chu NOI mo goc duoi phai
-        /// "nguon: &lt;nguoi xem&gt; - &lt;domain&gt;"; am thanh: watermark CHIM mang ma nguoi xem.
-        /// </summary>
-        Watermark,
-    }
-
     /// <summary>Mau can phat link xem. StorageKey nam TRONG token da ma hoa — client khong bao gio thay.</summary>
     public sealed class MauCanXem
     {
@@ -57,60 +44,7 @@ namespace Crowd.BuildingBlocks.Storage
         public double? KetThuc { get; init; }
     }
 
-    /// <summary>
-    /// Noi dung watermark noi (anh / video) — MOT cho dinh dang duy nhat. project, gate dung chu nay khi tao link
-    /// (dat trong token) va tra cho frontend ve de len trinh phat; media-svc chi ve chu nhan duoc, khong tu ghep.
-    /// </summary>
-    public static class ChuWatermark
-    {
-        /// <summary>"nguồn: &lt;userId | ma phien khach&gt; - &lt;domain&gt;".</summary>
-        public static string CaNhan(NguoiXem nguoi, string domain)
-        {
-            if (nguoi == null)
-            {
-                throw new ArgumentNullException(nameof(nguoi));
-            }
-
-            Guid? ma = nguoi.UserId.HasValue ? nguoi.UserId : nguoi.GuestSessionId;
-            return Ghep(ma.HasValue ? ma.Value.ToString() : null, domain);
-        }
-
-        /// <summary>Phan DUNG CHUNG cua video (khong co nguoi xem): "nguồn: &lt;domain&gt;".</summary>
-        public static string DungChung(string domain)
-        {
-            return Ghep(null, domain);
-        }
-
-        /// <summary>Domain in vao chu = host[:port] cua dia chi trang web (setting identity.frontend_url).</summary>
-        public static string DomainTu(string? diaChiTrang)
-        {
-            Uri? uri;
-            if (!string.IsNullOrWhiteSpace(diaChiTrang) && Uri.TryCreate(diaChiTrang.Trim(), UriKind.Absolute, out uri))
-            {
-                return uri.IsDefaultPort ? uri.Host : uri.Authority;
-            }
-
-            return (diaChiTrang ?? string.Empty).Trim().TrimEnd('/');
-        }
-
-        private static string Ghep(string? nguoiXem, string domain)
-        {
-            StringBuilder sb = new StringBuilder("nguồn:");
-            string tach = " ";
-            foreach (string? phan in new string?[] { nguoiXem, domain })
-            {
-                if (!string.IsNullOrWhiteSpace(phan))
-                {
-                    sb.Append(tach).Append(phan.Trim());
-                    tach = " - ";
-                }
-            }
-
-            return sb.ToString();
-        }
-    }
-
-    /// <summary>Ai xem — ma cua nguoi nay duoc nhung vao watermark (FP-02).</summary>
+    /// <summary>Ai xem — ghi vao token de biet link cap cho ai va vai tro nao (khong con chu watermark tu server, C23).</summary>
     public sealed class NguoiXem
     {
         private NguoiXem(Guid? userId, Guid? guestSessionId, string role)
@@ -164,19 +98,17 @@ namespace Crowd.BuildingBlocks.Storage
     public interface IMediaLinks
     {
         /// <summary>
-        /// Link xem. Video co watermark → danh sach phat HLS "{PublicUrl}/media/v/{token}/index.m3u8" (chi doan cua mau,
-        /// moc 0 = dau mau); con lai → "{PublicUrl}/media/v/{token}" (file nguyen, tua bang Range).
+        /// Link xem: MOT kieu duy nhat "{PublicUrl}/media/v/{token}" — file goc, tua bang Range (C23: khong con ban
+        /// watermark / HLS). Video cat doan: frontend phat dung doan [segmentStart, segmentEnd] cua file.
         /// </summary>
-        string TaoLink(MauCanXem mau, NguoiXem nguoi, CheDoXem cheDo);
+        string TaoLink(MauCanXem mau, NguoiXem nguoi);
 
         /// <summary>
-        /// Chu watermark noi frontend ve de len trinh phat VIDEO (phan giua video dung chung chi mang
-        /// domain; lop nay mang ca nguoi xem — quay man hinh van thay). null = khong ve (ban goc, khong phai video, tat watermark).
+        /// Nhu TaoLink nhung link song toi it nhat <paramref name="songToi"/> (tran MotGioToiDa ke tu bay gio, san la
+        /// han thuong storage.view_link_ttl). Dung cho noi KHONG co API lay lai link: bai test dau vao (song bang han bai),
+        /// phien vuot link (song bang han phien) — trang lam bai that thi lay lai link qua task nen dung TaoLink thuong.
         /// </summary>
-        string? ChuDeLenTrinhPhat(MauCanXem mau, NguoiXem nguoi, CheDoXem cheDo);
-
-        /// <summary>Chu in vao phan giua video luc nap (dung chung moi nguoi xem): "nguồn: &lt;domain&gt;".</summary>
-        string ChuDungChung();
+        string TaoLink(MauCanXem mau, NguoiXem nguoi, DateTimeOffset songToi);
 
         /// <summary>
         /// Link ban xem truoc DUNG CHUNG tren the cho du an (kien truc 3.40): "{PublicUrl}/media/xt/{token}". Token khong gan
@@ -188,7 +120,7 @@ namespace Crowd.BuildingBlocks.Storage
 
     /// <summary>
     /// Link = {PublicUrl}/media/v/{token}. Token = AES-256-GCM(JSON quyen xem): media-svc giai ma, kiem
-    /// han, roi phat dung ban (goc / co watermark). Ma hoa chu khong chi ky vi trong token co khoa
+    /// han, roi phat file goc qua proxy (co Range). Ma hoa chu khong chi ky vi trong token co khoa
     /// MinIO — client khong duoc biet. Song bang storage.view_link_ttl (mac dinh 5 phut).
     /// </summary>
     public sealed class MediaLinks : IMediaLinks
@@ -211,7 +143,37 @@ namespace Crowd.BuildingBlocks.Storage
             _khoa = MediaGrant.DocKhoa(_options.GrantKey);
         }
 
-        public string TaoLink(MauCanXem mau, NguoiXem nguoi, CheDoXem cheDo)
+        /// <summary>Tran thoi han cua link song theo bai / phien (TaoLink co songToi).</summary>
+        public static readonly TimeSpan MotGioToiDa = TimeSpan.FromHours(1);
+
+        public string TaoLink(MauCanXem mau, NguoiXem nguoi)
+        {
+            return TaoLinkVoiHan(mau, nguoi, null);
+        }
+
+        public string TaoLink(MauCanXem mau, NguoiXem nguoi, DateTimeOffset songToi)
+        {
+            return TaoLinkVoiHan(mau, nguoi, songToi);
+        }
+
+        /// <summary>Het han cua link: san = bay gio + han thuong; co songToi thi keo toi songToi nhung khong qua bay gio + 1 gio.</summary>
+        public static DateTimeOffset TinhHetHan(DateTimeOffset bayGio, TimeSpan hanThuong, DateTimeOffset? songToi)
+        {
+            DateTimeOffset het = bayGio + hanThuong;
+            if (songToi.HasValue)
+            {
+                DateTimeOffset tran = bayGio + MotGioToiDa;
+                DateTimeOffset muon = songToi.Value < tran ? songToi.Value : tran;
+                if (muon > het)
+                {
+                    het = muon;
+                }
+            }
+
+            return het;
+        }
+
+        private string TaoLinkVoiHan(MauCanXem mau, NguoiXem nguoi, DateTimeOffset? songToi)
         {
             if (mau == null)
             {
@@ -225,49 +187,9 @@ namespace Crowd.BuildingBlocks.Storage
 
             DateTimeOffset bayGio = _clock.GetUtcNow();
             TimeSpan han = _settings.ThoiGian(SettingKeys.StorageViewLinkTtl);
-            bool coWatermark = CoWatermark(mau, cheDo);
-            string? chuCaNhan = null;
-            string? chuChung = null;
-            if (coWatermark && mau.Modality != "audio")
-            {
-                chuCaNhan = ChuWatermark.CaNhan(nguoi, Domain());
-                chuChung = ChuDungChung();
-            }
-
-            byte[] noiDung = MediaGrant.TaoNoiDung(mau, nguoi, cheDo, Guid.NewGuid(), bayGio, bayGio + han, chuCaNhan, chuChung);
+            byte[] noiDung = MediaGrant.TaoNoiDung(mau, nguoi, Guid.NewGuid(), bayGio, TinhHetHan(bayGio, han, songToi));
             string token = MediaGrant.MaHoa(_khoa, noiDung, RandomNumberGenerator.GetBytes(MediaGrant.DoDaiNonce));
-            string link = _options.PublicUrl.TrimEnd('/') + "/media/v/" + token;
-            if (coWatermark && mau.Modality == "video")
-            {
-                return link + "/" + MediaGrant.TenDanhSachPhat;
-            }
-
-            return link;
-        }
-
-        public string? ChuDeLenTrinhPhat(MauCanXem mau, NguoiXem nguoi, CheDoXem cheDo)
-        {
-            if (mau == null)
-            {
-                throw new ArgumentNullException(nameof(mau));
-            }
-
-            if (nguoi == null)
-            {
-                throw new ArgumentNullException(nameof(nguoi));
-            }
-
-            if (mau.Modality != "video" || !CoWatermark(mau, cheDo))
-            {
-                return null;
-            }
-
-            return ChuWatermark.CaNhan(nguoi, Domain());
-        }
-
-        public string ChuDungChung()
-        {
-            return ChuWatermark.DungChung(Domain());
+            return _options.PublicUrl.TrimEnd('/') + "/media/v/" + token;
         }
 
         public string? TaoLinkXemTruoc(MauCanXem mau)
@@ -284,30 +206,9 @@ namespace Crowd.BuildingBlocks.Storage
 
             DateTimeOffset bayGio = _clock.GetUtcNow();
             DateTimeOffset dauNgay = new DateTimeOffset(bayGio.UtcDateTime.Date, TimeSpan.Zero);
-            string? chuChung = _settings.DungSai(SettingKeys.MediaWatermarkEnabled) && mau.Modality != "audio"
-                ? ChuDungChung()
-                : null;
-            byte[] noiDung = MediaGrant.TaoNoiDung(
-                mau, NguoiXem.XemTruoc(), CheDoXem.Watermark, Guid.NewGuid(), dauNgay, dauNgay.AddDays(2), null, chuChung, true);
+            byte[] noiDung = MediaGrant.TaoNoiDung(mau, NguoiXem.XemTruoc(), Guid.NewGuid(), dauNgay, dauNgay.AddDays(2), true);
             string token = MediaGrant.MaHoa(_khoa, noiDung, RandomNumberGenerator.GetBytes(MediaGrant.DoDaiNonce));
             return _options.PublicUrl.TrimEnd('/') + "/media/xt/" + token;
-        }
-
-
-        /// <summary>
-        /// Ban watermark khi: nguoi xem nhan ban watermark (khong phai chu / admin), loai co file (anh / am thanh / video)
-        /// va admin chua tat (media.watermark_enabled). media-svc kiem lai setting voi anh / am thanh.
-        /// </summary>
-        private bool CoWatermark(MauCanXem mau, CheDoXem cheDo)
-        {
-            return cheDo == CheDoXem.Watermark
-                && (mau.Modality == "image" || mau.Modality == "video" || mau.Modality == "audio")
-                && _settings.DungSai(SettingKeys.MediaWatermarkEnabled);
-        }
-
-        private string Domain()
-        {
-            return ChuWatermark.DomainTu(_settings.Chuoi(SettingKeys.IdentityFrontendUrl));
         }
     }
 
@@ -320,9 +221,6 @@ namespace Crowd.BuildingBlocks.Storage
         public const int DoDaiNonce = 12;
         public const int DoDaiTag = 16;
         public const int PhienBan = 1;
-
-        /// <summary>Video co watermark: ten danh sach phat HLS sau token; cac doan "c/…", "p/…" tuong doi voi no.</summary>
-        public const string TenDanhSachPhat = "index.m3u8";
 
         /// <summary>Du lieu xac thuc kem (AAD): token cua ung dung khac dung cung khoa cung khong lot qua.</summary>
         public static readonly byte[] Aad = Encoding.ASCII.GetBytes("crowd-media-grant-v1");
@@ -347,26 +245,17 @@ namespace Crowd.BuildingBlocks.Storage
             return khoa;
         }
 
-        public static byte[] TaoNoiDung(MauCanXem mau, NguoiXem nguoi, CheDoXem cheDo, Guid grantId, DateTimeOffset luc, DateTimeOffset het)
-        {
-            return TaoNoiDung(mau, nguoi, cheDo, grantId, luc, het, null, null);
-        }
-
         /// <summary>
-        /// chuCaNhan ("wt"): chu noi ve len anh / doan dau + cuoi video. chuChung ("ws"): chu phan giua video — media-svc
-        /// dung khi phai tao lai doan dung chung luc phat. "a" / "b": doan cua mau trong file video. Ca bon TUY CHON: khong
-        /// co thi KHONG ghi (am thanh, ban goc, token kieu cu giu nguyen dinh dang).
+        /// "a" / "b": doan cua mau trong file video — TUY CHON, khong co thi KHONG ghi. Token cu con song vai phut
+        /// (co them "m", "wt", "ws") van doc duoc: media-svc bo qua truong thua.
         /// </summary>
-        public static byte[] TaoNoiDung(
-            MauCanXem mau, NguoiXem nguoi, CheDoXem cheDo, Guid grantId, DateTimeOffset luc, DateTimeOffset het, string? chuCaNhan, string? chuChung)
+        public static byte[] TaoNoiDung(MauCanXem mau, NguoiXem nguoi, Guid grantId, DateTimeOffset luc, DateTimeOffset het)
         {
-            return TaoNoiDung(mau, nguoi, cheDo, grantId, luc, het, chuCaNhan, chuChung, false);
+            return TaoNoiDung(mau, nguoi, grantId, luc, het, false);
         }
 
         /// <summary>xemTruoc ("xt": 1): token ban xem truoc dung chung — media-svc CHI nhan o /media/xt, tu choi o /media/v.</summary>
-        public static byte[] TaoNoiDung(
-            MauCanXem mau, NguoiXem nguoi, CheDoXem cheDo, Guid grantId, DateTimeOffset luc, DateTimeOffset het, string? chuCaNhan, string? chuChung,
-            bool xemTruoc)
+        public static byte[] TaoNoiDung(MauCanXem mau, NguoiXem nguoi, Guid grantId, DateTimeOffset luc, DateTimeOffset het, bool xemTruoc)
         {
             if (mau == null)
             {
@@ -392,19 +281,8 @@ namespace Crowd.BuildingBlocks.Storage
                     VietGuid(w, "u", nguoi.UserId);
                     VietGuid(w, "gs", nguoi.GuestSessionId);
                     w.WriteString("r", nguoi.Role);
-                    w.WriteString("m", TenCheDo(cheDo));
                     w.WriteNumber("iat", luc.ToUnixTimeSeconds());
                     w.WriteNumber("exp", het.ToUnixTimeSeconds());
-                    if (chuCaNhan != null)
-                    {
-                        w.WriteString("wt", chuCaNhan);
-                    }
-
-                    if (chuChung != null)
-                    {
-                        w.WriteString("ws", chuChung);
-                    }
-
                     if (mau.BatDau.HasValue && mau.KetThuc.HasValue && mau.KetThuc.Value > mau.BatDau.Value)
                     {
                         w.WriteNumber("a", Math.Round(mau.BatDau.Value, 3));
@@ -420,19 +298,6 @@ namespace Crowd.BuildingBlocks.Storage
                 }
 
                 return ms.ToArray();
-            }
-        }
-
-        public static string TenCheDo(CheDoXem cheDo)
-        {
-            switch (cheDo)
-            {
-                case CheDoXem.Goc:
-                    return "original";
-                case CheDoXem.Watermark:
-                    return "watermarked";
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(cheDo));
             }
         }
 

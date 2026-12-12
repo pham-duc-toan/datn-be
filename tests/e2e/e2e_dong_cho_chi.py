@@ -5,8 +5,9 @@
 # ky_quy_da_dong → DLQ, labeler dat ma khong bao gio duoc tra.
 #
 # Tai hien tren he thong that: DUNG container ledger, labeler nop bai, nguoi thue ket thuc som → quality cham
-# (project.graded) → het han khieu nai → project.completed (hai event nam cho trong hai queue cua ledger), BAT
-# lai ledger — thu tu xu ly giua hai queue la tuy y. Lap nhieu vong. Ky quy DANG DONG (cho tra du so bai dat)
+# (project.graded) → project-svc nhan ket qua cham, CHOT NGAY (3.63: khong con han khieu nai) → project.completed
+# (hai event cach nhau mili giay, nam cho trong hai queue cua ledger), BAT lai ledger — thu tu xu ly giua hai
+# queue la tuy y; sau 3.63 project.completed toi truoc project.graded la truong hop THUONG GAP, khong con hiem. Lap nhieu vong. Ky quy DANG DONG (cho tra du so bai dat)
 # phai cho ket qua dung o MOI vong.
 #
 # Chi chay voi stack Docker (E2E_PROFILE=demo): can dung / bat container ledger.
@@ -34,7 +35,6 @@ L.nap_chuyen_khoan(biz, 2000000)
 L.cho(lambda: L.vi(biz)["businessAvailableVnd"] == 2000000, 30)
 
 try:
-    L.dat_va_cho("task.appeal_window", 5, ("project",))
     L.dat_va_cho("task.reaper_interval", 2, ("project",))
     for vong in range(1, SO_VONG + 1):
         lab = L.dang_ky(["labeler"], f"dcc{vong}")

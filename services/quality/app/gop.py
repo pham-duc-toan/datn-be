@@ -16,9 +16,9 @@ Cach gop theo loai cong cu:
   bbox / polygon / keypoint / polyline / mask / temporalSegment / track
                             GHEP CUM cac doi tuong "cung mot vat" (do giong >= nguong), giu cum co hon
                             mot nua so nguoi, moi cum ra mot doi tuong dai dien
-  span / relation           giu phan tu duoc hon mot nua so nguoi ghi y het
+  span                      giu phan tu duoc hon mot nua so nguoi ghi y het
   transcription             ban "o giua" (tong do lech toi cac ban khac nho nhat)
-  number                    trung vi
+  number                    trung vi; lech cho phep = % khoang [min, max] cua cong cu (sai_lech_so_phan_tram)
   ranking                   diem Borda
   freeText                  KHONG gop (cau tra loi mo) — gop_cong_cu tra None
 """
@@ -35,13 +35,13 @@ SO_DIEM_MAU_DUONG = 32
 SO_MOC_MAU_TRACK = 50
 F1_TOI_THIEU_MAC_DINH = 0.8
 
-# Nguong mac dinh cua THU VIEN khi cong cu khong khai matchThreshold va khong co setting.
+# Nguong mac dinh cua THU VIEN khi du an khong chot nguong cho loai cong cu do.
 NGUONG_THU_VIEN = {
     "bbox": 0.5, "polygon": 0.5, "mask": 0.5, "temporalSegment": 0.5, "track": 0.5,
     "keypoint": 0.98, "polyline": 0.97, "transcription": 0.1, "ranking": 0.8,
 }
 
-CONG_CU_DANH_SACH = ("bbox", "polygon", "keypoint", "polyline", "mask", "span", "relation", "temporalSegment", "track")
+CONG_CU_DANH_SACH = ("bbox", "polygon", "keypoint", "polyline", "mask", "span", "temporalSegment", "track")
 CONG_CU_KHONG_GOP = ("freeText",)
 
 
@@ -508,7 +508,7 @@ class _Loai:
         self.khoa = khoa
         self._dai_dien = dai_dien
         self._ty_le = ty_le
-        self.trung_het = trung_het   # span / relation: ghep cap luon doi trung het
+        self.trung_het = trung_het   # span: ghep cap luon doi trung het
 
     def ty_le(self, mau: dict | None, tat_ca: list[dict]) -> float:
         return 1.0 if self._ty_le is None else self._ty_le(mau, tat_ca)
@@ -582,14 +582,6 @@ def _khoa_doan_van(p: dict) -> str:
     return f'{p["labelId"]}|{p["start"]}|{p["end"]}'
 
 
-def _khoa_dau(p: dict, dau: str) -> str:
-    return f'{p[dau]["start"]}-{p[dau]["end"]}'
-
-
-def _khoa_quan_he(p: dict) -> str:
-    return f'{p["labelId"]}|{_khoa_dau(p, "from")}|{_khoa_dau(p, "to")}'
-
-
 _LOAI: dict[str, _Loai] = {
     "bbox": _Loai(
         do_giong=lambda a, b, _t: iou_khung(a, b),
@@ -614,11 +606,6 @@ _LOAI: dict[str, _Loai] = {
     "span": _Loai(
         do_giong=lambda a, b, _t: 1.0 if _khoa_doan_van(a) == _khoa_doan_van(b) else 0.0,
         khoa=lambda p: f'{_so_de_sap_xep(p["start"])}|{p["labelId"]}',
-        trung_het=True),
-    "relation": _Loai(
-        do_giong=lambda a, b, _t: 1.0 if _khoa_quan_he(a) == _khoa_quan_he(b) else 0.0,
-        khoa=lambda p: "|".join([_so_de_sap_xep(p["from"]["start"]), _so_de_sap_xep(p["from"]["end"]),
-                                 _so_de_sap_xep(p["to"]["start"]), _so_de_sap_xep(p["to"]["end"]), p["labelId"]]),
         trung_het=True),
     "temporalSegment": _Loai(
         do_giong=lambda a, b, _t: iou_doan(a["start"], a["end"], b["start"], b["end"]),
@@ -668,9 +655,7 @@ def _gop_danh_sach(tool: dict, ds: list[list[dict]], mau: dict | None, nguong_ma
     if loai.trung_het:
         nguong = 1.0
     else:
-        nguong = tool.get("matchThreshold")
-        if nguong is None:
-            nguong = nguong_mac_dinh if nguong_mac_dinh is not None else NGUONG_THU_VIEN[tool["kind"]]
+        nguong = nguong_mac_dinh if nguong_mac_dinh is not None else NGUONG_THU_VIEN[tool["kind"]]
     ty_le = loai.ty_le(mau, [p for mot in ds for p in mot])
 
     # 1. Ghep cum: moi nguoi ghep doi tuong cua minh vao cac cum DA CO (do nguoi truoc tao), theo doi tuong
@@ -761,17 +746,24 @@ def _ket_qua_theo_dong_y(final: Any, dong_y: list[bool]) -> dict[str, Any]:
 def _gop_chep_loi(tool: dict, ds: list[Any], nguong_mac_dinh: float | None) -> dict[str, Any]:
     chu = [k["text"] for k in ds]
     giua = chu[ban_o_giua(chu)]
-    nguong = tool.get("matchThreshold")
-    if nguong is None:
-        nguong = nguong_mac_dinh if nguong_mac_dinh is not None else NGUONG_THU_VIEN["transcription"]
+    nguong = nguong_mac_dinh if nguong_mac_dinh is not None else NGUONG_THU_VIEN["transcription"]
     return _ket_qua_theo_dong_y({"text": giua}, [cer(c, giua) <= nguong + SAI_SO_NGUONG for c in chu])
 
 
-def _gop_so(tool: dict, ds: list[Any]) -> dict[str, Any]:
+def sai_lech_cho_phep(tool: dict, sai_lech_so_phan_tram: float) -> float:
+    """Cong cu so: lech toi da van tinh la khop = % khoang [min, max] cua cong cu; thieu mot dau khoang → 0 (phai bang).
+    Cung cong thuc voi NumberTool.SaiLechChoPhep (C#)."""
+    nho, lon = tool.get("min"), tool.get("max")
+    if nho is None or lon is None:
+        return 0.0
+    return (lon - nho) * sai_lech_so_phan_tram / 100.0
+
+
+def _gop_so(tool: dict, ds: list[Any], sai_lech_so_phan_tram: float) -> dict[str, Any]:
     gia_tri = [k["value"] for k in ds]
     giua = trung_vi(gia_tri)
     giua = math.floor(giua + 0.5) if tool.get("integer") else lam_tron(giua)
-    sai_so = tool.get("tolerance") or 0
+    sai_so = sai_lech_cho_phep(tool, sai_lech_so_phan_tram)
     return _ket_qua_theo_dong_y({"value": giua}, [abs(v - giua) <= sai_so + SAI_SO_NGUONG for v in gia_tri])
 
 
@@ -782,16 +774,15 @@ def _gop_xep_hang(tool: dict, ds: list[Any], nguong_mac_dinh: float | None) -> d
         for vi_tri, muc in enumerate(mot):
             diem[muc] = diem.get(muc, 0) + (len(mot) - 1 - vi_tri)
     chot = sorted(diem, key=lambda muc: (-diem[muc], muc))
-    nguong = tool.get("matchThreshold")
-    if nguong is None:
-        nguong = nguong_mac_dinh if nguong_mac_dinh is not None else NGUONG_THU_VIEN["ranking"]
+    nguong = nguong_mac_dinh if nguong_mac_dinh is not None else NGUONG_THU_VIEN["ranking"]
     ra = _ket_qua_theo_dong_y({"order": chot}, [kendall(mot, chot) >= nguong - SAI_SO_NGUONG for mot in thu_tu])
     ra["scores"] = {str(muc): diem[muc] for muc in sorted(diem)}
     return ra
 
 
 def gop_cong_cu(tool: dict[str, Any], ket_qua: list[Any], mau: dict[str, Any] | None = None,
-                nguong_mac_dinh: float | None = None, f1_toi_thieu: float = F1_TOI_THIEU_MAC_DINH) -> dict[str, Any] | None:
+                nguong_mac_dinh: float | None = None, f1_toi_thieu: float = F1_TOI_THIEU_MAC_DINH,
+                sai_lech_so_phan_tram: float = 0.0) -> dict[str, Any] | None:
     """
     Gop ket qua cua nhieu nguoi cho MOT cong cu (ket_qua: moi nguoi mot phan tu, theo thu tu nop).
 
@@ -801,8 +792,9 @@ def gop_cong_cu(tool: dict[str, Any], ket_qua: list[Any], mau: dict[str, Any] | 
       supports  (cong cu dang danh sach) so nguoi ve tung doi tuong trong final
     None = cong cu khong gop tu dong (freeText).
 
-    nguong_mac_dinh: setting labeling.threshold.<loai>; None = mac dinh cua thu vien. matchThreshold
-    cua cong cu luon duoc uu tien. mau: metadata cua mau (width / height cho diem moc, duong gap khuc).
+    nguong_mac_dinh: nguong cua loai cong cu nay, DA CHOT trong du an (labeling.threshold.<loai> luc publish);
+    None = mac dinh cua thu vien. Cong cu khong tu khai nguong (kien truc 3.70). sai_lech_so_phan_tram: cong cu so
+    (labeling.number_tolerance_percent da chot). mau: metadata cua mau (width / height cho diem moc, duong gap khuc).
     """
     kind = tool["kind"]
     if kind in CONG_CU_KHONG_GOP:
@@ -814,7 +806,7 @@ def gop_cong_cu(tool: dict[str, Any], ket_qua: list[Any], mau: dict[str, Any] | 
     if kind == "transcription":
         return _gop_chep_loi(tool, ket_qua, nguong_mac_dinh)
     if kind == "number":
-        return _gop_so(tool, ket_qua)
+        return _gop_so(tool, ket_qua, sai_lech_so_phan_tram)
     if kind == "ranking":
         return _gop_xep_hang(tool, ket_qua, nguong_mac_dinh)
     if kind in _LOAI:
@@ -828,7 +820,7 @@ def gop_cong_cu(tool: dict[str, Any], ket_qua: list[Any], mau: dict[str, Any] | 
 
 # Ten cach gop ghi vao ket qua — cung chuoi ma bo xuat file (project-svc) doc.
 CACH_GOP = {
-    "classification": "majority", "pairwise": "majority", "span": "majority", "relation": "majority",
+    "classification": "majority", "pairwise": "majority", "span": "majority",
     "bbox": "cluster", "polygon": "cluster", "keypoint": "cluster", "polyline": "cluster", "mask": "cluster",
     "temporalSegment": "cluster", "track": "cluster",
     "transcription": "medoid", "number": "median", "ranking": "borda",
@@ -860,7 +852,8 @@ def _so_gon(v: Any) -> Any:
 
 def gop_ket_qua_cong_cu(tool: dict[str, Any], ket_qua: list[Any], mau: dict[str, Any] | None = None,
                         nguong_mac_dinh: float | None = None,
-                        f1_toi_thieu: float = F1_TOI_THIEU_MAC_DINH) -> dict[str, Any]:
+                        f1_toi_thieu: float = F1_TOI_THIEU_MAC_DINH,
+                        sai_lech_so_phan_tram: float = 0.0) -> dict[str, Any]:
     """
     Ket qua gop cua MOT cong cu dung hinh dang giao nguoi thue:
       {"method", "final", "votes" | "supports" | "scores", "agrees", "disputed", "kind"}
@@ -870,7 +863,7 @@ def gop_ket_qua_cong_cu(tool: dict[str, Any], ket_qua: list[Any], mau: dict[str,
     if not ket_qua or kind in CONG_CU_KHONG_GOP:
         return {"method": "none", "kind": kind}
 
-    kq = gop_cong_cu(tool, ket_qua, mau, nguong_mac_dinh, f1_toi_thieu)
+    kq = gop_cong_cu(tool, ket_qua, mau, nguong_mac_dinh, f1_toi_thieu, sai_lech_so_phan_tram)
     ra: dict[str, Any] = {"method": CACH_GOP[kind], "final": kq["final"]}
     if kind in ("classification", "pairwise"):
         ra["votes"] = _phieu(kind, ket_qua)
@@ -885,16 +878,17 @@ def gop_ket_qua_cong_cu(tool: dict[str, Any], ket_qua: list[Any], mau: dict[str,
 
 
 def gop_mau(label_schema: dict[str, Any], nhan: list[dict[str, Any]], mau: dict[str, Any] | None = None,
-            nguong: dict[str, float] | None = None, f1_toi_thieu: float = F1_TOI_THIEU_MAC_DINH) -> dict[str, Any]:
+            nguong: dict[str, float] | None = None, f1_toi_thieu: float = F1_TOI_THIEU_MAC_DINH,
+            sai_lech_so_phan_tram: float = 0.0) -> dict[str, Any]:
     """
     Gop moi cong cu cua MOT mau. nhan: noi dung tung nhan ({ten cong cu: ket qua}) theo thu tu nop — "agrees"
-    cua moi cong cu theo dung thu tu do, bo nhan khong lam cong cu. nguong: loai cong cu → setting
-    labeling.threshold.* (thieu thi mac dinh thu vien).
+    cua moi cong cu theo dung thu tu do, bo nhan khong lam cong cu. nguong: loai cong cu → nguong da chot
+    trong du an (thieu thi mac dinh thu vien); sai_lech_so_phan_tram: lech cho phep cua cong cu so (% khoang min–max).
     """
     theo_loai = nguong or {}
     ra: dict[str, Any] = {}
     for t in label_schema.get("tools", []):
         ten = t["name"]
         ket_qua = [n[ten] for n in nhan if ten in n and n[ten] is not None]
-        ra[ten] = gop_ket_qua_cong_cu(t, ket_qua, mau, theo_loai.get(t["kind"]), f1_toi_thieu)
+        ra[ten] = gop_ket_qua_cong_cu(t, ket_qua, mau, theo_loai.get(t["kind"]), f1_toi_thieu, sai_lech_so_phan_tram)
     return ra

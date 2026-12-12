@@ -50,10 +50,9 @@ rectangle "Module Làm bài gán nhãn" {
   usecase "Bắt đầu bài làm" as U6
   usecase "Gán nhãn từng câu\n(phân loại, khung, span,\nchép lời, so sánh cặp...)" as U7
   usecase "Lưu nháp, bỏ qua câu" as U8
-  usecase "Báo lỗi mẫu" as U9
+  usecase "Báo lỗi câu" as U9
   usecase "Nộp bài" as U10
   usecase "Xem kết quả bài" as U11
-  usecase "Khiếu nại bài" as U12
 }
 LB --> LBN
 LBN ..> DNH : <<include>>
@@ -68,5 +67,4 @@ U7 ..> U6 : <<include>>
 U8 ..> U7 : <<extend>>
 U9 ..> U7 : <<extend>>
 U10 ..> U6 : <<include>>
-U12 ..> U11 : <<extend>>
 @enduml

@@ -326,34 +326,6 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("answered_count");
 
-                    b.Property<string>("AppealMessage")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)")
-                        .HasColumnName("appeal_message");
-
-                    b.Property<string>("AppealNote")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)")
-                        .HasColumnName("appeal_note");
-
-                    b.Property<DateTimeOffset?>("AppealResolvedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("appeal_resolved_at");
-
-                    b.Property<Guid?>("AppealResolvedBy")
-                        .HasColumnType("uuid")
-                        .HasColumnName("appeal_resolved_by");
-
-                    b.Property<string>("AppealState")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("appeal_state");
-
-                    b.Property<DateTimeOffset?>("AppealedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("appealed_at");
-
                     b.Property<string>("ClientIp")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -449,7 +421,7 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("LabelerId")
                         .HasDatabaseName("ix_attempts_chap_nhan")
-                        .HasFilter("passed = true OR appeal_state = 'Accepted'");
+                        .HasFilter("passed = true");
 
                     b.HasIndex("SubmittedAt")
                         .HasDatabaseName("ix_attempts_nop")
@@ -474,12 +446,6 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
                     b.HasIndex("ProjectId", "State")
                         .HasDatabaseName("ix_attempts_project_state");
 
-                    b.HasIndex(new[] { "AppealedAt" }, "ix_attempts_khieu_nai")
-                        .HasFilter("appealed_at IS NOT NULL");
-
-                    b.HasIndex(new[] { "AppealedAt" }, "ix_attempts_khieu_nai_mo")
-                        .HasFilter("appeal_state = 'Open'");
-
                     b.ToTable("attempts", (string)null);
                 });
 
@@ -488,10 +454,6 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uuid")
                         .HasColumnName("project_id");
-
-                    b.Property<DateTimeOffset?>("AppealDeadline")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("appeal_deadline");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -528,15 +490,30 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
 
                     b.HasKey("ProjectId");
 
-                    b.HasIndex("AppealDeadline")
-                        .HasDatabaseName("ix_project_collections_cho_chot")
-                        .HasFilter("graded_at IS NOT NULL AND settled_at IS NULL");
-
                     b.HasIndex("GradedAt")
                         .HasDatabaseName("ix_project_collections_da_cham")
                         .HasFilter("graded_at IS NOT NULL");
 
                     b.ToTable("project_collections", (string)null);
+                });
+
+            modelBuilder.Entity("Crowd.Project.Domain.Datasets.DemFileTrung", b =>
+                {
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<int>("SkippedCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("skipped_count");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("ProjectId");
+
+                    b.ToTable("ingest_duplicate_counters", (string)null);
                 });
 
             modelBuilder.Entity("Crowd.Project.Domain.Datasets.Sample", b =>
@@ -599,16 +576,6 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
                         .HasDefaultValue("ready")
                         .HasColumnName("ingest_state");
 
-                    b.Property<string>("MediaError")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("media_error");
-
-                    b.Property<string>("MediaState")
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("media_state");
-
                     b.Property<string>("Metadata")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -650,6 +617,10 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
                     b.HasIndex("IngestState")
                         .HasDatabaseName("ix_samples_dang_nap")
                         .HasFilter("ingest_state IN ('queued','processing')");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_samples_da_loai")
+                        .HasFilter("excluded_at IS NOT NULL");
 
                     b.HasIndex("ProjectId", "Sha256", "Question")
                         .IsUnique()
@@ -1165,6 +1136,12 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("closed_at");
 
+                    b.Property<double>("ConsensusMinF1")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("double precision")
+                        .HasDefaultValue(0.80000000000000004)
+                        .HasColumnName("consensus_min_f1");
+
                     b.Property<string>("ContentWarning")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
@@ -1267,6 +1244,12 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(0)
                         .HasColumnName("nda_version");
 
+                    b.Property<double>("NumberTolerancePercent")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("double precision")
+                        .HasDefaultValue(0.0)
+                        .HasColumnName("number_tolerance_percent");
+
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid")
                         .HasColumnName("owner_id");
@@ -1301,6 +1284,11 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("require_verified_identity");
 
+                    b.Property<string>("ReturnedBy")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("returned_by");
+
                     b.Property<long>("RewardVnd")
                         .HasColumnType("bigint")
                         .HasColumnName("reward_vnd");
@@ -1331,6 +1319,12 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("status_reason");
+
+                    b.Property<int>("SubmissionRound")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("submission_round");
 
                     b.Property<DateTimeOffset?>("SubmittedForApprovalAt")
                         .HasColumnType("timestamp with time zone")
@@ -1363,6 +1357,13 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
                         .HasColumnType("text[]")
                         .HasColumnName("languages")
                         .HasDefaultValueSql("'{}'::text[]");
+
+                    b.Property<string>("_matchThresholds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("match_thresholds")
+                        .HasDefaultValueSql("'{}'::jsonb");
 
                     b.HasKey("Id");
 
@@ -1443,8 +1444,7 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
                     b.HasIndex("ProjectId", "SampleId")
                         .HasDatabaseName("ix_sample_reports_mau");
 
-                    b.HasIndex("ProjectId", "State", "CreatedAt")
-                        .HasDatabaseName("ix_sample_reports_du_an");
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("ProjectId", "SampleId"), new[] { "State", "CreatedAt", "Reason" });
 
                     b.ToTable("sample_reports", (string)null);
                 });
@@ -1481,6 +1481,15 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
                     b.HasOne("Crowd.Project.Domain.Projects.LabelingProject", null)
                         .WithOne()
                         .HasForeignKey("Crowd.Project.Domain.Collections.CollectionRound", "ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Crowd.Project.Domain.Datasets.DemFileTrung", b =>
+                {
+                    b.HasOne("Crowd.Project.Domain.Projects.LabelingProject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

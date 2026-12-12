@@ -108,8 +108,11 @@ async def thu_cham(s: AsyncSession, project_id: uuid.UUID, env) -> None:
     if mo is False:
         return
 
+    # Nguong khop va lech cho phep cua cong cu so lay tu DU AN (da chot luc publish) — khong doc setting luc cham, de
+    # admin doi setting khong doi luat cua du an dang chay — ke ca F1 gop (quality.consensus_min_f1, chot cung luc: 3.74).
     tham_so = consensus.ThamSoGop(
-        nguong=settings_store.nguong_gop(), f1_toi_thieu=settings_store.so_thuc(settings_store.CONSENSUS_MIN_F1))
+        nguong=dict(du_an.match_thresholds), f1_toi_thieu=f1_gop(du_an),
+        sai_lech_so_phan_tram=du_an.number_tolerance_percent)
     kq = cham_bai(du_an, bai, nhan, metadata, tham_so, mo or None)
 
     # So suat = so nguoi DUOC THUONG: n bai dat giong da so nhat, cung % thi nop som hon (kq.bai giu thu tu luc nop cua `bai`); du an bat
@@ -158,6 +161,14 @@ async def doc_bai_va_nhan(project_id: uuid.UUID) -> tuple[list[project_client.Ba
     return bai, nhan, metadata
 
 
+def f1_gop(du_an: project_client.DuAn) -> float:
+    """F1 toi thieu de mot nguoi tinh la khop khi gop: gia tri DA CHOT trong du an (3.74); project-svc ban cu khong gui thi
+    lay setting quality.consensus_min_f1 luc cham."""
+    if du_an.consensus_min_f1 is not None:
+        return du_an.consensus_min_f1
+    return settings_store.so_thuc(settings_store.CONSENSUS_MIN_F1)
+
+
 def cham_bai(du_an: project_client.DuAn, bai: list[project_client.Bai], nhan: dict, metadata: dict,
              tham_so: consensus.ThamSoGop, mo: cham.ThamSoMoDuAn | None) -> cham.KetQuaDuAn:
     return cham.cham_du_an(
@@ -168,7 +179,7 @@ def cham_bai(du_an: project_client.DuAn, bai: list[project_client.Bai], nhan: di
 
 def tham_so_luu(tham_so: consensus.ThamSoGop, mo: cham.ThamSoMoDuAn | None) -> dict:
     """Tham so gop luc cham (project_gradings.params) — xem lai bai (3.45) tinh lai ra dung ket qua da cham."""
-    return {"thresholds": tham_so.nguong, "minF1": tham_so.f1_toi_thieu,
+    return {"thresholds": tham_so.nguong, "minF1": tham_so.f1_toi_thieu, "numberTolerancePercent": tham_so.sai_lech_so_phan_tram,
             "freeText": None if mo is None else {"method": mo.phuong_phap, "threshold": mo.nguong}}
 
 

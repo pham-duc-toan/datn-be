@@ -68,7 +68,7 @@ def gop_lo(request: pb.AggregateRequest) -> pb.AggregateResponse:
     for s in request.samples:
         mau = json.loads(s.metadata_json) if s.metadata_json else None
         nhan = [json.loads(x) for x in s.label_data_json]
-        ket_qua = gop.gop_mau(tap_nhan, nhan, mau, nguong, f1)
+        ket_qua = gop.gop_mau(tap_nhan, nhan, mau, nguong, f1, request.number_tolerance_percent)
         ra.samples.append(pb.SampleAggregate(
             sample_id=s.sample_id, tools_json=json.dumps(ket_qua, ensure_ascii=False, separators=(",", ":"))))
     return ra

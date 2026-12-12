@@ -92,7 +92,7 @@ namespace Crowd.Ledger.Api.Services
             Guid uid = caller.LayUserId();
 
             List<Guid> duAnDangKyQuy = await _db.Escrows
-                .Where(e => e.OwnerId == uid && e.State != EscrowState.Closed)
+                .Where(e => e.OwnerId == uid && e.State != EscrowState.Closed && e.State != EscrowState.Returned)
                 .Select(e => e.ProjectId)
                 .ToListAsync(ct);
 

@@ -32,7 +32,7 @@ namespace Crowd.Project.Tests
         {
             LabelingProject p = LabelingProject.Tao(Guid.NewGuid(), "Phan loai", "mo ta", Modalities.Image, ProjectVisibility.Public, Luc, QuyDinhMau.DuAn);
             p.DatLabelSchema(TapNhanAnh("cho", "meo"), Luc);
-            p.DatCauHinhGia(100000, 5, 80, Luc.AddDays(10), Luc, QuyDinhMau.DuAn);
+            p.DatCauHinhGia(100000, 5, Luc.AddDays(10), Luc, QuyDinhMau.DuAn);
             p.DatDieuKienThamGia(minLevel, minReputation, false, 10, 80, Luc, QuyDinhMau.DuAn);
             p.YeuCauPublish(20, 0, 30, false, QuyDinhMau.DuAn, null, Luc);
             p.XacNhanDaKyQuy(Luc);
@@ -41,7 +41,7 @@ namespace Crowd.Project.Tests
         }
     }
 
-    /// <summary>Bai lam ca du an (docs 3.18): bat dau → nop ca bai (nhap o frontend) → cham → khieu nai.</summary>
+    /// <summary>Bai lam ca du an (docs 3.18): bat dau → nop ca bai (nhap o frontend) → cham (ket qua cuoi cung, khong con khieu nai).</summary>
     public sealed class AttemptTests
     {
         private static readonly DateTimeOffset Luc = DuAnMau.Luc;
@@ -154,39 +154,20 @@ namespace Crowd.Project.Tests
         }
 
         [Fact]
-        public void Chi_bai_truot_khieu_nai_duoc_mot_lan_truoc_han()
+        public void Ket_qua_cham_la_cuoi_cung_dat_khi_cham_dat_khong_co_duong_nao_doi_lai()
         {
-            Attempt dat = BaiDaCham(true);
-            Assert.Equal("bai_da_dat", Assert.Throws<RuleViolationException>(() => dat.KhieuNai("x", Luc.AddDays(5), Luc.AddDays(2))).Code);
-
             Attempt truot = BaiDaCham(false);
-            Assert.Equal("het_han_khieu_nai", Assert.Throws<RuleViolationException>(() =>
-                truot.KhieuNai("Da so sai o cau 3", Luc.AddDays(4), Luc.AddDays(5))).Code);
-            Assert.Throws<InvalidValueException>(() => truot.KhieuNai("   ", Luc.AddDays(4), Luc.AddDays(2)));
+            Assert.False(truot.Passed);
+            Assert.False(truot.DatCuoiCung);
+            Assert.False(truot.DuocThuong);
 
-            truot.KhieuNai("Da so sai o cau 3", Luc.AddDays(4), Luc.AddDays(2));
-            Assert.Equal(AppealState.Open, truot.AppealState);
-            Assert.Equal("da_khieu_nai", Assert.Throws<RuleViolationException>(() =>
-                truot.KhieuNai("lan nua", Luc.AddDays(4), Luc.AddDays(3))).Code);
+            Attempt dat = BaiDaCham(true);
+            Assert.True(dat.DatCuoiCung);
+            Assert.True(dat.DuocThuong);
         }
 
         [Fact]
-        public void Admin_chap_nhan_khieu_nai_thi_bai_dat_cuoi_cung()
-        {
-            Attempt a = BaiDaCham(false);
-            Assert.False(a.DatCuoiCung);
-            Assert.Throws<RuleViolationException>(() => a.PhanXu(true, null, Guid.NewGuid(), true, Luc.AddDays(2)));
-
-            a.KhieuNai("Xem lai giup", Luc.AddDays(4), Luc.AddDays(2));
-            a.PhanXu(true, "Da so sai", Guid.NewGuid(), true, Luc.AddDays(3));
-
-            Assert.Equal(AppealState.Accepted, a.AppealState);
-            Assert.False(a.Passed);
-            Assert.True(a.DatCuoiCung);
-        }
-
-        [Fact]
-        public void Dat_ma_het_suat_thi_khong_duoc_thuong_khieu_nai_chi_thuong_khi_con_suat()
+        public void Dat_ma_het_suat_thi_khong_duoc_thuong_va_bai_chua_dat_chi_duoc_thuong_khi_lap_suat_trong()
         {
             Attempt hetSuat = BaiMoi();
             hetSuat.Nop(1, 1, 3, null, null, null, Luc.AddHours(1));
@@ -194,25 +175,12 @@ namespace Crowd.Project.Tests
             Assert.True(hetSuat.DatCuoiCung);
             Assert.False(hetSuat.DuocThuong);
 
-            // Lap suat trong: bai chua dat van duoc thuong, khong khieu nai nua.
+            // Lap suat trong: bai chua dat van duoc thuong, nhung van la bai chua dat (khong con khieu nai de doi).
             Attempt lapSuat = BaiMoi();
             lapSuat.Nop(1, 1, 3, null, null, null, Luc.AddHours(1));
             lapSuat.GhiKetQua(10, 7, 70, false, true, Luc.AddDays(1));
             Assert.False(lapSuat.DatCuoiCung);
             Assert.True(lapSuat.DuocThuong);
-            Assert.Equal("bai_da_duoc_thuong",
-                Assert.Throws<RuleViolationException>(() => lapSuat.KhieuNai("Xem lai", Luc.AddDays(4), Luc.AddDays(2))).Code);
-
-            Attempt a = BaiDaCham(false);
-            a.KhieuNai("Xem lai", Luc.AddDays(4), Luc.AddDays(2));
-            a.PhanXu(true, null, Guid.NewGuid(), false, Luc.AddDays(3));
-            Assert.True(a.DatCuoiCung);
-            Assert.False(a.DuocThuong);
-
-            Attempt b = BaiDaCham(false);
-            b.KhieuNai("Xem lai", Luc.AddDays(4), Luc.AddDays(2));
-            b.PhanXu(true, null, Guid.NewGuid(), true, Luc.AddDays(3));
-            Assert.True(b.DuocThuong);
         }
 
         [Fact]
@@ -229,21 +197,13 @@ namespace Crowd.Project.Tests
             Assert.Null(cham.ActorId);
             Assert.StartsWith("50% giống đa số", cham.Note);
 
-            b.KhieuNai("cham sai", Luc.AddDays(3), Luc.AddDays(2));
-            Guid admin = Guid.NewGuid();
-            b.PhanXu(true, "dung la cham sai", admin, true, Luc.AddDays(2).AddHours(1));
-
+            // Ket qua cham la cuoi cung: khong con su kien khieu nai / phan xu nao them vao lich su.
             IReadOnlyList<SuKienBai> ds = LichSuBai.Tu(b);
-            Assert.Equal(new[] { SuKienBai.DaNop, SuKienBai.Truot, SuKienBai.KhieuNai, SuKienBai.KhieuNaiChapNhan }, ds.Select(x => x.Action));
-            // Chap nhan khieu nai khong doi ket qua cham goc: van la "truot" luc cham.
-            Assert.Equal("cham sai", ds[2].Note);
-            Assert.Equal(admin, ds[3].ActorId);
-            Assert.Equal("dung la cham sai", ds[3].Note);
-            Assert.Equal(Luc.AddDays(2).AddHours(1), ds[3].At);
+            Assert.Equal(new[] { SuKienBai.DaNop, SuKienBai.Truot }, ds.Select(x => x.Action));
         }
     }
 
-    /// <summary>Dot thu bai: thu bai → cham → han khieu nai → chot (docs 3.18).</summary>
+    /// <summary>Dot thu bai: thu bai → cham → chot NGAY (docs 3.18; khong con han khieu nai).</summary>
     public sealed class CollectionRoundTests
     {
         private static readonly DateTimeOffset Luc = DuAnMau.Luc;
@@ -285,23 +245,152 @@ namespace Crowd.Project.Tests
         }
 
         [Fact]
-        public void Cham_mo_han_khieu_nai_va_chot_mot_lan()
+        public void Cham_xong_ghi_moc_mot_lan_va_chot_mot_lan()
         {
             CollectionRound d = CollectionRound.Mo(Guid.NewGuid(), Luc);
             d.DongThuBai("ket_thuc_som");
 
             // Chua cham thi chua chot duoc.
             Assert.False(d.Chot(3, Luc.AddDays(2)));
+            Assert.Equal("finished", d.GiaiDoan());
 
-            Assert.True(d.GhiDaCham(Luc.AddDays(1), TimeSpan.FromDays(3)));
-            Assert.False(d.GhiDaCham(Luc.AddDays(2), TimeSpan.FromDays(3)));
-            Assert.Equal(Luc.AddDays(4), d.AppealDeadline);
-            Assert.Equal("graded", d.GiaiDoan());
+            Assert.True(d.GhiDaCham(Luc.AddDays(1)));
+            Assert.False(d.GhiDaCham(Luc.AddDays(2)));
+            Assert.Equal(Luc.AddDays(1), d.GradedAt);
 
-            Assert.True(d.Chot(3, Luc.AddDays(4)));
+            Assert.True(d.Chot(3, Luc.AddDays(1)));
             Assert.False(d.Chot(4, Luc.AddDays(5)));
             Assert.Equal(3, d.PassedCount);
+            Assert.Equal(Luc.AddDays(1), d.SettledAt);
             Assert.Equal("settled", d.GiaiDoan());
+        }
+
+        /// <summary>Du an Dang cham da dong thu bai, kem cac bai da nop: 1 duoc thuong, 1 dat het suat, 1 truot.</summary>
+        private static List<Attempt> BaiDaChamCuaDuAn(LabelingProject p, DateTimeOffset lucCham)
+        {
+            List<Attempt> ds = new List<Attempt>();
+            bool[][] ketQua = new bool[][]
+            {
+                new bool[] { true, true },    // dat, duoc thuong
+                new bool[] { true, false },   // dat nhung het suat
+                new bool[] { false, false },  // truot
+            };
+            foreach (bool[] k in ketQua)
+            {
+                Attempt a = Attempt.BatDau(p.Id, Guid.NewGuid(), new List<Guid> { Guid.NewGuid(), Guid.NewGuid() }, Luc, Luc.AddHours(48));
+                a.Nop(1, k[0] ? 1 : 0, 2, null, null, null, Luc.AddHours(2));
+                a.GhiKetQua(10, k[0] ? 9 : 5, k[0] ? 90 : 50, k[0], k[1], lucCham);
+                ds.Add(a);
+            }
+
+            return ds;
+        }
+
+        private static LabelingProject DuAnDangCham(out CollectionRound d)
+        {
+            LabelingProject p = DuAnMau.DangChay(null, null);
+            d = CollectionRound.Mo(p.Id, Luc);
+            d.DongThuBai("het_han");
+            Assert.True(p.BatDauCham(Luc.AddDays(10)));
+            return p;
+        }
+
+        [Fact]
+        public void Nhan_ket_qua_cham_thi_chot_ngay_du_an_Hoan_thanh_khong_cho_han_nao()
+        {
+            CollectionRound d;
+            LabelingProject p = DuAnDangCham(out d);
+            DateTimeOffset lucCham = Luc.AddDays(10).AddMinutes(5);
+            List<Attempt> bai = BaiDaChamCuaDuAn(p, lucCham);
+
+            // Dung chuoi ThuBaiService.GhiKetQuaChamAsync: ghi moc cham, ghi ket qua vao bai, roi chot CUNG LUC NAY.
+            Assert.True(d.GhiDaCham(lucCham));
+            KetQuaChot? kq = d.ChotSauCham(p, bai, lucCham);
+
+            Assert.NotNull(kq);
+            Assert.True(kq!.DuAnVuaHoanThanh);
+            Assert.Equal(1, kq.SoNguoiDuocThuong);
+            Assert.Equal(2, kq.SoBaiDat);
+            Assert.Equal(3, kq.SoBaiNop);
+
+            // Du an Hoan thanh NGAY luc cham (khong con +3 ngay khieu nai) → project.completed mang so bai duoc thuong.
+            Assert.Equal(ProjectStatus.Completed, p.Status);
+            Assert.Equal(lucCham, p.ClosedAt);
+            Assert.Equal(lucCham, d.SettledAt);
+            Assert.Equal(1, d.PassedCount);
+            Assert.Equal("settled", d.GiaiDoan());
+        }
+
+        [Fact]
+        public void Du_an_khong_co_bai_nop_nao_cham_xong_van_chot_ngay_voi_khong_nguoi_duoc_thuong()
+        {
+            CollectionRound d;
+            LabelingProject p = DuAnDangCham(out d);
+            DateTimeOffset lucCham = Luc.AddDays(10);
+
+            Assert.True(d.GhiDaCham(lucCham));
+            KetQuaChot? kq = d.ChotSauCham(p, new List<Attempt>(), lucCham);
+
+            Assert.NotNull(kq);
+            Assert.True(kq!.DuAnVuaHoanThanh);
+            Assert.Equal(0, kq.SoNguoiDuocThuong);
+            Assert.Equal(ProjectStatus.Completed, p.Status);
+        }
+
+        [Fact]
+        public void Ket_qua_cham_giao_lai_khong_chot_hai_lan_va_khong_phat_hoan_thanh_lan_nua()
+        {
+            CollectionRound d;
+            LabelingProject p = DuAnDangCham(out d);
+            DateTimeOffset lucCham = Luc.AddDays(10);
+            List<Attempt> bai = BaiDaChamCuaDuAn(p, lucCham);
+
+            Assert.True(d.GhiDaCham(lucCham));
+            Assert.NotNull(d.ChotSauCham(p, bai, lucCham));
+
+            // project.graded giao lai: moc cham da co → service dung ngay; neu van goi chot thi dot da chot → null.
+            Assert.False(d.GhiDaCham(lucCham.AddMinutes(1)));
+            Assert.Null(d.ChotSauCham(p, bai, lucCham.AddMinutes(1)));
+            Assert.Equal(lucCham, d.SettledAt);
+            Assert.Equal(lucCham, p.ClosedAt);
+        }
+
+        [Fact]
+        public void Chua_cham_thi_khong_chot_du_an_van_Dang_cham()
+        {
+            CollectionRound d;
+            LabelingProject p = DuAnDangCham(out d);
+
+            Assert.Null(d.ChotSauCham(p, new List<Attempt>(), Luc.AddDays(10)));
+            Assert.Equal(ProjectStatus.Grading, p.Status);
+            Assert.Null(d.SettledAt);
+        }
+
+        [Fact]
+        public void Du_an_da_Hoan_thanh_tu_truoc_thi_chot_dot_nhung_khong_bao_vua_hoan_thanh()
+        {
+            CollectionRound d;
+            LabelingProject p = DuAnDangCham(out d);
+            Assert.True(p.HoanThanh(Luc.AddDays(10)));
+            Assert.True(d.GhiDaCham(Luc.AddDays(10)));
+
+            KetQuaChot? kq = d.ChotSauCham(p, new List<Attempt>(), Luc.AddDays(10));
+
+            Assert.NotNull(kq);
+            Assert.False(kq!.DuAnVuaHoanThanh);
+        }
+
+        [Fact]
+        public void Giai_doan_chi_con_open_finished_settled()
+        {
+            CollectionRound d;
+            LabelingProject p = DuAnDangCham(out d);
+            Assert.Equal("finished", d.GiaiDoan());
+
+            d.GhiDaCham(Luc.AddDays(10));
+            d.ChotSauCham(p, new List<Attempt>(), Luc.AddDays(10));
+            Assert.Equal("settled", d.GiaiDoan());
+            Assert.NotEqual("graded", d.GiaiDoan());
         }
 
         [Fact]
@@ -362,10 +451,8 @@ namespace Crowd.Project.Tests
                 Deadline = Luc.AddDays(10),
                 CollectionFinishedAt = Luc.AddDays(10),
                 GradedAt = Luc.AddDays(10),
-                AppealDeadline = Luc.AddDays(13),
-                SettledAt = Luc.AddDays(13),
+                SettledAt = Luc.AddDays(10),
                 PassedCount = 4,
-                OpenAppeals = 0,
                 EstimatedCompletionAt = null,
                 FrozenAt = Luc.AddDays(100),
             };
@@ -539,7 +626,7 @@ namespace Crowd.Project.Tests
 
             Assert.Throws<ArgumentException>(() => s.LoaiBo(" ", Luc));
             Assert.True(s.LoaiBo(BaoLoiService.LoaiDoChuDuAn, Luc));
-            Assert.False(s.LoaiBo(BaoLoiService.LoaiDoNhieuNguoiBao, Luc.AddHours(1)));
+            Assert.False(s.LoaiBo("lan_hai", Luc.AddHours(1)));
             Assert.Equal(BaoLoiService.LoaiDoChuDuAn, s.ExcludedReason);
             Assert.Equal(Luc, s.ExcludedAt);
         }

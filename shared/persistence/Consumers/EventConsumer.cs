@@ -6,7 +6,6 @@ using Crowd.BuildingBlocks.Messaging;
 using Crowd.BuildingBlocks.Persistence.Idempotency;
 using Crowd.BuildingBlocks.Persistence.Outbox;
 using Crowd.BuildingBlocks.Settings;
-using Crowd.Contracts.Admin;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -32,8 +31,9 @@ namespace Crowd.BuildingBlocks.Persistence.Consumers
     ///   - Thanh cong / da xu ly roi    → ack.
     ///   - LOAI 1 BoQuaEventException   → ack, log Information (ca binh thuong: doi
     ///                                    tuong da doi trang thai / da xoa).
-    ///   - LOAI 2 CanXuLyTayException   → phat manual_action.required (admin xu ly
-    ///                                    trong hang doi duyet), ack.
+    ///   - LOAI 2 CaKyThuatException    → du lieu hong / code loi, ket cuc tat dinh: log
+    ///                                    Error + phat ops.technical_alert (email doi
+    ///                                    ky thuat, mot lan cho moi event), ack.
     ///   - LOAI 3 loi khac (ky thuat)   → cho gian cach (1s, 3s, 9s...) roi nack +
     ///                                    requeue, thu lai toi DeliveryLimit lan roi
     ///                                    vao DLQ; lan cuoi log Error.
@@ -321,18 +321,19 @@ namespace Crowd.BuildingBlocks.Persistence.Consumers
                 await kenh.BasicAckAsync(ea.DeliveryTag, false, ct).ConfigureAwait(false);
                 return;
             }
-            catch (CanXuLyTayException ex)
+            catch (CaKyThuatException ex)
             {
-                // LOAI 2: can nguoi xu ly. Phat manual_action.required roi ack; phat that bai thi roi xuong loai 3.
+                // LOAI 2: du lieu hong / code loi, thu lai vo ich. Phat ops.technical_alert roi ack; phat that bai thi roi xuong loai 3.
                 try
                 {
-                    await BaoCanXuLyTayAsync(envelope, ex.Viec, ct).ConfigureAwait(false);
-                    _logger.LogWarning(
-                        "Queue {Queue}: event {EventId} ({EventType}) can xu ly tay — da dua vao hang doi duyet: {TieuDe}",
+                    await BaoCaKyThuatAsync(envelope, ex.Ca, ct).ConfigureAwait(false);
+                    _logger.LogError(
+                        "Queue {Queue}: event {EventId} ({EventType}) la ca du lieu hong / code loi — da bao doi ky thuat: {TieuDe}. {MoTa}",
                         _tenQueue,
                         envelope.EventId,
                         TPayload.EventType,
-                        ex.Viec.TieuDe);
+                        ex.Ca.TieuDe,
+                        ex.Ca.MoTa);
 
                     await kenh.BasicAckAsync(ea.DeliveryTag, false, ct).ConfigureAwait(false);
                     return;
@@ -390,54 +391,10 @@ namespace Crowd.BuildingBlocks.Persistence.Consumers
             await kenh.BasicNackAsync(ea.DeliveryTag, false, true, CancellationToken.None).ConfigureAwait(false);
         }
 
-        /// <summary>Phat manual_action.required DUNG MOT LAN cho event nay (cung dau vet processed_events).</summary>
-        private async Task BaoCanXuLyTayAsync(EventEnvelope<TPayload> envelope, ViecCanXuLyTay viec, CancellationToken ct)
+        /// <summary>Phat ops.technical_alert DUNG MOT LAN cho event nay (cung dau vet processed_events).</summary>
+        private Task BaoCaKyThuatAsync(EventEnvelope<TPayload> envelope, CaKyThuat ca, CancellationToken ct)
         {
-            using (IServiceScope scope = _scopeFactory.CreateScope())
-            {
-                IIdempotencyGuard guard = scope.ServiceProvider.GetRequiredService<IIdempotencyGuard>();
-                IOutboxWriter? outbox = scope.ServiceProvider.GetService<IOutboxWriter>();
-                if (outbox == null)
-                {
-                    throw new InvalidOperationException("Service khong co outbox — khong bao duoc viec can xu ly tay.", new CanXuLyTayException(viec));
-                }
-
-                ManualActionRequired payload = new ManualActionRequired
-                {
-                    ActionId = Guid.CreateVersion7(),
-                    Kind = viec.Loai,
-                    Title = Cat(viec.TieuDe, 300),
-                    Description = Cat(viec.MoTa, 1000),
-                    ProjectId = viec.ProjectId,
-                    UserId = viec.UserId,
-                    AmountVnd = viec.AmountVnd,
-                    SourceEventType = TPayload.EventType,
-                    SourceEventId = envelope.EventId,
-                };
-
-                await guard.XuLyMotLanAsync(
-                        envelope.EventId,
-                        _tenQueue,
-                        token =>
-                        {
-                            outbox.Enqueue(EventEnvelope.Create(Producer(), envelope.CorrelationId, payload, envelope.EventId));
-                            return Task.CompletedTask;
-                        },
-                        ct)
-                    .ConfigureAwait(false);
-            }
-        }
-
-        /// <summary>Ten service = phan truoc dau cham dau tien cua ten queue ("ledger-svc.project-graded" → "ledger-svc").</summary>
-        private string Producer()
-        {
-            int i = _tenQueue.IndexOf('.');
-            return i > 0 ? _tenQueue.Substring(0, i) : _tenQueue;
-        }
-
-        private static string Cat(string s, int toiDa)
-        {
-            return s.Length > toiDa ? s.Substring(0, toiDa) : s;
+            return BaoCaKyThuat.PhatAsync(_scopeFactory, _tenQueue, envelope, ca, ct);
         }
 
         /// <summary>Setting consumers.retry_max_delay neu service co ISettings, khong thi EventConsumerOptions.</summary>

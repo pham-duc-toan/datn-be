@@ -37,7 +37,7 @@ namespace Crowd.Seeding
         Running,
 
         /// <summary>
-        /// Da cham xong va qua han khieu nai (Hoan thanh): moi bai trong Attempts deu da nop va co Result;
+        /// Da cham xong va chot (Hoan thanh): moi bai trong Attempts deu da nop va co Result;
         /// ledger da tra thuong nguoi dat va hoan phan ky quy con lai.
         /// </summary>
         Completed,
@@ -253,7 +253,7 @@ namespace Crowd.Seeding
         /// <summary>Luc admin duyet. null = chua chay.</summary>
         public TimeSpan? PublishedAgo { get; init; }
 
-        /// <summary>Du an Completed: luc dong thu bai + cham, va luc het han khieu nai (hoan thanh).</summary>
+        /// <summary>Du an Completed: luc dong thu bai + cham, va luc chot (hoan thanh) — cham xong la chot ngay nen hai moc bang nhau.</summary>
         public TimeSpan? GradedAgo { get; init; }
 
         public TimeSpan? CompletedAgo { get; init; }

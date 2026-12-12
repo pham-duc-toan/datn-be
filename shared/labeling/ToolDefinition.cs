@@ -50,21 +50,13 @@ namespace Crowd.Labeling
         /// <summary>pairwise: cho phep chon "hoa".</summary>
         public bool AllowTie { get; private set; }
 
-        /// <summary>
-        /// Nguong cham cau vang va ghep doi tuong khi gop nhan nhieu nguoi. null = mac dinh cua cong cu:
-        ///   bbox / polygon / mask / temporalSegment / track: IoU toi thieu (0.5)
-        ///   keypoint / polyline: do giong toi thieu = 1 − (do lech / duong cheo anh) (0.98 / 0.97)
-        ///   span / relation: F1 toi thieu (1.0 = phai trung tung doan / tung quan he)
-        ///   transcription: ti le loi ky tu (CER) TOI DA (0.1)
-        ///   ranking: ti le cap muc xep cung thu tu (Kendall) toi thieu (0.8)
-        /// </summary>
-        public double? MatchThreshold { get; private set; }
+        // KHONG con "matchThreshold" va "tolerance" trong tung cong cu (kien truc 3.70): nguoi thue khong chinh cach cham.
+        // Nguong khop theo loai cong cu (labeling.threshold.*) va do lech cho phep cua cong cu so
+        // (labeling.number_tolerance_percent) la setting chung cua admin, CHOT vao du an luc publish (xem NguongKhop).
+        // Tap nhan cu / client cu van gui hai truong nay thi duoc nhan roi BO QUA (Doc khong doc, ToJson khong ghi).
 
-        /// <summary>Cong cu dang danh sach (tru relation): thuoc tinh cua tung doi tuong.</summary>
+        /// <summary>Cong cu dang danh sach: thuoc tinh cua tung doi tuong.</summary>
         public IReadOnlyList<AttributeDefinition> Attributes { get; private set; }
-
-        /// <summary>relation: ten cong cu span ma hai dau quan he tro toi.</summary>
-        public string? SpanTool { get; private set; }
 
         /// <summary>number: gioi han gia tri (null = khong gioi han).</summary>
         public double? Min { get; private set; }
@@ -73,9 +65,6 @@ namespace Crowd.Labeling
 
         /// <summary>number: chi nhan so nguyen (thang diem, so dem).</summary>
         public bool IntegerOnly { get; private set; }
-
-        /// <summary>number: lech toi da so voi dap an / ket qua gop van tinh la khop (mac dinh 0 = phai bang).</summary>
-        public double Tolerance { get; private set; }
 
         /// <summary>Chi bbox: cho phep khung XOAY ("angle" do quanh tam) — giay to chup nghieng, bien so, van ban xien.</summary>
         public bool Rotatable { get; private set; }
@@ -136,8 +125,6 @@ namespace Crowd.Labeling
             t.MaxLength = DocInt(o, "maxLength", MaxLengthMacDinh);
             t.AllowTie = DocBool(o, "allowTie", true);
 
-            t.MatchThreshold = DocSoThuc(o, "matchThreshold");
-
             List<AttributeDefinition> thuocTinh = new List<AttributeDefinition>();
             JsonArray? mangThuocTinh = o["attributes"] as JsonArray;
             if (mangThuocTinh != null)
@@ -150,13 +137,9 @@ namespace Crowd.Labeling
 
             t.Attributes = thuocTinh;
 
-            JsonNode? congCuSpan = o["spanTool"];
-            t.SpanTool = congCuSpan == null ? null : congCuSpan.GetValue<string>();
-
             t.Min = DocSoThuc(o, "min");
             t.Max = DocSoThuc(o, "max");
             t.IntegerOnly = DocBool(o, "integer", false);
-            t.Tolerance = DocSoThuc(o, "tolerance") ?? 0;
             t.Rotatable = DocBool(o, "rotatable", false);
 
             JsonNode? cauHoi = o["question"];
@@ -209,11 +192,6 @@ namespace Crowd.Labeling
                 o["allowTie"] = AllowTie;
             }
 
-            if (MatchThreshold.HasValue)
-            {
-                o["matchThreshold"] = MatchThreshold.Value;
-            }
-
             // Cac truong duoi day chi ghi khi cong cu co — ban chuan cua tap nhan cu khong doi.
             if (Attributes.Count > 0)
             {
@@ -226,15 +204,9 @@ namespace Crowd.Labeling
                 o["attributes"] = mang;
             }
 
-            if (Kind == ToolKinds.Relation)
-            {
-                o["spanTool"] = SpanTool;
-            }
-
             if (Kind == ToolKinds.Number)
             {
                 o["integer"] = IntegerOnly;
-                o["tolerance"] = Tolerance;
 
                 if (Min.HasValue)
                 {

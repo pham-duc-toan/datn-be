@@ -85,12 +85,10 @@ namespace Crowd.Payment.Tests
         }
 
         [Fact]
-        public void Ngay_viet_nam_va_ma_viec_co_dinh()
+        public void Ngay_viet_nam()
         {
             Assert.Equal(new DateTimeOffset(2026, 12, 3, 17, 0, 0, TimeSpan.Zero), DoiChieuCong.BatDau(new DateOnly(2026, 12, 4)));
             Assert.Equal(new DateOnly(2026, 12, 5), DoiChieuCong.NgayCua(new DateTimeOffset(2026, 12, 4, 17, 30, 0, TimeSpan.Zero)));
-            Assert.Equal(DoiChieuCong.MaViec("x"), DoiChieuCong.MaViec("x"));
-            Assert.NotEqual(DoiChieuCong.MaViec("x"), DoiChieuCong.MaViec("y"));
         }
     }
 }

@@ -14,10 +14,10 @@ namespace Crowd.Project.Domain.Annotations
         /// <summary>Nam trong mot bai DA NOP, cho du an ket thuc va cham (docs 3.18).</summary>
         Submitted,
 
-        /// <summary>Vao KET QUA: bai cua labeler DAT (hoac khieu nai duoc chap nhan), hoac nhan cong link da qua cau vang.</summary>
+        /// <summary>Vao KET QUA: bai cua labeler DAT, hoac nhan cong link da qua cau vang.</summary>
         Accepted,
 
-        /// <summary>Bai cua labeler TRUOT — khong vao ket qua (van luu de doi chieu / khieu nai).</summary>
+        /// <summary>Bai cua labeler TRUOT, hoac bi huy vi chu du an chan nguoi lam — khong vao ket qua (van luu de doi chieu).</summary>
         Excluded,
     }
 
@@ -45,11 +45,10 @@ namespace Crowd.Project.Domain.Annotations
     /// Nhung thu DA BO vi suy ra duoc:
     ///   task_type, schema_version → projects.modality + LabelPayload.PhienBanHienTai (tap nhan khoa tu luc roi Nhap,
     ///                               nen moi nhan cua mot du an cung mot dinh dang)
-    ///   status                    → TrangThai(...) tu attempts.graded_at / passed / appeal_state
-    ///   submitted_at, decided_at  → attempts.submitted_at / graded_at / appeal_resolved_at
+    ///   status                    → TrangThai(...) tu attempts.graded_at / passed
+    ///   submitted_at, decided_at  → attempts.submitted_at / graded_at
     ///
-    /// Vi khong con status tren tung nhan, cham bai va phan xu khieu nai chi sua MOT dong attempts, khong UPDATE
-    /// hang loat nhan.
+    /// Vi khong con status tren tung nhan, cham bai chi sua MOT dong attempts, khong UPDATE hang loat nhan.
     ///
     /// Nhap (cau dang lam do) KHONG luu o backend: frontend giu trong localStorage, nop thi gui ca bai.
     ///
@@ -144,8 +143,9 @@ namespace Crowd.Project.Domain.Annotations
         /// Trang thai cua nhan, suy ra tu bai lam:
         ///
         ///   cong link                              → Accepted (gate chi gui nhan cua khach da qua cau vang)
+        ///   bai bi huy do chu du an chan           → Excluded (khong bao gio duoc cham)
         ///   bai chua cham (graded_at null)         → Submitted
-        ///   bai dat HOAC khieu nai duoc chap nhan  → Accepted
+        ///   bai dat                                → Accepted
         ///   con lai                                → Excluded
         ///
         /// Truy van SQL (AnnotationService, LamBaiQueries) viet LAI dung luat nay de Postgres loc duoc.
@@ -155,6 +155,11 @@ namespace Crowd.Project.Domain.Annotations
             if (source == LabelSource.LinkGateway)
             {
                 return AnnotationStatus.Accepted;
+            }
+
+            if (bai != null && bai.State == AttemptState.VoidedByOwner)
+            {
+                return AnnotationStatus.Excluded;
             }
 
             if (bai == null || !bai.GradedAt.HasValue)

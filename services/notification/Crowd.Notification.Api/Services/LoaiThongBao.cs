@@ -33,7 +33,7 @@ namespace Crowd.Notification.Api.Services
             new LoaiThongBao(RutTien, "Kết quả rút tiền", true, true, false),
             new LoaiThongBao(NapTien, "Nạp tiền thành công", false, true, false),
             new LoaiThongBao(DuAn, "Trạng thái dự án (duyệt, ký quỹ, hoàn tiền)", false, true, false),
-            new LoaiThongBao(KetQuaBai, "Kết quả chấm bài làm / khiếu nại", false, true, false),
+            new LoaiThongBao(KetQuaBai, "Kết quả chấm bài làm", false, true, false),
             new LoaiThongBao(TienKhaDung, "Tiền thưởng / doanh thu vào số dư khả dụng", false, false, true),
             new LoaiThongBao(HeThong, "Thông báo từ quản trị viên", false, true, false),
             new LoaiThongBao(CapDo, "Cấp độ và huy hiệu", false, false, false),
@@ -152,6 +152,30 @@ namespace Crowd.Notification.Api.Services
                 .En("Project cancelled", coLyDo ? "The project has been cancelled. Reason: " + lyDo + "." : "The project has been cancelled.");
         }
 
+        /// <summary>
+        /// Admin tu choi (C15): du an ve Nhap, ky quy da hoan. Tieu de dung ly do admin ghi de nguoi thue biet can sua gi.
+        /// </summary>
+        public static NoiDung DuAnBiTuChoi(Guid projectId, string? lyDo)
+        {
+            bool coLyDo = !string.IsNullOrWhiteSpace(lyDo);
+            string ly = coLyDo ? lyDo!.Trim().TrimEnd('.') : "admin không nêu lý do";
+            return new NoiDung("Dự án bị từ chối",
+                "Dự án bị từ chối: " + ly + " — đã về Nháp, tiền ký quỹ đã hoàn. Sửa dự án rồi gửi duyệt lại.",
+                "/projects/" + projectId)
+                .En("Project rejected",
+                    "Project rejected: " + (coLyDo ? ly : "no reason given") + " — it is back in Draft and the escrow has been refunded. Edit it and submit again.");
+        }
+
+        /// <summary>Qua han cho duyet (worker tu dua ve Nhap): ky quy da hoan, nguoi thue gui lai duoc.</summary>
+        public static NoiDung DuAnChoDuyetQuaHan(Guid projectId)
+        {
+            return new NoiDung("Dự án chờ duyệt quá hạn",
+                "Dự án chờ duyệt quá hạn — đã về Nháp, tiền ký quỹ đã hoàn. Bạn có thể gửi duyệt lại bất cứ lúc nào.",
+                "/projects/" + projectId)
+                .En("Project approval timed out",
+                    "The project waited too long for approval — it is back in Draft and the escrow has been refunded. You can submit it again any time.");
+        }
+
         public static NoiDung HoanKyQuy(Guid projectId, long vnd)
         {
             return new NoiDung("Hoàn ký quỹ", "Đã hoàn " + Tien(vnd) + " ký quỹ chưa dùng về ví người thuê.", "/projects/" + projectId)
@@ -211,33 +235,17 @@ namespace Crowd.Notification.Api.Services
             }
 
             return new NoiDung("Bài làm chưa đạt",
-                "Bài của bạn " + string.Join(", ", ly) + ". Bạn có thể khiếu nại cả bài trong thời hạn cho phép.", "/attempts/" + attemptId)
-                .En("Attempt not passed", "Your attempt " + string.Join(", ", lyEn) + ". You may appeal the whole attempt within the allowed period.");
-        }
-
-        public static NoiDung KetQuaKhieuNai(Guid attemptId, bool chapNhan, bool duocThuong, string? ghiChu)
-        {
-            string chu = string.IsNullOrWhiteSpace(ghiChu) ? string.Empty : " Ghi chú: " + ghiChu + ".";
-            if (chapNhan && !duocThuong)
-            {
-                return new NoiDung("Khiếu nại được chấp nhận", "Bài làm được tính là đạt, nhưng các suất thưởng đã được trao hết nên không có tiền thưởng." + chu, "/attempts/" + attemptId)
-                    .En("Appeal accepted", "Your attempt now counts as passed, but all reward slots were already taken, so no reward is paid." + chu);
-            }
-
-            return chapNhan
-                ? new NoiDung("Khiếu nại được chấp nhận", "Bài làm được tính là đạt và đã được trả thưởng." + chu, "/attempts/" + attemptId)
-                    .En("Appeal accepted", "Your attempt now counts as passed and the reward has been paid." + chu)
-                : new NoiDung("Khiếu nại bị bác", "Kết quả chấm giữ nguyên." + chu, "/attempts/" + attemptId)
-                    .En("Appeal rejected", "The grading result stands." + chu);
+                "Bài của bạn " + string.Join(", ", ly) + ". Kết quả chấm là kết quả cuối cùng.", "/attempts/" + attemptId)
+                .En("Attempt not passed", "Your attempt " + string.Join(", ", lyEn) + ". The grading result is final.");
         }
 
         public static NoiDung DuAnDaCham(Guid projectId, int soDat, int soThuong, int soBai)
         {
             return new NoiDung("Dự án đã chấm xong",
-                soDat + "/" + soBai + " bài đạt, " + soThuong + " bài giống đa số nhất được trả thưởng. Kết quả gán nhãn đã sẵn sàng; phần ký quỹ còn dư hoàn về ví khi hết hạn khiếu nại.",
+                soDat + "/" + soBai + " bài đạt, " + soThuong + " bài giống đa số nhất được trả thưởng. Kết quả gán nhãn đã sẵn sàng; phần ký quỹ còn dư được hoàn về ví ngay.",
                 "/projects/" + projectId)
                 .En("Project graded",
-                    soDat + "/" + soBai + " attempts passed; the " + soThuong + " closest to the majority were paid. Results are ready; unused escrow returns to your wallet after the appeal window.");
+                    soDat + "/" + soBai + " attempts passed; the " + soThuong + " closest to the majority were paid. Results are ready; unused escrow is returned to your wallet right away.");
         }
 
         /// <summary>soKhoan &gt; 1: da gop nhieu khoan thu (vnd la tong).</summary>
@@ -266,6 +274,29 @@ namespace Crowd.Notification.Api.Services
             return new NoiDung("Lệnh rút bị từ chối",
                 "Lệnh rút " + Tien(vnd) + " bị quản trị viên từ chối. Lý do: " + lyDo + ". Tiền đã về lại ví.", "/ledger/withdrawals")
                 .En("Withdrawal rejected", "Your withdrawal of " + TienEn(vnd) + " was rejected by an administrator. Reason: " + lyDo + ". The money is back in your wallet.");
+        }
+
+        // ---- viec cho admin (C17): lenh rut da duyet qua lau chua chuyen ----
+
+        /// <summary>Duong dan man "Chi tien rut" loc dung mot lenh (frontend admin).</summary>
+        public static string LinkChiTienRut(Guid withdrawalId)
+        {
+            return "/admin/chi-tien?id=" + withdrawalId.ToString("D");
+        }
+
+        /// <summary>
+        /// Thong bao cho CA NHOM ADMIN (mot dong, moi admin doc chung): lenh rut da duyet qua han chua chuyen. Loi le doi thuong
+        /// cua nguoi van hanh — khong ten dich vu / khoa tho.
+        /// </summary>
+        public static NoiDung LenhRutQuaHanChuaChuyen(Guid withdrawalId, long vnd, DateTimeOffset duyetLuc)
+        {
+            string gio = GioNgayVietNam(duyetLuc);
+            string gioEn = GioNgayVietNam(duyetLuc) + " (UTC+7)";
+            return new NoiDung("Lệnh rút tiền chưa được chuyển",
+                "Lệnh rút " + Tien(vnd) + " duyệt lúc " + gio + " chưa được chuyển — vào Chi tiền rút.",
+                LinkChiTienRut(withdrawalId))
+                .En("Withdrawal not transferred yet",
+                    "The withdrawal of " + TienEn(vnd) + " approved at " + gioEn + " has not been transferred — open Payouts.");
         }
 
         // ---- cap do, huy hieu (FL-12) ----
@@ -338,6 +369,37 @@ namespace Crowd.Notification.Api.Services
                 "Đơn xin tham gia " + TenDuAn(tenDuAn) + " bị từ chối" + (coLyDo ? ". Lý do: " + lyDo + "." : "."),
                 "/projects/join-requests/mine")
                 .En("Join request rejected", "Your request to join " + TenDuAnEn(tenDuAn) + " was rejected" + (coLyDo ? ". Reason: " + lyDo + "." : "."));
+        }
+
+        /// <summary>
+        /// Chu du an chan labeler khoi mot du an (member.blocked, via = project). Bai da nop bi huy (voidedSubmittedCount > 0)
+        /// thi noi ro la khong duoc tinh. Link ve "Bai lam cua toi" — mo du an se 404 vi da bi chan.
+        /// </summary>
+        public static NoiDung BiChanKhoiDuAn(string? tenDuAn, int? soBaiDaNopBiHuy)
+        {
+            bool coBaiHuy = soBaiDaNopBiHuy.HasValue && soBaiDaNopBiHuy.Value > 0;
+            return new NoiDung("Bạn đã bị chặn khỏi dự án",
+                "Bạn đã bị chủ dự án chặn khỏi " + TenDuAn(tenDuAn) + (coBaiHuy ? "; bài đã nộp không được tính." : "."),
+                "/viec-cua-toi")
+                .En("You were blocked from a project",
+                    "The project owner blocked you from " + TenDuAnEn(tenDuAn) + (coBaiHuy ? "; your submitted answers will not be counted." : "."));
+        }
+
+        /// <summary>
+        /// Nguoi thue dua labeler vao DANH SACH CHAN (owner_blocklist.changed, kien truc 3.74): MOT thong bao gop cho moi lan chan,
+        /// khong phai mot thong bao moi du an. soDuAn = so du an cua nguoi thue vua chan labeler; soBaiHuy &gt; 0 thi noi ro bai da
+        /// nop o cac du an chua ket thuc khong duoc tinh. Link ve "Bai lam cua toi" — mo du an se 404 vi da bi chan.
+        /// </summary>
+        public static NoiDung BiNguoiThueChan(int soDuAn, int? soBaiHuy)
+        {
+            bool coBaiHuy = soBaiHuy.HasValue && soBaiHuy.Value > 0;
+            string vn = soDuAn == 1 ? "1 dự án" : soDuAn + " dự án";
+            string en = soDuAn == 1 ? "1 project" : soDuAn + " projects";
+            return new NoiDung("Bạn đã bị người thuê chặn",
+                "Một người thuê đã chặn bạn: bạn không còn vào được " + vn + " của họ" + (coBaiHuy ? "; bài đã nộp ở các dự án chưa kết thúc không được tính." : "."),
+                "/viec-cua-toi")
+                .En("You were blocked by a requester",
+                    "A requester blocked you: you can no longer access " + en + " of theirs" + (coBaiHuy ? "; your submitted answers in unfinished projects will not be counted." : "."));
         }
 
         /// <summary>Loi moi vao du an cho NGUOI DA CO tai khoan (thong bao trong ung dung + email theo tuy chon).</summary>
@@ -437,7 +499,7 @@ namespace Crowd.Notification.Api.Services
         {
             return new NoiDung("[Crowd Label] Lỗi hệ thống: DLQ " + hangDoi + " có " + soMessage + " message",
                 "Hàng lỗi " + hangDoi + " đang có " + soMessage + " message (ngưỡng " + nguong + ").\n"
-                + "Đây là event lỗi KỸ THUẬT đã thử lại nhiều lần không được (ca nghiệp vụ cần người xử lý nằm ở hàng đợi duyệt của admin, không vào DLQ).\n"
+                + "Đây là event lỗi KỸ THUẬT đã thử lại nhiều lần không được. Xem số message ở RabbitMQ management (hàng đợi .dlq).\n"
                 + "Tra log Error của service tương ứng trên Kibana (app.LogLevel : Error and app.Message : DLQ), sửa nguyên nhân rồi đưa message lại hàng đợi chính.\n\n— admin-svc",
                 null);
         }
@@ -448,9 +510,39 @@ namespace Crowd.Notification.Api.Services
             return new NoiDung("[Crowd Label] Lỗi " + ten + " ngày " + ngay + ": " + loai + " (" + soLuong + ")",
                 "Job " + ten + " ngày " + ngay + " phát hiện " + soLuong + " trường hợp loại " + loai + ".\n\n"
                 + tomTat + "\n\n"
-                + "Chi tiết từng tài khoản / giao dịch xem ở trang Đối soát của admin (mục dành cho đội kỹ thuật) "
-                + "và log Error của service trên Kibana (app.Message : doi soat).\n\n— " + (khuVuc == "cong_thanh_toan" ? "payment-svc" : "ledger-svc"),
+                + "Chi tiết từng tài khoản / giao dịch xem qua API đối soát (" + (khuVuc == "cong_thanh_toan" ? "GET /payments/admin/reconciliation" : "GET /ledger/admin/reconciliation")
+                + ", cần token admin) và log Error của service trên Kibana (app.Message : doi soat).\n"
+                + "Nếu lỗi còn đó, hệ thống nhắc lại tối đa mỗi ngày một lần cho cùng một ngày lệch; hết lỗi thì tự ngừng nhắc.\n\n— " + (khuVuc == "cong_thanh_toan" ? "payment-svc" : "ledger-svc"),
                 null);
+        }
+
+        /// <summary>
+        /// ops.technical_alert (kien truc 3.74): mot ca du lieu hong / code loi do kiem tra chay nen phat hien — email doi ky thuat,
+        /// MOT lan cho moi ca. Cat cho vua cot (tieu de 200, noi dung 4000).
+        /// </summary>
+        public static NoiDung EmailCanhBaoKyThuat(string nguon, string loai, string tieuDe, string moTa, string maCa, Guid? projectId, Guid? userId, long? soTien)
+        {
+            string tieu = "[Crowd Label] Ca kỹ thuật: " + tieuDe;
+            if (tieu.Length > 200)
+            {
+                tieu = tieu.Substring(0, 200);
+            }
+
+            string noiDung = moTa + "\n\n"
+                + "Nguồn: " + nguon + " | loại: " + loai + "\n"
+                + (projectId.HasValue ? "Dự án: " + projectId.Value.ToString("D") + "\n" : string.Empty)
+                + (userId.HasValue ? "Người liên quan: " + userId.Value.ToString("D") + "\n" : string.Empty)
+                + (soTien.HasValue ? "Số tiền: " + soTien.Value.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + " đ\n" : string.Empty)
+                + "Mã ca: " + maCa + "\n\n"
+                + "Ca này chỉ xảy ra khi code lỗi hoặc dữ liệu hỏng — không phải việc nghiệp vụ hằng ngày, admin không có màn xử lý. "
+                + "Tra log Error của service nguồn trên Kibana (app.LogLevel : Error), sửa nguyên nhân / dữ liệu rồi báo lại. "
+                + "Mỗi ca chỉ gửi MỘT email (theo mã ca), kể cả khi kiểm tra chạy lại.\n\n— " + nguon;
+            if (noiDung.Length > 4000)
+            {
+                noiDung = noiDung.Substring(0, 4000);
+            }
+
+            return new NoiDung(tieu, noiDung, null);
         }
 
         // ---- email giao dich (FC-01, FC-03) ----
@@ -495,6 +587,12 @@ namespace Crowd.Notification.Api.Services
                     + "The link can be used once and expires at " + GioUtc(hetHan) + ". Resetting your password signs out all devices.\n"
                     + "If you didn't request this, ignore this email — your current password stays the same.\n\n"
                     + "— Crowd Label");
+        }
+
+        /// <summary>Gio Viet Nam dang ngan "09:00 10/12" (khong nam, khong ghi chu mui gio).</summary>
+        public static string GioNgayVietNam(DateTimeOffset luc)
+        {
+            return luc.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM", CultureInfo.InvariantCulture);
         }
 
         public static string GioVietNam(DateTimeOffset luc)

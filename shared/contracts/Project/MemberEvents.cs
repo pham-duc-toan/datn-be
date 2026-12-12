@@ -102,6 +102,10 @@ namespace Crowd.Contracts.Project
         public string? Reason { get; init; }
     }
 
+    /// <summary>
+    /// Thanh vien bi chan khoi MOT du an. Nguoi nghe: reco-svc (loai du an khoi goi y), notification-svc (bao nguoi bi chan,
+    /// chi khi Via = project). Chan kieu "chan trong du an" huy ca bai da nop (kien truc 3.68).
+    /// </summary>
     public sealed record MemberBlocked : IEventPayload
     {
         public static string EventType
@@ -117,6 +121,25 @@ namespace Crowd.Contracts.Project
         public required Guid ProjectId { get; init; }
 
         public required Guid UserId { get; init; }
+
+        /// <summary>Gia tri MemberBlockedVia: chu du an chan rieng trong du an, hay chan lan theo danh sach chan cua nguoi thue.</summary>
+        public string? Via { get; init; }
+
+        /// <summary>Ten du an luc chan — de thong bao co ten (khong bat buoc).</summary>
+        public string? ProjectName { get; init; }
+
+        /// <summary>So bai DA NOP vua bi huy do lan chan nay (0 = khong co; null = ban cu / duong chan khong dem).</summary>
+        public int? VoidedSubmittedCount { get; init; }
+    }
+
+    /// <summary>Gia tri cua MemberBlocked.Via.</summary>
+    public static class MemberBlockedVia
+    {
+        /// <summary>Chu du an bam "Chan" nguoi lam trong mot du an.</summary>
+        public const string Project = "project";
+
+        /// <summary>Nguoi thue dua labeler vao danh sach chan → chan o moi du an dang tham gia.</summary>
+        public const string OwnerList = "owner_list";
     }
 
     /// <summary>Bo chan: thanh vien hoat dong tro lai.</summary>
@@ -140,7 +163,8 @@ namespace Crowd.Contracts.Project
     /// <summary>
     /// Nguoi thue CHAN / BO CHAN mot labeler o cap nguoi thue (danh sach chan, ap cho moi du an cua ho — ke ca du an
     /// labeler chua tham gia nen khong co member.blocked). Nguoi nghe: reco-svc (loai du an cua nguoi thue khoi goi y
-    /// cho labeler do — kien truc 3.39).
+    /// cho labeler do — kien truc 3.39) va notification-svc (MOT thong bao gop cho nguoi bi chan, kien truc 3.74 — chi khi
+    /// Blocked = true va ProjectCount &gt; 0). Phat o cuoi lenh chan, kem so du an / bai da nop bi huy lan chan do.
     /// </summary>
     public sealed record OwnerBlocklistChanged : IEventPayload
     {
@@ -160,6 +184,12 @@ namespace Crowd.Contracts.Project
 
         /// <summary>true = vua chan; false = vua bo chan.</summary>
         public required bool Blocked { get; init; }
+
+        /// <summary>So du an cua nguoi thue vua chan labeler nay lan chan do (0 = chua tham gia du an nao; null = bo chan / ban cu).</summary>
+        public int? ProjectCount { get; init; }
+
+        /// <summary>So bai DA NOP vua bi huy o cac du an chua ket thuc lan chan do (null = bo chan / ban cu).</summary>
+        public int? VoidedSubmittedCount { get; init; }
     }
 
     public sealed record MemberRemoved : IEventPayload

@@ -38,7 +38,7 @@ namespace Crowd.Project.Infrastructure.Persistence
                 .FirstOrDefaultAsync(ct);
         }
 
-        /// <summary>Khoa mot bai lam de luu nhap / nop / khieu nai — worker het han khong chen vao giua.</summary>
+        /// <summary>Khoa mot bai lam de luu nhap / nop / bo — worker het han khong chen vao giua.</summary>
         public static Task<Attempt?> KhoaBaiAsync(ProjectDbContext db, Guid attemptId, CancellationToken ct)
         {
             if (db == null)
@@ -72,6 +72,42 @@ namespace Crowd.Project.Infrastructure.Persistence
                     (object?)projectId ?? DBNull.Value,
                     (object?)labelerId ?? DBNull.Value)
                 .ToListAsync(ct);
+        }
+
+        /// <summary>
+        /// Khoa moi bai DANG LAM va DA NOP cua mot labeler trong mot du an — de huy ca hai khi chu du an chan nguoi do
+        /// (kien truc 3.68). Cung khoa FOR UPDATE nhu khoa bai dang lam: nguoi nop bai dung luc do thi mot ben nhan 409.
+        /// </summary>
+        public static Task<List<Attempt>> KhoaBaiConHieuLucCuaNguoiAsync(
+            ProjectDbContext db, Guid projectId, Guid labelerId, CancellationToken ct)
+        {
+            if (db == null)
+            {
+                throw new ArgumentNullException(nameof(db));
+            }
+
+            return db.Attempts
+                .FromSqlRaw(
+                    "SELECT *, xmin FROM attempts WHERE project_id = {0} AND labeler_id = {1} " +
+                    "   AND state IN ('InProgress', 'Submitted') ORDER BY id FOR UPDATE",
+                    projectId,
+                    labelerId)
+                .ToListAsync(ct);
+        }
+
+        /// <summary>
+        /// Bai DA NOP va CON TINH cua mot du an: ban gui di cham (project.collection_finished), danh sach bai cho quality-svc,
+        /// ket qua cham deu doc tu day. Bai bi huy do chu du an chan (VoidedByOwner) khong thuoc tap nay. Truy van theo
+        /// chi muc ix_attempts_project_state (project_id, state). Co theo doi thay doi — noi can doc-khong-ghi them AsNoTracking.
+        /// </summary>
+        public static IQueryable<Attempt> BaiDaNopTinhDuoc(ProjectDbContext db, Guid projectId)
+        {
+            if (db == null)
+            {
+                throw new ArgumentNullException(nameof(db));
+            }
+
+            return db.Attempts.Where(a => a.ProjectId == projectId && a.State == AttemptState.Submitted);
         }
 
         /// <summary>

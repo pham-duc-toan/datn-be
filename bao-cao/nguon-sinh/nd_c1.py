@@ -23,12 +23,12 @@ KHOI = [
     ("p", "Hệ thống phục vụ các tác nhân sau:"),
     ("b", "*Người thuê*: xác minh danh tính bằng căn cước công dân, nạp tiền vào ví, tạo và cấu hình dự án gán nhãn (dữ liệu, tập nhãn, câu hỏi "
           "vàng, mức thưởng, số suất, ngưỡng đạt, điều kiện tham gia), đăng dự án, theo dõi tiến độ và chất lượng, xem kết quả gộp và "
-          "xuất dữ liệu theo các định dạng phổ biến, xuất hoá đơn."),
+          "xuất dữ liệu theo các định dạng phổ biến, xem thống kê chi tiêu và xuất bảng kê PDF."),
     ("b", "*Người gán nhãn*: lướt chợ dự án được gợi ý theo khả năng kiếm tiền, tham gia dự án, làm bài kiểm tra đầu vào, làm bài gán "
-          "nhãn trên giao diện chuyên dụng cho từng loại dữ liệu, nộp bài, xem kết quả, khiếu nại, xem cấp độ, uy tín và rút tiền."),
+          "nhãn trên giao diện chuyên dụng cho từng loại dữ liệu, nộp bài, xem kết quả, xem cấp độ, uy tín và rút tiền."),
     ("b", "*Người chia sẻ link*: rút gọn link (đơn lẻ, hàng loạt, qua API), quản lý chiến dịch, xem thống kê doanh thu và mời giới thiệu."),
     ("b", "*Khách vượt link*: mở link rút gọn, giải vài câu gán nhãn ngắn để nhận link đích."),
-    ("b", "*Quản trị viên*: duyệt xác minh danh tính, duyệt dự án, duyệt rút tiền, phân xử khiếu nại, xử lý gian lận, quản lý người "
+    ("b", "*Quản trị viên*: duyệt xác minh danh tính, duyệt dự án, duyệt rút tiền, xử lý gian lận, quản lý người "
           "dùng và các tham số vận hành của hệ thống."),
 
     ("h2", "1.2. Khảo sát thực trạng"),
@@ -144,12 +144,12 @@ KHOI = [
     ("b", "Nền tảng có lực lượng người làm (MTurk, Toloka) thì giao diện, thanh toán và hỗ trợ chủ yếu hướng tới thị trường nước ngoài, "
           "phí cao; nền tảng có công cụ mạnh (Label Studio, CVAT) thì không có người làm và không có cơ chế trả tiền."),
     ("b", "Việc kiểm soát chất lượng phần lớn đặt lên vai người đặt việc: tự thiết kế câu vàng, tự duyệt từng kết quả."),
-    ("b", "Chưa có cơ chế bảo đảm tiền cho người gán nhãn ngay từ lúc đăng việc, cũng như cơ chế khiếu nại minh bạch khi bị đánh trượt."),
+    ("b", "Chưa có cơ chế bảo đảm tiền cho người gán nhãn ngay từ lúc đăng việc, cũng như cách chấm minh bạch để người làm biết vì sao mình bị đánh trượt."),
     ("b", "Chưa tận dụng lượng truy cập lớn từ mạng xã hội để thu thập nhãn đơn giản với chi phí thấp."),
     ("p", "Để giải quyết các vấn đề trên, đồ án đề xuất xây dựng **nền tảng gán nhãn dữ liệu cộng đồng** với các mục tiêu cụ thể:"),
     ("d", "Hỗ trợ đa dạng bài toán gán nhãn"),
-    ("b", "Sáu loại dữ liệu: ảnh, văn bản, âm thanh, video, cặp câu trả lời và danh sách; mười lăm công cụ gán nhãn từ phân loại, "
-          "khung bao (kể cả khung xoay), đa giác, mặt nạ, điểm mốc, nhận dạng thực thể, quan hệ, chép lời, đánh dấu đoạn thời gian, "
+    ("b", "Sáu loại dữ liệu: ảnh, văn bản, âm thanh, video, cặp câu trả lời và danh sách; mười bốn công cụ gán nhãn từ phân loại, "
+          "khung bao (kể cả khung xoay), đa giác, mặt nạ, điểm mốc, nhận dạng thực thể, chép lời, đánh dấu đoạn thời gian, "
           "theo dõi đối tượng tới so sánh cặp và xếp hạng."),
     ("b", "Xuất kết quả theo các định dạng phổ biến: JSON, CSV, COCO, YOLO, Pascal VOC, CoNLL."),
     ("d", "Tự động đảm bảo chất lượng"),
@@ -158,12 +158,12 @@ KHOI = [
     ("b", "Tính điểm uy tín của từng người gán nhãn từ câu vàng và tỉ lệ giống đa số, thống kê số câu có đa số của dự án, phát hiện gian lận."),
     ("d", "Minh bạch và an toàn về tiền"),
     ("b", "Ký quỹ tiền thưởng ngay khi đăng dự án, trả thưởng tự động cho bài đạt, hoàn tiền thừa cho người thuê."),
-    ("b", "Sổ cái ghi kép bất biến, đối soát được; nạp tiền qua VNPay, MoMo, ZaloPay; xuất hoá đơn phí dịch vụ."),
+    ("b", "Sổ cái ghi kép bất biến, đối soát được; nạp tiền qua VNPay, MoMo, ZaloPay; thống kê chi tiêu và bảng kê PDF cho người thuê."),
     ("d", "Mở thêm kênh thu thập nhãn"),
     ("b", "Cổng vượt link rút gọn: khách giải câu gán nhãn ngắn để mở link, người chia sẻ được trả theo lượt hợp lệ."),
     ("d", "Bảo vệ dữ liệu và tài khoản"),
-    ("b", "Xác thực JWT, xác thực hai lớp, thu hồi phiên tức thì; chặn tải bản gốc, gắn watermark lên ảnh, video và watermark chìm "
-          "trong âm thanh để truy ra người làm lộ dữ liệu."),
+    ("b", "Xác thực JWT, xác thực hai lớp, thu hồi phiên tức thì; ở chế độ làm bài, dữ liệu được vẽ trên canvas, "
+          "phủ mờ \"mã người xem\" riêng của từng tài khoản để ảnh chụp màn hình bị lộ truy ra được người chụp."),
     ("d", "Khả năng mở rộng và bảo trì"),
     ("b", "Mỗi miền nghiệp vụ là một dịch vụ độc lập, mở rộng và triển khai riêng; cấu hình nghiệp vụ thay đổi được lúc hệ thống đang chạy."),
     ("lbi", "Đề xuất kiến trúc thiết kế hệ thống:"),

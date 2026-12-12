@@ -37,6 +37,20 @@ def test_gop_lo_tra_ket_qua_tung_mau():
     assert kq["m2"]["loai"]["disputed"] is True
 
 
+def test_lech_cong_cu_so_la_phan_tram_khoang_min_max_gui_qua_request():
+    tap_nhan = {"modality": "pair", "tools": [{"name": "diem", "kind": "number", "min": 0, "max": 100}]}
+    nhan = [json.dumps({"diem": {"value": v}}) for v in (50, 52, 56)]
+
+    def gop(phan_tram):
+        r = pb.AggregateRequest(label_schema_json=json.dumps(tap_nhan), min_f1=0.8, number_tolerance_percent=phan_tram)
+        r.samples.append(pb.SampleLabels(sample_id="m", label_data_json=nhan))
+        return json.loads(grpc_server.gop_lo(r).samples[0].tools_json)["diem"]
+
+    assert gop(0)["disputed"] is True                  # khong cho lech: chi 1 / 3 nguoi trung vi
+    assert gop(5)["agrees"] == [True, True, True]      # 5% cua 100 = 5
+    assert gop(3)["agrees"] == [True, True, False]     # 56 lech 4 > 3
+
+
 def test_tap_nhan_sai_thi_value_error():
     with pytest.raises(ValueError):
         grpc_server.gop_lo(pb.AggregateRequest(label_schema_json="khong phai json"))

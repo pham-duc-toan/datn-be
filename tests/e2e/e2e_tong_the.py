@@ -1,7 +1,7 @@
 # E2E TONG THE — tu tao tai khoan + du an moi moi lan chay (khong phu thuoc du lieu seed).
 # Phu (kien truc 3.18 — du an lam trung tam): xac thuc, nap tien, vong doi du an + saga ky quy theo suat,
 # bai test dau vao, lam bai (luu / sua / bo trong / bo bai / het suat / BOLA), kiem dinh dang luc nop,
-# cham ca du an + thuong bai dat, khieu nai ca bai bi bac, chot du an → hoan suat thua, rut tien,
+# cham ca du an + thuong bai dat, ket qua cham la cuoi cung (khong con khieu nai), chot du an NGAY → hoan suat thua, rut tien,
 # setting gioi han (x, y, suat, thoi gian giu bai), tam dung / chan thanh vien / ket thuc som, va
 # kiem tra tong (doi soat). Luong chinh chi tiet hon: e2e_du_an_trung_tam.py.
 # Chay: python e2e_tong_the.py   (stack demo / CI: dat E2E_PROFILE=demo — xem moi_truong.py)
@@ -69,7 +69,6 @@ try:
 
     # =================================================================================
     print("\n[3] Vong doi du an: tao, gia CA DU AN, ky quy theo suat (saga), duyet, thieu tien")
-    dat_va_cho("task.appeal_window", 15, ("project",))
     dat_va_cho("task.reaper_interval", 2, ("project",))
     MAU_A = {"s1": "Hang tot nhung giao cham", "s2": "Tuyet voi", "s3": "Qua te", "s4": "Rat hai long", "s5": "That vong", "s6": "On"}
     DUNG_A = {"Hang tot nhung giao cham": "a", "Tuyet voi": "a", "Qua te": "b", "Rat hai long": "a", "That vong": "b", "On": "a"}
@@ -77,10 +76,10 @@ try:
     r = requests.post(G + "/projects", headers=lab["lab1"]["h"], json={"name": "x", "description": "x", "modality": "text", "visibility": "public"})
     kiem("labeler tao du an → 403", r.status_code == 403, r.text)
     A, mau_a = tao_du_an(biz, "Chinh", MAU_A, thuong=THUONG_A, suat=3, nguong=70)
-    r = requests.patch(G + f"/projects/{A}", headers=biz["h"], json={"pricing": {"rewardVnd": 0, "slots": 3, "passThresholdPercent": 70,
+    r = requests.patch(G + f"/projects/{A}", headers=biz["h"], json={"pricing": {"rewardVnd": 0, "slots": 3,
                                                                           "deadline": HAN_CHOT}})
     kiem("thuong 0 → 400 thuong_khong_hop_le", r.status_code == 400 and "thuong_khong_hop_le" in r.text, r.text)
-    r = requests.patch(G + f"/projects/{A}", headers=biz["h"], json={"pricing": {"rewardVnd": THUONG_A, "slots": 1, "passThresholdPercent": 70,
+    r = requests.patch(G + f"/projects/{A}", headers=biz["h"], json={"pricing": {"rewardVnd": THUONG_A, "slots": 1,
                                                                           "deadline": HAN_CHOT}})
     rdy = requests.get(G + f"/projects/{A}/readiness", headers=biz["h"]).json()
     kiem("1 suat < toi thieu 3 → bi chan (400 hoac readiness thieu)",
@@ -211,7 +210,8 @@ try:
     kiem("labeler xem tien do → 404", requests.get(G + f"/tasks/projects/{A}/progress", headers=l1["h"]).status_code == 404)
 
     # =================================================================================
-    print("\n[6] Du suat → cham MOT lan ca du an, thuong bai dat, khieu nai bi bac, chot → hoan suat thua")
+    print("\n[6] Du suat → cham MOT lan ca du an, thuong bai dat, khong con khieu nai, cham xong chot NGAY → hoan suat thua")
+    truoc = vi(biz)["businessAvailableVnd"]   # truoc luc du suat: cham xong la chot + hoan ngay
     r = nop_bai(l3, b3["attemptId"])
     kiem("lab3 nop bai thu ba → du suat", r.status_code == 200, r.text)
     g1 = cho_cham(l1, A)
@@ -219,7 +219,8 @@ try:
     g3 = cho_cham(l3, A)
     kiem("lab1 dat 100%", g1 and g1["passed"] and g1["agreementPercent"] == 100, g1)
     kiem("lab2 dat 83% (lech s1)", g2 and g2["passed"] and g2["agreementPercent"] == 83, g2)
-    kiem("lab3 truot 66% < 70%, duoc khieu nai", g3 and not g3["passed"] and g3["agreementPercent"] == 66 and g3["canAppeal"], g3)
+    kiem("lab3 truot 66% < 70%, ket qua cuoi cung (khong con truong khieu nai)", g3 and not g3["passed"] and g3["agreementPercent"] == 66
+         and not any(k.startswith("appeal") or k == "canAppeal" for k in g3), g3)
     kiem("lab1, lab2 nhan thuong 60.000 vao so du kha dung", cho(lambda: vi(l1)["availableVnd"] == THUONG_A and vi(l2)["availableVnd"] == THUONG_A, 30),
          (vi(l1), vi(l2)))
     kiem("ledger: moi bai dat mot khoan ProjectReward (2)",
@@ -258,24 +259,15 @@ try:
     kiem("chu du an xem tong ket chat luong", requests.get(G + f"/quality/projects/{A}/summary", headers=biz["h"]).status_code == 200)
     kiem("labeler xem chat luong cua minh", requests.get(G + "/quality/me", headers=l1["h"]).status_code == 200)
 
-    r = requests.post(G + f"/tasks/attempts/{b1['attemptId']}/appeal", headers=l1["h"], json={"message": "x"})
-    kiem("khieu nai bai da dat → 409 bai_da_dat", r.status_code == 409 and "bai_da_dat" in r.text, r.text)
-    r = requests.post(G + f"/tasks/attempts/{b3['attemptId']}/appeal", headers=l2["h"], json={"message": "x"})
-    kiem("khieu nai bai cua nguoi khac → 404", r.status_code == 404, r.text)
-    r = requests.post(G + f"/tasks/attempts/{b3['attemptId']}/appeal", headers=l3["h"], json={"message": ""})
-    kiem("khieu nai rong → 400", r.status_code == 400, r.text)
-    r = requests.post(G + f"/tasks/attempts/{b3['attemptId']}/appeal", headers=l3["h"], json={"message": "Toi nghi cau 'Qua te' la a"})
-    kiem("lab3 khieu nai ca bai → open", r.status_code == 200 and r.json()["appealState"] == "open", r.text)
-    hang = requests.get(G + "/tasks/admin/appeals?state=open", headers=admin).json()
-    kiem("admin thay khieu nai", any(x["attemptId"] == b3["attemptId"] for x in ds(hang)), str(hang)[:300])
-    kiem("labeler xem hang khieu nai → 403", requests.get(G + "/tasks/admin/appeals", headers=l3["h"]).status_code == 403)
-    r = requests.post(G + f"/tasks/admin/attempts/{b3['attemptId']}/appeal/resolve", headers=admin, json={"accept": False, "note": "Da so dung"})
-    kiem("admin bac khieu nai", r.status_code == 200 and r.json()["appealState"] == "rejected", r.text)
-    r = requests.post(G + f"/tasks/admin/attempts/{b3['attemptId']}/appeal/resolve", headers=admin, json={"accept": True, "note": "x"})
-    kiem("phan xu lai → 409 khong_co_khieu_nai_mo", r.status_code == 409 and "khong_co_khieu_nai_mo" in r.text, r.text)
-    truoc = vi(biz)["businessAvailableVnd"]
-    kiem("het han khieu nai → du an Completed",
-         cho(lambda: requests.get(G + f"/projects/{A}", headers=biz["h"]).json()["status"] == "completed", 90),
+    kiem("khong con API khieu nai (bai dat / bai nguoi khac / bai truot) → 404",
+         all(requests.post(G + f"/tasks/attempts/{x['attemptId']}/appeal", headers=h, json={"message": "x"}).status_code in (404, 405)
+             for x, h in ((b1, l1["h"]), (b3, l2["h"]), (b3, l3["h"]))))
+    kiem("khong con hang khieu nai / phan xu cua admin → 404",
+         requests.get(G + "/tasks/admin/appeals", headers=admin).status_code in (404, 405)
+         and requests.post(G + f"/tasks/admin/attempts/{b3['attemptId']}/appeal/resolve", headers=admin,
+                           json={"accept": True, "note": "x"}).status_code in (404, 405))
+    kiem("cham xong → du an Completed NGAY (khong cho han khieu nai)",
+         cho(lambda: requests.get(G + f"/projects/{A}", headers=biz["h"]).json()["status"] == "completed", 30),
          requests.get(G + f"/projects/{A}", headers=biz["h"]).json()["status"])
     kiem("hoan 1 suat (bai truot) ve vi nguoi thue", cho(lambda: vi(biz)["businessAvailableVnd"] == truoc + THUONG_A + phi, 30), (truoc, vi(biz)))
     kiem("lab3 khong nhan gi", vi(l3)["availableVnd"] == 0, vi(l3))
@@ -332,18 +324,26 @@ try:
     kiem("so giao dich vi co ban ghi", len(ds(gd)) >= 4, str(gd)[:300])
 
     # =================================================================================
-    print("\n[8] Setting gioi han du an: nguong x <= y, thoi gian giu bai, RBAC")
-    r = dat("project.pass_threshold_min", 96)
-    kiem("x = 96 > y = 95 → 409 xung_dot_setting", r.status_code == 409 and "xung_dot_setting" in r.text, r.text)
+    print("\n[8] Setting gioi han du an: nguong dat chung (khong con khoang x / y), thoi gian giu bai, RBAC")
+    kiem("hai setting khoang nguong (project.pass_threshold_min / max) da bo → 404 (nguong dat la mot setting chung, 3.70)",
+         requests.get(G + "/admin/settings/project.pass_threshold_min", headers=admin).status_code == 404
+         and requests.get(G + "/admin/settings/project.pass_threshold_max", headers=admin).status_code == 404)
+    r = requests.put(G + "/admin/settings/project.pass_threshold_percent", headers=admin, json={"value": 0, "reason": "e2e"})
+    kiem("nguong dat chung = 0 → 400 (toi thieu 1)", r.status_code == 400, r.text)
+    r = requests.put(G + "/admin/settings/project.pass_threshold_percent", headers=admin, json={"value": 101, "reason": "e2e"})
+    kiem("nguong dat chung = 101 → 400 (toi da 100)", r.status_code == 400, r.text)
     r = dat("task.attempt_duration", 60)
     kiem("thoi gian giu bai < 10 phut → 400", r.status_code == 400, r.text)
-    kiem("labeler doi setting → 403", requests.put(G + "/admin/settings/project.pass_threshold_min", headers=l1["h"],
+    kiem("labeler doi setting → 403", requests.put(G + "/admin/settings/project.pass_threshold_percent", headers=l1["h"],
                                                    json={"value": 50, "reason": "x"}).status_code == 403)
     # T (cua biz2) van la nhap sau khi ky quy that bai.
     r = requests.patch(G + f"/projects/{T}", headers=biz2["h"], json={"pricing": {"rewardVnd": 10000, "slots": 3, "passThresholdPercent": 50,
                                                                            "deadline": HAN_CHOT}})
     rdy = requests.get(G + f"/projects/{T}/readiness", headers=biz2["h"]).json()
-    kiem("nguoi thue dat t = 50 < x = 60 → bi chan", r.status_code == 400 or not rdy["ready"], (r.status_code, r.text, rdy))
+    nguong_chung = requests.get(G + "/admin/settings/project.pass_threshold_percent", headers=admin).json()["value"]
+    kiem("nguoi thue gui t = 50 → duoc nhan roi BO QUA (khong chan, khong doi): du an van dung nguong chung cua admin",
+         r.status_code == 200 and requests.get(G + f"/projects/{T}", headers=biz2["h"]).json()["passThresholdPercent"] == nguong_chung and rdy["ready"] is not None,
+         (r.status_code, r.text[:200], nguong_chung, rdy))
 
     # =================================================================================
     print("\n[9] Quan ly du an dang chay: tam dung, chan thanh vien, ket thuc som, huy")
@@ -393,12 +393,12 @@ try:
          nop_bai(l2, bai2["attemptId"]).text[:300])
     r = dong("finish")
     kiem("ket thuc som (2/3 suat)", r.status_code in (200, 202), r.text)
-    kiem("du an sang grading", cho(lambda: requests.get(G + f"/projects/{C}", headers=biz["h"]).json()["status"] in ("grading", "completed"), 30))
+    kiem("du an di qua grading (hoac da completed)", cho(lambda: requests.get(G + f"/projects/{C}", headers=biz["h"]).json()["status"] in ("grading", "completed"), 30))
     kiem("ket thuc lai → bi tu choi", dong("finish").status_code in (400, 409))
     kiem("da dong thu bai → lab3 mo bai bi tu choi", cho(lambda: mo(l3).status_code in (403, 409), 15))
     x1, x2 = cho_cham(l1, C), cho_cham(l2, C)
     kiem("it hon 3 bai, khong co cau vang → ca hai dat", x1 and x2 and x1["passed"] and x2["passed"], (x1, x2))
-    kiem("het han khieu nai → Completed", cho(lambda: requests.get(G + f"/projects/{C}", headers=biz["h"]).json()["status"] == "completed", 90))
+    kiem("cham xong → Completed ngay", cho(lambda: requests.get(G + f"/projects/{C}", headers=biz["h"]).json()["status"] == "completed", 30))
     kiem("chay tiep du an da xong → 409", requests.post(G + f"/projects/{C}/resume", headers=biz["h"]).status_code == 409)
     kiem("dot thu bai cua du an C da chot",
          cho(lambda: sql("project", f"select settled_at is not null from project_collections where project_id='{C}'") == "t", 20))

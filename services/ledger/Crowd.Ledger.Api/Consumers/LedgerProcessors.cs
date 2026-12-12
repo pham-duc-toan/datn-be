@@ -34,13 +34,14 @@ namespace Crowd.Ledger.Api.Consumers
     }
 
     /// <summary>
-    /// Kien truc 3.29: tien KHONG chi duoc vi trang thai ky quy / lenh rut khong khop (khong phai loi ky thuat) →
-    /// LOAI 2, admin xu ly tay trong hang doi duyet. Ma con lai (vd chua_co_dieu_khoan = project.published chua toi)
-    /// van nem tiep de thu lai (loai 3).
+    /// Kien truc 3.29 / 3.74: tien KHONG chi duoc vi trang thai ky quy / lenh rut khong khop — chi xay ra khi code loi /
+    /// du lieu hong (luong binh thuong khong dan toi) → LOAI 2: quay lui, log Error, email doi ky thuat (ops.technical_alert),
+    /// khong con trang cho admin. Ma con lai (vd chua_co_dieu_khoan = project.published chua toi) van nem tiep de thu
+    /// lai (loai 3).
     /// </summary>
     internal static class ViecTien
     {
-        public static async Task BocAsync(Func<Task> lam, Func<RuleViolationException, ViecCanXuLyTay?> chuyen)
+        public static async Task BocAsync(Func<Task> lam, Func<RuleViolationException, CaKyThuat?> chuyen)
         {
             try
             {
@@ -48,13 +49,13 @@ namespace Crowd.Ledger.Api.Consumers
             }
             catch (RuleViolationException ex)
             {
-                ViecCanXuLyTay? viec = chuyen(ex);
-                if (viec == null)
+                CaKyThuat? ca = chuyen(ex);
+                if (ca == null)
                 {
                     throw;
                 }
 
-                throw new CanXuLyTayException(viec);
+                throw new CaKyThuatException(ca);
             }
         }
 
@@ -159,60 +160,15 @@ namespace Crowd.Ledger.Api.Consumers
                     }
 
                     int soBai = p.Attempts.Count(a => a.Rewarded);
-                    return new ViecCanXuLyTay
+                    return new CaKyThuat
                     {
                         Loai = "thuong_khong_chi_duoc",
                         TieuDe = "Không trả được thưởng cho bài đạt",
                         MoTa = "Dự án đã chấm xong với " + soBai + " bài đạt được thưởng nhưng " + lyDo
-                            + ", nên chưa bài nào được trả. Kiểm tra dự án rồi trả tay cho người làm (hoặc thu lại tiền từ người thuê).",
+                            + " (mã lỗi " + ex.Code + "), nên chưa bài nào được trả (đã quay lui, không ghi sổ dở). Đối chiếu sổ ký quỹ của dự án "
+                            + "trong CSDL ledger (accounts / transfers), sửa dữ liệu rồi phát lại project.graded.",
                         ProjectId = p.ProjectId,
                         UserId = p.OwnerId,
-                    };
-                });
-        }
-    }
-
-    /// <summary>attempt.appeal_resolved (project-svc): khieu nai ca bai duoc chap nhan → tra thuong.</summary>
-    public sealed class AttemptAppealResolvedProcessor : IEventProcessor<AttemptAppealResolved>
-    {
-        private readonly MoneyFlowService _flow;
-
-        public AttemptAppealResolvedProcessor(MoneyFlowService flow)
-        {
-            if (flow == null)
-            {
-                throw new ArgumentNullException(nameof(flow));
-            }
-
-            _flow = flow;
-        }
-
-        public Task XuLyAsync(EventEnvelope<AttemptAppealResolved> envelope, CancellationToken ct)
-        {
-            if (envelope == null)
-            {
-                throw new ArgumentNullException(nameof(envelope));
-            }
-
-            AttemptAppealResolved p = envelope.Payload;
-            return ViecTien.BocAsync(
-                () => _flow.ChiThuongKhieuNaiAsync(p, Nguon.Tu(envelope), ct),
-                ex =>
-                {
-                    string? lyDo = ViecTien.LyDoKhongTraThuong(ex.Code);
-                    if (lyDo == null)
-                    {
-                        return null;
-                    }
-
-                    return new ViecCanXuLyTay
-                    {
-                        Loai = "thuong_khong_chi_duoc",
-                        TieuDe = "Không trả được thưởng cho khiếu nại được chấp nhận",
-                        MoTa = "Khiếu nại của người làm đã được chấp nhận và bài được thưởng nhưng " + lyDo
-                            + ", nên chưa trả. Kiểm tra dự án rồi trả tay cho người làm.",
-                        ProjectId = p.ProjectId,
-                        UserId = p.LabelerId,
                     };
                 });
         }
@@ -241,6 +197,35 @@ namespace Crowd.Ledger.Api.Consumers
 
             // Chi huy duoc khi chua co bai nop nao (project-svc kiem) → khong con bai nao cho tra.
             return _flow.TraKyQuyAsync(envelope.Payload.ProjectId, true, 0, Nguon.Tu(envelope), ct);
+        }
+    }
+
+    /// <summary>
+    /// project.returned_to_draft: du an ve Nhap (admin tu choi / nguoi thue huy gui duyet / qua han cho duyet) → tra ky quy cua
+    /// dung lan gui ve vi. Khac project.cancelled (dong han). Dung o moi thu tu toi so voi yeu cau ky quy (kien truc 3.71).
+    /// </summary>
+    public sealed class ProjectReturnedToDraftProcessor : IEventProcessor<ProjectReturnedToDraft>
+    {
+        private readonly MoneyFlowService _flow;
+
+        public ProjectReturnedToDraftProcessor(MoneyFlowService flow)
+        {
+            if (flow == null)
+            {
+                throw new ArgumentNullException(nameof(flow));
+            }
+
+            _flow = flow;
+        }
+
+        public Task XuLyAsync(EventEnvelope<ProjectReturnedToDraft> envelope, CancellationToken ct)
+        {
+            if (envelope == null)
+            {
+                throw new ArgumentNullException(nameof(envelope));
+            }
+
+            return _flow.TraVeNhapAsync(envelope.Payload, Nguon.Tu(envelope), ct);
         }
     }
 
@@ -318,12 +303,12 @@ namespace Crowd.Ledger.Api.Consumers
             PayoutCompleted p = envelope.Payload;
             return ViecTien.BocAsync(
                 () => _flow.HoanTatRutAsync(p, ct),
-                ex => ex.Code != "khong_co_lenh_rut" ? null : new ViecCanXuLyTay
+                ex => ex.Code != "khong_co_lenh_rut" ? null : new CaKyThuat
                 {
                     Loai = "doi_soat_rut_tien",
                     TieuDe = "Đã xác nhận chuyển tiền cho lệnh rút không có trong hệ thống",
-                    MoTa = "Có xác nhận đã chuyển " + ViecCanXuLyTay.Tien(p.AmountVnd) + " (mã giao dịch "
-                        + p.ProviderTxnId + ") cho một lệnh rút mà hệ thống không tìm thấy. Đối chiếu sao kê ngân hàng và ví của người nhận.",
+                    MoTa = "Có xác nhận đã chuyển " + CaKyThuat.Tien(p.AmountVnd) + " (mã giao dịch "
+                        + p.ProviderTxnId + ") cho lệnh rút " + p.WithdrawalId.ToString("D") + " mà ledger không tìm thấy. Đối chiếu sao kê ngân hàng và ví của người nhận, rồi tìm vì sao lệnh rút không có.",
                     UserId = p.LabelerId,
                     AmountVnd = p.AmountVnd,
                 });
@@ -354,12 +339,12 @@ namespace Crowd.Ledger.Api.Consumers
             PayoutFailed p = envelope.Payload;
             return ViecTien.BocAsync(
                 () => _flow.ThatBaiRutAsync(p, ct),
-                ex => ex.Code != "khong_co_lenh_rut" ? null : new ViecCanXuLyTay
+                ex => ex.Code != "khong_co_lenh_rut" ? null : new CaKyThuat
                 {
                     Loai = "doi_soat_rut_tien",
                     TieuDe = "Báo không chuyển được tiền cho lệnh rút không có trong hệ thống",
-                    MoTa = "Có báo không chuyển được " + ViecCanXuLyTay.Tien(p.AmountVnd) + " (" + p.Reason
-                        + ") cho một lệnh rút mà hệ thống không tìm thấy. Đối chiếu sao kê ngân hàng và ví của người nhận.",
+                    MoTa = "Có báo không chuyển được " + CaKyThuat.Tien(p.AmountVnd) + " (" + p.Reason
+                        + ") cho lệnh rút " + p.WithdrawalId.ToString("D") + " mà ledger không tìm thấy. Đối chiếu sao kê ngân hàng và ví của người nhận, rồi tìm vì sao lệnh rút không có.",
                     UserId = p.LabelerId,
                     AmountVnd = p.AmountVnd,
                 });
@@ -391,12 +376,12 @@ namespace Crowd.Ledger.Api.Consumers
             ClickValidated p = envelope.Payload;
             return ViecTien.BocAsync(
                 () => _flow.ChiTraCongLinkAsync(p, Nguon.Tu(envelope), ct),
-                ex => ex.Code != "chua_ky_quy" ? null : new ViecCanXuLyTay
+                ex => ex.Code != "chua_ky_quy" ? null : new CaKyThuat
                 {
                     Loai = "tien_cong_link_khong_chi_duoc",
                     TieuDe = "Không trả được tiền lượt vượt link",
-                    MoTa = "Một lượt vượt link hợp lệ (người chia sẻ được " + ViecCanXuLyTay.Tien(p.SharerAmountVnd)
-                        + ") thuộc dự án không có tiền ký quỹ trong sổ, nên chưa trả. Kiểm tra dự án và trả tay cho người chia sẻ nếu cần.",
+                    MoTa = "Lượt vượt link " + p.ClickId.ToString("D") + " hợp lệ (người chia sẻ được " + CaKyThuat.Tien(p.SharerAmountVnd)
+                        + ") thuộc dự án không có tiền ký quỹ trong sổ, nên chưa trả. Kiểm tra sổ ký quỹ của dự án; sửa xong thì phát lại click.validated (trả không bao giờ trùng).",
                     ProjectId = p.ProjectId,
                     UserId = p.SharerId,
                     AmountVnd = p.SharerAmountVnd,

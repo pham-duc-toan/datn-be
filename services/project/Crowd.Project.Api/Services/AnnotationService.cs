@@ -29,7 +29,7 @@ namespace Crowd.Project.Api.Services
     /// Nhan cua du an (xem), lich su (FL-08), ket qua (FB-22) va xuat file (FB-25).
     ///
     /// Du an lam trung tam (docs 3.18): KHONG con duyet tung nhan, khong con tien o day. Nhan vao ket qua
-    /// khi bai cua labeler DAT (project.graded / khieu nai ca bai duoc chap nhan) — xem ThuBaiService.
+    /// khi bai cua labeler DAT (project.graded) — xem ThuBaiService.
     ///
     /// Truoc day la annotation-svc, giu ban sao du an (project_terms), mau (annotation_samples) va thanh vien.
     /// Nay doc thang projects / samples / project_members cung database.
@@ -133,8 +133,8 @@ namespace Crowd.Project.Api.Services
         }
 
         /// <summary>
-        /// GET /annotations/attempts/{attemptId}/history — vong doi cua BAI chua nhan (nop, cham dat / truot, khieu nai,
-        /// phan xu), dung lai tu chinh cac cot cua attempts (LichSuBai — khong co bang lich su rieng, kien truc 3.31).
+        /// GET /annotations/attempts/{attemptId}/history — vong doi cua BAI chua nhan (nop, cham dat / truot),
+        /// dung lai tu chinh cac cot cua attempts (LichSuBai — khong co bang lich su rieng, kien truc 3.31).
         /// Moi nhan cua bai co chung lich su nay. Chu bai, chu du an hoac admin.
         /// </summary>
         public async Task<IReadOnlyList<HistoryEntryResponse>> LichSuAsync(Guid attemptId, Caller caller, CancellationToken ct)
@@ -254,7 +254,7 @@ namespace Crowd.Project.Api.Services
                 thongTinMau[m.Key] = SampleMetadata.Tu(m.Value.Metadata);
             }
 
-            KeyValuePair<IReadOnlyList<SampleResult>, int[]> coDem = await ChotCoBoNhoDemAsync(projectId, tapNhan, daDuyet, thongTinMau, true, ct);
+            KeyValuePair<IReadOnlyList<SampleResult>, int[]> coDem = await ChotCoBoNhoDemAsync(projectId, tapNhan, duAn.ThongSoChamDaChot(), daDuyet, thongTinMau, true, ct);
 
             // Phan nguoi thue sua (sample_overrides) ap SAU bo nho dem: bo nho dem chi giu ket qua so dong. Moi thu
             // phia sau (phan bo, so mau tranh chap, file xuat va dau van tay file) deu dung ket qua cuoi.
@@ -345,20 +345,25 @@ namespace Crowd.Project.Api.Services
         private async Task<KeyValuePair<IReadOnlyList<SampleResult>, int[]>> ChotCoBoNhoDemAsync(
             Guid projectId,
             LabelSchema tapNhan,
+            ThongSoCham thongSo,
             List<LabelAnnotation> daDuyet,
             Dictionary<Guid, SampleMetadata> thongTinMau,
             bool donMauThua,
             CancellationToken ct)
         {
-            NguongKhop nguong = NguongKhopTuSetting.Doc(_settings);
-            double f1 = _settings.SoThuc(SettingKeys.QualityConsensusMinF1);
+            // thongSo = thong so cham DA CHOT trong du an (kien truc 3.70 + 3.74), khong doc setting luc nay: du an dang chay
+            // giu luat cu, ke ca F1 gop (quality.consensus_min_f1).
+            NguongKhop nguong = thongSo.NguongKhop();
+            double f1 = thongSo.F1GopToiThieu;
 
-            // Phan chung cua dau van tay: tap nhan + moi nguong + F1 toi thieu.
+            // Phan chung cua dau van tay: tap nhan + nguong khop (theo loai, sap xep) + lech cong cu so + F1 toi thieu.
             StringBuilder chung = new StringBuilder(tapNhan.ToRawJson().Json);
-            foreach (string khoa in KhoaNguong)
+            foreach (KeyValuePair<string, double> cap in nguong.TheoLoai.OrderBy(c => c.Key, StringComparer.Ordinal))
             {
-                chung.Append('|').Append(_settings.SoThuc(khoa).ToString("R", CultureInfo.InvariantCulture));
+                chung.Append('|').Append(cap.Key).Append('=').Append(cap.Value.ToString("R", CultureInfo.InvariantCulture));
             }
+
+            chung.Append("|tol=").Append(nguong.SaiLechSoPhanTram.ToString("R", CultureInfo.InvariantCulture));
 
             chung.Append('|').Append(f1.ToString("R", CultureInfo.InvariantCulture));
             string dauChung = chung.ToString();
@@ -444,8 +449,11 @@ namespace Crowd.Project.Api.Services
         }
 
         /// <summary>
-        /// Nhan DA CHOT = bai dat / khieu nai duoc chap nhan / cong link (suy ra tu bai). Thu tu: bai nop som truoc, nhan
+        /// Nhan DA CHOT = bai dat / cong link (suy ra tu bai). Thu tu: bai nop som truoc, nhan
         /// cong link (khong co luc nop) sau cung — on dinh cho dau van tay va thu tu nhan tra ra. sampleId: chi mot mau.
+        ///
+        /// Nhan cua cau DA BI LOAI (samples.excluded_at, nguoi thue loai sau khi cau bi bao loi) KHONG vao ket qua: cau do
+        /// khong con trong phan cham, cung khong duoc nam trong file ket qua / thong ke phan bo nhan.
         /// </summary>
         private async Task<List<LabelAnnotation>> NhanDaChotAsync(Guid projectId, Guid? sampleId, CancellationToken ct)
         {
@@ -456,13 +464,50 @@ namespace Crowd.Project.Api.Services
                 nhan = nhan.Where(a => a.SampleId == m);
             }
 
-            return await KemBai(nhan)
+            List<LabelAnnotation> daChot = await KemBai(nhan)
                 .Where(x => x.TrangThai == AnnotationStatus.Accepted)
                 .OrderBy(x => x.NopLuc == null)
                 .ThenBy(x => x.NopLuc)
                 .ThenBy(x => x.Nhan.AttemptId)
                 .Select(x => x.Nhan)
                 .ToListAsync(ct);
+            if (daChot.Count == 0)
+            {
+                return daChot;
+            }
+
+            // Chi muc mot phan ix_samples_da_loai (project_id) WHERE excluded_at IS NOT NULL — khong quet ca bang mau.
+            IQueryable<Sample> loai = _db.Samples.IgnoreQueryFilters().AsNoTracking()
+                .Where(s => s.ProjectId == projectId && s.ExcludedAt != null);
+            if (sampleId.HasValue)
+            {
+                Guid mot = sampleId.Value;
+                loai = loai.Where(s => s.Id == mot);
+            }
+
+            HashSet<Guid> daLoai = new HashSet<Guid>(await loai.Select(s => s.Id).ToListAsync(ct));
+            if (daLoai.Count == 0)
+            {
+                return daChot;
+            }
+
+            return BoNhanCauDaLoai(daChot, daLoai);
+        }
+
+        /// <summary>Bo nhan cua cac cau da bi loai (giu nguyen thu tu nhan con lai — dau van tay phu thuoc thu tu).</summary>
+        public static List<LabelAnnotation> BoNhanCauDaLoai(IReadOnlyList<LabelAnnotation> nhan, ISet<Guid> daLoai)
+        {
+            if (nhan == null)
+            {
+                throw new ArgumentNullException(nameof(nhan));
+            }
+
+            if (daLoai == null)
+            {
+                throw new ArgumentNullException(nameof(daLoai));
+            }
+
+            return nhan.Where(a => !daLoai.Contains(a.SampleId)).ToList();
         }
 
         /// <summary>
@@ -495,17 +540,9 @@ namespace Crowd.Project.Api.Services
             Dictionary<Guid, SampleMetadata> thongTinMau = new Dictionary<Guid, SampleMetadata>();
             thongTinMau[mau.Id] = SampleMetadata.Tu(mau.Metadata);
 
-            KeyValuePair<IReadOnlyList<SampleResult>, int[]> coDem = await ChotCoBoNhoDemAsync(duAn.Id, duAn.LabelSchema, daDuyet, thongTinMau, false, ct);
+            KeyValuePair<IReadOnlyList<SampleResult>, int[]> coDem = await ChotCoBoNhoDemAsync(duAn.Id, duAn.LabelSchema, duAn.ThongSoChamDaChot(), daDuyet, thongTinMau, false, ct);
             return coDem.Key.Count == 0 ? null : coDem.Key[0];
         }
-
-        private static readonly string[] KhoaNguong = new string[]
-        {
-            SettingKeys.LabelingThresholdBbox, SettingKeys.LabelingThresholdPolygon, SettingKeys.LabelingThresholdSpan,
-            SettingKeys.LabelingThresholdTranscription, SettingKeys.LabelingThresholdTemporalSegment, SettingKeys.LabelingThresholdKeypoint,
-            SettingKeys.LabelingThresholdPolyline, SettingKeys.LabelingThresholdMask, SettingKeys.LabelingThresholdTrack,
-            SettingKeys.LabelingThresholdRelation, SettingKeys.LabelingThresholdRanking,
-        };
 
         /// <summary>Phan bo nhan + canh bao lech (FB-24) — nhu ket qua nhung khong kem tung mau.</summary>
         public async Task<DistributionResponse> PhanBoAsync(Guid projectId, Caller caller, CancellationToken ct)
@@ -581,15 +618,15 @@ namespace Crowd.Project.Api.Services
                        Nhan = a,
                        TrangThai = a.Source == LabelSource.LinkGateway
                            ? AnnotationStatus.Accepted
-                           : (t == null || t.GradedAt == null
-                               ? AnnotationStatus.Submitted
-                               : (t.Passed == true || t.AppealState == AppealState.Accepted
-                                   ? AnnotationStatus.Accepted
-                                   : AnnotationStatus.Excluded)),
+                           : (t != null && t.State == AttemptState.VoidedByOwner
+                               ? AnnotationStatus.Excluded
+                               : (t == null || t.GradedAt == null
+                                   ? AnnotationStatus.Submitted
+                                   : (t.Passed == true
+                                       ? AnnotationStatus.Accepted
+                                       : AnnotationStatus.Excluded))),
                        NopLuc = t == null ? null : t.SubmittedAt,
-                       ChotLuc = t == null
-                           ? null
-                           : (t.AppealState == AppealState.Accepted || t.AppealState == AppealState.Rejected ? t.AppealResolvedAt : t.GradedAt),
+                       ChotLuc = t == null ? null : t.GradedAt,
                    };
         }
 
@@ -642,23 +679,21 @@ namespace Crowd.Project.Api.Services
             return new PagedResponse<AnnotationResponse> { Items = items, Page = page, PageSize = pageSize, Total = tong };
         }
 
-        /// <summary>Ai dang xem nhan cua du an: admin / chu du an xem ban goc (FP-02/03).</summary>
+        /// <summary>Ai dang xem nhan cua du an: admin / chu du an (FP-03).</summary>
         private static GocXem GocXemDuAn(Caller caller)
         {
             Guid uid = caller.LayUserId();
-            return caller.IsAdmin ? GocXem.CuaAdmin(uid) : new GocXem(NguoiXem.ChuDuAn(uid), CheDoXem.Goc);
+            return caller.IsAdmin ? GocXem.CuaAdmin(uid) : new GocXem(NguoiXem.ChuDuAn(uid));
         }
 
         private AnnotationResponse TaoResponse(NhanKemBai x, string modality, GocXem goc, Sample? thongTinMau)
         {
             LabelAnnotation a = x.Nhan;
             string? fileUrl = null;
-            string? chuNoi = null;
             if (thongTinMau != null && thongTinMau.StorageKey != null)
             {
                 MauCanXem mau = MauService.MauXem(thongTinMau);
-                fileUrl = _media.TaoLink(mau, goc.Nguoi, goc.CheDo);
-                chuNoi = _media.ChuDeLenTrinhPhat(mau, goc.Nguoi, goc.CheDo);
+                fileUrl = _media.TaoLink(mau, goc.Nguoi);
             }
 
             return new AnnotationResponse
@@ -667,7 +702,6 @@ namespace Crowd.Project.Api.Services
                 SampleId = a.SampleId,
                 Source = a.Source,
                 FileUrl = fileUrl,
-                WatermarkText = chuNoi,
                 SampleContent = thongTinMau == null ? null : thongTinMau.Content,
                 SampleQuestion = thongTinMau == null ? null : thongTinMau.Question,
                 SampleMetadata = thongTinMau == null ? SampleMetadata.Rong.ToRawJson() : thongTinMau.Metadata,
@@ -694,7 +728,7 @@ namespace Crowd.Project.Api.Services
         /// <summary>attempts.submitted_at; null voi nhan cong link.</summary>
         public DateTimeOffset? NopLuc { get; set; }
 
-        /// <summary>Luc phan xu khieu nai neu co, khong thi luc cham.</summary>
+        /// <summary>Luc cham (attempts.graded_at); null voi nhan cong link.</summary>
         public DateTimeOffset? ChotLuc { get; set; }
     }
 
@@ -715,27 +749,24 @@ namespace Crowd.Project.Api.Services
         public string TenFile { get; }
     }
 
-    /// <summary>Nguoi xem + ban duoc xem (goc / co watermark) cua file mau trong response.</summary>
+    /// <summary>Nguoi xem file mau trong response (ghi vao token link).</summary>
     internal sealed class GocXem
     {
-        public GocXem(NguoiXem nguoi, CheDoXem cheDo)
+        public GocXem(NguoiXem nguoi)
         {
             Nguoi = nguoi;
-            CheDo = cheDo;
         }
 
         public NguoiXem Nguoi { get; }
 
-        public CheDoXem CheDo { get; }
-
         public static GocXem CuaLabeler(Guid userId)
         {
-            return new GocXem(NguoiXem.Labeler(userId), CheDoXem.Watermark);
+            return new GocXem(NguoiXem.Labeler(userId));
         }
 
         public static GocXem CuaAdmin(Guid userId)
         {
-            return new GocXem(NguoiXem.Admin(userId), CheDoXem.Goc);
+            return new GocXem(NguoiXem.Admin(userId));
         }
     }
 }

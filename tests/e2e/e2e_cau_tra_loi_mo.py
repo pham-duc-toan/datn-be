@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from moi_truong import dat_cau_hoi_cong_cu  # noqa: E402
 from moi_truong import sql_container  # noqa: E402
 from tro_giup import (  # noqa: E402
-    G, GOC, KQ, TAG, admin, bai_cua_toi, bat_dau, cho, cho_cham, dang_ky, dat_va_cho, kiem, luu, nap_chuyen_khoan, nap_mau, nop_bai, sql, tham_gia, vi,
+    G, GOC, KQ, TAG, admin, bai_cua_toi, bat_dau, cho, cho_cham, chon_nguong, dang_ky, dat_va_cho, kiem, luu, nap_chuyen_khoan, nap_mau, nop_bai, sql, tham_gia, vi,
 )
 from tro_giup import HAN_CHOT  # noqa: E402
 
@@ -40,7 +40,8 @@ def tao_du_an(chu, ten, mau, thuong=20000, suat=3, nguong=60):
         {"name": "mo_ta", "kind": "freeText", "maxLength": 500}]}}).raise_for_status()
     dat_cau_hoi_cong_cu(chu["h"], pid)
     requests.patch(G + f"/projects/{pid}", headers=chu["h"], json={"pricing": {
-        "rewardVnd": thuong, "slots": suat, "passThresholdPercent": nguong, "deadline": HAN_CHOT}}).raise_for_status()
+        "rewardVnd": thuong, "slots": suat, "deadline": HAN_CHOT}}).raise_for_status()
+    chon_nguong(pid, nguong)   # nguong dat la setting chung chot luc dang (3.70)
     nap_mau(pid, chu["h"], [{"text": v, "name": k} for k, v in mau.items()])
     return pid
 
@@ -75,7 +76,6 @@ def docker(*args):
 
 
 try:
-    dat_va_cho("task.appeal_window", 15, ["project"])
     biz = dang_ky(["business"], "mobiz")
     lab = [dang_ky(["labeler"], f"mo{i}") for i in range(1, 4)]
     nap(biz, 1_000_000)

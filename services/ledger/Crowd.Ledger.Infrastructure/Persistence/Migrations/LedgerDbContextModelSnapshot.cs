@@ -129,6 +129,72 @@ namespace Crowd.Ledger.Infrastructure.Persistence.Migrations
                     b.ToTable("accounts", (string)null);
                 });
 
+            modelBuilder.Entity("Crowd.Ledger.Domain.ChiTieu.ChiTieuNgay", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("business_id");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<long>("DepositedVnd")
+                        .HasColumnType("bigint")
+                        .HasColumnName("deposited_vnd");
+
+                    b.Property<long>("GatePaidVnd")
+                        .HasColumnType("bigint")
+                        .HasColumnName("gate_paid_vnd");
+
+                    b.Property<long>("PlatformFeeVnd")
+                        .HasColumnType("bigint")
+                        .HasColumnName("platform_fee_vnd");
+
+                    b.Property<long>("RefundedVnd")
+                        .HasColumnType("bigint")
+                        .HasColumnName("refunded_vnd");
+
+                    b.Property<long>("ReservedVnd")
+                        .HasColumnType("bigint")
+                        .HasColumnName("reserved_vnd");
+
+                    b.Property<long>("RewardPaidVnd")
+                        .HasColumnType("bigint")
+                        .HasColumnName("reward_paid_vnd");
+
+                    b.HasKey("BusinessId", "Day", "ProjectId");
+
+                    b.HasIndex("BusinessId", "ProjectId", "Day")
+                        .HasDatabaseName("ix_business_spending_daily_du_an");
+
+                    b.ToTable("business_spending_daily", (string)null);
+                });
+
+            modelBuilder.Entity("Crowd.Ledger.Domain.DoiSoat.CanhBaoDoiSoat", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("key");
+
+                    b.Property<int>("AlertCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("alert_count");
+
+                    b.Property<DateTimeOffset>("LastAlertAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_alert_at");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("reconciliation_alerts", (string)null);
+                });
+
             modelBuilder.Entity("Crowd.Ledger.Domain.Earnings.Earning", b =>
                 {
                     b.Property<Guid>("Id")
@@ -186,6 +252,10 @@ namespace Crowd.Ledger.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("project_id");
 
+                    b.Property<int>("SubmissionRound")
+                        .HasColumnType("integer")
+                        .HasColumnName("submission_round");
+
                     b.Property<bool>("AllowLinkGateway")
                         .HasColumnType("boolean")
                         .HasColumnName("allow_link_gateway");
@@ -240,10 +310,15 @@ namespace Crowd.Ledger.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("state");
 
-                    b.HasKey("ProjectId");
+                    b.HasKey("ProjectId", "SubmissionRound");
 
                     b.HasIndex("OwnerId")
                         .HasDatabaseName("ix_project_escrows_owner");
+
+                    b.HasIndex("ProjectId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_project_escrows_dang_giu")
+                        .HasFilter("state <> 'Returned'");
 
                     b.ToTable("project_escrows", (string)null);
                 });
@@ -303,100 +378,6 @@ namespace Crowd.Ledger.Infrastructure.Persistence.Migrations
                         .HasFilter("state = 'Queued'");
 
                     b.ToTable("gate_clicks", (string)null);
-                });
-
-            modelBuilder.Entity("Crowd.Ledger.Domain.Invoices.Invoice", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<string>("AmountInWords")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("amount_in_words");
-
-                    b.Property<Guid>("BusinessId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("business_id");
-
-                    b.Property<string>("BuyerEmail")
-                        .IsRequired()
-                        .HasMaxLength(320)
-                        .HasColumnType("character varying(320)")
-                        .HasColumnName("buyer_email");
-
-                    b.Property<string>("BuyerName")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("buyer_name");
-
-                    b.Property<DateTimeOffset>("IssuedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("issued_at");
-
-                    b.Property<int>("Number")
-                        .HasColumnType("integer")
-                        .HasColumnName("number");
-
-                    b.Property<long>("PassThroughVnd")
-                        .HasColumnType("bigint")
-                        .HasColumnName("pass_through_vnd");
-
-                    b.Property<string>("Period")
-                        .IsRequired()
-                        .HasMaxLength(7)
-                        .HasColumnType("character varying(7)")
-                        .HasColumnName("period");
-
-                    b.Property<string>("SellerAddress")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)")
-                        .HasColumnName("seller_address");
-
-                    b.Property<string>("SellerName")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("seller_name");
-
-                    b.Property<string>("Serial")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("serial");
-
-                    b.Property<long>("TotalVnd")
-                        .HasColumnType("bigint")
-                        .HasColumnName("total_vnd");
-
-                    b.Property<string>("_items")
-                        .IsRequired()
-                        .HasColumnType("jsonb")
-                        .HasColumnName("items");
-
-                    b.Property<string>("_passThrough")
-                        .IsRequired()
-                        .HasColumnType("jsonb")
-                        .HasColumnName("pass_through");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Period")
-                        .HasDatabaseName("ix_invoices_period");
-
-                    b.HasIndex("BusinessId", "Period")
-                        .IsUnique()
-                        .HasDatabaseName("ux_invoices_business_period");
-
-                    b.HasIndex("Serial", "Number")
-                        .IsUnique()
-                        .HasDatabaseName("ux_invoices_so");
-
-                    b.ToTable("invoices", (string)null);
                 });
 
             modelBuilder.Entity("Crowd.Ledger.Domain.Transfers.Transfer", b =>
@@ -502,6 +483,10 @@ namespace Crowd.Ledger.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("labeler_id");
 
+                    b.Property<DateTimeOffset?>("PayoutOverdueNotifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("payout_overdue_notified_at");
+
                     b.Property<DateTimeOffset?>("ReviewedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("reviewed_at");
@@ -531,6 +516,9 @@ namespace Crowd.Ledger.Infrastructure.Persistence.Migrations
                     b.HasIndex("LabelerId", "IdempotencyKey")
                         .IsUnique()
                         .HasDatabaseName("ux_withdrawals_idempotency");
+
+                    b.HasIndex(new[] { "CreatedAt" }, "ix_withdrawals_cho_bao_qua_han")
+                        .HasFilter("state = 'Requested' AND payout_overdue_notified_at IS NULL");
 
                     b.HasIndex(new[] { "CreatedAt" }, "ix_withdrawals_dang_chi")
                         .HasFilter("state = 'Requested'");

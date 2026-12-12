@@ -68,6 +68,9 @@ namespace Crowd.Link.Api.Dtos
 
         public required string Code { get; init; }
 
+        /// <summary>Chu link (admin tra link theo ma can thay chu link la ai).</summary>
+        public required Guid OwnerId { get; init; }
+
         /// <summary>Link rut gon de chia se, vd http://localhost:8080/g/aB3xY9k.</summary>
         public required string ShortUrl { get; init; }
 
@@ -138,25 +141,9 @@ namespace Crowd.Link.Api.Dtos
         public string? Message { get; init; }
     }
 
-    public sealed class ReportLinkRequest
-    {
-        public string? Reason { get; init; }
-    }
-
     public sealed class DisableLinkRequest
     {
         public string? Reason { get; init; }
-    }
-
-    public sealed class ReviewLinkResponse
-    {
-        public required LinkResponse Link { get; init; }
-
-        public required Guid OwnerId { get; init; }
-
-        public required int ReportCount { get; init; }
-
-        public required IReadOnlyList<string> RecentReasons { get; init; }
     }
 
     public sealed class BlockDomainRequest

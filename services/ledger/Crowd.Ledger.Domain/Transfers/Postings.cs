@@ -21,11 +21,14 @@ namespace Crowd.Ledger.Domain.Transfers
                 .Chuyen(AccountCodes.Gateway(provider), AccountCodes.BusinessAvailable(businessId), amount);
         }
 
-        /// <summary>Publish (saga buoc 2): nguoi thue kha dung → ky quy du an.</summary>
-        public static Posting DatKyQuy(Guid projectId, Guid businessId, long amount, DateTimeOffset luc)
+        /// <summary>
+        /// Publish (saga buoc 2): nguoi thue kha dung → ky quy du an. Ma giao dich escrow:{du an}:{lan gui} — moi lan
+        /// gui duyet mot khoan rieng, nen du an bi tu choi roi gui lai van giu tien duoc.
+        /// </summary>
+        public static Posting DatKyQuy(Guid projectId, int submissionRound, Guid businessId, long amount, DateTimeOffset luc)
         {
             BatBuocDuong(amount);
-            return new Posting(TransferType.EscrowReserve, "escrow:" + projectId, luc)
+            return new Posting(TransferType.EscrowReserve, "escrow:" + projectId + ":" + submissionRound, luc)
                 .Chuyen(AccountCodes.BusinessAvailable(businessId), AccountCodes.ProjectEscrow(projectId), amount);
         }
 
@@ -113,13 +116,16 @@ namespace Crowd.Ledger.Domain.Transfers
                 .Chuyen(AccountCodes.PlatformFee, AccountCodes.LabelerAvailable(referrerId), amount);
         }
 
-        /// <summary>Huy hoac hoan thanh: toan bo so du ky quy con lai → nguoi thue.</summary>
-        public static Posting TraKyQuy(Guid projectId, Guid businessId, long amount, bool laHuy, DateTimeOffset luc)
+        /// <summary>
+        /// Huy / hoan thanh / du an ve Nhap: toan bo so du ky quy con lai → nguoi thue. Ma giao dich
+        /// refund:{du an}:{lan gui} hoac release:{du an}:{lan gui} — lan gui cua dong ky quy dang tra.
+        /// </summary>
+        public static Posting TraKyQuy(Guid projectId, int submissionRound, Guid businessId, long amount, bool laHuy, DateTimeOffset luc)
         {
             BatBuocDuong(amount);
             return new Posting(
                     laHuy ? TransferType.Refund : TransferType.EscrowRelease,
-                    (laHuy ? "refund:" : "release:") + projectId,
+                    (laHuy ? "refund:" : "release:") + projectId + ":" + submissionRound,
                     luc)
                 .Chuyen(AccountCodes.ProjectEscrow(projectId), AccountCodes.BusinessAvailable(businessId), amount);
         }

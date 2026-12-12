@@ -61,7 +61,7 @@ namespace Crowd.Project.Api.Exceptions
 
     /// <summary>
     /// Chua dong (hoan thanh / huy) duoc du an — 409 kem "closeCheck": so lieu con phai xu ly
-    /// (luot dang lam, nhan cho duyet, khieu nai, han khieu nai...) de giao dien huong dan.
+    /// (luot dang lam, nhan cho duyet...) de giao dien huong dan.
     /// </summary>
     public sealed class ChuaTheDongDuAnException : Exception
     {

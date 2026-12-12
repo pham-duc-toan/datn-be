@@ -20,8 +20,6 @@ namespace Crowd.Admin.Api.Persistence
 
         public DbSet<Announcement> Announcements => Set<Announcement>();
 
-        public DbSet<ViecTay> ViecTays => Set<ViecTay>();
-
         public DbSet<MauBaiToan> MauBaiToans => Set<MauBaiToan>();
 
         public DbSet<TheChuDe> TheChuDes => Set<TheChuDe>();
@@ -77,26 +75,6 @@ namespace Crowd.Admin.Api.Persistence
                 b.Property(x => x.CreatedBy).HasColumnName("created_by").IsRequired();
                 b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
                 b.HasIndex(x => x.CreatedAt).HasDatabaseName("ix_announcements_thoi_gian");
-            });
-
-            // Viec can xu ly tay (3.29) — bang rieng tu 3.33 (hang doi duyet chung approval_requests da bo).
-            modelBuilder.Entity<ViecTay>(b =>
-            {
-                b.ToTable("manual_actions");
-                b.HasKey(x => x.ActionId);
-                b.Property(x => x.ActionId).HasColumnName("action_id").ValueGeneratedNever();
-                b.Property(x => x.Kind).HasColumnName("kind").HasMaxLength(60).IsRequired();
-                b.Property(x => x.Title).HasColumnName("title").HasMaxLength(300).IsRequired();
-                b.Property(x => x.Detail).HasColumnName("detail").HasMaxLength(1000).IsRequired();
-                b.Property(x => x.ProjectId).HasColumnName("project_id");
-                b.Property(x => x.UserId).HasColumnName("user_id");
-                b.Property(x => x.AmountVnd).HasColumnName("amount_vnd");
-                b.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).IsRequired();
-                b.Property(x => x.Note).HasColumnName("note").HasMaxLength(1000);
-                b.Property(x => x.OpenedAt).HasColumnName("opened_at").IsRequired();
-                b.Property(x => x.ResolvedAt).HasColumnName("resolved_at");
-                b.Property(x => x.ResolvedBy).HasColumnName("resolved_by");
-                b.HasIndex(x => new { x.Status, x.OpenedAt }).HasDatabaseName("ix_manual_actions_trang_thai");
             });
 
             modelBuilder.Entity<TheChuDe>(b =>

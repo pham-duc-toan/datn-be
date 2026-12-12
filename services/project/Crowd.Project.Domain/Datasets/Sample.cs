@@ -98,22 +98,13 @@ namespace Crowd.Project.Domain.Datasets
         public DateTimeOffset? IngestNextAt { get; private set; }
 
         /// <summary>
-        /// Video: media-svc chuan bi ban chuan (watermark chi nhung khung dau + cuoi) — TrangThaiMedia.
-        /// null = khong can (khong phai video, hoac video nap truoc khi co buoc nay).
-        /// </summary>
-        public string? MediaState { get; private set; }
-
-        /// <summary>Ly do khi MediaState = failed.</summary>
-        public string? MediaError { get; private set; }
-
-        /// <summary>
-        /// Luc mau bi LOAI khoi du an do bao loi (chu du an loai, hoac du nguoi bao tu loai). null = con dung.
+        /// Luc mau bi LOAI khoi du an do bao loi (chi chu du an quyet dinh loai). null = con dung.
         /// Mau bi loai khong vao bai lam moi va bi bo khoi phan cham (project.collection_finished mang
         /// ExcludedSampleIds) — ai da tra loi cau do cung khong bi tinh.
         /// </summary>
         public DateTimeOffset? ExcludedAt { get; private set; }
 
-        /// <summary>report_accepted (chu du an loai) | auto_reports (du nguoi bao).</summary>
+        /// <summary>report_accepted (chu du an loai cau bi bao loi).</summary>
         public string? ExcludedReason { get; private set; }
 
         /// <summary>
@@ -156,20 +147,6 @@ namespace Crowd.Project.Domain.Datasets
             ExcludedAt = luc;
             ExcludedReason = lyDo;
             return true;
-        }
-
-        /// <summary>media-svc bao ket qua (video.prepared). Giao lai nhieu lan thi ghi de — vo hai.</summary>
-        public void GhiKetQuaMedia(bool thanhCong, string? loi)
-        {
-            MediaState = thanhCong ? TrangThaiMedia.SanSang : TrangThaiMedia.Loi;
-            if (thanhCong || loi == null)
-            {
-                MediaError = null;
-            }
-            else
-            {
-                MediaError = loi.Length > CotDb.LoiMedia ? loi.Substring(0, CotDb.LoiMedia) : loi;
-            }
         }
 
         // =====================================================================
@@ -227,10 +204,6 @@ namespace Crowd.Project.Domain.Datasets
             IngestError = null;
             IngestSource = null;
             IngestNextAt = null;
-            if (Modality == Modalities.Video)
-            {
-                MediaState = TrangThaiMedia.DangChuanBi;
-            }
         }
 
         /// <summary>Mau goc giu doan cat dau tien: them "[bat dau-ket thuc s]" vao ten.</summary>
@@ -347,11 +320,6 @@ namespace Crowd.Project.Domain.Datasets
             s.StorageKey = storageKey;
             s.ContentType = contentType;
             s.SizeBytes = sizeBytes;
-            if (modality == Modalities.Video)
-            {
-                // Cho media-svc chuan hoa xong (video.prepared) moi cho publish.
-                s.MediaState = TrangThaiMedia.DangChuanBi;
-            }
 
             return s;
         }
@@ -481,16 +449,6 @@ namespace Crowd.Project.Domain.Datasets
 
         /// <summary>Worker dang tai / doc file, do thong tin.</summary>
         public const string DangXuLy = "processing";
-
-        public const string SanSang = "ready";
-
-        public const string Loi = "failed";
-    }
-
-    /// <summary>Gia tri cua Sample.MediaState.</summary>
-    public static class TrangThaiMedia
-    {
-        public const string DangChuanBi = "preparing";
 
         public const string SanSang = "ready";
 

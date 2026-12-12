@@ -54,7 +54,11 @@ entity users {
   status : varchar
   email_verified_at : timestamptz
   blocked_at : timestamptz
-  avatar_key : varchar
+  blocked_reason : varchar
+  avatar_key, bio : varchar
+  viewer_code : varchar
+  skill_domains, skill_languages : text[]
+  skill_modalities : text[]
   created_at : timestamptz
 }
 entity login_sessions {
@@ -78,7 +82,8 @@ entity account_tokens {
 entity two_factor {
   * user_id : uuid <<PK, FK>>
   --
-  secret_cipher : bytea
+  secret_cipher : varchar
+  recovery_hashes : text[]
   enabled_at : timestamptz
   last_used_step : bigint
 }
@@ -99,6 +104,12 @@ entity labeler_stats {
   level : int
   updated_at : timestamptz
 }
+entity level_dirty {
+  * user_id : uuid <<PK, FK>>
+  --
+  correlation_id : uuid
+  dirty_at : timestamptz
+}
 entity user_badges {
   * user_id : uuid <<PK, FK>>
   * badge : varchar <<PK>>
@@ -116,5 +127,6 @@ users ||-up-o| two_factor
 users ||-up-o| session_revocations
 users ||-down-o| identity_verifications
 users ||-down-o| labeler_stats
+users ||-down-o| level_dirty
 users ||-down-o{ user_badges
 @enduml

@@ -51,38 +51,6 @@ namespace Crowd.Identity.Api.Consumers
         }
     }
 
-    /// <summary>attempt.appeal_resolved: khieu nai ca bai duoc chap nhan → bai thanh dat, tinh lai cap nhu tren.</summary>
-    public sealed class AttemptAppealResolvedProcessor : IEventProcessor<AttemptAppealResolved>
-    {
-        private readonly CapDoService _capDo;
-
-        public AttemptAppealResolvedProcessor(CapDoService capDo)
-        {
-            if (capDo == null)
-            {
-                throw new ArgumentNullException(nameof(capDo));
-            }
-
-            _capDo = capDo;
-        }
-
-        public Task XuLyAsync(EventEnvelope<AttemptAppealResolved> envelope, CancellationToken ct)
-        {
-            if (envelope == null)
-            {
-                throw new ArgumentNullException(nameof(envelope));
-            }
-
-            AttemptAppealResolved p = envelope.Payload;
-            if (!p.Accepted || p.AnsweredCount <= 0)
-            {
-                return Task.CompletedTask;
-            }
-
-            return _capDo.XepTinhLaiAsync(new[] { p.LabelerId }, envelope.CorrelationId, ct);
-        }
-    }
-
     /// <summary>
     /// reputation.changed (quality-svc) → xep labeler vao hang cho tinh lai cap. KHONG chep diem (kien truc 3.32):
     /// luc tinh, CapDoWorker doc uy tin moi nhat tu view v_reputations cua quality.

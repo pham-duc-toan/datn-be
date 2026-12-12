@@ -94,7 +94,7 @@ try:
     requests.patch(G + f"/projects/{pid}", headers=biz, json={"labelSchema": {"modality": "text", "tools": [
         {"name": "cam_xuc", "kind": "classification", "classes": ["tich_cuc", "tieu_cuc"]}]}}).raise_for_status()
     dat_cau_hoi_cong_cu(biz, pid)
-    requests.patch(G + f"/projects/{pid}", headers=biz, json={"pricing": {"rewardVnd": 10000, "slots": 3, "passThresholdPercent": 60,
+    requests.patch(G + f"/projects/{pid}", headers=biz, json={"pricing": {"rewardVnd": 10000, "slots": 3,
                                                                     "deadline": HAN_CHOT}}).raise_for_status()
     rows = [{"text": "Hang dep, giao nhanh", "name": "a"}, {"text": "Chat luong te", "name": "b"}]
     nap_mau(pid, biz, rows)
@@ -102,21 +102,26 @@ try:
     kiem("readiness: phi 20%, 2.000d / bai dat, ky quy 3 suat x 12.000 = 36.000",
          rd["platformFeePercent"] == 20 and rd["platformFeePerPassVnd"] == 2000 and rd["estimatedCostVnd"] == 36000, rd)
 
-    print("\n[3] Tu duyet du an (project.auto_approve) + nguong dat x / y (project.pass_threshold_min / max)")
-    dat_va_cho("project.pass_threshold_min", 70)
+    print("\n[3] Tu duyet du an (project.auto_approve) + nguong dat chung (project.pass_threshold_percent, chot luc dang — 3.70)")
+    dat_va_cho("project.pass_threshold_percent", 70)
     r = requests.patch(G + f"/projects/{pid}", headers=biz, json={"pricing": {"rewardVnd": 10000, "slots": 3, "passThresholdPercent": 60,
                                                                       "deadline": HAN_CHOT}})
     rd = requests.get(G + f"/projects/{pid}/readiness", headers=biz).json()
-    kiem("x nang len 70% → t = 60% bi chan (luu hoac checklist)", r.status_code == 400 or "nguong_dat_ngoai_khoang" in rd["missing"], (r.status_code, rd))
-    kiem("readiness tra gioi han x = 70 moi", rd["limits"]["passThresholdMin"] == 70, rd["limits"])
-    requests.patch(G + f"/projects/{pid}", headers=biz, json={"pricing": {"rewardVnd": 10000, "slots": 3, "passThresholdPercent": 75,
-                                                                  "deadline": HAN_CHOT}}).raise_for_status()
+    pd = requests.get(G + f"/projects/{pid}", headers=biz).json()
+    kiem("nguoi thue gui t = 60% → duoc nhan roi BO QUA; du an Nhap hien nguong setting hien hanh 70% (khong con khoang x / y)",
+         r.status_code == 200 and pd["passThresholdPercent"] == 70 and "nguong_dat_ngoai_khoang" not in rd["missing"]
+         and "passThresholdMin" not in rd["limits"], (r.status_code, pd.get("passThresholdPercent"), rd["limits"]))
     dat_va_cho("project.auto_approve", True)
     requests.post(G + f"/projects/{pid}/publish", headers=biz).raise_for_status()
     st = cho(lambda: requests.get(G + f"/projects/{pid}", headers=biz).json()["status"] == "running", 25)
     kiem("ky quy xong → du an CHAY ngay, khong qua hang doi admin", st, requests.get(G + f"/projects/{pid}", headers=biz).json()["status"])
     kiem("phi chot vao du an la 20%", sql("project", f"select platform_fee_percent from projects where id='{pid}'") == "20",
          sql("project", f"select platform_fee_percent from projects where id='{pid}'"))
+    kiem("nguong dat chot vao du an luc dang la 70%", sql("project", f"select pass_threshold_percent from projects where id='{pid}'") == "70",
+         sql("project", f"select pass_threshold_percent from projects where id='{pid}'"))
+    dat_va_cho("project.pass_threshold_percent", 50)
+    kiem("admin ha nguong dat xuong 50% sau khi dang → du an dang chay van giu 70% (khong doi giua chung)",
+         requests.get(G + f"/projects/{pid}", headers=biz).json()["passThresholdPercent"] == 70)
     for k in lab:
         cho(lambda: requests.post(G + f"/projects/{pid}/join", headers=lab[k]).status_code in (200, 201, 204, 409), 10)
     # Hai bai (< 3) → chi xet cau vang; du an khong co cau vang → ca hai dat, nhan thuong NGAY (khong treo — 3.52).

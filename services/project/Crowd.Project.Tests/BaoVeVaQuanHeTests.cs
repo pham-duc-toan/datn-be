@@ -26,8 +26,7 @@ namespace Crowd.Project.Tests
             {
                 DoDaiTenToiDa = 200,
                 DoDaiMoTaToiDa = 5000,
-                NguongDatToiThieu = 60,
-                NguongDatToiDa = 95,
+                ThongSoChamHienHanh = QuyDinhMau.ThongSoCham,
                 SoCauToiDa = 500,
                 SoSuatToiThieu = 3,
                 SoSuatToiDa = 50,
@@ -38,15 +37,14 @@ namespace Crowd.Project.Tests
             };
             LabelingProject p = DuAn();
             Assert.Equal("thuong_duoi_toi_thieu", Assert.Throws<InvalidValueException>(
-                () => p.DatCauHinhGia(49999, 3, 80, Luc.AddDays(5), Luc, q)).Code);
-            p.DatCauHinhGia(50000, 3, 80, Luc.AddDays(5), Luc, q);
+                () => p.DatCauHinhGia(49999, 3, Luc.AddDays(5), Luc, q)).Code);
+            p.DatCauHinhGia(50000, 3, Luc.AddDays(5), Luc, q);
 
             QuyDinhDuAn nangMuc = new QuyDinhDuAn
             {
                 DoDaiTenToiDa = 200,
                 DoDaiMoTaToiDa = 5000,
-                NguongDatToiThieu = 60,
-                NguongDatToiDa = 95,
+                ThongSoChamHienHanh = QuyDinhMau.ThongSoCham,
                 SoCauToiDa = 500,
                 SoSuatToiThieu = 3,
                 SoSuatToiDa = 50,

@@ -86,16 +86,6 @@ namespace Crowd.Labeling
                 ra[t.Name] = ToolKindRegistry.Lay(t.Kind).KiemVaChuanHoa(ketQua, t, thongTinMau);
             }
 
-            // 3. Luat GIUA cac cong cu: quan he chi noi nhung doan co trong cong cu span no tro toi.
-            foreach (ToolDefinition t in tapNhan.Tools)
-            {
-                JsonArray? quanHe = t.Kind == ToolKinds.Relation ? ra[t.Name] as JsonArray : null;
-                if (quanHe != null)
-                {
-                    RelationTool.KiemThamChieu(quanHe, ra[t.SpanTool!] as JsonArray, t);
-                }
-            }
-
             return new LabelPayload(tapNhan.Modality, PhienBanHienTai, JsonCanonical.Viet(ra));
         }
 
@@ -111,10 +101,9 @@ namespace Crowd.Labeling
         /// Kiem MOT PHAN nhan — chi cac cong cu co mat, KHONG doi du cong cu bat buoc — cung hinh dang (JSON Schema)
         /// va ngu nghia nhu Tao. Dung khi nguoi thue sua ket qua cuoi cua vai cong cu tren mot mau.
         ///
-        /// ngoaiCanh: ket qua hien tai cua cac cong cu KHONG sua ({ten: ket qua}) — de kiem quan he (relation) tro toi
-        /// doan cua cong cu span ma nguoi thue khong sua. Tra JSON chuan hoa {ten cong cu: ket qua}.
+        /// Tra JSON chuan hoa {ten cong cu: ket qua}.
         /// </summary>
-        public static string ChuanHoaMotPhan(LabelSchema tapNhan, JsonElement duLieu, SampleMetadata? mau, JsonObject? ngoaiCanh)
+        public static string ChuanHoaMotPhan(LabelSchema tapNhan, JsonElement duLieu, SampleMetadata? mau)
         {
             if (tapNhan == null)
             {
@@ -146,24 +135,6 @@ namespace Crowd.Labeling
             if (ra.Count == 0)
             {
                 throw new LabelFormatException("nhan_sai_dinh_dang", "Chưa có công cụ nào được sửa.");
-            }
-
-            foreach (ToolDefinition t in tapNhan.Tools)
-            {
-                JsonArray? quanHe = t.Kind == ToolKinds.Relation ? ra[t.Name] as JsonArray : null;
-                if (quanHe == null)
-                {
-                    continue;
-                }
-
-                // Doan cua cong cu span: ban vua sua neu co, khong thi ket qua hien tai.
-                JsonArray? doan = ra[t.SpanTool!] as JsonArray;
-                if (doan == null && ngoaiCanh != null)
-                {
-                    doan = ngoaiCanh[t.SpanTool!] as JsonArray;
-                }
-
-                RelationTool.KiemThamChieu(quanHe, doan, t);
             }
 
             return JsonCanonical.Viet(ra);
@@ -227,13 +198,13 @@ namespace Crowd.Labeling
             return KhopDapAn(tapNhan, dapAn, NguongKhop.CuaThuVien, null);
         }
 
-        /// <param name="nguong">Nguong mac dinh theo loai cong cu (setting labeling.threshold.*).</param>
+        /// <param name="nguong">Thong so cham cua du an: nguong theo loai cong cu + do lech cong cu so (xem NguongKhop).</param>
         public bool KhopDapAn(LabelSchema tapNhan, LabelPayload dapAn, NguongKhop nguong)
         {
             return KhopDapAn(tapNhan, dapAn, nguong, null);
         }
 
-        /// <param name="nguong">Nguong mac dinh theo loai cong cu (setting labeling.threshold.*).</param>
+        /// <param name="nguong">Thong so cham cua du an: nguong theo loai cong cu + do lech cong cu so (xem NguongKhop).</param>
         /// <param name="mau">
         /// Thong tin mau — kich thuoc anh de chuan hoa do lech cua diem moc / duong gap khuc. Khong co
         /// thi cac cong cu do dung hinh bao cua chinh cac diem dang so (xem HinhHoc.DuongCheo).
@@ -277,7 +248,7 @@ namespace Crowd.Labeling
                     return false;
                 }
 
-                if (!ToolKindRegistry.Lay(t.Kind).Khop(nop, dung, t, nguong.Lay(t.Kind), thongTinMau))
+                if (!ToolKindRegistry.Lay(t.Kind).Khop(nop, dung, t, nguong, thongTinMau))
                 {
                     return false;
                 }

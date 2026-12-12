@@ -22,11 +22,12 @@ namespace Crowd.Project.Api.Workers
     /// Worker cua vong doi bai lam (docs 3.18), moi task.reaper_interval:
     ///   1. bai qua han giu (task.attempt_duration / han chot) ma chua nop → het han, mat suat;
     ///   2. du an QUA HAN CHOT chua dong thu bai → dong thu bai ("het_han"): Dang cham, phat
-    ///      project.collection_finished;
-    ///   3. du an da cham, HET HAN KHIEU NAI, khong con khieu nai mo → chot: Hoan thanh, phat project.completed.
+    ///      project.collection_finished.
     ///
-    /// Chay nhieu ban sao cung an toan: (1) SKIP LOCKED chia viec; (2)(3) khoa dot thu bai FOR UPDATE va domain
-    /// chi dong / chot MOT lan.
+    /// Khong con buoc "chot theo han khieu nai": cham xong (project.graded) la chot ngay — ThuBaiService.
+    ///
+    /// Chay nhieu ban sao cung an toan: (1) SKIP LOCKED chia viec; (2) khoa dot thu bai FOR UPDATE va domain
+    /// chi dong MOT lan.
     /// </summary>
     public sealed class BaiLamWorker : BackgroundService
     {
@@ -110,12 +111,7 @@ namespace Crowd.Project.Api.Workers
 
             foreach (Guid id in await DuAnQuaHanChotAsync(ct))
             {
-                await XuLyDuAnAsync(id, true, ct);
-            }
-
-            foreach (Guid id in await DuAnChoChotAsync(ct))
-            {
-                await XuLyDuAnAsync(id, false, ct);
+                await DongThuBaiDuAnAsync(id, ct);
             }
         }
 
@@ -175,23 +171,8 @@ namespace Crowd.Project.Api.Workers
             }
         }
 
-        private async Task<List<Guid>> DuAnChoChotAsync(CancellationToken ct)
-        {
-            using (IServiceScope scope = _scopeFactory.CreateScope())
-            {
-                ProjectDbContext db = scope.ServiceProvider.GetRequiredService<ProjectDbContext>();
-                DateTimeOffset bayGio = _clock.GetUtcNow();
-                return await db.CollectionRounds.AsNoTracking()
-                    .Where(d => d.GradedAt != null && d.SettledAt == null && d.AppealDeadline != null && d.AppealDeadline <= bayGio)
-                    .OrderBy(d => d.AppealDeadline)
-                    .Select(d => d.ProjectId)
-                    .Take(DuAnMoiVong)
-                    .ToListAsync(ct);
-            }
-        }
-
         /// <summary>Moi du an mot scope + transaction rieng — mot du an loi khong keo cac du an khac.</summary>
-        private async Task XuLyDuAnAsync(Guid projectId, bool dongThuBai, CancellationToken ct)
+        private async Task DongThuBaiDuAnAsync(Guid projectId, CancellationToken ct)
         {
             try
             {
@@ -210,9 +191,7 @@ namespace Crowd.Project.Api.Workers
 
                         DateTimeOffset bayGio = _clock.GetUtcNow();
                         Caller heThong = Caller.HeThong(Guid.CreateVersion7(), null);
-                        bool doi = dongThuBai
-                            ? await thuBai.DongThuBaiAsync(dot, "het_han", bayGio, heThong, ct)
-                            : await thuBai.ThuChotAsync(dot, bayGio, heThong, ct);
+                        bool doi = await thuBai.DongThuBaiAsync(dot, "het_han", bayGio, heThong, ct);
                         if (doi)
                         {
                             await db.SaveChangesAsync(ct);
@@ -228,7 +207,7 @@ namespace Crowd.Project.Api.Workers
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                _logger.LogError(ex, "Khong {Viec} duoc du an {ProjectId}, thu lai vong sau", dongThuBai ? "dong thu bai" : "chot", projectId);
+                _logger.LogError(ex, "Khong dong thu bai duoc du an {ProjectId}, thu lai vong sau", projectId);
             }
         }
     }

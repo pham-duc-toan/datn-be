@@ -9,9 +9,9 @@ namespace Crowd.Project.Domain.Attempts
         public const string DaNop = "submitted";
         public const string Dat = "accepted";
         public const string Truot = "excluded";
-        public const string KhieuNai = "appeal_opened";
-        public const string KhieuNaiChapNhan = "appeal_accepted";
-        public const string KhieuNaiBacBo = "appeal_rejected";
+
+        /// <summary>Chu du an chan labeler luc du an chua ket thuc — bai bi huy, khong duoc tinh.</summary>
+        public const string BiHuy = "voided_by_owner";
 
         public SuKienBai(string action, Guid? actorId, string? note, DateTimeOffset at)
         {
@@ -26,7 +26,7 @@ namespace Crowd.Project.Domain.Attempts
             At = at;
         }
 
-        /// <summary>submitted | accepted | excluded | appeal_opened | appeal_accepted | appeal_rejected</summary>
+        /// <summary>submitted | accepted | excluded | voided_by_owner</summary>
         public string Action { get; }
 
         /// <summary>null = he thong (cham tu dong).</summary>
@@ -40,7 +40,7 @@ namespace Crowd.Project.Domain.Attempts
     /// <summary>
     /// Lich su bai lam DUNG LAI tu chinh cac cot cua attempts — khong co bang lich su rieng (bo attempt_history,
     /// kien truc 3.31). Moi su kien xay ra TOI DA MOT LAN tren mot bai (nop mot lan; cham mot lan — GhiKetQua giao
-    /// lai khong doi; khieu nai mot lan; phan xu mot lan) va moc thoi gian / nguoi / ghi chu cua no da nam tren
+    /// lai khong doi) va moc thoi gian / nguoi / ghi chu cua no da nam tren
     /// attempts, nen bang rieng chi la ban chep lai co the lech.
     /// </summary>
     public static class LichSuBai
@@ -61,24 +61,21 @@ namespace Crowd.Project.Domain.Attempts
 
             if (a.GradedAt.HasValue && a.Passed.HasValue)
             {
-                // Phan xu khieu nai KHONG sua passed (chi doi appeal_state) → passed luon la ket qua cham goc.
+                // Ket qua cham la cuoi cung (khong con khieu nai).
                 string ghiChu = (a.AgreementPercent.HasValue ? a.AgreementPercent.Value + "% giống đa số, " : string.Empty)
                                 + a.GoldCorrect + "/" + a.GoldTotal + " câu vàng";
                 ds.Add(new SuKienBai(a.Passed.Value ? SuKienBai.Dat : SuKienBai.Truot, null, ghiChu, a.GradedAt.Value));
             }
 
-            if (a.AppealedAt.HasValue)
-            {
-                ds.Add(new SuKienBai(SuKienBai.KhieuNai, a.LabelerId, a.AppealMessage, a.AppealedAt.Value));
-            }
-
-            if (a.AppealResolvedAt.HasValue && (a.AppealState == AppealState.Accepted || a.AppealState == AppealState.Rejected))
+            if (a.State == AttemptState.VoidedByOwner && a.EndedAt.HasValue)
             {
                 ds.Add(new SuKienBai(
-                    a.AppealState == AppealState.Accepted ? SuKienBai.KhieuNaiChapNhan : SuKienBai.KhieuNaiBacBo,
-                    a.AppealResolvedBy,
-                    a.AppealNote,
-                    a.AppealResolvedAt.Value));
+                    SuKienBai.BiHuy,
+                    null,
+                    a.SubmittedAt.HasValue
+                        ? "Chủ dự án chặn người làm — bài đã nộp bị huỷ và không được tính."
+                        : "Chủ dự án chặn người làm — bài đang làm bị huỷ.",
+                    a.EndedAt.Value));
             }
 
             return ds;

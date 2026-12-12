@@ -20,7 +20,7 @@ service QualityData {
   // Dieu khoan cham cua du an da publish + trang thai dot thu bai. Chua publish → NOT_FOUND.
   rpc GetProject(ProjectRequest) returns (ProjectInfo);
 
-  // Moi bai DA NOP cua du an (thu tu nop), kem ket qua cham ma project-svc dang giu (sau khieu nai).
+  // Moi bai DA NOP cua du an (thu tu nop), kem ket qua cham ma project-svc dang giu (ket qua cuoi cung).
   rpc ListSubmittedAttempts(ProjectRequest) returns (AttemptList);
 
   // Nhan cua labeler (khong gom nhan khach vang lai o cong link) trong bai da nop, theo thu tu nop.
@@ -44,9 +44,11 @@ message ProjectInfo {
   string modality = 3;
   // Tap nhan (JSON) — bat bien sau publish nen quality cache duoc.
   string label_schema_json = 4;
+  // THONG SO CHAM DA CHOT luc publish (setting chung cua admin tai thoi diem do) — du an dang chay khong doi luat khi
+  // admin doi setting. quality-svc cham theo cac gia tri nay, khong doc setting luc cham.
   int32 pass_threshold_percent = 5;
   int32 slots = 6;
-  // Lap suat trong (khong bat buoc).
+  // Lap suat trong (khong bat buoc): co mat = bat, gia tri = % giong da so toi thieu.
   optional int32 fill_slots_min_percent = 7;
   int32 question_count = 8;
   // Trang thai du an (Running, Paused, Grading, Completed, Cancelled...).
@@ -58,6 +60,13 @@ message ProjectInfo {
   google.protobuf.Timestamp collection_finished_at = 12;
   // Mau bi loai giua chung (bao loi duoc chap nhan) — khong cham cau nay.
   repeated string excluded_sample_ids = 13;
+  // Nguong khop theo loai cong cu (labeling.threshold.<loai> da chot); thieu loai nao thi dung mac dinh thu vien.
+  map<string, double> match_thresholds = 14;
+  // Cong cu so: lech cho phep = % khoang [min, max] cua cong cu (labeling.number_tolerance_percent da chot).
+  double number_tolerance_percent = 15;
+  // Cong cu dang danh sach: F1 toi thieu de mot nguoi tinh la khop khi gop (quality.consensus_min_f1 da chot luc dang du an,
+  // kien truc 3.74). Co mat (ke ca 0) = dung gia tri nay; vang (project-svc ban cu) = quality dung setting luc cham.
+  optional double consensus_min_f1 = 16;
 }
 
 message AttemptInfo {
@@ -73,15 +82,16 @@ message AttemptInfo {
   int32 gold_correct = 7;
   google.protobuf.Timestamp started_at = 8;
   google.protobuf.Timestamp submitted_at = 9;
-  // Ket qua cham project-svc dang giu (project.graded + phan xu khieu nai). graded = false → chua cham.
+  // Ket qua cham project-svc dang giu (project.graded, ket qua cuoi cung). graded = false → chua cham.
   bool graded = 10;
   int32 comparable_count = 11;
   int32 matched_count = 12;
   int32 agreement_percent = 13;
   bool passed = 14;
   bool rewarded = 15;
-  // None | Open | Accepted | Rejected
-  string appeal_state = 16;
+  // Truong 16 (appeal_state) da bo cung khieu nai (12/2026) — khong dung lai so nay.
+  reserved 16;
+  reserved "appeal_state";
   // Chong gian lan (FM-07): IP gateway chuyen qua X-Forwarded-For, ma thiet bi frontend gui. Rong = khong co.
   string client_ip = 17;
   string device_id = 18;

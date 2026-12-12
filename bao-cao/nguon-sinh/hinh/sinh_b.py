@@ -111,7 +111,11 @@ entity users {
   status : varchar
   email_verified_at : timestamptz
   blocked_at : timestamptz
-  avatar_key : varchar
+  blocked_reason : varchar
+  avatar_key, bio : varchar
+  viewer_code : varchar
+  skill_domains, skill_languages : text[]
+  skill_modalities : text[]
   created_at : timestamptz
 }
 entity login_sessions {
@@ -135,7 +139,8 @@ entity account_tokens {
 entity two_factor {
   * user_id : uuid <<PK, FK>>
   --
-  secret_cipher : bytea
+  secret_cipher : varchar
+  recovery_hashes : text[]
   enabled_at : timestamptz
   last_used_step : bigint
 }
@@ -156,6 +161,12 @@ entity labeler_stats {
   level : int
   updated_at : timestamptz
 }
+entity level_dirty {
+  * user_id : uuid <<PK, FK>>
+  --
+  correlation_id : uuid
+  dirty_at : timestamptz
+}
 entity user_badges {
   * user_id : uuid <<PK, FK>>
   * badge : varchar <<PK>>
@@ -173,6 +184,7 @@ users ||-up-o| two_factor
 users ||-up-o| session_revocations
 users ||-down-o| identity_verifications
 users ||-down-o| labeler_stats
+users ||-down-o| level_dirty
 users ||-down-o{ user_badges
 """
 
@@ -302,7 +314,6 @@ class CollectionRound {
   -PausedAt: DateTimeOffset?
   -FinishReason: string?
   -GradedAt: DateTimeOffset?
-  -AppealDeadline: DateTimeOffset?
   -SettledAt: DateTimeOffset?
   -PassedCount: int?
   --
@@ -310,7 +321,7 @@ class CollectionRound {
   +ConNhanBai()
   +DongThuBai()
   +GhiDaCham()
-  +Chot()
+  +ChotSauCham()
 }
 class Attempt {
   -Id: Guid
@@ -324,13 +335,12 @@ class Attempt {
   -ComparableCount, MatchedCount: int?
   -AgreementPercent: int?
   -Passed, Rewarded: bool?
-  -AppealState: AppealState
   --
   +BatDau()
   +Nop()
   +HetHan() / Huy()
   +GhiKetQua()
-  +KhieuNai() / PhanXu()
+  +HuyDoChuChan()
 }
 class LabelAnnotation {
   -ProjectId: Guid
@@ -384,6 +394,8 @@ entity projects {
   label_schema : jsonb
   slots, reward_vnd, platform_fee_percent : int
   pass_threshold_percent, question_count : int
+  min_level, min_reputation, submission_round : int
+  nda_required, require_verified_identity : bool
   allow_link_gateway : bool
   gate_unit_price_vnd, gate_budget_vnd : bigint
   require_entrance_test : bool
@@ -421,7 +433,7 @@ entity project_collections {
   --
   paused_at, graded_at : timestamptz
   finish_reason : varchar
-  appeal_deadline, settled_at : timestamptz
+  settled_at : timestamptz
   passed_count : int
 }
 entity attempts {
@@ -436,7 +448,6 @@ entity attempts {
   comparable_count, matched_count : int
   agreement_percent : int
   passed, rewarded : bool
-  appeal_state : varchar
 }
 entity annotations {
   * project_id : uuid <<PK>>
@@ -469,8 +480,14 @@ entity jobs {
   payload, result : jsonb
   attempts : int
 }
+entity ingest_duplicate_counters {
+  * project_id : uuid <<PK, FK>>
+  --
+  skipped_count : int
+}
 projects ||--o{ samples
 projects ||--o{ gold_items
+projects ||--o| ingest_duplicate_counters
 samples ||--o| gold_items
 projects ||--|{ project_members
 projects ||--o| project_collections
@@ -480,6 +497,78 @@ samples ||--o{ annotations
 samples ||--o| sample_results
 projects ||--o{ entrance_attempts
 projects ||--o{ jobs
+"""
+
+HINH["h3_12b_csdl_project_thanh_vien"] = CSDL + r"""
+entity invite_codes {
+  * id : uuid <<PK>>
+  --
+  project_id : uuid <<FK>>
+  code : varchar
+  max_uses, used_count : int
+  expires_at, revoked_at : timestamptz
+}
+entity join_requests {
+  * id : uuid <<PK>>
+  --
+  project_id, user_id : uuid
+  status : varchar
+  score_percent : int
+  decided_at : timestamptz
+}
+entity project_invitations {
+  * id : uuid <<PK>>
+  --
+  project_id, user_id : uuid
+  email, role, status : varchar
+  expires_at : timestamptz
+}
+entity project_consents {
+  * project_id : uuid <<PK, FK>>
+  * user_id : uuid <<PK>>
+  --
+  nda_signed_at : timestamptz
+  nda_version : int
+  content_warning_accepted_at : timestamptz
+}
+entity labeler_ratings {
+  * project_id : uuid <<PK, FK>>
+  * labeler_id : uuid <<PK>>
+  --
+  owner_id : uuid
+  stars : int
+  comment : varchar
+}
+entity owner_labeler_lists {
+  * owner_id : uuid <<PK>>
+  * labeler_id : uuid <<PK>>
+  --
+  kind : varchar
+  note : varchar
+}
+entity sample_overrides {
+  * project_id : uuid <<PK, FK>>
+  * sample_id : uuid <<PK>>
+  --
+  tools : jsonb
+  consensus_hash : varchar
+  edited_by : uuid
+}
+entity sample_reports {
+  * id : uuid <<PK>>
+  --
+  project_id, sample_id, attempt_id : uuid
+  labeler_id : uuid
+  reason, state : varchar
+  resolved_at : timestamptz
+}
+invite_codes -[hidden]right- join_requests
+join_requests -[hidden]right- project_invitations
+project_consents -[hidden]right- labeler_ratings
+labeler_ratings -[hidden]right- owner_labeler_lists
+sample_overrides -[hidden]right- sample_reports
+invite_codes -[hidden]down- project_consents
+project_consents -[hidden]down- sample_overrides
 """
 
 # ============================================================== LEDGER
@@ -507,6 +596,7 @@ class Posting {
 }
 class ProjectEscrow {
   -ProjectId: Guid
+  -SubmissionRound: int
   -OwnerId: Guid
   -State: EscrowState
   -Slots: int
@@ -540,24 +630,33 @@ class Withdrawal {
   -AmountVnd: long
   -BankAccount: string
   -State: WithdrawalState
+  -PayoutOverdueNotifiedAt: DateTimeOffset?
   --
   +Tao()
   +Duyet() / TuChoi()
+  +DanhDauDaBaoQuaHanChi()
   +HoanTat() / ThatBai()
 }
-class Invoice {
-  -Id: Guid
+class CanhBaoDoiSoat {
+  -Key: string
+  -LastAlertAt: DateTimeOffset
+  -AlertCount: int
+}
+class BusinessSpendingDaily {
   -BusinessId: Guid
-  -Number, Serial: string
-  -TotalVnd, PassThroughVnd: long
-  -Items: json
+  -Day: DateOnly
+  -ProjectId: Guid
+  -DepositedVnd, ReservedVnd: long
+  -RewardPaidVnd, GatePaidVnd: long
+  -PlatformFeeVnd, RefundedVnd: long
 }
 Posting "1" *-down- "1..*" Transfer
 Account "1" -right- "0..*" Transfer : from / to
 ProjectEscrow "1" -down- "0..*" Earning
 Account -[hidden]down- ProjectEscrow
 Transfer -[hidden]down- Withdrawal
-Withdrawal -[hidden]right- Invoice
+Withdrawal -[hidden]right- BusinessSpendingDaily
+BusinessSpendingDaily -[hidden]down- CanhBaoDoiSoat
 """
 
 HINH["h3_14_csdl_ledger"] = CSDL + r"""
@@ -578,6 +677,7 @@ entity transfers {
 }
 entity project_escrows {
   * project_id : uuid <<PK>>
+  * submission_round : int <<PK>>
   --
   owner_id : uuid
   state : varchar
@@ -593,7 +693,7 @@ entity earnings {
   --
   kind : varchar
   source_id : uuid
-  project_id, labeler_id : uuid
+  project_id, labeler_id, link_id : uuid
   amount_vnd : bigint
   earned_at : timestamptz
 }
@@ -605,28 +705,76 @@ entity withdrawals {
   bank_account : varchar
   state : varchar
   idempotency_key : varchar
+  reviewed_at : timestamptz
+  payout_overdue_notified_at : timestamptz
 }
 entity gate_clicks {
   * click_id : uuid <<PK>>
   --
-  link_id, project_id, sharer_id : uuid
-  sharer_amount_vnd : bigint
+  batch_id, link_id, project_id, sharer_id : uuid
+  sharer_amount_vnd, platform_amount_vnd : bigint
   state : varchar
+  received_at, validated_at, settled_at : timestamptz
 }
-entity invoices {
-  * id : uuid <<PK>>
+entity business_spending_daily {
+  * business_id : uuid <<PK>>
+  * day : date <<PK>>
+  * project_id : uuid <<PK>>
   --
-  business_id : uuid
-  number, serial, period : varchar
-  total_vnd : bigint
-  items : jsonb
+  deposited_vnd, reserved_vnd : bigint
+  reward_paid_vnd, gate_paid_vnd : bigint
+  platform_fee_vnd, refunded_vnd : bigint
 }
 accounts ||-right-o{ transfers
 project_escrows ||-down-o{ earnings
 accounts -[hidden]down- project_escrows
 transfers -[hidden]down- withdrawals
 withdrawals -[hidden]down- gate_clicks
-project_escrows -[hidden]right- invoices
+entity reconciliation_alerts {
+  * key : varchar <<PK>>
+  --
+  last_alert_at : timestamptz
+  alert_count : int
+}
+package "ClickHouse ledger (bản sao để đối soát)" as CHL {
+  entity "transfers" as ch_transfers {
+    * id : Int64
+    --
+    type, reference : String
+    from_account, to_account : String
+    amount : Int64
+    created_at : DateTime64
+  }
+  entity so_du_ngay {
+    * ngay : Date
+    * account : String
+    --
+    vao, ra, cuoi_ngay : Int64
+    lan_tinh : DateTime64
+  }
+  entity doi_soat {
+    * ngay : Date
+    * loai : String
+    --
+    trang_thai : String
+    so_lan_chuyen, so_tai_khoan, so_lech : Int64
+    tom_tat, chi_tiet : String
+    lan_chay : DateTime64
+  }
+  entity pg_bien_dong {
+    lan : UUID
+    account : String
+    vao, ra : Int64
+  }
+  entity pg_so_du {
+    lan : UUID
+    account : String
+    so_du : Int64
+  }
+}
+project_escrows -[hidden]right- business_spending_daily
+business_spending_daily -[hidden]down- reconciliation_alerts
+gate_clicks -[hidden]down- CHL
 """
 
 # ============================================================== PAYMENT + QUALITY
@@ -641,7 +789,9 @@ entity payment_intents {
   provider_txn_id : varchar
   checkout_url : varchar
   transfer_code : varchar
-  created_at, completed_at : timestamptz
+  failure_code : varchar
+  reviewed_by : uuid
+  created_at, completed_at, transferred_at : timestamptz
 }
 entity payouts {
   * id : uuid <<PK>>
@@ -655,7 +805,19 @@ entity payouts {
   reviewed_by : uuid
   created_at, completed_at : timestamptz
 }
+entity gateway_reconciliations {
+  * day : date <<PK>>
+  * provider : varchar <<PK>>
+  --
+  system_count, ledger_count, mismatch_count : int
+  system_total_vnd, ledger_total_vnd : bigint
+  ledger_status : varchar
+  summary : varchar
+  detail : jsonb
+  checked_at : timestamptz
+}
 payment_intents -[hidden]right- payouts
+payouts -[hidden]right- gateway_reconciliations
 """
 
 HINH["h3_16_csdl_quality"] = CSDL + r"""
@@ -673,6 +835,7 @@ entity pending_attempts {
   --
   project_id : uuid
   queued_at, fraud_checked_at : timestamptz
+  freetext_done_at : timestamptz
 }
 entity sample_majorities {
   * project_id : uuid <<PK>>
@@ -714,12 +877,36 @@ entity review_results {
   labeler_id : uuid
   questions : jsonb
 }
+entity freetext_vectors {
+  * attempt_id : uuid <<PK>>
+  * sample_id : uuid <<PK>>
+  * tool : varchar <<PK>>
+  --
+  project_id : uuid
+  model : varchar
+  vector : real[]
+}
+entity project_archives {
+  * project_id : uuid <<PK>>
+  --
+  closed_at : timestamptz
+  archived_at, purged_at : timestamptz
+}
+entity project_reports {
+  * project_id : uuid <<PK>>
+  --
+  summary, labelers : jsonb
+  created_at : timestamptz
+}
 project_gradings ||-down-o{ sample_majorities
+project_gradings ||-down-o| project_archives
+project_archives ||-right-o| project_reports
 project_gradings ||-down-o{ jobs
 jobs ||-down-o{ review_results
 project_gradings -[hidden]right- pending_attempts
 pending_attempts -[hidden]right- reputations
 reputations -[hidden]right- fraud_cases
+sample_majorities -[hidden]right- freetext_vectors
 """
 
 # ============================================================== LINK + GATE
@@ -735,19 +922,12 @@ package "link_db (PostgreSQL)" {
     password_hash : varchar
     expires_at : timestamptz
     status : varchar
-    report_count : int
   }
   entity campaigns {
     * id : uuid <<PK>>
     --
     owner_id : uuid
     name : varchar
-  }
-  entity link_reports {
-    * id : uuid <<PK>>
-    --
-    link_id : uuid <<FK>>
-    reason, ip_hash : varchar
   }
   entity blocked_domains {
     * domain : varchar <<PK>>
@@ -780,8 +960,88 @@ package "gate (ClickHouse + Redis)" {
   }
 }
 campaigns ||-right-o{ links
-links ||-down-o{ link_reports
 links -[hidden]down- click_events
+"""
+
+# ============================================================== RECO + ML
+HINH["h3_18b_csdl_reco_ml"] = CSDL + r"""
+package "reco_db (PostgreSQL)" {
+  entity labeler_profile {
+    * user_id : uuid <<PK>>
+    --
+    counters : bytea
+    version : int
+    updated_at : timestamptz
+  }
+  entity tag_dictionary {
+    * idx : int <<PK>>
+    --
+    code : varchar
+    kind : varchar
+    merged_into : int
+  }
+  entity hidden_projects {
+    * user_id : uuid <<PK>>
+    * project_id : uuid <<PK>>
+    --
+    created_at : timestamptz
+  }
+  entity liked_projects {
+    * user_id : uuid <<PK>>
+    * project_id : uuid <<PK>>
+    --
+    created_at, reminded_at : timestamptz
+  }
+  entity model_versions {
+    * version : varchar <<PK>>
+    * slot : varchar <<PK>>
+    --
+    kind, file_key : varchar
+    loaded_at : timestamptz
+  }
+}
+package "ClickHouse reco" {
+  entity reco_events {
+    * event_id : UUID
+    --
+    event_time : DateTime64
+    user_id, project_id : UUID
+    kind, session_id, request_id : String
+    position : Int32
+    model_version, ab_group : String
+  }
+  entity feed_served {
+    * event_id : UUID
+    --
+    event_time : DateTime64
+    request_id : String
+    user_id, project_id : UUID
+    position : Int32
+    score, p_start, p_pass : Float64
+    features : Float64[]
+    explore : UInt8
+    model_version, ab_group : String
+  }
+  entity reco_daily {
+    * event_date : Date
+    * kind, ab_group, model_version : String
+    --
+    n : UInt64
+  }
+}
+package "ml_db (PostgreSQL + pgvector)" {
+  entity embedding_cache {
+    * model : varchar
+    * content : text
+    --
+    dim : int
+    embedding : vector
+    created_at, last_used_at : timestamptz
+  }
+}
+reco_events -[hidden]right- reco_daily
+labeler_profile -[hidden]down- reco_events
+reco_events -[hidden]down- embedding_cache
 """
 
 # ============================================================== NOTIFICATION + ADMIN
@@ -833,12 +1093,6 @@ package "admin_db" {
     old_value, new_value : jsonb
     changed_by : uuid
     reason : varchar
-  }
-  entity manual_actions {
-    * action_id : uuid <<PK>>
-    --
-    kind, title, detail : varchar
-    status : varchar
   }
   entity workspace_templates {
     * id : uuid <<PK>>

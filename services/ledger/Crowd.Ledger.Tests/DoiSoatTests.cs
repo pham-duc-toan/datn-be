@@ -66,14 +66,5 @@ namespace Crowd.Ledger.Tests
             Assert.Empty(NgayDoiSoat.ChonNgayKiemLai(dau, cuoi, 0, 1));
             Assert.Empty(NgayDoiSoat.ChonNgayKiemLai(cuoi, dau, 3, 1));
         }
-
-        [Fact]
-        public void Ma_viec_co_dinh_theo_khoa()
-        {
-            Guid a = MaCoDinh.Tu("rut_tien_treo:abc");
-            Assert.Equal(a, MaCoDinh.Tu("rut_tien_treo:abc"));
-            Assert.NotEqual(a, MaCoDinh.Tu("rut_tien_treo:abd"));
-            Assert.Equal(5, a.Version);
-        }
     }
 }

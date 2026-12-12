@@ -4,9 +4,13 @@ namespace Crowd.Project.Domain.Projects
     /// Vong doi du an — muc 2.2 dac ta + saga ky quy muc 3.4 docs.
     ///
     ///   Draft ──publish──► PendingEscrow ──escrow.reserved──► PendingApproval ──duyet──► Running ⇄ Paused
-    ///     ▲                     │                                  │                       │       │
-    ///     └────escrow.rejected──┘                        tu choi / qua 72h                 ▼       ▼
-    ///                                                              └──────► Cancelled ◄── Completed
+    ///     ▲  │                  │                                  │                       │       │
+    ///     │  │  escrow.rejected │     admin tu choi / huy gui duyet / qua han cho duyet     ▼       ▼
+    ///     ◄──┼──────────────────┴──────────────────────────────────┘               Cancelled ◄── Completed
+    ///        └── "Huy du an" (dong han) ────────────────────────────────────────────►  (chi tu Nhap / Tam dung)
+    ///
+    /// Tu choi / huy gui duyet / qua han cho duyet dua du an VE NHAP (khong con Cancelled) kem hoan ky quy — nguoi thue
+    /// sua roi publish lai (lan gui duyet moi, ky quy moi). Xem kien truc 3.71.
     ///
     /// Luu thanh CHUOI trong database, khong phai so thu tu, nen them trang
     /// thai moi vao giua khong lam lech du lieu cu.
@@ -33,8 +37,8 @@ namespace Crowd.Project.Domain.Projects
         Cancelled,
 
         /// <summary>
-        /// Dang cham (docs 3.18): da dong thu bai (du suat / het han / ket thuc som), quality-svc cham,
-        /// labeler truot duoc khieu nai trong han. Het han va khong con khieu nai → Hoan thanh.
+        /// Dang cham (docs 3.18): da dong thu bai (het han / ket thuc som), quality-svc cham. Cham xong la chot
+        /// ngay → Hoan thanh (khong con khieu nai — 12/2026).
         /// </summary>
         Grading,
     }

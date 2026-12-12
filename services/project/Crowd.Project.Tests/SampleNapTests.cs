@@ -57,18 +57,17 @@ namespace Crowd.Project.Tests
             Assert.Equal(1234, s.SizeBytes);
             Assert.Equal("image/png", s.ContentType);
             Assert.Equal(320, SampleMetadata.Tu(s.Metadata).Width);
-            Assert.Null(s.MediaState);
         }
 
         [Fact]
-        public void Video_hoan_tat_nap_con_phai_cho_media_chuan_bi()
+        public void Video_hoan_tat_nap_la_san_sang_ngay_khong_con_buoc_chuan_bi_media()
         {
+            // C23: bo watermark nen video khong con phai cho media-svc cat HLS — nap xong la dung duoc va publish duoc.
             Sample s = ChoNap(Modalities.Video, Guid.NewGuid());
             s.BatDauNap();
             s.HoanTatNap("hash", 10, "video/mp4", new SampleMetadata { DurationSec = 5 });
 
             Assert.Equal(TrangThaiNap.SanSang, s.IngestState);
-            Assert.Equal(TrangThaiMedia.DangChuanBi, s.MediaState);
         }
 
         [Fact]

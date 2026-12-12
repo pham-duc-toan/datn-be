@@ -15,6 +15,7 @@ using Crowd.Project.Api.Helpers;
 using Crowd.Project.Domain.Annotations;
 using Crowd.Project.Domain.Attempts;
 using Crowd.Project.Domain.Collections;
+using Crowd.Project.Domain.Common;
 using Crowd.Project.Domain.Datasets;
 using Crowd.Project.Domain.Gold;
 using Crowd.Project.Domain.Members;
@@ -138,7 +139,14 @@ namespace Crowd.Project.Api.Seeding
 
             LabelSchema tapNhan = sp.TapNhan();
             duAn.DatLabelSchema(tapNhan, lucTao);
-            duAn.DatCauHinhGia(sp.RewardVnd, sp.Slots, sp.PassThresholdPercent, sp.Deadline(bayGio), lucTao, QuyDinhTuSetting.DuAn(_settings));
+            duAn.DatCauHinhGia(sp.RewardVnd, sp.Slots, sp.Deadline(bayGio), lucTao, QuyDinhTuSetting.DuAn(_settings));
+
+            // Cach cham do admin dat va chot luc dang du an (kien truc 3.70); seed chot nguong dat rieng cua tung kich ban,
+            // con lai (nguong khop, lech cong cu so) theo setting luc seed. YeuCauPublish chot lai theo setting nen seed
+            // ghi de sau no.
+            ThongSoCham hienHanh = QuyDinhTuSetting.ThongSoChamHienHanh(_settings);
+            ThongSoCham thongSoSeed = new ThongSoCham(sp.PassThresholdPercent, null, hienHanh.NguongKhopTheoLoai, hienHanh.SaiLechSoPhanTram);
+            duAn.ChotThongSoCham(thongSoSeed, lucTao);
             duAn.DatKenhPhanPhoi(true, false, false, null, null, lucTao);
             duAn.DatDieuKienThamGia(
                 null,
@@ -192,6 +200,7 @@ namespace Crowd.Project.Api.Seeding
                 int soCauTest = sp.Gold.Count(g => g.ForEntranceTest);
 
                 duAn.YeuCauPublish(sp.QuestionCount, soCauTest, KichBanSeed.PhanTramPhi, false, QuyDinhTuSetting.DuAn(_settings), null, lucKyQuy);
+                duAn.ChotThongSoCham(thongSoSeed, lucKyQuy);
                 duAn.XacNhanDaKyQuy(lucKyQuy);
             }
 
@@ -207,7 +216,7 @@ namespace Crowd.Project.Api.Seeding
 
             if (sp.Stage == SeedStage.Completed)
             {
-                // Da cham va qua han khieu nai (docs 3.18).
+                // Da cham xong va chot ngay (docs 3.18; khong con khieu nai).
                 duAn.BatDauCham(bayGio - sp.GradedAgo!.Value);
                 duAn.HoanThanh(bayGio - sp.CompletedAgo!.Value);
             }
@@ -314,7 +323,7 @@ namespace Crowd.Project.Api.Seeding
             {
                 DateTimeOffset lucXong = bayGio - sp.CompletedAgo!.Value;
                 dot.DongThuBai("ket_thuc_som");
-                dot.GhiDaCham(lucCham!.Value, lucXong - lucCham.Value);
+                dot.GhiDaCham(lucCham!.Value);
                 dot.Chot(SeedEvents.SoNguoiDat(sp), lucXong);
             }
         }

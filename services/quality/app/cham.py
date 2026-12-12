@@ -158,6 +158,7 @@ def cham_du_an(label_schema: dict[str, Any], bai: list[Bai], nhan: dict[tuple[st
             mau=metadata_mau.get(mau),
             nguong=tham_so.nguong if tham_so is not None else {},
             f1_toi_thieu=tham_so.f1_toi_thieu if tham_so is not None else gop.F1_TOI_THIEU_MAC_DINH,
+            sai_lech_so_phan_tram=tham_so.sai_lech_so_phan_tram if tham_so is not None else 0.0,
             mo=None if mo is None else consensus.ThamSoMo(mo.phuong_phap, mo.nguong, vector_theo_cau.get(mau, {})))
         kq = consensus.danh_gia(label_schema, da_lam, ts)
         co_da_so = len(da_lam) >= SO_NGUOI_TOI_THIEU_MOT_CAU and any(v is not None for v in kq.agrees.values())

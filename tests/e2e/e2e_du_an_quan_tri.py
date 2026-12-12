@@ -1,5 +1,6 @@
 # E2E QUAN LY DU AN CHO NGUOI THUE VA ADMIN (bo sung):
-#   - xoa han du an nhap (DELETE /projects/{id}); du an chua ket thuc khong xoa duoc; du an da ket thuc "xoa" = an voi chu du an;
+#   - xoa han du an nhap (DELETE /projects/{id}); du an chua ket thuc khong xoa duoc; du an tung bi tu choi (ve Nhap, tien da hoan,
+#     3.71) xoa han duoc; du an da CHAY roi ket thuc "xoa" = an voi chu du an;
 #   - don gia nhan khach vang lai (cong link) do ADMIN dat bang setting gate.unit_price_vnd: nguoi thue gui len
 #     bi bo qua, chi duoc thong bao (readiness.gateUnitPriceVnd), chot lai luc publish;
 #   - admin xem duoc moi thong tin cua du an dang cho duyet (thong tin, readiness, mau + tien trinh nap, cau vang, thanh vien).
@@ -51,12 +52,31 @@ try:
     kiem("admin doc danh sach cau vang", requests.get(G + f"/projects/{P}/gold-items", headers=admin).status_code == 200)
     kiem("admin doc thanh vien", requests.get(G + f"/projects/{P}/members", headers=admin).status_code == 200)
     kiem("nguoi khong phai chu, khong phai admin khong doc duoc mau (404)", requests.get(G + f"/projects/{P}/samples", headers=other["h"]).status_code in (403, 404))
-    requests.post(G + f"/projects/{P}/reject", headers=admin, json={"reason": "e2e"})
+    requests.post(G + f"/projects/{P}/reject", headers=admin, json={"reason": "e2e"}).raise_for_status()
 
     # =================================================================================
-    print("\n[2b] Xoa du an da ket thuc = chi an voi chu du an (kien truc 3.36)")
+    print("\n[2b] Admin tu choi → ve Nhap, ky quy da hoan nen xoa han duoc (3.71); xoa du an da CHAY roi huy = chi an voi chu (3.36)")
+    kiem("admin tu choi → du an ve NHAP (khong con huy), ky quy lan do da hoan (wasEscrowed = false)",
+         cho(lambda: requests.get(G + f"/projects/{P}", headers=biz["h"]).json()["status"] == "draft", 25)
+         and sql("project", f"select was_escrowed from projects where id = '{P}'") == "f", requests.get(G + f"/projects/{P}", headers=biz["h"]).text[:200])
+    r = requests.post(G + f"/projects/{P}/cancel", headers=biz["h"], json={"reason": "bo"})
+    kiem("Huy du an o Nhap → Da huy (tien da hoan o buoc tu choi)", r.status_code == 200 and requests.get(G + f"/projects/{P}", headers=biz["h"]).json()["status"] == "cancelled", r.text)
+    r = requests.delete(G + f"/projects/{P}", headers=biz["h"])
+    kiem("du an tung bi tu choi (chua tung chay, tien da hoan) → xoa HAN duoc, 204", r.status_code == 204, r.text)
+    kiem("xoa han: khong con dong du an / mau nao", sql("project", f"select (select count(*) from samples where project_id = '{P}') + (select count(*) from projects where id = '{P}')") == "0")
+
+    # Du an da CHAY (duoc duyet, ky quy thuc su) roi tam dung + huy → xoa chi AN voi chu du an, du lieu giu nguyen.
+    P, _ = tao_du_an(biz, "Da chay", {"a": "mot", "b": "hai", "c": "ba"}, 1, 1, 1000)
+    requests.post(G + f"/projects/{P}/publish", headers=biz["h"]).raise_for_status()
+    cho(lambda: requests.get(G + f"/projects/{P}", headers=biz["h"]).json()["status"] == "pendingApproval", 25)
+    requests.post(G + f"/projects/{P}/approve", headers=admin).raise_for_status()
+    kiem("duyet → dang chay", cho(lambda: requests.get(G + f"/projects/{P}", headers=biz["h"]).json()["status"] == "running", 25))
+    r = requests.post(G + f"/projects/{P}/cancel", headers=biz["h"], json={"reason": "bo"})
+    kiem("dang chay → 'Huy du an' bi tu choi (phai tam dung truoc)", r.status_code == 409, (r.status_code, r.text[:200]))
+    requests.post(G + f"/projects/{P}/pause", headers=biz["h"]).raise_for_status()
+    requests.post(G + f"/projects/{P}/cancel", headers=biz["h"], json={"reason": "bo"}).raise_for_status()
     cho(lambda: requests.get(G + f"/projects/{P}", headers=biz["h"]).json()["status"] == "cancelled", 25)
-    kiem("admin tu choi → du an da huy sau khi ky quy (khong xoa han duoc)",
+    kiem("du an da chay roi huy → Da huy, co ky quy that (was_escrowed) nen khong xoa han duoc",
          sql("project", f"select was_escrowed from projects where id = '{P}'") == "t")
     kiem("nguoi khac khong xoa duoc → 403 / 404", requests.delete(G + f"/projects/{P}", headers=other["h"]).status_code in (403, 404))
     r = requests.delete(G + f"/projects/{P}", headers=biz["h"])

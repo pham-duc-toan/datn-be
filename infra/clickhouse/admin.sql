@@ -48,7 +48,6 @@ CREATE TABLE IF NOT EXISTS admin.thong_ke_ngay
     projects_graded        Int64,
     projects_completed     Int64,
     attempts_submitted     Int64,
-    appeals_opened         Int64,
     deposits_vnd           Int64,
     withdrawals_vnd        Int64,
     labeler_payouts_vnd    Int64,

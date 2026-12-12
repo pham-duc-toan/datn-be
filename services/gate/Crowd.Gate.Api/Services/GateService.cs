@@ -50,8 +50,8 @@ namespace Crowd.Gate.Api.Services
     /// </summary>
     public sealed class GateService
     {
-        private readonly GateCatalog _catalog;
-        private readonly RedisGateStore _redis;
+        private readonly ICatalogCong _catalog;
+        private readonly IKhoGate _redis;
         private readonly IMediaLinks _media;
         private readonly TurnstileVerifier _turnstile;
         private readonly GateTokenService _token;
@@ -60,8 +60,8 @@ namespace Crowd.Gate.Api.Services
         private readonly ILogger<GateService> _logger;
 
         public GateService(
-            GateCatalog catalog,
-            RedisGateStore redis,
+            ICatalogCong catalog,
+            IKhoGate redis,
             IMediaLinks media,
             TurnstileVerifier turnstile,
             GateTokenService token,
@@ -151,8 +151,8 @@ namespace Crowd.Gate.Api.Services
 
             LinkCong l = LayLinkPhucVu(code);
 
-            // IP dang bi chan / da truot link nay: dung ngay, truoc ca mat khau va Turnstile (khong ton tai nguyen).
-            await KiemTraChanAsync(khach, l);
+            // IP dang bi chan: dung ngay, truoc ca mat khau va Turnstile (khong ton tai nguyen).
+            await KiemTraChanAsync(khach);
 
             if (l.PasswordHash != null)
             {
@@ -244,12 +244,16 @@ namespace Crowd.Gate.Api.Services
         /// Bo du an cua CHINH chu link (tai khoan vua nguoi thue vua labeler): khong ai duoc
         /// nhan tien vuot link tu ky quy minh nap — neu khong, tien nap (khong rut duoc) se
         /// thanh tien thu nhap (rut duoc) chi qua mot vong traffic.
+        /// Moi phien la MOT BO MOI boc ngau nhien — link chi quyet dinh dich den va nguoi duoc tra tien, khong quyet dinh bai
+        /// (kien truc 3.69). Khong phat lai cau cua phien TRUOT gan nhat cua IP nay (doc MOT khoa Redis nho): cau cu chi bi
+        /// dung lai khi bo cau hoi qua nho, khong du cau moi — khach khong bao gio bi ket.
         /// </summary>
         private async Task ChonCauHoiAsync(PhienVuot p)
         {
             int soVang = _settings.SoNguyen(SettingKeys.GateGoldPerSession);
             int soThat = _settings.SoNguyen(SettingKeys.GateRealPerSession);
             int tran = _settings.SoNguyen(SettingKeys.GateMaxLabelsPerSample);
+            HashSet<Guid> cauCu = await _redis.DocCauTruotAsync(p.IpHash);
 
             foreach (DuAnPhucVu d in _catalog.UngVien(soThat, soVang))
             {
@@ -258,9 +262,10 @@ namespace Crowd.Gate.Api.Services
                     continue;
                 }
 
-                // Lay du ung vien (gap bon) roi loc theo bo dem Redis — mot lan MGET. Boc ngau nhien k phan tu,
-                // KHONG xao ca danh sach: du an co hang tram nghin mau thi xao moi request la O(n log n) tren duong nong.
-                List<Guid> ungVien = BocNgauNhien(d.CauThat, soThat * 4);
+                // Lay du ung vien (gap bon, cong them so cau cu co the lot vao) roi loc theo bo dem Redis — mot lan MGET.
+                // Boc ngau nhien k phan tu, KHONG xao ca danh sach: du an co hang tram nghin mau thi xao moi request la
+                // O(n log n) tren duong nong. Cau cu xuong cuoi danh sach: chi duoc dung khi khong du cau moi.
+                List<Guid> ungVien = LuatCongLink.UuTienCauMoi(BocNgauNhien(d.CauThat, (soThat * 4) + cauCu.Count), cauCu);
                 DemPhatCau doc = await _redis.DocDaPhatVaDemMauAsync(d.DuAn.ProjectId, ungVien);
 
                 // Bo dem tien chua khoi tao (Redis vua mat du lieu, GateCatalog dang cho) hoac khong du tien mot luot.
@@ -287,7 +292,7 @@ namespace Crowd.Gate.Api.Services
 
                 p.ProjectId = d.DuAn.ProjectId;
                 p.RealIds = that;
-                p.GoldIds = BocNgauNhien(d.CauVang, soVang);
+                p.GoldIds = LuatCongLink.UuTienCauMoi(BocNgauNhien(d.CauVang, soVang + cauCu.Count), cauCu).Take(soVang).ToList();
                 return;
             }
         }
@@ -345,7 +350,8 @@ namespace Crowd.Gate.Api.Services
                     {
                         SampleId = m.SampleId,
                         Modality = m.Modality,
-                        // Khach vang lai: anh co chu noi mang ma cua PHIEN vuot link (FP-02/03).
+                        // Khach vang lai: file goc qua media-svc, token gan ma PHIEN vuot link (FP-03); song bang han phien
+                        // (khong co API lay lai link).
                         FileUrl = m.StorageKey == null
                             ? null
                             : _media.TaoLink(
@@ -357,7 +363,7 @@ namespace Crowd.Gate.Api.Services
                                     Modality = m.Modality,
                                 },
                                 NguoiXem.Khach(p.SessionId),
-                                CheDoXem.Watermark),
+                                p.CreatedAt + _settings.ThoiGian(SettingKeys.GateSessionTtl)),
                         Content = m.Content == null ? null : m.Content.Element(),
                         Question = m.Question,
                         Metadata = m.Metadata.Element(),
@@ -392,7 +398,7 @@ namespace Crowd.Gate.Api.Services
                 throw new GateException(410, "phien_het_han", "Bộ câu hỏi đã hết hạn hoặc đã nộp. Tải lại trang.");
             }
 
-            await KiemTraChanAsync(khach, null);
+            await KiemTraChanAsync(khach);
 
             DateTimeOffset bayGio = _clock.GetUtcNow();
             if (bayGio < p.AnswerableAt)
@@ -437,7 +443,8 @@ namespace Crowd.Gate.Api.Services
                     throw new GateException(409, "cau_hoi_doi", "Bộ câu hỏi vừa thay đổi. Tải lại trang để nhận bộ câu hỏi mới.");
                 }
 
-                NguongKhop nguong = NguongKhopTuSetting.Doc(_settings);
+                // Cach cham = ban DA CHOT trong du an luc dang (nap vao bo nho cung du an, 3.74) — khong doc setting luc cham.
+                NguongKhop nguong = d.DuAn.NguongKhop;
                 if (!LuatCongLink.DatCauVang(vangConDung, traLoi, d.DapAnVang, d.TapNhan, nguong))
                 {
                     // Xoa phien SAU khi cham (cham la tinh toan thuan): hai request nop cung luc thi mot request thang.
@@ -447,7 +454,7 @@ namespace Crowd.Gate.Api.Services
                     }
 
                     await GhiNopAsync(p, l, KetQuaLuot.TruotCauVang, 0, bayGio);
-                    return await XuLyTruotAsync(l, khach, bayGio);
+                    return await XuLyTruotAsync(p, l, khach, bayGio);
                 }
             }
 
@@ -523,11 +530,11 @@ namespace Crowd.Gate.Api.Services
         }
 
         // =====================================================================
-        // TRUOT CAU VANG: khoa link cu, chuyen sang link khac, qua so lan thi chan IP
+        // TRUOT CAU VANG: dem lan truot theo IP, du so lan thi chan IP — khach van o CUNG link
         // =====================================================================
 
-        /// <summary>IP dang bi chan, hoac (khi biet link) IP da truot link nay roi → khong cho tiep.</summary>
-        private async Task KiemTraChanAsync(KhachVangLai khach, LinkCong? l)
+        /// <summary>IP dang bi chan → khong cho tiep (tao phien lan nop).</summary>
+        private async Task KiemTraChanAsync(KhachVangLai khach)
         {
             TimeSpan? con = await _redis.IpBiChanConAsync(khach.IpHash);
             if (con.HasValue && con.Value > TimeSpan.Zero)
@@ -539,29 +546,22 @@ namespace Crowd.Gate.Api.Services
                     .Voi("retryAfterSeconds", (int)Math.Ceiling(con.Value.TotalSeconds))
                     .Voi("blockedUntil", _clock.GetUtcNow() + con.Value);
             }
-
-            if (l != null && await _redis.LinkBiKhoaAsync(l.LinkId, khach.IpHash))
-            {
-                throw new GateException(
-                    403,
-                    "link_da_truot",
-                    "Bạn đã trả lời chưa đạt ở link này nên không làm lại được. Hãy dùng link khác.");
-            }
         }
 
         /// <summary>
-        /// Truot cau vang: link nay bi khoa voi IP (khong bat lam lai link cu); dem lan truot cua IP — du
-        /// gate.max_fails_before_block thi chan IP gate.block_duration, chua du thi tra LINK KHAC de lam bo cau hoi moi.
+        /// Truot cau vang (kien truc 3.69): link KHONG doi va khong bi khoa — "bai la bai, link la link". Chi tang dem lan
+        /// truot cua IP; du gate.max_fails_before_block thi chan IP gate.block_duration. Chua du thi nho cau cua phien vua
+        /// truot de phien ke tiep (cung link) khong phat lai dung cau do, va bao con bao nhieu lan thu.
         /// </summary>
-        private async Task<SubmitResponse> XuLyTruotAsync(LinkCong l, KhachVangLai khach, DateTimeOffset bayGio)
+        private async Task<SubmitResponse> XuLyTruotAsync(PhienVuot p, LinkCong l, KhachVangLai khach, DateTimeOffset bayGio)
         {
             int gioiHan = _settings.SoNguyen(SettingKeys.GateMaxFailsBeforeBlock);
             TimeSpan khoa = _settings.ThoiGian(SettingKeys.GateBlockDuration);
 
-            await _redis.KhoaLinkVoiIpAsync(l.LinkId, khach.IpHash, khoa);
             long lan = await _redis.TangLanTruotAsync(khach.IpHash, khoa);
+            KetQuaTruot kq = LuatCongLink.DanhGiaTruot(lan, gioiHan);
 
-            if (lan >= gioiHan)
+            if (kq.BiChan)
             {
                 await _redis.ChanIpAsync(khach.IpHash, khoa);
                 _logger.LogWarning("Chan IP {IpHash} {ThoiGian} vi truot cong link {Lan} lan (link {Code})", khach.IpHash, khoa, lan, l.Code);
@@ -570,48 +570,20 @@ namespace Crowd.Gate.Api.Services
                     Passed = false,
                     FailCount = (int)lan,
                     FailLimit = gioiHan,
+                    AttemptsLeft = 0,
                     Blocked = true,
                     BlockedUntil = bayGio + khoa,
                 };
             }
 
-            LinkCong? khac = await ChonLinkKhacAsync(l, khach, bayGio);
+            await _redis.GhiCauTruotAsync(khach.IpHash, p.GoldIds.Concat(p.RealIds).ToList(), khoa);
             return new SubmitResponse
             {
                 Passed = false,
                 FailCount = (int)lan,
                 FailLimit = gioiHan,
-                NextLinkCode = khac == null ? null : khac.Code,
-                NextLinkUrl = khac == null ? null : "/g/" + Uri.EscapeDataString(khac.Code),
+                AttemptsLeft = kq.ConLanThu,
             };
-        }
-
-        /// <summary>
-        /// Link khac de khach lam tiep: dang phuc vu, khong co mat khau, IP chua truot, khac chinh link vua truot; uu tien
-        /// link cua chu KHAC (khach khong quay lai dung nguoi chia se vua truot).
-        /// </summary>
-        private async Task<LinkCong?> ChonLinkKhacAsync(LinkCong dangTruot, KhachVangLai khach, DateTimeOffset bayGio)
-        {
-            LinkCong? cungChu = null;
-            foreach (LinkCong c in _catalog.LinkDangPhucVu(bayGio))
-            {
-                if (c.LinkId == dangTruot.LinkId || c.PasswordHash != null || await _redis.LinkBiKhoaAsync(c.LinkId, khach.IpHash))
-                {
-                    continue;
-                }
-
-                if (c.OwnerId != dangTruot.OwnerId)
-                {
-                    return c;
-                }
-
-                if (cungChu == null)
-                {
-                    cungChu = c;
-                }
-            }
-
-            return cungChu;
         }
 
         private static Dictionary<Guid, LabelPayload> DocTraLoi(PhienVuot p, DuAnPhucVu d, SubmitRequest? body)

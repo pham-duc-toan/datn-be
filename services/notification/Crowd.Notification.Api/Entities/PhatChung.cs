@@ -9,6 +9,7 @@ namespace Crowd.Notification.Api.Entities
     ///   00000000-0000-0000-0000-000000000001 = moi nguoi
     ///   00000000-0000-0000-0000-000000000002 = moi labeler
     ///   00000000-0000-0000-0000-000000000003 = moi nguoi thue (business)
+    ///   00000000-0000-0000-0000-000000000004 = moi admin (viec van hanh cho ca nhom admin, vd lenh rut qua han chua chuyen — C17)
     /// Khong bao gio trung user that: id user la UUID v7, bat dau bang moc thoi gian nen khong the toan so 0.
     /// Doc danh sach / dem chua doc thi ghep dong ca nhan (user_id = minh) voi dong phat chung khop vai tro trong JWT;
     /// da doc hay chua cua dong phat chung tinh tu con tro broadcast_cursors (ConTroDaDoc).
@@ -21,15 +22,17 @@ namespace Crowd.Notification.Api.Entities
 
         public static readonly Guid Business = new Guid("00000000-0000-0000-0000-000000000003");
 
-        /// <summary>Ba ma danh rieng — dung trong cau truy van (user_id = ANY(...)).</summary>
-        public static readonly Guid[] MoiMa = new Guid[] { TatCa, Labeler, Business };
+        public static readonly Guid Admin = new Guid("00000000-0000-0000-0000-000000000004");
+
+        /// <summary>Cac ma danh rieng — dung trong cau truy van (user_id = ANY(...)).</summary>
+        public static readonly Guid[] MoiMa = new Guid[] { TatCa, Labeler, Business, Admin };
 
         public static bool La(Guid userId)
         {
-            return userId == TatCa || userId == Labeler || userId == Business;
+            return userId == TatCa || userId == Labeler || userId == Business || userId == Admin;
         }
 
-        /// <summary>audience cua event system.announcement (all | labeler | business) → ma danh rieng; la → null.</summary>
+        /// <summary>audience cua event system.announcement (all | labeler | business) va vai tro admin → ma danh rieng; la → null.</summary>
         public static Guid? TheoDoiTuong(string? doiTuong)
         {
             if (string.Equals(doiTuong, "all", StringComparison.Ordinal))
@@ -47,6 +50,11 @@ namespace Crowd.Notification.Api.Entities
                 return Business;
             }
 
+            if (string.Equals(doiTuong, "admin", StringComparison.Ordinal))
+            {
+                return Admin;
+            }
+
             return null;
         }
 
@@ -61,6 +69,11 @@ namespace Crowd.Notification.Api.Entities
             if (ma == Business)
             {
                 return "business";
+            }
+
+            if (ma == Admin)
+            {
+                return "admin";
             }
 
             return null;

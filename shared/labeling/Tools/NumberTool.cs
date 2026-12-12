@@ -6,10 +6,11 @@ namespace Crowd.Labeling.Tools
 {
     /// <summary>
     /// Mot SO cho ca mau: {"value":4} — thang diem (cham cau tra loi 1..5), so dem (bao nhieu nguoi
-    /// trong anh), do dai... Cau hinh: min / max (gioi han), integer (chi so nguyen), tolerance
-    /// (lech bao nhieu van tinh la khop; mac dinh 0).
+    /// trong anh), do dai... Cau hinh: min / max (gioi han), integer (chi so nguyen).
     ///
-    /// Cham dap an: |nop − dap an| &lt;= tolerance.
+    /// Cham dap an: |nop − dap an| &lt;= do lech cho phep, la NguongKhop.SaiLechSoPhanTram (setting chung
+    /// labeling.number_tolerance_percent) % cua khoang [min, max] cua cong cu. Cong cu khong khai du ca min lan max
+    /// thi khong co "khoang" de lay % → phai bang nhau.
     /// </summary>
     internal sealed class NumberTool : IToolKind
     {
@@ -45,10 +46,22 @@ namespace Crowd.Labeling.Tools
             return TaoKetQua(v, tool);
         }
 
-        public bool Khop(JsonNode nop, JsonNode dapAn, ToolDefinition tool, double? nguongMacDinh, SampleMetadata mau)
+        public bool Khop(JsonNode nop, JsonNode dapAn, ToolDefinition tool, NguongKhop nguong, SampleMetadata mau)
         {
-            return Math.Abs(DocSo(nop) - DocSo(dapAn)) <= tool.Tolerance + HinhHoc.SaiSoNguong;
+            return Math.Abs(DocSo(nop) - DocSo(dapAn)) <= SaiLechChoPhep(tool, nguong) + HinhHoc.SaiSoNguong;
         }
+
+        /// <summary>Lech toi da van tinh la khop = % khoang [min, max]; khong co du hai dau khoang → 0 (phai bang).</summary>
+        internal static double SaiLechChoPhep(ToolDefinition tool, NguongKhop nguong)
+        {
+            if (!tool.Min.HasValue || !tool.Max.HasValue)
+            {
+                return 0;
+            }
+
+            return (tool.Max.Value - tool.Min.Value) * nguong.SaiLechSoPhanTram / 100.0;
+        }
+
         private static JsonObject TaoKetQua(double v, ToolDefinition tool)
         {
             JsonObject o = new JsonObject();

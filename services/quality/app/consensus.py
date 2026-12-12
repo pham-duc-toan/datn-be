@@ -5,7 +5,7 @@ project-svc goi qua gRPC LabelAggregation khi can ket qua giao cho nguoi thue, k
   classification — moi lop xet doc lap, lop duoc chon khi HON MOT NUA so nguoi tra loi cong cu do chon no;
   pairwise       — lua chon a / b / tie qua ban;
   bbox, polygon, keypoint, polyline, mask, temporalSegment, track — ghep cum cac doi tuong "cung mot
-                   vat", giu cum co hon mot nua so nguoi; span, relation — phan tu duoc qua nua so
+                   vat", giu cum co hon mot nua so nguoi; span — phan tu duoc qua nua so
                    nguoi ghi y het; transcription — ban "o giua"; number — trung vi; ranking — Borda.
                    Voi cac cong cu nay mot nguoi KHOP khi ket qua cua ho du gan ket qua gop (F1 / CER /
                    sai so / Kendall), va cong cu TRANH CHAP khi khong qua mot nua so nguoi khop.
@@ -49,11 +49,12 @@ class ThamSoMo:
 
 @dataclass(frozen=True)
 class ThamSoGop:
-    """Tham so gop cho cong cu khong roi rac (doc tu setting + metadata cua mau)."""
+    """Tham so gop cho cong cu khong roi rac (nguong da chot trong du an + setting F1 + metadata cua mau)."""
 
     mau: dict[str, Any] | None = None           # metadata mau: width / height cho diem moc, duong gap khuc
-    nguong: dict[str, float] = field(default_factory=dict)   # loai cong cu → setting labeling.threshold.*
+    nguong: dict[str, float] = field(default_factory=dict)   # loai cong cu → labeling.threshold.* DA CHOT trong du an
     f1_toi_thieu: float = gop.F1_TOI_THIEU_MAC_DINH          # setting quality.consensus_min_f1
+    sai_lech_so_phan_tram: float = 0.0                       # labeling.number_tolerance_percent DA CHOT trong du an
     mo: ThamSoMo | None = None                              # None = khong cham freeText
 
 
@@ -83,7 +84,8 @@ def danh_gia(label_schema: dict[str, Any], nhan: list[Nhan], tham_so: ThamSoGop 
             vec = None if mo.phuong_phap != cau_mo.THEO_NGHIA else [mo.vector.get((n.annotation_id, ten)) for n in co_lam]
             kq = cau_mo.gop_mo([cau_mo.van_ban(n.data[ten]) for n in co_lam], vec, mo.nguong)
         else:
-            kq = gop.gop_cong_cu(t, [n.data[ten] for n in co_lam], ts.mau, ts.nguong.get(t["kind"]), ts.f1_toi_thieu)
+            kq = gop.gop_cong_cu(t, [n.data[ten] for n in co_lam], ts.mau, ts.nguong.get(t["kind"]), ts.f1_toi_thieu,
+                              ts.sai_lech_so_phan_tram)
         final[ten] = kq["final"]
         if kq["disputed"]:
             tranh_chap = True

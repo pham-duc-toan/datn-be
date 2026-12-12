@@ -299,14 +299,16 @@
           "kind": "bbox",
           "classes": [
             "xe"
-          ],
-          "matchThreshold": 1.0
+          ]
         }
       ]
     },
     "metadata": {
       "width": 200,
       "height": 100
+    },
+    "thresholds": {
+      "bbox": 1.0
     },
     "minF1": 0.8,
     "labels": [
@@ -726,12 +728,14 @@
           "kind": "keypoint",
           "classes": [
             "mui"
-          ],
-          "matchThreshold": 0.9
+          ]
         }
       ]
     },
     "metadata": null,
+    "thresholds": {
+      "keypoint": 0.9
+    },
     "minF1": 0.8,
     "labels": [
       {
@@ -1277,172 +1281,6 @@
     }
   },
   {
-    "name": "relation: quan he co huong, giu quan he qua ban",
-    "schema": {
-      "modality": "text",
-      "tools": [
-        {
-          "name": "ner",
-          "kind": "span",
-          "classes": [
-            "PER",
-            "ORG"
-          ]
-        },
-        {
-          "name": "qh",
-          "kind": "relation",
-          "classes": [
-            "lam_tai",
-            "sep_cua"
-          ],
-          "spanTool": "ner"
-        }
-      ]
-    },
-    "metadata": {
-      "length": 40
-    },
-    "minF1": 0.8,
-    "labels": [
-      {
-        "ner": [
-          {
-            "labelId": "PER",
-            "start": 0,
-            "end": 5
-          },
-          {
-            "labelId": "ORG",
-            "start": 18,
-            "end": 24
-          }
-        ],
-        "qh": [
-          {
-            "labelId": "lam_tai",
-            "from": {
-              "start": 0,
-              "end": 5
-            },
-            "to": {
-              "start": 18,
-              "end": 24
-            }
-          }
-        ]
-      },
-      {
-        "ner": [
-          {
-            "labelId": "PER",
-            "start": 0,
-            "end": 5
-          },
-          {
-            "labelId": "ORG",
-            "start": 18,
-            "end": 24
-          }
-        ],
-        "qh": [
-          {
-            "labelId": "lam_tai",
-            "from": {
-              "start": 0,
-              "end": 5
-            },
-            "to": {
-              "start": 18,
-              "end": 24
-            }
-          }
-        ]
-      },
-      {
-        "ner": [
-          {
-            "labelId": "PER",
-            "start": 0,
-            "end": 5
-          },
-          {
-            "labelId": "ORG",
-            "start": 18,
-            "end": 24
-          }
-        ],
-        "qh": [
-          {
-            "labelId": "lam_tai",
-            "from": {
-              "start": 18,
-              "end": 24
-            },
-            "to": {
-              "start": 0,
-              "end": 5
-            }
-          }
-        ]
-      }
-    ],
-    "expected": {
-      "ner": {
-        "method": "majority",
-        "final": [
-          {
-            "end": 5,
-            "start": 0,
-            "labelId": "PER"
-          },
-          {
-            "end": 24,
-            "start": 18,
-            "labelId": "ORG"
-          }
-        ],
-        "supports": [
-          3,
-          3
-        ],
-        "agrees": [
-          true,
-          true,
-          true
-        ],
-        "disputed": false,
-        "kind": "span"
-      },
-      "qh": {
-        "method": "majority",
-        "final": [
-          {
-            "from": {
-              "end": 5,
-              "start": 0
-            },
-            "to": {
-              "end": 24,
-              "start": 18
-            },
-            "labelId": "lam_tai"
-          }
-        ],
-        "supports": [
-          2
-        ],
-        "agrees": [
-          true,
-          true,
-          false
-        ],
-        "disputed": false,
-        "kind": "relation"
-      }
-    }
-  },
-  {
     "name": "temporalSegment: trung vi diem dau va diem cuoi",
     "schema": {
       "modality": "audio",
@@ -1789,12 +1627,12 @@
           "kind": "number",
           "integer": true,
           "min": 1,
-          "max": 5,
-          "tolerance": 1
+          "max": 5
         }
       ]
     },
     "metadata": null,
+    "numberTolerancePercent": 25,
     "minF1": 0.8,
     "labels": [
       {
@@ -1843,7 +1681,8 @@
         {
           "name": "do_dai",
           "kind": "number",
-          "tolerance": 0.5
+          "min": 0,
+          "max": 50
         }
       ]
     },
@@ -1851,6 +1690,7 @@
       "width": 100,
       "height": 50
     },
+    "numberTolerancePercent": 1,
     "minF1": 0.8,
     "labels": [
       {
@@ -2386,14 +2226,16 @@
           "kind": "polygon",
           "classes": [
             "o"
-          ],
-          "matchThreshold": 0.3
+          ]
         }
       ]
     },
     "metadata": {
       "width": 400,
       "height": 400
+    },
+    "thresholds": {
+      "polygon": 0.3
     },
     "minF1": 0.8,
     "labels": [
@@ -3334,13 +3176,15 @@
       "tools": [
         {
           "name": "loi",
-          "kind": "transcription",
-          "matchThreshold": 0.2
+          "kind": "transcription"
         }
       ]
     },
     "metadata": {
       "durationSec": 8
+    },
+    "thresholds": {
+      "transcription": 0.2
     },
     "minF1": 0.8,
     "labels": [

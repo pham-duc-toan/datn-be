@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Tap nhan cua du an (label schema)",
-  "description": "Loai du lieu + danh sach cong cu gan nhan. Kiem HINH DANG o day; luat ngu nghia (ten cong cu khong trung, cong cu hop voi loai du lieu, ten lop khong trung, spanTool tro dung cong cu span...) kiem trong code Crowd.Labeling.",
+  "description": "Loai du lieu + danh sach cong cu gan nhan. Kiem HINH DANG o day; luat ngu nghia (ten cong cu khong trung, cong cu hop voi loai du lieu, ten lop khong trung...) kiem trong code Crowd.Labeling.",
   "type": "object",
   "additionalProperties": false,
   "required": ["modality", "tools"],
@@ -52,7 +52,7 @@
         "kind": {
           "enum": [
             "classification", "bbox", "polygon", "span", "transcription", "temporalSegment", "pairwise",
-            "freeText", "number", "keypoint", "polyline", "mask", "track", "relation", "ranking"
+            "freeText", "number", "keypoint", "polyline", "mask", "track", "ranking"
           ]
         },
         "classes": { "type": "array", "minItems": 1, "maxItems": 100, "items": { "$ref": "#/$defs/tenLop" } },
@@ -62,13 +62,12 @@
         "maxItems": { "type": "integer", "minimum": 1, "maximum": 1000 },
         "maxLength": { "type": "integer", "minimum": 1, "maximum": 100000 },
         "allowTie": { "type": "boolean" },
-        "matchThreshold": { "type": "number", "minimum": 0, "maximum": 1 },
+        "matchThreshold": { "description": "DA BO (kien truc 3.70): nguong khop la setting chung cua admin. Van nhan de client cu khong vo, nhung BO QUA va khong luu.", "deprecated": true, "type": "number", "minimum": 0, "maximum": 1 },
         "attributes": { "type": "array", "minItems": 1, "maxItems": 20, "items": { "$ref": "#/$defs/attribute" } },
-        "spanTool": { "$ref": "#/$defs/tenKhoa" },
         "min": { "type": "number" },
         "max": { "type": "number" },
         "integer": { "type": "boolean" },
-        "tolerance": { "type": "number", "minimum": 0 },
+        "tolerance": { "description": "DA BO (kien truc 3.70): do lech cho phep cua cong cu so la setting chung (labeling.number_tolerance_percent). Van nhan de client cu khong vo, nhung BO QUA va khong luu.", "deprecated": true, "type": "number", "minimum": 0 },
         "rotatable": { "type": "boolean" },
         "question": {
           "description": "Cau hoi cua cong cu — labeler thay ngay tren cong cu (vd \"Khoanh tat ca xe trong anh\"). Moi cong cu mot cau; tap nhan khong co cau hoi chung. Luu nhap duoc khi chua co, nhung bat buoc truoc khi publish (kiem trong project-svc).",
@@ -86,7 +85,7 @@
             "required": ["classes"],
             "properties": {
               "classes": { "minItems": 2 }, "minItems": false, "maxItems": false, "maxLength": false, "allowTie": false, "matchThreshold": false,
-              "attributes": false, "spanTool": false, "min": false, "max": false, "integer": false, "tolerance": false
+              "attributes": false, "min": false, "max": false, "integer": false, "tolerance": false
             }
           }
         },
@@ -96,17 +95,7 @@
             "required": ["classes"],
             "properties": {
               "allowMultiple": false, "maxLength": false, "allowTie": false,
-              "spanTool": false, "min": false, "max": false, "integer": false, "tolerance": false
-            }
-          }
-        },
-        {
-          "if": { "properties": { "kind": { "const": "relation" } } },
-          "then": {
-            "required": ["classes", "spanTool"],
-            "properties": {
-              "allowMultiple": false, "maxLength": false, "allowTie": false,
-              "attributes": false, "min": false, "max": false, "integer": false, "tolerance": false
+              "min": false, "max": false, "integer": false, "tolerance": false
             }
           }
         },
@@ -115,7 +104,7 @@
           "then": {
             "properties": {
               "classes": false, "allowMultiple": false, "minItems": false, "maxItems": false, "allowTie": false,
-              "attributes": false, "spanTool": false, "min": false, "max": false, "integer": false, "tolerance": false
+              "attributes": false, "min": false, "max": false, "integer": false, "tolerance": false
             }
           }
         },
@@ -124,7 +113,7 @@
           "then": {
             "properties": {
               "classes": false, "allowMultiple": false, "minItems": false, "maxItems": false, "allowTie": false, "matchThreshold": false,
-              "attributes": false, "spanTool": false, "min": false, "max": false, "integer": false, "tolerance": false
+              "attributes": false, "min": false, "max": false, "integer": false, "tolerance": false
             }
           }
         },
@@ -133,7 +122,7 @@
           "then": {
             "properties": {
               "classes": false, "allowMultiple": false, "minItems": false, "maxItems": false, "maxLength": false, "matchThreshold": false,
-              "attributes": false, "spanTool": false, "min": false, "max": false, "integer": false, "tolerance": false
+              "attributes": false, "min": false, "max": false, "integer": false, "tolerance": false
             }
           }
         },
@@ -142,7 +131,7 @@
           "then": {
             "properties": {
               "classes": false, "allowMultiple": false, "minItems": false, "maxItems": false, "maxLength": false, "allowTie": false,
-              "matchThreshold": false, "attributes": false, "spanTool": false
+              "matchThreshold": false, "attributes": false
             }
           }
         },
@@ -151,7 +140,7 @@
           "then": {
             "properties": {
               "classes": false, "allowMultiple": false, "minItems": false, "maxItems": false, "maxLength": false, "allowTie": false,
-              "attributes": false, "spanTool": false, "min": false, "max": false, "integer": false, "tolerance": false
+              "attributes": false, "min": false, "max": false, "integer": false, "tolerance": false
             }
           }
         }

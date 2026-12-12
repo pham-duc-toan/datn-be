@@ -123,7 +123,10 @@ namespace Crowd.Ledger.Api.Services
         /// <summary>Chi phi du an — chu du an hoac admin; nguoi khac / du an chua ky quy → 404.</summary>
         public async Task<ProjectCostResponse> ChiPhiDuAnAsync(Guid projectId, Caller caller, CancellationToken ct)
         {
-            ProjectEscrow? escrow = await _db.Escrows.AsNoTracking().FirstOrDefaultAsync(e => e.ProjectId == projectId, ct);
+            // Chi phi cua LAN GUI DANG HIEU LUC (khac Returned): du an tung bi tu choi / rut ve Nhap roi gui lai co nhieu dong, cac
+            // lan da tra ve khong tinh vao chi phi. Du an dang o Nhap sau khi bi rut → khong con ky quy nao → 404 nhu truoc.
+            ProjectEscrow? escrow = await _db.Escrows.AsNoTracking()
+                .FirstOrDefaultAsync(e => e.ProjectId == projectId && e.State != EscrowState.Returned, ct);
             if (escrow == null || (!caller.IsAdmin && escrow.OwnerId != caller.LayUserId()))
             {
                 throw new NotFoundException("Không tìm thấy ký quỹ của dự án này.");
@@ -135,7 +138,13 @@ namespace Crowd.Ledger.Api.Services
                 SELECT type AS ""Loai"",
                        SUM(CASE WHEN to_account = {taiKhoan} THEN amount ELSE -amount END)::bigint AS ""Tong""
                 FROM transfers
-                WHERE to_account = {taiKhoan} OR from_account = {taiKhoan}
+                WHERE (to_account = {taiKhoan} OR from_account = {taiKhoan})
+                  AND reference NOT IN (
+                      SELECT 'escrow:' || project_id || ':' || submission_round FROM project_escrows
+                       WHERE project_id = {projectId} AND state = 'Returned'
+                      UNION ALL
+                      SELECT 'refund:' || project_id || ':' || submission_round FROM project_escrows
+                       WHERE project_id = {projectId} AND state = 'Returned')
                 GROUP BY type").ToListAsync(ct);
 
             Dictionary<string, long> tong = theoLoai.ToDictionary(x => x.Loai, x => x.Tong, StringComparer.Ordinal);

@@ -166,6 +166,14 @@ namespace Crowd.Ledger.Api.Seeding
                     await LuuAsync(ct);
                 }
 
+                // Bang tong hop chi tieu (C30) da duoc LedgerWriter cong dong thoi voi tung lan ghi so o tren — doi chieu lai voi
+                // chinh so cai vua seed: lech thi kich ban seed / luat phan loai sai, dung ngay (chua commit).
+                ChiTieuDoiChieu.KetQua doiChieu = await ChiTieuDoiChieu.KiemAsync(_db, ct);
+                if (!doiChieu.Khop)
+                {
+                    throw new InvalidOperationException("Seed ledger: " + ChiTieuDoiChieu.MoTa(doiChieu));
+                }
+
                 await tx.CommitAsync(ct);
 
                 _logger.LogInformation(

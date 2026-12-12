@@ -245,15 +245,14 @@ rectangle "Nền tảng gán nhãn dữ liệu cộng đồng" {
   usecase "Xem thông báo" as UC5
   usecase "Xác minh danh tính (CCCD)" as UC6
   usecase "Quản lý dự án gán nhãn" as UC7
-  usecase "Nạp tiền, ví và hoá đơn" as UC8
+  usecase "Nạp tiền, ví và\nthống kê chi tiêu" as UC8
   usecase "Xem kết quả, xuất dữ liệu" as UC9
   usecase "Lướt chợ dự án" as UC10
   usecase "Làm bài gán nhãn" as UC11
-  usecase "Khiếu nại kết quả bài" as UC12
   usecase "Rút tiền" as UC13
   usecase "Quản lý link rút gọn" as UC14
   usecase "Vượt link (gán nhãn nhanh)" as UC15
-  usecase "Duyệt dự án, xác minh,\nrút tiền, khiếu nại" as UC16
+  usecase "Duyệt dự án, xác minh,\nrút tiền" as UC16
   usecase "Quản lý người dùng\nvà cài đặt hệ thống" as UC17
 }
 KHACH --> UC1
@@ -267,7 +266,6 @@ DN --> UC8
 DN --> UC9
 LB --> UC10
 LB --> UC11
-LB --> UC12
 LB --> UC13
 SH --> UC14
 SH --> UC13
@@ -329,10 +327,9 @@ rectangle "Module Làm bài gán nhãn" {
   usecase "Bắt đầu bài làm" as U6
   usecase "Gán nhãn từng câu\n(phân loại, khung, span,\nchép lời, so sánh cặp...)" as U7
   usecase "Lưu nháp, bỏ qua câu" as U8
-  usecase "Báo lỗi mẫu" as U9
+  usecase "Báo lỗi câu" as U9
   usecase "Nộp bài" as U10
   usecase "Xem kết quả bài" as U11
-  usecase "Khiếu nại bài" as U12
 }
 LB --> LBN
 LBN ..> DNH : <<include>>
@@ -347,7 +344,6 @@ U7 ..> U6 : <<include>>
 U8 ..> U7 : <<extend>>
 U9 ..> U7 : <<extend>>
 U10 ..> U6 : <<include>>
-U12 ..> U11 : <<extend>>
 """
 
 HINH["h3_4_uc_tai_chinh"] = r"""
@@ -360,12 +356,11 @@ rectangle "Module Ví và thanh toán" {
   usecase "Nạp tiền vào ví" as N1
   usecase "Xem số dư khả dụng\nvà số dư ký quỹ" as N2
   usecase "Xem lịch sử giao dịch" as N3
-  usecase "Xuất hoá đơn phí dịch vụ" as N4
+  usecase "Thống kê chi tiêu,\nxuất bảng kê PDF" as N4
   usecase "Xem thống kê thu nhập" as N5
   usecase "Yêu cầu rút tiền" as N6
   usecase "Duyệt nạp chuyển khoản" as N7
   usecase "Duyệt lệnh rút tiền" as N8
-  usecase "Đối soát sổ cái" as N9
 }
 DN --> N1
 DN --> N2
@@ -377,7 +372,6 @@ LB --> N5
 LB --> N6
 AD --> N7
 AD --> N8
-AD --> N9
 N1 --> CTT
 N8 --> CTT
 """
@@ -391,26 +385,22 @@ rectangle "Module Quản trị hệ thống" {
   usecase "Duyệt dự án trước khi chạy" as A1
   usecase "Duyệt xác minh danh tính" as A3
   usecase "Khoá / mở tài khoản, gỡ 2FA" as A4
-  usecase "Phân xử khiếu nại bài làm" as A5
   usecase "Xử lý hồ sơ nghi gian lận" as A6
   usecase "Quản lý cài đặt hệ thống" as A7
   usecase "Quản lý mẫu bài toán và thẻ" as A8
-  usecase "Xử lý việc cần làm tay" as A9
   usecase "Xem lịch sử request, thống kê" as A10
   usecase "Gửi thông báo toàn hệ thống" as A11
-  usecase "Kiểm duyệt link, tên miền cấm" as A12
-  usecase "Giải mã watermark tìm nguồn rò rỉ" as A13
+  usecase "Chặn tên miền,\nvô hiệu hoá link" as A12
+  usecase "Tra mã người xem\ntrên ảnh bị lộ" as A13
 }
 AD --> QT
 QT ..> DNH : <<include>>
 A1 ..> QT : <<extend>>
 A3 ..> QT : <<extend>>
 A4 ..> QT : <<extend>>
-A5 ..> QT : <<extend>>
 A6 ..> QT : <<extend>>
 A7 ..> QT : <<extend>>
 A8 ..> QT : <<extend>>
-A9 ..> QT : <<extend>>
 A10 ..> QT : <<extend>>
 A11 ..> QT : <<extend>>
 A12 ..> QT : <<extend>>
@@ -429,14 +419,12 @@ rectangle "Module Cổng vượt link" {
   usecase "Giải bài gán nhãn ngắn\n(câu thật + câu vàng)" as K2
   usecase "Xác minh chống bot" as K3
   usecase "Nhận link đích" as K4
-  usecase "Báo cáo link vi phạm" as K5
 }
 SH --> L1
 SH --> L2
 SH --> L3
 SH --> L4
 KV --> K1
-KV --> K5
 K1 ..> K2 : <<include>>
 K2 ..> K3 : <<include>>
 K4 ..> K2 : <<extend>>
@@ -475,8 +463,8 @@ rectangle "Dịch vụ nghiệp vụ (mỗi dịch vụ một CSDL riêng)" as S
   ID -[hidden]down- LI
   LI -[hidden]down- RE
 }
-queue "RabbitMQ — exchange datn.events" as MQ
-queue "Kafka — topic request-log\n(lịch sử request)" as KF
+queue "RabbitMQ — exchange datn.events\n(sự kiện nghiệp vụ)" as MQ
+queue "Kafka\nrequest-log (lịch sử request)\ngate.click-validated · gate.solved (cổng link)" as KF
 rectangle "Lưu trữ" as ST {
   database "PostgreSQL" as PG
   database "Redis" as RD
@@ -495,7 +483,7 @@ SVC <-down-> MQ
 MQ -[hidden]down- ST
 MQ -[hidden]right- KF
 GW .down.> KF
-SVC .down.> KF
+SVC <.down.> KF
 KF .down.> CH
 SVC -down-> ST
 SVC <-right-> CTT

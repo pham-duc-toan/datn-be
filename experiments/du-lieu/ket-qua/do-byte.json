@@ -1,0 +1,2227 @@
+{
+  "postgres": {
+    "identity": [
+      {
+        "bang": "outbox",
+        "dong": 347,
+        "byte_du_lieu": 245760,
+        "byte_chi_muc": 65536,
+        "byte_toast": 8192,
+        "byte_tong": 352256,
+        "byte_moi_dong": 1015.1
+      },
+      {
+        "bang": "users",
+        "dong": 104,
+        "byte_du_lieu": 57344,
+        "byte_chi_muc": 81920,
+        "byte_toast": 8192,
+        "byte_tong": 172032,
+        "byte_moi_dong": 1654.2
+      },
+      {
+        "bang": "account_tokens",
+        "dong": 95,
+        "byte_du_lieu": 32768,
+        "byte_chi_muc": 81920,
+        "byte_toast": 0,
+        "byte_tong": 139264,
+        "byte_moi_dong": 1465.9
+      },
+      {
+        "bang": "identity_verifications",
+        "dong": 31,
+        "byte_du_lieu": 16384,
+        "byte_chi_muc": 65536,
+        "byte_toast": 8192,
+        "byte_tong": 122880,
+        "byte_moi_dong": 3963.9
+      },
+      {
+        "bang": "login_sessions",
+        "dong": 139,
+        "byte_du_lieu": 40960,
+        "byte_chi_muc": 49152,
+        "byte_toast": 0,
+        "byte_tong": 114688,
+        "byte_moi_dong": 825.1
+      },
+      {
+        "bang": "level_dirty",
+        "dong": 0,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 0,
+        "byte_tong": 40960,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "processed_events",
+        "dong": 76,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 32768,
+        "byte_toast": 0,
+        "byte_tong": 40960,
+        "byte_moi_dong": 538.9
+      },
+      {
+        "bang": "session_revocations",
+        "dong": 3,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 32768,
+        "byte_toast": 0,
+        "byte_tong": 40960,
+        "byte_moi_dong": 13653.3
+      },
+      {
+        "bang": "labeler_stats",
+        "dong": 44,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 0,
+        "byte_tong": 24576,
+        "byte_moi_dong": 558.5
+      },
+      {
+        "bang": "__EFMigrationsHistory",
+        "dong": 14,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 0,
+        "byte_tong": 24576,
+        "byte_moi_dong": 1755.4
+      },
+      {
+        "bang": "two_factor",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "user_badges",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 0,
+        "byte_tong": 8192,
+        "byte_moi_dong": null
+      }
+    ],
+    "project": [
+      {
+        "bang": "outbox",
+        "dong": 510,
+        "byte_du_lieu": 491520,
+        "byte_chi_muc": 73728,
+        "byte_toast": 8192,
+        "byte_tong": 606208,
+        "byte_moi_dong": 1188.6
+      },
+      {
+        "bang": "attempts",
+        "dong": 83,
+        "byte_du_lieu": 40960,
+        "byte_chi_muc": 147456,
+        "byte_toast": 8192,
+        "byte_tong": 229376,
+        "byte_moi_dong": 2763.6
+      },
+      {
+        "bang": "projects",
+        "dong": 85,
+        "byte_du_lieu": 65536,
+        "byte_chi_muc": 81920,
+        "byte_toast": 8192,
+        "byte_tong": 188416,
+        "byte_moi_dong": 2216.7
+      },
+      {
+        "bang": "project_invitations",
+        "dong": 2,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 98304,
+        "byte_toast": 0,
+        "byte_tong": 106496,
+        "byte_moi_dong": 53248.0
+      },
+      {
+        "bang": "jobs",
+        "dong": 12,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 81920,
+        "byte_toast": 8192,
+        "byte_tong": 98304,
+        "byte_moi_dong": 8192.0
+      },
+      {
+        "bang": "project_members",
+        "dong": 172,
+        "byte_du_lieu": 40960,
+        "byte_chi_muc": 32768,
+        "byte_toast": 0,
+        "byte_tong": 98304,
+        "byte_moi_dong": 571.5
+      },
+      {
+        "bang": "samples_p54",
+        "dong": 7,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 73728,
+        "byte_toast": 8192,
+        "byte_tong": 90112,
+        "byte_moi_dong": 12873.1
+      },
+      {
+        "bang": "samples_p51",
+        "dong": 2,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 73728,
+        "byte_toast": 8192,
+        "byte_tong": 90112,
+        "byte_moi_dong": 45056.0
+      },
+      {
+        "bang": "processed_events",
+        "dong": 193,
+        "byte_du_lieu": 16384,
+        "byte_chi_muc": 49152,
+        "byte_toast": 0,
+        "byte_tong": 90112,
+        "byte_moi_dong": 466.9
+      },
+      {
+        "bang": "samples_p03",
+        "dong": 6,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 73728,
+        "byte_toast": 8192,
+        "byte_tong": 90112,
+        "byte_moi_dong": 15018.7
+      },
+      {
+        "bang": "samples_p55",
+        "dong": 10,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 73728,
+        "byte_toast": 8192,
+        "byte_tong": 90112,
+        "byte_moi_dong": 9011.2
+      },
+      {
+        "bang": "samples_p19",
+        "dong": 10,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 65536,
+        "byte_toast": 8192,
+        "byte_tong": 81920,
+        "byte_moi_dong": 8192.0
+      },
+      {
+        "bang": "samples_p18",
+        "dong": 4,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 65536,
+        "byte_toast": 8192,
+        "byte_tong": 81920,
+        "byte_moi_dong": 20480.0
+      },
+      {
+        "bang": "samples_p50",
+        "dong": 11,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 65536,
+        "byte_toast": 8192,
+        "byte_tong": 81920,
+        "byte_moi_dong": 7447.3
+      },
+      {
+        "bang": "samples_p05",
+        "dong": 3,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 65536,
+        "byte_toast": 8192,
+        "byte_tong": 81920,
+        "byte_moi_dong": 27306.7
+      },
+      {
+        "bang": "samples_p28",
+        "dong": 20,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 65536,
+        "byte_toast": 8192,
+        "byte_tong": 81920,
+        "byte_moi_dong": 4096.0
+      },
+      {
+        "bang": "samples_p31",
+        "dong": 1,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 65536,
+        "byte_toast": 8192,
+        "byte_tong": 81920,
+        "byte_moi_dong": 81920.0
+      },
+      {
+        "bang": "samples_p30",
+        "dong": 3,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 65536,
+        "byte_toast": 8192,
+        "byte_tong": 81920,
+        "byte_moi_dong": 27306.7
+      },
+      {
+        "bang": "samples_p14",
+        "dong": 12,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 65536,
+        "byte_toast": 8192,
+        "byte_tong": 81920,
+        "byte_moi_dong": 6826.7
+      },
+      {
+        "bang": "samples_p15",
+        "dong": 3,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 65536,
+        "byte_toast": 8192,
+        "byte_tong": 81920,
+        "byte_moi_dong": 27306.7
+      },
+      {
+        "bang": "samples_p04",
+        "dong": 7,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 65536,
+        "byte_toast": 8192,
+        "byte_tong": 81920,
+        "byte_moi_dong": 11702.9
+      },
+      {
+        "bang": "sample_results",
+        "dong": 36,
+        "byte_du_lieu": 32768,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 81920,
+        "byte_moi_dong": 2275.6
+      },
+      {
+        "bang": "samples_p17",
+        "dong": 15,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 65536,
+        "byte_toast": 8192,
+        "byte_tong": 81920,
+        "byte_moi_dong": 5461.3
+      },
+      {
+        "bang": "samples_p27",
+        "dong": 8,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 9216.0
+      },
+      {
+        "bang": "samples_p29",
+        "dong": 12,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 6144.0
+      },
+      {
+        "bang": "samples_p33",
+        "dong": 9,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 8192.0
+      },
+      {
+        "bang": "samples_p34",
+        "dong": 2,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 36864.0
+      },
+      {
+        "bang": "samples_p02",
+        "dong": 12,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 6144.0
+      },
+      {
+        "bang": "samples_p36",
+        "dong": 12,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 6144.0
+      },
+      {
+        "bang": "samples_p38",
+        "dong": 3,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 24576.0
+      },
+      {
+        "bang": "samples_p40",
+        "dong": 12,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 6144.0
+      },
+      {
+        "bang": "samples_p41",
+        "dong": 14,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 5266.3
+      },
+      {
+        "bang": "samples_p42",
+        "dong": 3,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 24576.0
+      },
+      {
+        "bang": "samples_p44",
+        "dong": 3,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 24576.0
+      },
+      {
+        "bang": "samples_p46",
+        "dong": 2,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 36864.0
+      },
+      {
+        "bang": "samples_p47",
+        "dong": 3,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 24576.0
+      },
+      {
+        "bang": "samples_p49",
+        "dong": 1,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 73728.0
+      },
+      {
+        "bang": "samples_p09",
+        "dong": 1,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 73728.0
+      },
+      {
+        "bang": "samples_p60",
+        "dong": 6,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 12288.0
+      },
+      {
+        "bang": "samples_p58",
+        "dong": 4,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 18432.0
+      },
+      {
+        "bang": "samples_p10",
+        "dong": 11,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 6702.5
+      },
+      {
+        "bang": "samples_p53",
+        "dong": 1,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 73728.0
+      },
+      {
+        "bang": "samples_p56",
+        "dong": 7,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 10532.6
+      },
+      {
+        "bang": "samples_p57",
+        "dong": 2,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 36864.0
+      },
+      {
+        "bang": "samples_p11",
+        "dong": 11,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 6702.5
+      },
+      {
+        "bang": "samples_p12",
+        "dong": 17,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 4336.9
+      },
+      {
+        "bang": "samples_p62",
+        "dong": 5,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 14745.6
+      },
+      {
+        "bang": "samples_p00",
+        "dong": 8,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 9216.0
+      },
+      {
+        "bang": "samples_p16",
+        "dong": 6,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 12288.0
+      },
+      {
+        "bang": "samples_p21",
+        "dong": 9,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 8192.0
+      },
+      {
+        "bang": "samples_p20",
+        "dong": 6,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 12288.0
+      },
+      {
+        "bang": "samples_p23",
+        "dong": 1,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 73728.0
+      },
+      {
+        "bang": "samples_p08",
+        "dong": 2,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 36864.0
+      },
+      {
+        "bang": "samples_p25",
+        "dong": 2,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 36864.0
+      },
+      {
+        "bang": "samples_p07",
+        "dong": 8,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 73728,
+        "byte_moi_dong": 9216.0
+      },
+      {
+        "bang": "sample_reports",
+        "dong": 14,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 49152,
+        "byte_toast": 8192,
+        "byte_tong": 65536,
+        "byte_moi_dong": 4681.1
+      },
+      {
+        "bang": "samples_p61",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 40960,
+        "byte_toast": 8192,
+        "byte_tong": 49152,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "entrance_attempts",
+        "dong": 2,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 32768,
+        "byte_toast": 8192,
+        "byte_tong": 49152,
+        "byte_moi_dong": 24576.0
+      },
+      {
+        "bang": "gold_items",
+        "dong": 34,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 32768,
+        "byte_toast": 8192,
+        "byte_tong": 49152,
+        "byte_moi_dong": 1445.6
+      },
+      {
+        "bang": "samples_p01",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 40960,
+        "byte_toast": 8192,
+        "byte_tong": 49152,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "samples_p06",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 40960,
+        "byte_toast": 8192,
+        "byte_tong": 49152,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "samples_p13",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 40960,
+        "byte_toast": 8192,
+        "byte_tong": 49152,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "samples_p22",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 40960,
+        "byte_toast": 8192,
+        "byte_tong": 49152,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "samples_p24",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 40960,
+        "byte_toast": 8192,
+        "byte_tong": 49152,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "samples_p26",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 40960,
+        "byte_toast": 8192,
+        "byte_tong": 49152,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "samples_p32",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 40960,
+        "byte_toast": 8192,
+        "byte_tong": 49152,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "samples_p35",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 40960,
+        "byte_toast": 8192,
+        "byte_tong": 49152,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "samples_p37",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 40960,
+        "byte_toast": 8192,
+        "byte_tong": 49152,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "samples_p39",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 40960,
+        "byte_toast": 8192,
+        "byte_tong": 49152,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "samples_p43",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 40960,
+        "byte_toast": 8192,
+        "byte_tong": 49152,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "samples_p45",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 40960,
+        "byte_toast": 8192,
+        "byte_tong": 49152,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "samples_p48",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 40960,
+        "byte_toast": 8192,
+        "byte_tong": 49152,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "samples_p59",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 40960,
+        "byte_toast": 8192,
+        "byte_tong": 49152,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "samples_p52",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 40960,
+        "byte_toast": 8192,
+        "byte_tong": 49152,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "samples_p63",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 40960,
+        "byte_toast": 8192,
+        "byte_tong": 49152,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "project_collections",
+        "dong": 60,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 32768,
+        "byte_toast": 8192,
+        "byte_tong": 49152,
+        "byte_moi_dong": 819.2
+      },
+      {
+        "bang": "join_requests",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 32768,
+        "byte_toast": 8192,
+        "byte_tong": 40960,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p18",
+        "dong": 1,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 32768.0
+      },
+      {
+        "bang": "annotations_p19",
+        "dong": 15,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 2184.5
+      },
+      {
+        "bang": "annotations_p20",
+        "dong": 8,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 4096.0
+      },
+      {
+        "bang": "annotations_p21",
+        "dong": 9,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 3640.9
+      },
+      {
+        "bang": "annotations_p41",
+        "dong": 26,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 1260.3
+      },
+      {
+        "bang": "annotations_p42",
+        "dong": 9,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 3640.9
+      },
+      {
+        "bang": "annotations_p07",
+        "dong": 1,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 32768.0
+      },
+      {
+        "bang": "annotations_p44",
+        "dong": 4,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 8192.0
+      },
+      {
+        "bang": "annotations_p23",
+        "dong": 1,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 32768.0
+      },
+      {
+        "bang": "annotations_p46",
+        "dong": 1,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 32768.0
+      },
+      {
+        "bang": "annotations_p47",
+        "dong": 1,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 32768.0
+      },
+      {
+        "bang": "annotations_p49",
+        "dong": 3,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 10922.7
+      },
+      {
+        "bang": "annotations_p50",
+        "dong": 20,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 1638.4
+      },
+      {
+        "bang": "annotations_p25",
+        "dong": 6,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 5461.3
+      },
+      {
+        "bang": "annotations_p02",
+        "dong": 16,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 2048.0
+      },
+      {
+        "bang": "annotations_p27",
+        "dong": 14,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 2340.6
+      },
+      {
+        "bang": "annotations_p54",
+        "dong": 15,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 2184.5
+      },
+      {
+        "bang": "annotations_p55",
+        "dong": 6,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 5461.3
+      },
+      {
+        "bang": "annotations_p28",
+        "dong": 1,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 32768.0
+      },
+      {
+        "bang": "annotations_p03",
+        "dong": 12,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 2730.7
+      },
+      {
+        "bang": "annotations_p17",
+        "dong": 12,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 2730.7
+      },
+      {
+        "bang": "annotations_p05",
+        "dong": 1,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 32768.0
+      },
+      {
+        "bang": "annotations_p14",
+        "dong": 10,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 3276.8
+      },
+      {
+        "bang": "annotations_p15",
+        "dong": 1,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 32768.0
+      },
+      {
+        "bang": "annotations_p00",
+        "dong": 18,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 1820.4
+      },
+      {
+        "bang": "annotations_p12",
+        "dong": 1,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 32768.0
+      },
+      {
+        "bang": "annotations_p60",
+        "dong": 14,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 2340.6
+      },
+      {
+        "bang": "annotations_p62",
+        "dong": 1,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 32768.0
+      },
+      {
+        "bang": "__EFMigrationsHistory",
+        "dong": 42,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 0,
+        "byte_tong": 24576,
+        "byte_moi_dong": 585.1
+      },
+      {
+        "bang": "labeler_ratings",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 24576,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "invite_codes",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 24576,
+        "byte_toast": 0,
+        "byte_tong": 24576,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "ingest_duplicate_counters",
+        "dong": 2,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 0,
+        "byte_tong": 24576,
+        "byte_moi_dong": 12288.0
+      },
+      {
+        "bang": "annotations_p58",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p59",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p63",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "sample_overrides",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "project_consents",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "owner_labeler_lists",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p61",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p01",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p04",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p06",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p08",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p09",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p10",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p11",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p13",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p16",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p22",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p24",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p26",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p29",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p30",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p31",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p32",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p33",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p34",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p35",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p36",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p37",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p38",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p39",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p40",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p43",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p45",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p48",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p51",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p52",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p53",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p56",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "annotations_p57",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "samples",
+        "dong": 317,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 0,
+        "byte_toast": 0,
+        "byte_tong": 0,
+        "byte_moi_dong": 0.0
+      },
+      {
+        "bang": "annotations",
+        "dong": 227,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 0,
+        "byte_toast": 0,
+        "byte_tong": 0,
+        "byte_moi_dong": 0.0
+      }
+    ],
+    "ledger": [
+      {
+        "bang": "transfers",
+        "dong": 236,
+        "byte_du_lieu": 81920,
+        "byte_chi_muc": 212992,
+        "byte_toast": 0,
+        "byte_tong": 319488,
+        "byte_moi_dong": 1353.8
+      },
+      {
+        "bang": "outbox",
+        "dong": 153,
+        "byte_du_lieu": 114688,
+        "byte_chi_muc": 49152,
+        "byte_toast": 8192,
+        "byte_tong": 204800,
+        "byte_moi_dong": 1338.6
+      },
+      {
+        "bang": "processed_events",
+        "dong": 201,
+        "byte_du_lieu": 49152,
+        "byte_chi_muc": 49152,
+        "byte_toast": 0,
+        "byte_tong": 122880,
+        "byte_moi_dong": 611.3
+      },
+      {
+        "bang": "accounts",
+        "dong": 134,
+        "byte_du_lieu": 16384,
+        "byte_chi_muc": 57344,
+        "byte_toast": 0,
+        "byte_tong": 106496,
+        "byte_moi_dong": 794.7
+      },
+      {
+        "bang": "withdrawals",
+        "dong": 4,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 65536,
+        "byte_toast": 8192,
+        "byte_tong": 81920,
+        "byte_moi_dong": 20480.0
+      },
+      {
+        "bang": "earnings",
+        "dong": 55,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 65536,
+        "byte_toast": 0,
+        "byte_tong": 73728,
+        "byte_moi_dong": 1340.5
+      },
+      {
+        "bang": "project_escrows",
+        "dong": 67,
+        "byte_du_lieu": 16384,
+        "byte_chi_muc": 32768,
+        "byte_toast": 0,
+        "byte_tong": 73728,
+        "byte_moi_dong": 1100.4
+      },
+      {
+        "bang": "invoices",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 32768,
+        "byte_toast": 8192,
+        "byte_tong": 40960,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "__EFMigrationsHistory",
+        "dong": 20,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 0,
+        "byte_tong": 24576,
+        "byte_moi_dong": 1228.8
+      },
+      {
+        "bang": "gate_clicks",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 16384,
+        "byte_toast": 0,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      }
+    ],
+    "payment": [
+      {
+        "bang": "payment_intents",
+        "dong": 25,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 106496,
+        "byte_toast": 8192,
+        "byte_tong": 122880,
+        "byte_moi_dong": 4915.2
+      },
+      {
+        "bang": "outbox",
+        "dong": 24,
+        "byte_du_lieu": 24576,
+        "byte_chi_muc": 49152,
+        "byte_toast": 8192,
+        "byte_tong": 106496,
+        "byte_moi_dong": 4437.3
+      },
+      {
+        "bang": "payouts",
+        "dong": 3,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 81920,
+        "byte_toast": 8192,
+        "byte_tong": 98304,
+        "byte_moi_dong": 32768.0
+      },
+      {
+        "bang": "processed_events",
+        "dong": 3,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 32768,
+        "byte_toast": 0,
+        "byte_tong": 40960,
+        "byte_moi_dong": 13653.3
+      },
+      {
+        "bang": "gateway_reconciliations",
+        "dong": 12,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 2730.7
+      },
+      {
+        "bang": "__EFMigrationsHistory",
+        "dong": 7,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 0,
+        "byte_tong": 24576,
+        "byte_moi_dong": 3510.9
+      }
+    ],
+    "quality": [
+      {
+        "bang": "outbox",
+        "dong": 77,
+        "byte_du_lieu": 73728,
+        "byte_chi_muc": 49152,
+        "byte_toast": 8192,
+        "byte_tong": 163840,
+        "byte_moi_dong": 2127.8
+      },
+      {
+        "bang": "project_gradings",
+        "dong": 25,
+        "byte_du_lieu": 16384,
+        "byte_chi_muc": 49152,
+        "byte_toast": 8192,
+        "byte_tong": 106496,
+        "byte_moi_dong": 4259.8
+      },
+      {
+        "bang": "processed_events",
+        "dong": 122,
+        "byte_du_lieu": 40960,
+        "byte_chi_muc": 32768,
+        "byte_toast": 0,
+        "byte_tong": 98304,
+        "byte_moi_dong": 805.8
+      },
+      {
+        "bang": "fraud_cases",
+        "dong": 4,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 81920,
+        "byte_toast": 8192,
+        "byte_tong": 98304,
+        "byte_moi_dong": 24576.0
+      },
+      {
+        "bang": "freetext_vectors",
+        "dong": 5,
+        "byte_du_lieu": 16384,
+        "byte_chi_muc": 32768,
+        "byte_toast": 8192,
+        "byte_tong": 81920,
+        "byte_moi_dong": 16384.0
+      },
+      {
+        "bang": "pending_attempts",
+        "dong": 0,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 49152,
+        "byte_toast": 0,
+        "byte_tong": 73728,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "jobs",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 32768,
+        "byte_toast": 8192,
+        "byte_tong": 40960,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "project_archives",
+        "dong": 35,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 32768,
+        "byte_toast": 0,
+        "byte_tong": 40960,
+        "byte_moi_dong": 1170.3
+      },
+      {
+        "bang": "sample_majorities",
+        "dong": 35,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 936.2
+      },
+      {
+        "bang": "project_reports",
+        "dong": 1,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 32768.0
+      },
+      {
+        "bang": "reputations",
+        "dong": 40,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 0,
+        "byte_tong": 24576,
+        "byte_moi_dong": 614.4
+      },
+      {
+        "bang": "schema_migrations",
+        "dong": 9,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 0,
+        "byte_tong": 24576,
+        "byte_moi_dong": 2730.7
+      },
+      {
+        "bang": "review_results",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 8192,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      }
+    ],
+    "notification": [
+      {
+        "bang": "notifications",
+        "dong": 293,
+        "byte_du_lieu": 122880,
+        "byte_chi_muc": 114688,
+        "byte_toast": 8192,
+        "byte_tong": 278528,
+        "byte_moi_dong": 950.6
+      },
+      {
+        "bang": "processed_events",
+        "dong": 520,
+        "byte_du_lieu": 81920,
+        "byte_chi_muc": 90112,
+        "byte_toast": 0,
+        "byte_tong": 196608,
+        "byte_moi_dong": 378.1
+      },
+      {
+        "bang": "transactional_emails",
+        "dong": 109,
+        "byte_du_lieu": 81920,
+        "byte_chi_muc": 32768,
+        "byte_toast": 8192,
+        "byte_tong": 155648,
+        "byte_moi_dong": 1428.0
+      },
+      {
+        "bang": "outbox",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 24576,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "__EFMigrationsHistory",
+        "dong": 8,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 0,
+        "byte_tong": 24576,
+        "byte_moi_dong": 3072.0
+      },
+      {
+        "bang": "broadcast_cursors",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 16384,
+        "byte_toast": 0,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "language_preferences",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 0,
+        "byte_tong": 8192,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "email_preferences",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 0,
+        "byte_tong": 8192,
+        "byte_moi_dong": null
+      }
+    ],
+    "admin": [
+      {
+        "bang": "outbox",
+        "dong": 93,
+        "byte_du_lieu": 73728,
+        "byte_chi_muc": 49152,
+        "byte_toast": 8192,
+        "byte_tong": 163840,
+        "byte_moi_dong": 1761.7
+      },
+      {
+        "bang": "setting_history",
+        "dong": 290,
+        "byte_du_lieu": 40960,
+        "byte_chi_muc": 57344,
+        "byte_toast": 8192,
+        "byte_tong": 131072,
+        "byte_moi_dong": 452.0
+      },
+      {
+        "bang": "settings",
+        "dong": 210,
+        "byte_du_lieu": 24576,
+        "byte_chi_muc": 32768,
+        "byte_toast": 8192,
+        "byte_tong": 90112,
+        "byte_moi_dong": 429.1
+      },
+      {
+        "bang": "workspace_templates",
+        "dong": 6,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 49152,
+        "byte_toast": 8192,
+        "byte_tong": 65536,
+        "byte_moi_dong": 10922.7
+      },
+      {
+        "bang": "manual_actions",
+        "dong": 1,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 32768,
+        "byte_toast": 8192,
+        "byte_tong": 49152,
+        "byte_moi_dong": 49152.0
+      },
+      {
+        "bang": "announcements",
+        "dong": 1,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 32768,
+        "byte_toast": 8192,
+        "byte_tong": 49152,
+        "byte_moi_dong": 49152.0
+      },
+      {
+        "bang": "processed_events",
+        "dong": 1,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 32768,
+        "byte_toast": 0,
+        "byte_tong": 40960,
+        "byte_moi_dong": 40960.0
+      },
+      {
+        "bang": "tags",
+        "dong": 27,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 32768,
+        "byte_toast": 0,
+        "byte_tong": 40960,
+        "byte_moi_dong": 1517.0
+      },
+      {
+        "bang": "__EFMigrationsHistory",
+        "dong": 11,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 0,
+        "byte_tong": 24576,
+        "byte_moi_dong": 2234.2
+      }
+    ],
+    "link": [
+      {
+        "bang": "outbox",
+        "dong": 32,
+        "byte_du_lieu": 40960,
+        "byte_chi_muc": 49152,
+        "byte_toast": 8192,
+        "byte_tong": 122880,
+        "byte_moi_dong": 3840.0
+      },
+      {
+        "bang": "links",
+        "dong": 25,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 81920,
+        "byte_toast": 8192,
+        "byte_tong": 98304,
+        "byte_moi_dong": 3932.2
+      },
+      {
+        "bang": "referrals",
+        "dong": 4,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 65536,
+        "byte_toast": 0,
+        "byte_tong": 73728,
+        "byte_moi_dong": 18432.0
+      },
+      {
+        "bang": "api_keys",
+        "dong": 2,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 32768,
+        "byte_toast": 0,
+        "byte_tong": 40960,
+        "byte_moi_dong": 20480.0
+      },
+      {
+        "bang": "referral_codes",
+        "dong": 4,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 32768,
+        "byte_toast": 0,
+        "byte_tong": 40960,
+        "byte_moi_dong": 10240.0
+      },
+      {
+        "bang": "blocked_domains",
+        "dong": 1,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": 32768.0
+      },
+      {
+        "bang": "__EFMigrationsHistory",
+        "dong": 7,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 0,
+        "byte_tong": 24576,
+        "byte_moi_dong": 3510.9
+      },
+      {
+        "bang": "campaigns",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 16384,
+        "byte_toast": 0,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "processed_events",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 16384,
+        "byte_toast": 0,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      }
+    ],
+    "gate": [
+      {
+        "bang": "outbox",
+        "dong": 24,
+        "byte_du_lieu": 49152,
+        "byte_chi_muc": 49152,
+        "byte_toast": 8192,
+        "byte_tong": 131072,
+        "byte_moi_dong": 5461.3
+      },
+      {
+        "bang": "__EFMigrationsHistory",
+        "dong": 4,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 0,
+        "byte_tong": 24576,
+        "byte_moi_dong": 6144.0
+      },
+      {
+        "bang": "processed_events",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 16384,
+        "byte_toast": 0,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      }
+    ],
+    "reco": [
+      {
+        "bang": "processed_events",
+        "dong": 510,
+        "byte_du_lieu": 65536,
+        "byte_chi_muc": 81920,
+        "byte_toast": 0,
+        "byte_tong": 172032,
+        "byte_moi_dong": 337.3
+      },
+      {
+        "bang": "labeler_profile",
+        "dong": 51,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 8192,
+        "byte_tong": 65536,
+        "byte_moi_dong": 1285.0
+      },
+      {
+        "bang": "tag_dictionary",
+        "dong": 19,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 32768,
+        "byte_toast": 0,
+        "byte_tong": 40960,
+        "byte_moi_dong": 2155.8
+      },
+      {
+        "bang": "outbox",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 24576,
+        "byte_toast": 8192,
+        "byte_tong": 32768,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "__EFMigrationsHistory",
+        "dong": 3,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 0,
+        "byte_tong": 24576,
+        "byte_moi_dong": 8192.0
+      },
+      {
+        "bang": "liked_projects",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 16384,
+        "byte_toast": 0,
+        "byte_tong": 16384,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "model_versions",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 0,
+        "byte_tong": 8192,
+        "byte_moi_dong": null
+      },
+      {
+        "bang": "hidden_projects",
+        "dong": 0,
+        "byte_du_lieu": 0,
+        "byte_chi_muc": 8192,
+        "byte_toast": 0,
+        "byte_tong": 8192,
+        "byte_moi_dong": null
+      }
+    ],
+    "ml": [
+      {
+        "bang": "embedding_cache",
+        "dong": 5,
+        "byte_du_lieu": 16384,
+        "byte_chi_muc": 49152,
+        "byte_toast": 8192,
+        "byte_tong": 98304,
+        "byte_moi_dong": 19660.8
+      },
+      {
+        "bang": "schema_migrations",
+        "dong": 2,
+        "byte_du_lieu": 8192,
+        "byte_chi_muc": 16384,
+        "byte_toast": 0,
+        "byte_tong": 24576,
+        "byte_moi_dong": 12288.0
+      }
+    ]
+  },
+  "clickhouse": [
+    {
+      "bang": "admin.request_log",
+      "dong": 4513,
+      "byte_dia": 1143680,
+      "byte_chua_nen": 13136420,
+      "byte_moi_dong": 253.4
+    },
+    {
+      "bang": "ledger.transfers",
+      "dong": 236,
+      "byte_dia": 16407,
+      "byte_chua_nen": 39139,
+      "byte_moi_dong": 69.5
+    },
+    {
+      "bang": "gate_db.click_events",
+      "dong": 100,
+      "byte_dia": 7937,
+      "byte_chua_nen": 17038,
+      "byte_moi_dong": 79.4
+    },
+    {
+      "bang": "ledger.so_du_ngay",
+      "dong": 150,
+      "byte_dia": 7573,
+      "byte_chua_nen": 12936,
+      "byte_moi_dong": 50.5
+    },
+    {
+      "bang": "ledger.pg_bien_dong",
+      "dong": 159,
+      "byte_dia": 7317,
+      "byte_chua_nen": 13979,
+      "byte_moi_dong": 46.0
+    },
+    {
+      "bang": "reco.reco_events",
+      "dong": 196,
+      "byte_dia": 7231,
+      "byte_chua_nen": 12888,
+      "byte_moi_dong": 36.9
+    },
+    {
+      "bang": "ledger.pg_so_du",
+      "dong": 155,
+      "byte_dia": 5650,
+      "byte_chua_nen": 12403,
+      "byte_moi_dong": 36.5
+    },
+    {
+      "bang": "admin.thong_ke_ngay",
+      "dong": 11,
+      "byte_dia": 3746,
+      "byte_chua_nen": 1085,
+      "byte_moi_dong": 340.5
+    },
+    {
+      "bang": "ledger.doi_soat",
+      "dong": 14,
+      "byte_dia": 2606,
+      "byte_chua_nen": 1854,
+      "byte_moi_dong": 186.1
+    },
+    {
+      "bang": "reco.feed_served",
+      "dong": 10,
+      "byte_dia": 2582,
+      "byte_chua_nen": 3387,
+      "byte_moi_dong": 258.2
+    },
+    {
+      "bang": "reco.reco_daily",
+      "dong": 5,
+      "byte_dia": 551,
+      "byte_chua_nen": 195,
+      "byte_moi_dong": 110.2
+    }
+  ],
+  "minio": [
+    {
+      "bucket": "avatars",
+      "byte": 12778,
+      "object": 1,
+      "byte_moi_object": 12778.0
+    },
+    {
+      "bucket": "datasets",
+      "byte": 11626459,
+      "object": 135,
+      "byte_moi_object": 86121.9
+    },
+    {
+      "bucket": "exports",
+      "byte": 4096,
+      "object": 0,
+      "byte_moi_object": null
+    },
+    {
+      "bucket": "identity-docs",
+      "byte": 366644,
+      "object": 54,
+      "byte_moi_object": 6789.7
+    },
+    {
+      "bucket": "media",
+      "byte": 4096,
+      "object": 0,
+      "byte_moi_object": null
+    },
+    {
+      "bucket": "ml-models",
+      "byte": 4096,
+      "object": 0,
+      "byte_moi_object": null
+    }
+  ],
+  "redis": {
+    "redis-gateway": {
+      "used_memory": 1436232,
+      "khoa": 0
+    },
+    "redis-gate": {
+      "used_memory": 2001712,
+      "khoa": 24
+    },
+    "redis-reco": {
+      "used_memory": 1858016,
+      "khoa": 3
+    }
+  }
+}

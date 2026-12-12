@@ -33,7 +33,6 @@ namespace Crowd.Project.Infrastructure.Persistence.Configurations
             builder.Property(x => x.PausedAt).HasColumnName("paused_at");
             builder.Property(x => x.FinishReason).HasColumnName("finish_reason").HasMaxLength(20);
             builder.Property(x => x.GradedAt).HasColumnName("graded_at");
-            builder.Property(x => x.AppealDeadline).HasColumnName("appeal_deadline");
             builder.Property(x => x.SettledAt).HasColumnName("settled_at");
             builder.Property(x => x.PassedCount).HasColumnName("passed_count");
             builder.Property(x => x.FinalProgressJson).HasColumnName("final_progress").HasColumnType("jsonb");
@@ -42,11 +41,6 @@ namespace Crowd.Project.Infrastructure.Persistence.Configurations
             builder.Ignore(x => x.DaDongThuBai);
 
             builder.HasOne<LabelingProject>().WithOne().HasForeignKey<CollectionRound>(x => x.ProjectId).OnDelete(DeleteBehavior.Cascade);
-
-            // Worker: du an da cham cho chot (het han khieu nai).
-            builder.HasIndex(x => x.AppealDeadline)
-                .HasFilter("graded_at IS NOT NULL AND settled_at IS NULL")
-                .HasDatabaseName("ix_project_collections_cho_chot");
 
             // Tong quan admin (3.56): dem du an da cham theo ngay.
             builder.HasIndex(x => x.GradedAt).HasFilter("graded_at IS NOT NULL").HasDatabaseName("ix_project_collections_da_cham");
@@ -92,13 +86,6 @@ namespace Crowd.Project.Infrastructure.Persistence.Configurations
             builder.Property(x => x.Rewarded).HasColumnName("rewarded");
             builder.Property(x => x.GradedAt).HasColumnName("graded_at");
 
-            builder.Property(x => x.AppealState).HasColumnName("appeal_state").HasConversion<string>().HasMaxLength(20).IsRequired();
-            builder.Property(x => x.AppealMessage).HasColumnName("appeal_message").HasMaxLength(Attempt.DoDaiKhieuNaiToiDa);
-            builder.Property(x => x.AppealedAt).HasColumnName("appealed_at");
-            builder.Property(x => x.AppealNote).HasColumnName("appeal_note").HasMaxLength(Attempt.DoDaiKhieuNaiToiDa);
-            builder.Property(x => x.AppealResolvedBy).HasColumnName("appeal_resolved_by");
-            builder.Property(x => x.AppealResolvedAt).HasColumnName("appeal_resolved_at");
-
             builder.Ignore(x => x.DangLam);
             builder.Ignore(x => x.DatCuoiCung);
             builder.Ignore(x => x.DuocThuong);
@@ -121,22 +108,17 @@ namespace Crowd.Project.Infrastructure.Persistence.Configurations
             // "Bai cua toi" va "nhan cua toi" (doc qua attempts, khong quet 64 phan vung annotations).
             builder.HasIndex(x => new { x.LabelerId, x.StartedAt }).HasDatabaseName("ix_attempts_labeler");
 
-            // So cau duoc chap nhan / bang xep hang cua identity (gRPC LabelerStatsData, 3.24): chi bai dat hoac khieu
-            // nai duoc chap nhan — truoc la bo dem labeler_stats.approved_count chep lai o identity.
+            // So cau duoc chap nhan / bang xep hang cua identity (gRPC LabelerStatsData, 3.24): chi bai dat — truoc la
+            // bo dem labeler_stats.approved_count chep lai o identity.
             builder.HasIndex(x => x.LabelerId)
-                .HasFilter("passed = true OR appeal_state = 'Accepted'")
+                .HasFilter("passed = true")
                 .HasDatabaseName("ix_attempts_chap_nhan");
 
             // Worker tim bai qua han giu.
             builder.HasIndex(x => x.ExpiresAt).HasFilter("state = 'InProgress'").HasDatabaseName("ix_attempts_het_han");
 
-            // Hang doi khieu nai cua admin.
-            builder.HasIndex(x => x.AppealedAt, "ix_attempts_khieu_nai_mo").HasFilter("appeal_state = 'Open'");
-
-            // Tong quan admin (3.56): dem bai nop / khieu nai theo ngay — quet khoang index, khong quet bang.
+            // Tong quan admin (3.56): dem bai nop theo ngay — quet khoang index, khong quet bang.
             builder.HasIndex(x => x.SubmittedAt).HasFilter("submitted_at IS NOT NULL").HasDatabaseName("ix_attempts_nop");
-            // Cung cot appealed_at voi ix_attempts_khieu_nai_mo nhung khac dieu kien loc → dat ten rieng (EF gop index trung cot).
-            builder.HasIndex(x => x.AppealedAt, "ix_attempts_khieu_nai").HasFilter("appealed_at IS NOT NULL");
 
             // Chong gian lan (quality-svc hoi qua gRPC FindSharedSubmitters, 3.22): ai nop bai tu cung IP / thiet
             // bi trong mot khoang thoi gian — truoc la bang fraud_submissions chep lai o quality.
@@ -174,9 +156,11 @@ namespace Crowd.Project.Infrastructure.Persistence.Configurations
 
             // Moi bai bao mot cau mot lan.
             builder.HasIndex(x => new { x.AttemptId, x.SampleId }).IsUnique().HasDatabaseName("ux_sample_reports_attempt_sample");
-            // Chu du an xem bao loi cua du an; dem so nguoi bao moi mau.
-            builder.HasIndex(x => new { x.ProjectId, x.State, x.CreatedAt }).HasDatabaseName("ix_sample_reports_du_an");
-            builder.HasIndex(x => new { x.ProjectId, x.SampleId }).HasDatabaseName("ix_sample_reports_mau");
+            // Man "cau bi bao loi": GROUP BY sample_id trong mot du an, dem theo state, lay created_at moi nhat, dem theo ly do —
+            // chi muc phu (INCLUDE state, created_at, reason) de gop khong phai doc bang. Xu ly theo cau cung di theo (project, sample).
+            builder.HasIndex(x => new { x.ProjectId, x.SampleId })
+                .IncludeProperties(x => new { x.State, x.CreatedAt, x.Reason })
+                .HasDatabaseName("ix_sample_reports_mau");
         }
     }
 
@@ -207,7 +191,7 @@ namespace Crowd.Project.Infrastructure.Persistence.Configurations
 
             // KHONG dung xmin lam khoa lac quan o day: bang PHAN VUNG khong cho "INSERT ... RETURNING xmin" (Postgres
             // bao "cannot retrieve a system column in this context"). Cung khong can: nhan chi INSERT luc nop / gate.solved,
-            // khong bao gio UPDATE (cham va khieu nai chi sua attempts).
+            // khong bao gio UPDATE (cham chi sua attempts).
         }
     }
 

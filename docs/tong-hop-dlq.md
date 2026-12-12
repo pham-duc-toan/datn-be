@@ -1,6 +1,6 @@
 # Tổng hợp: khi nào một việc nền bị kẹt (vào hàng lỗi) — toàn dự án
 
-Lập 10/12/2026. Phạm vi: **78 hàng lỗi** của 9 dịch vụ (danh sách đầy đủ ở Phụ lục A).
+Lập 10/12/2026. Phạm vi: **72 hàng lỗi** của 9 dịch vụ (78 lúc lập; bỏ 2 hàng `click-validated` của ledger và `gate-solved` của project khi hai tin cổng link chuyển sang Kafka, kiến trúc 3.75 — chúng có hàng lỗi riêng kiểu khác, xem “Phụ lục A2”; bỏ 3 hàng `media chuan-hoa`, `media samples-ingested`, `project video-prepared` khi bỏ toàn bộ watermark / cắt video HLS, C23, 12/2026; bỏ 3 hàng `attempt-appeal-resolved` của identity / ledger / notification khi bỏ khiếu nại; thêm 2 hàng `project-returned-to-draft` của ledger / notification khi từ chối / huỷ gửi duyệt về Nháp, 12/2026) (danh sách đầy đủ ở Phụ lục A).
 
 Cách làm:
 1. Đọc cách xử lý của **mọi** nơi nhận tin.
@@ -21,8 +21,8 @@ Ví dụ một việc nền: “admin duyệt dự án → sổ tiền ghi đi�
 | Gặp gì | Xử lý | Vào hàng lỗi? |
 |---|---|---|
 | Kết quả nghiệp vụ dự kiến (ví thiếu tiền khi đăng, hết ngân sách cổng link, file video hỏng) | Đi nhánh bình thường: báo người dùng, dự án quay về Nháp… | Không |
-| Việc cần người quyết (két đã hoàn về người thuê mà vẫn còn bài đạt cần trả) | Mở “việc cần xử lý tay” cho admin | Không |
-| Mọi lỗi khác | Thử lại 5 lần, cách nhau 1, 3, 9, 27, 30 giây (khoảng 70 giây). Vẫn lỗi thì vào hàng lỗi: đội kỹ thuật nhận email, trang “Tình trạng hệ thống” báo đỏ | **Có** |
+| Dữ liệu hỏng / code lỗi có kết cục chắc chắn (két đã hoàn về người thuê mà vẫn còn bài đạt cần trả; lệnh rút không tồn tại…) — chỉ xảy ra khi code lỗi, không phải việc hằng ngày | Quay lui, ghi log Error, gửi **một email cho đội kỹ thuật** cho mỗi ca (không còn việc cho admin, 3.74); thử lại vô ích nên không vào hàng lỗi | Không |
+| Mọi lỗi khác | Thử lại 5 lần, cách nhau 1, 3, 9, 27, 30 giây (khoảng 70 giây). Vẫn lỗi thì vào hàng lỗi: đội kỹ thuật nhận email (admin không còn thẻ “Tình trạng hệ thống”; xem hàng lỗi ở RabbitMQ, log ở Kibana) | **Có** |
 | Tin sai khuôn (hai dịch vụ lệch phiên bản) | Không thử lại | **Có, ngay lập tức** |
 
 Tin vào hàng lỗi **không mất**. Đội kỹ thuật sửa nguyên nhân rồi đẩy tin về hàng cũ. Chạy lại bao nhiêu lần thì việc cũng chỉ được làm một lần (đã kiểm: trả thưởng chạy lại hai lần vẫn chỉ cộng 10.000 đ một lần).
@@ -77,7 +77,7 @@ Ngoài bốn nhóm này chỉ còn các **chốt chặn phòng hờ** (mục 5):
 
 (Hai tin thử nghiệm đã được xoá khỏi hàng lỗi sau khi kiểm. Hiện mọi hàng lỗi đều trống.)
 
-### 1.3 Video rất dài — [CHƯA CHẠY: cần một video vài giờ, mỗi lần thử mất hơn 5 giờ]
+### 1.3 Video rất dài — **ĐÃ BỎ Ở C23 (không còn cắt video, nên không còn việc nào kẹt vì video dài)**; mô tả cũ: [CHƯA CHẠY: cần một video vài giờ, mỗi lần thử mất hơn 5 giờ]
 
 **Bình thường**
 1. Người thuê tải video lên (mỗi file tối đa 5 GB, **không giới hạn thời lượng**).
@@ -98,10 +98,10 @@ Ngoài bốn nhóm này chỉ còn các **chốt chặn phòng hờ** (mục 5):
 | Nghi vấn | Vì sao không xảy ra |
 |---|---|
 | Admin xác nhận gian lận, ghi chú gần 1000 ký tự, tích “khoá tài khoản” → lý do khoá = “Gian lan (ho so ‹mã›): ‹ghi chú›” vượt 1000 ký tự | Hàm khoá của hệ thống **tự cắt** lý do còn 1000 ký tự trước khi lưu |
-| Lý do khoá, từ chối rút tiền, từ chối CCCD, từ chối đơn tham gia, ghi chú khiếu nại, lý do huỷ dự án dài → thông báo tràn | Các lý do này tối đa 500–1000 ký tự, còn nội dung thông báo chứa được 2000 |
+| Lý do khoá, từ chối rút tiền, từ chối CCCD, từ chối đơn tham gia, lý do huỷ dự án dài → thông báo tràn | Các lý do này tối đa 500–1000 ký tự, còn nội dung thông báo chứa được 2000 |
 | Thông báo toàn hệ thống có tiêu đề hoặc nội dung dài | Trang admin giới hạn đúng bằng chỗ lưu (200 / 2000) |
 | Tóm tắt đối soát dài → thư báo đội kỹ thuật tràn | Đã cắt còn 1500 ký tự trước khi gửi |
-| Việc cần xử lý tay có tiêu đề hoặc mô tả dài | Admin tự cắt trước khi lưu |
+| Ca kỹ thuật có tiêu đề hoặc mô tả dài | Cắt còn 300 / 1000 ký tự trước khi phát; email cắt thêm cho vừa cột (200 / 4000) |
 | Admin từ chối dự án rồi người thuê đăng lại → ký quỹ cũ chặn lần giữ tiền mới | Từ chối đưa dự án sang “Đã huỷ” nên không đăng lại được. Thiếu tiền thì dự án về Nháp và chưa có két, nên đăng lại bình thường |
 | Khoá tài khoản đúng lúc labeler đang nộp bài | Hai bên xếp hàng theo dòng dữ liệu; bên đến sau thấy trạng thái mới, không ném lỗi |
 
@@ -119,13 +119,12 @@ Không mất tin. Bật lại thành phần đó rồi chạy lại là xong. B�
 | | Admin duyệt lệnh nạp | Ví không tăng | [CÙNG CƠ CHẾ] |
 | | Người thuê bấm Đăng | Dự án đứng ở “Đang ký quỹ” (không huỷ, không xoá được, xem mục 6 câu 1) | [ĐÃ CHẠY THẬT] (case 15) |
 | | Đóng thu bài và chấm xong | Labeler đạt nhưng chưa có tiền | [CÙNG CƠ CHẾ] |
-| | Admin chấp nhận khiếu nại | Bài thành đạt nhưng chưa có tiền | [CÙNG CƠ CHẾ] |
-| | Khách vượt cổng link | Người chia sẻ chưa được trả | [CÙNG CƠ CHẾ] |
+| | Khách vượt cổng link | Người chia sẻ chưa được trả **ngay**; lượt nằm chờ trong Kafka (không vào hàng lỗi, không mất), sổ tiền sống lại thì tự trả tiếp đúng thứ tự (kiến trúc 3.75) | [CÙNG CƠ CHẾ] — cần E2E mới |
 | | Dự án kết thúc hoặc bị huỷ | Ký quỹ còn dư chưa về ví người thuê | [CÙNG CƠ CHẾ] |
 | | Chuyển khoản rút tiền xong hoặc thất bại | Lệnh rút đứng ở “đang chuyển”; chuyển thất bại thì tiền chưa về lại ví | [CÙNG CƠ CHẾ] |
 | **CSDL dự án** | Sổ tiền vừa giữ ký quỹ | **Ví đã trừ tiền** mà dự án vẫn đứng “Đang ký quỹ” | [CÙNG CƠ CHẾ] |
-| | Chấm xong | Bài không hiện đạt/trượt, chưa mở được khiếu nại (tiền thưởng vẫn trả, vì sổ tiền nhận tin riêng) | [CÙNG CƠ CHẾ] |
-| | Khách vượt cổng link | Nhãn của lượt đó không vào kết quả dự án (người chia sẻ vẫn được trả) | [CÙNG CƠ CHẾ] |
+| | Chấm xong | Bài không hiện đạt/trượt, dự án chưa sang “Hoàn thành” (tiền thưởng vẫn trả, vì sổ tiền nhận tin riêng) | [CÙNG CƠ CHẾ] |
+| | Khách vượt cổng link | Nhãn của lượt đó chưa vào kết quả dự án **ngay**; lượt nằm chờ trong Kafka (không mất), CSDL dự án sống lại thì tự ghi tiếp (người chia sẻ vẫn được trả) | [CÙNG CƠ CHẾ] — cần E2E mới |
 | | Video vừa cắt xong | Người thuê vẫn thấy “video đang xử lý”, chưa đăng được | [CÙNG CƠ CHẾ] |
 | | Admin khoá tài khoản | Bài đang làm của người bị khoá chưa bị thu hồi (suất vẫn bị giữ) | [CÙNG CƠ CHẾ] |
 | | Người được mời bằng email vừa xác thực email | Không thấy lời mời trong tài khoản | [CÙNG CƠ CHẾ] |
@@ -134,12 +133,12 @@ Không mất tin. Bật lại thành phần đó rồi chạy lại là xong. B�
 | | Labeler nộp bài | Bài không vào hàng kiểm gian lận và chấm câu trả lời mở | [CÙNG CƠ CHẾ] |
 | | Dự án kết thúc hoặc huỷ | Mốc đóng dự án chưa được ghi, nên dữ liệu chấm chưa được lưu trữ và dọn đúng hạn (người dùng không thấy gì khác) | [CÙNG CƠ CHẾ] |
 | **CSDL tài khoản** | Admin xác nhận gian lận và tích khoá | **Tài khoản chưa bị khoá**: vẫn đăng nhập, vẫn làm bài | [CÙNG CƠ CHẾ] |
-| | Chấm xong, khiếu nại xong, uy tín đổi | Cấp độ và huy hiệu chưa cập nhật | [CÙNG CƠ CHẾ] |
+| | Chấm xong, uy tín đổi | Cấp độ và huy hiệu chưa cập nhật | [CÙNG CƠ CHẾ] |
 | | Admin gộp thẻ chủ đề | Hồ sơ labeler vẫn mang thẻ cũ | [CÙNG CƠ CHẾ] |
 | **Dịch vụ tài khoản** (không phải CSDL) | Người được mời bằng email đăng ký rồi xác thực email | Lời mời không tự gắn vào tài khoản | [CÙNG CƠ CHẾ] |
-| **CSDL thông báo** | Bất cứ việc gì có thông báo | Thông báo không hiện, thư không đi, **kể cả thư xác thực email và thư đặt lại mật khẩu** (người dùng bấm “Gửi lại” sau khi CSDL lên thì nhận được). Chính thư báo động hàng lỗi cho đội kỹ thuật cũng không đi; trang “Tình trạng hệ thống” vẫn báo | [CÙNG CƠ CHẾ] |
+| **CSDL thông báo** | Bất cứ việc gì có thông báo | Thông báo không hiện, thư không đi, **kể cả thư xác thực email và thư đặt lại mật khẩu** (người dùng bấm “Gửi lại” sau khi CSDL lên thì nhận được). Chính thư báo động hàng lỗi cho đội kỹ thuật cũng không đi; số message trong hàng lỗi vẫn xem được ở RabbitMQ | [CÙNG CƠ CHẾ] |
 | **CSDL thanh toán** | Admin duyệt lệnh rút | Lệnh rút không vào danh sách chờ chuyển khoản; người dùng thấy “đang xử lý” mãi | [CÙNG CƠ CHẾ] |
-| **CSDL admin** | Bất cứ việc gì sinh “việc cần xử lý tay” | Admin **không thấy việc đó**, không có gì báo | [CÙNG CƠ CHẾ] |
+| **CSDL admin** | Đọc / sửa setting, mẫu bài toán, thông báo toàn hệ thống (từ 3.74 không còn “việc cần xử lý tay”) | Không đọc được setting mới, không tạo được mẫu / thông báo; các dịch vụ khác dùng setting đã nạp trong bộ nhớ | [CÙNG CƠ CHẾ] |
 | **CSDL gợi ý** | Labeler bắt đầu, nộp, bỏ dở bài; dự án được chấm; tài khoản mới đăng ký | Sở thích thiếu các hành vi đó; **trang Chợ dự án lỗi 500** trong lúc sập | [ĐÃ CHẠY THẬT] |
 | **Redis gợi ý** | Labeler tham gia dự án, bắt đầu làm; chủ dự án chặn hoặc bỏ chặn labeler | Kẹt **cả** “ghi nhận tham gia” lẫn “ghi nhận bắt đầu làm”; Chợ dự án lỗi 500 trong lúc sập | [ĐÃ CHẠY THẬT] |
 | **Kho file** | Người thuê vừa tải video; bật xem trước | Mỗi lượt xử lý, thư viện kho file tự thử thêm (~50 giây), nên **kho phải sập quá khoảng 4–5 phút** mới kẹt. Kẹt thì “video đang xử lý” mãi, bản xem trước không có | [ĐÃ CHẠY THẬT] sập ~3 phút thì tự lành |
@@ -188,10 +187,10 @@ Các chỗ dưới đây có ném lỗi, nhưng đúng luồng thì không có c
 | Nhãn rỗng từ cổng link | Cổng kiểm từng câu trả lời, thiếu thì trả lỗi cho khách ngay | Hàng lỗi (chỉ mất nhãn lượt đó) |
 | Thông báo toàn hệ thống cho nhóm người nhận lạ | Như mục 3 | Hàng lỗi |
 | Giữ ký quỹ xong (hoặc thiếu tiền) mà dự án đã rời “Đang ký quỹ” | Ở trạng thái này không ai huỷ, xoá, duyệt hay từ chối được (đã chạy thật: case 15) | Hàng lỗi |
-| Kết quả chấm hoặc khiếu nại cho dự án không có két | Mọi dự án được chấm đều đã qua ký quỹ | Thành việc cần xử lý tay (không phải hàng lỗi) |
-| Kết quả chấm hoặc khiếu nại khi két đã đóng hoặc đã trả đủ suất | Tài liệu này không xét: dù xảy ra thì cũng thành việc cần xử lý tay, **không bao giờ vào hàng lỗi** | Việc cần xử lý tay |
-| Lượt vượt link cho dự án không có két | Cổng chỉ phục vụ dự án đã duyệt, tức là đã ký quỹ | Thành việc cần xử lý tay |
-| Báo chuyển khoản xong hoặc thất bại cho lệnh rút không tồn tại | Lệnh chuyển luôn sinh ra từ một lệnh rút có thật | Thành việc cần xử lý tay |
+| Kết quả chấm cho dự án không có két | Mọi dự án được chấm đều đã qua ký quỹ | Email đội kỹ thuật (ca `thuong_khong_chi_duoc`), không vào hàng lỗi |
+| Kết quả chấm khi két đã đóng hoặc đã trả đủ suất | Tài liệu này không xét: dù xảy ra thì cũng thành ca kỹ thuật, **không bao giờ vào hàng lỗi** | Email đội kỹ thuật |
+| Lượt vượt link cho dự án không có két | Cổng chỉ phục vụ dự án đã duyệt, tức là đã ký quỹ | Email đội kỹ thuật (ca `tien_cong_link_khong_chi_duoc`) |
+| Báo chuyển khoản xong hoặc thất bại cho lệnh rút không tồn tại | Lệnh chuyển luôn sinh ra từ một lệnh rút có thật | Email đội kỹ thuật (ca `doi_soat_rut_tien`) |
 | Video cắt xong cho dự án không còn mẫu nào | Có thể xảy ra (người thuê xoá mẫu trong lúc cắt) | **Bỏ qua**, không phải lỗi |
 
 ---
@@ -239,7 +238,7 @@ Các phương án đã cân nhắc:
 | Phương án | Cách làm | Được | Mất |
 |---|---|---|---|
 | A | Chỉ sửa mẫu thư mời: cắt tên dự án cho vừa tiêu đề (thêm “…”); tên người nhận lấy phần trước @ | Ít việc nhất | Mẫu thông báo khác thêm sau này lại có thể tràn |
-| **B (đề xuất)** | Chặn chung ở chỗ ghi thông báo và thư: tiêu đề, nội dung, tên người nhận đều tự cắt theo sức chứa (thêm “…”), giống cách admin đang làm với việc cần xử lý tay. Thêm test chạy **mọi** mẫu với tên dự án 200 ký tự và email 320 ký tự | Dịch vụ thông báo nhận chữ từ mọi dịch vụ khác; chặn ở một chỗ thì hết cả loại lỗi này, kể cả mẫu thêm sau | Tiêu đề rất dài bị cắt (vẫn đọc được) |
+| **B (đề xuất)** | Chặn chung ở chỗ ghi thông báo và thư: tiêu đề, nội dung, tên người nhận đều tự cắt theo sức chứa (thêm “…”), giống cách cắt tiêu đề ca kỹ thuật trước khi phát. Thêm test chạy **mọi** mẫu với tên dự án 200 ký tự và email 320 ký tự | Dịch vụ thông báo nhận chữ từ mọi dịch vụ khác; chặn ở một chỗ thì hết cả loại lỗi này, kể cả mẫu thêm sau | Tiêu đề rất dài bị cắt (vẫn đọc được) |
 
 ### Q11. Video cắt quá 1 giờ (1.3) — đã chốt: nhận mọi video, quá hạn thì in chữ chìm một phần
 
@@ -274,35 +273,32 @@ Có thể làm cả hai.
 
 ---
 
-## Phụ lục A — 78 hàng lỗi (dành cho đội kỹ thuật)
+## Phụ lục A — 75 hàng lỗi (dành cho đội kỹ thuật)
 
 Nhóm: A = người dùng gây ra được · B = hạ tầng sập · C = lệch phiên bản · D = dữ liệu lớn · chốt = chỉ tin giả. Mọi hàng đều thuộc C khi đổi khuôn tin; cột chỉ ghi C cho hàng có ví dụ cụ thể.
 
 | Dịch vụ nhận | Hàng đợi (`<dịch vụ>.<tên>`) | Việc nghiệp vụ | Nhóm |
 |---|---|---|---|
-| admin (1) | manual-action-required | Mở việc cần xử lý tay | B |
-| identity (5) | fraud-case-confirmed | Khoá tài khoản gian lận | B |
-| | project-grading-applied · attempt-appeal-resolved · reputation-changed | Xếp hàng tính cấp độ, huy hiệu | B |
+| notification (+1) | ops-technical-alert | Gửi email ca kỹ thuật cho đội kỹ thuật (mỗi ca một lần) | B |
+| notification (+1) | owner-blocklist-changed | Thông báo gộp cho labeler bị người thuê đưa vào danh sách chặn | B |
+| identity (4) | fraud-case-confirmed | Khoá tài khoản gian lận | B |
+| | project-grading-applied · reputation-changed | Xếp hàng tính cấp độ, huy hiệu | B |
 | | tag-merged | Gộp thẻ trên hồ sơ | B, D |
-| ledger (10) | deposit-confirmed | Cộng tiền nạp | B |
-| | project-publish-requested | Giữ ký quỹ (thiếu tiền thì báo từ chối, không kẹt) | B, chốt |
+| ledger (9) | deposit-confirmed | Cộng tiền nạp | B |
+| | project-publish-requested | Giữ ký quỹ lần gửi duyệt (thiếu tiền thì báo từ chối, không kẹt) | B, chốt |
+| | project-returned-to-draft | Trả ký quỹ của lần gửi đã rút về Nháp (từ chối / huỷ gửi duyệt / quá hạn). Mọi thứ tự tới đều xử lý được (lần chưa có dòng thì ghi "bia mở") nên không có ca nghiệp vụ nào ném lỗi; lần đã duyệt / đã đóng chỉ ghi cảnh báo. Giữ nguyên tắc: yêu cầu ký quỹ lần mới mà lần cũ đã duyệt / đóng thì ném `ky_quy_lan_cu_dang_chay` (bất thường, để người xem) | B, chốt |
 | | project-published | Ghi điều khoản thưởng vào két | B (kéo theo project-graded) |
-| | project-graded · attempt-appeal-resolved | Trả thưởng bài đạt | B, chốt |
-| | click-validated | Trả tiền lượt vượt link | B, chốt |
+| | project-graded | Trả thưởng bài đạt | B, chốt |
 | | project-completed · project-cancelled | Hoàn ký quỹ còn dư | B |
 | | payout-completed · payout-failed | Chốt lệnh rút | B, chốt |
-| media (3) | chuan-hoa | Cắt video thành mảnh phát | **A (1.3)**, B (kho file > 4–5 phút) |
-| | preview-requested | Tạo bản xem trước | B (kho file) |
-| | samples-ingested | Chỉ xếp việc cắt vào hàng | Thực tế không kẹt |
-| notification (31) | invitation-created | Thông báo / thư mời | **A (1.1, 1.2)**, B |
+| media (1) | preview-requested | Tạo bản xem trước | B (kho file) |
+| notification (33) | invitation-created | Thông báo / thư mời | **A (1.1, 1.2)**, B |
 | | system-announcement | Thông báo toàn hệ thống | B, C |
 | | email-verification-requested · password-reset-requested | Thư xác thực / đặt lại mật khẩu | B |
-| | 27 hàng còn lại: attempt-appeal-resolved, badge-awarded, deposit-confirmed, escrow-rejected, escrow-released, funds-earned, identity-rejected, identity-verification-submitted, identity-verified, join-request-decided, join-request-submitted, level-changed, liked-project-deadline-soon, member-added, ops-dlq-alert, ops-reconciliation-alert, payout-completed, payout-failed, project-cancelled, project-graded, project-published, refund-issued, reputation-penalized, two-factor-changed, user-blocked, user-unblocked, withdrawal-rejected | Thông báo trong ứng dụng / thư | B |
+| | 29 hàng còn lại: badge-awarded, deposit-confirmed, escrow-rejected, escrow-released, funds-earned, identity-rejected, identity-verification-submitted, identity-verified, join-request-decided, join-request-submitted, level-changed, liked-project-deadline-soon, member-added, member-blocked, ops-dlq-alert, ops-reconciliation-alert, payout-completed, payout-failed, project-cancelled, project-graded, project-published, project-returned-to-draft, refund-issued, reputation-penalized, two-factor-changed, user-blocked, user-unblocked, withdrawal-payout-overdue, withdrawal-rejected | Thông báo trong ứng dụng / thư | B |
 | payment (1) | payout-requested | Ghi lệnh chuyển khoản cho lệnh rút đã duyệt | B |
-| project (8) | escrow-reserved · escrow-rejected | Chuyển dự án khỏi “Đang ký quỹ” | B, chốt |
-| | project-graded | Ghi đạt/trượt, mở khiếu nại | B, chốt |
-| | gate-solved | Lưu nhãn từ cổng link | B, chốt |
-| | video-prepared | Đánh dấu video sẵn sàng | B |
+| project (6) | escrow-reserved · escrow-rejected | Chuyển dự án khỏi “Đang ký quỹ” (tin của lần gửi cũ / dự án đã về Nháp hoặc đã huỷ thì bỏ qua; chỉ dự án đã bị xoá mới mở việc xử lý tay) | B, chốt |
+| | project-graded | Ghi đạt/trượt và chốt dự án ngay | B, chốt |
 | | user-blocked | Thu hồi bài đang làm | B |
 | | user-email-verified | Gắn lời mời qua email | B (kể cả dịch vụ tài khoản sập) |
 | | tag-merged | Gộp thẻ trên dự án | B, D |
@@ -313,7 +309,29 @@ Nhóm: A = người dùng gây ra được · B = hạ tầng sập · C = lệc
 | | member-added · member-removed · member-blocked · member-unblocked · owner-blocklist-changed | Loại trừ dự án khỏi gợi ý | B (Redis gợi ý) |
 | | project-published · project-paused · project-resumed · project-cancelled · project-collection-finished | Nạp lại danh mục ngay (vẫn tự nạp mỗi 30 giây) | B; kẹt cũng không ảnh hưởng người dùng |
 
+## Phụ lục A2 — hai “hàng lỗi” bằng Kafka (kiến trúc 3.75, 12/2026)
+
+Hai tin của cổng link không còn đi qua RabbitMQ nên **không còn hàng `.dlq`** cho chúng. Thay vào đó mỗi tin có một topic Kafka và một topic lỗi `.dlt`:
+
+| Dịch vụ nhận | Topic (khoá phân vùng) | Topic lỗi | Việc nghiệp vụ | Nhóm |
+|---|---|---|---|---|
+| ledger | `gate.click-validated` (người chia sẻ) | `gate.click-validated.dlt` | Trả tiền lượt vượt link | B, chốt |
+| project | `gate.solved` (dự án) | `gate.solved.dlt` | Lưu nhãn từ cổng link | B, chốt |
+
+Khác hàng `.dlq` của RabbitMQ ở ba điểm:
+- **CSDL bên nhận sập không làm tin vào `.dlt`.** Bên nhận dừng đọc các phân vùng, đợi CSDL sống lại rồi xử lý tiếp đúng chỗ cũ (không commit offset, không bỏ tin nào). Chỉ khi một bản ghi **lỗi mãi trong khi CSDL còn sống** (thử 5 lần giãn cách 1 s, 3 s, 9 s, 27 s) hoặc **sai hợp đồng** (không đọc được thành tin của cổng link) mới được chép sang `.dlt`.
+- **Vào `.dlt` thì có email ngay.** Chép xong (Kafka xác nhận) bên nhận ghi log Error và phát `ops.technical_alert` (loại `ban_ghi_kafka_vao_dlt`) → email `ops.alert_email`, mỗi bản ghi một email. Thẻ đếm hàng lỗi của admin (`ops.dlq_alert`) chỉ đếm hàng RabbitMQ, **không đếm `.dlt`**.
+- **Phát lại:** `.dlt` giữ 30 ngày, header của từng bản ghi nêu topic gốc, phân vùng, vị trí, bên nhận, loại lỗi và lý do (`dlt-*`). Sửa nguyên nhân rồi chép lại bản ghi sang topic gốc (cùng khoá); xử lý lặp lại an toàn vì `processed_events` + mã lượt (`clickId`) + mã nhãn tất định.
+- Ca “hai bản cùng bị coi lỗi” không tồn tại: email theo mã tất định của (topic, phân vùng, vị trí).
+
 ## Phụ lục B — cách chạy lại hai ca mới
 
 - Ca 1.1 / 1.2: script `C:\Users\LENOVO\AppData\Local\Temp\claude\s\444911633774\scratchpad\e2e_ten_dai_moi_email.py` và `C:\Users\LENOVO\AppData\Local\Temp\claude\s\444911633774\scratchpad\e2e_email_dai.py` (thư mục tạm, có thể bị dọn). Chạy bằng `E2E_PROFILE=demo E2E_GATEWAY=http://127.0.0.1:18080 E2E_RABBIT_MGMT=http://127.0.0.1:25672 PYTHONIOENCODING=utf-8`. Khi làm bước “Kèm theo” ở mục 7 thì chuyển hai script này vào `tests/e2e/e2e_dlq_tung_case.py`.
 - Chạy một mình trên stack demo.
+
+## Cập nhật 3.74 (12/2026) — bỏ “việc cần xử lý tay” và thẻ “Tình trạng hệ thống”
+
+- Mọi chỗ ở trên ghi “việc cần xử lý tay” nay là **một email cho đội kỹ thuật cho mỗi ca** (`ops.technical_alert`, `ops.alert_email`), kèm log Error. Lý do: các ca đó chỉ xảy ra khi code lỗi hoặc dữ liệu hỏng, admin không tự sửa được. Cơ chế hàng lỗi (thử lại, DLQ, `ops.dlq_alert`) giữ nguyên.
+- Hàng đợi đã bỏ: `admin-svc.manual-action-required` (admin không còn nghe event nào). Hàng đợi mới ở notification: `notification-svc.ops-technical-alert`, `notification-svc.owner-blocklist-changed`. Triển khai sạch (drop + seed) không để lại hàng cũ; môi trường đang chạy cần xoá tay hàng `admin-svc.manual-action-required` và `.dlq` ở RabbitMQ.
+- Chống gửi trùng: mỗi ca có khoá tất định (`caseKey`); notification dùng khoá đó làm id email nên phát lại (khởi động lại, hai bản, quét lại) không gửi email thứ hai. Ca phát hiện một lần, không nhắc lại.
+- Bảng xử lý theo từng ca (khi nào xảy ra, nhận gì, xử lý thế nào): xem kiến trúc mục 3.74 (A).

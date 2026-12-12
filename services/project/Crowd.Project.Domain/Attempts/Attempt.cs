@@ -16,28 +16,22 @@ namespace Crowd.Project.Domain.Attempts
         /// <summary>Het thoi gian giu bai (hoac du an dong thu bai) ma chua nop — mat suat.</summary>
         Expired,
 
-        /// <summary>Labeler tu bo bai, bi chan khoi du an, hoac du an bi huy — mat suat.</summary>
+        /// <summary>Labeler tu bo bai, roi / bi go khoi du an, tai khoan bi khoa, hoac du an bi huy — mat suat. (Bi chan: xem VoidedByOwner.)</summary>
         Cancelled,
-    }
 
-    public enum AppealState
-    {
-        None,
-
-        /// <summary>Labeler truot da khieu nai, cho admin phan xu.</summary>
-        Open,
-
-        /// <summary>Admin doi thanh DAT — duoc tra thuong.</summary>
-        Accepted,
-
-        Rejected,
+        /// <summary>
+        /// Chu du an CHAN labeler khi du an chua ket thuc (Dang chay / Tam dung): moi bai cua nguoi do — dang lam LAN da nop —
+        /// bi huy, KHONG duoc tinh (khong gui cham, khong so da so, khong thuong). Chua tra tien truoc luc cham nen khong
+        /// hoan gi (kien truc 3.68). Khac Cancelled: bai da nop cung bi huy.
+        /// </summary>
+        VoidedByOwner,
     }
 
     /// <summary>
     /// AGGREGATE: mot BAI LAM ca du an (docs 3.18). Labeler bat dau → giu mot suat → lam het cac cau
     /// (cau that + cau vang tron, thu tu xao rieng moi bai), duoc quay lai / bo qua, server tu luu
-    /// nhap → nop CA BAI mot lan. Du an dong thu bai thi quality-svc cham; truot thi khieu nai duoc
-    /// trong han.
+    /// nhap → nop CA BAI mot lan. Du an dong thu bai thi quality-svc cham; ket qua cham la CUOI CUNG
+    /// (khong con khieu nai — 12/2026).
     ///
     /// Moi thay doi xay ra khi DANG GIU KHOA DONG (SELECT ... FOR UPDATE) — service lo khoa, entity
     /// lo luat.
@@ -48,8 +42,6 @@ namespace Crowd.Project.Domain.Attempts
     /// </summary>
     public sealed class Attempt
     {
-        public const int DoDaiKhieuNaiToiDa = 1000;
-
         private List<Guid> _questionOrder;
 
         private Attempt()
@@ -91,7 +83,7 @@ namespace Crowd.Project.Domain.Attempts
 
         /// <summary>
         /// Cau tra loi cua CAU VANG luc nop: {"sampleId": {...nhan...}}. Khong vao kho nhan (annotations) —
-        /// chi de labeler xem lai bai va admin doi chieu khi khieu nai. null = chua nop / khong co cau vang.
+        /// chi de labeler xem lai bai va admin doi chieu (ho so gian lan). null = chua nop / khong co cau vang.
         /// </summary>
         public string? GoldAnswersJson { get; private set; }
 
@@ -126,32 +118,18 @@ namespace Crowd.Project.Domain.Attempts
 
         public DateTimeOffset? GradedAt { get; private set; }
 
-        // ---- Khieu nai ca bai ----
-
-        public AppealState AppealState { get; private set; }
-
-        public string? AppealMessage { get; private set; }
-
-        public DateTimeOffset? AppealedAt { get; private set; }
-
-        public string? AppealNote { get; private set; }
-
-        public Guid? AppealResolvedBy { get; private set; }
-
-        public DateTimeOffset? AppealResolvedAt { get; private set; }
-
         public bool DangLam
         {
             get { return State == AttemptState.InProgress; }
         }
 
-        /// <summary>Ket qua cuoi (sau khieu nai): dat chat luong. Tien thuong xem DuocThuong.</summary>
+        /// <summary>Ket qua cuoi: dat chat luong (ket qua cham la cuoi cung, khong con khieu nai). Tien thuong xem DuocThuong.</summary>
         public bool DatCuoiCung
         {
-            get { return Passed == true || AppealState == AppealState.Accepted; }
+            get { return Passed == true; }
         }
 
-        /// <summary>Duoc tra thuong (trong n suat) — gom ca khieu nai duoc chap nhan khi con suat.</summary>
+        /// <summary>Duoc tra thuong (trong n suat; du an bat lap suat trong thi bai chua dat cung co the duoc thuong).</summary>
         public bool DuocThuong
         {
             get { return Rewarded == true; }
@@ -184,7 +162,6 @@ namespace Crowd.Project.Domain.Attempts
             a.StartedAt = luc;
             a.ExpiresAt = hetHan;
             a._questionOrder = new List<Guid>(cauHoi);
-            a.AppealState = AppealState.None;
             return a;
         }
 
@@ -199,6 +176,12 @@ namespace Crowd.Project.Domain.Attempts
             if (State == AttemptState.Submitted)
             {
                 throw new RuleViolationException("bai_da_nop", "Bài đã nộp, không sửa được nữa.");
+            }
+
+            if (State == AttemptState.VoidedByOwner)
+            {
+                throw new RuleViolationException(
+                    "bai_bi_huy_do_chan", "Bạn đã bị chủ dự án chặn khỏi dự án này — bài làm đã bị huỷ và không được tính.");
             }
 
             if (State != AttemptState.InProgress)
@@ -256,7 +239,7 @@ namespace Crowd.Project.Domain.Attempts
             return true;
         }
 
-        /// <summary>Tu bo bai, bi chan khoi du an, du an bi huy. Bai da nop thi giu nguyen.</summary>
+        /// <summary>Tu bo bai, roi / bi go khoi du an, du an bi huy. Bai da nop thi giu nguyen. (Bi chan: xem HuyDoChuChan.)</summary>
         public bool Huy(DateTimeOffset luc)
         {
             if (State != AttemptState.InProgress)
@@ -265,6 +248,30 @@ namespace Crowd.Project.Domain.Attempts
             }
 
             State = AttemptState.Cancelled;
+            EndedAt = luc;
+            return true;
+        }
+
+        /// <summary>
+        /// Chu du an chan labeler luc du an chua ket thuc: huy bai DANG LAM (huyBaiDaNop = false — du an dang cham / da ket
+        /// thuc khong goi ham nay) HOAC ca bai DA NOP (huyBaiDaNop = true). Bai da cham (co ket qua) khong bao gio bi huy.
+        /// Tra true neu bai vua doi trang thai; bai da huy / het han / bo → false (giao lai khong doi).
+        /// Giu nguyen SubmittedAt va cau tra loi: lich su van noi bai da nop luc nao, roi bi huy luc nao.
+        /// </summary>
+        public bool HuyDoChuChan(bool huyBaiDaNop, DateTimeOffset luc)
+        {
+            if (GradedAt.HasValue)
+            {
+                return false;
+            }
+
+            bool huyDuoc = State == AttemptState.InProgress || (huyBaiDaNop && State == AttemptState.Submitted);
+            if (!huyDuoc)
+            {
+                return false;
+            }
+
+            State = AttemptState.VoidedByOwner;
             EndedAt = luc;
             return true;
         }
@@ -301,70 +308,6 @@ namespace Crowd.Project.Domain.Attempts
             Passed = dat;
             Rewarded = duocThuong;
             GradedAt = luc;
-        }
-
-        /// <summary>Khieu nai ket qua CA BAI: chi bai TRUOT, mot lan, truoc han.</summary>
-        public void KhieuNai(string? noiDung, DateTimeOffset hanKhieuNai, DateTimeOffset luc)
-        {
-            if (Passed == null)
-            {
-                throw new RuleViolationException("chua_cham", "Bài chưa được chấm.");
-            }
-
-            if (Passed == true)
-            {
-                throw new RuleViolationException("bai_da_dat", "Bài đã đạt, không cần khiếu nại.");
-            }
-
-            if (Rewarded == true)
-            {
-                throw new RuleViolationException("bai_da_duoc_thuong", "Bài đã được thưởng (lấp suất còn trống), không cần khiếu nại.");
-            }
-
-            if (AppealState != AppealState.None)
-            {
-                throw new RuleViolationException("da_khieu_nai", "Mỗi bài chỉ khiếu nại một lần.");
-            }
-
-            if (luc > hanKhieuNai)
-            {
-                throw new RuleViolationException("het_han_khieu_nai", "Đã hết hạn khiếu nại.");
-            }
-
-            string nd = (noiDung ?? string.Empty).Trim();
-            if (nd.Length == 0 || nd.Length > DoDaiKhieuNaiToiDa)
-            {
-                throw new InvalidValueException("noi_dung_khieu_nai_khong_hop_le", "Nội dung khiếu nại từ 1 đến " + DoDaiKhieuNaiToiDa + " ký tự.");
-            }
-
-            AppealState = AppealState.Open;
-            AppealMessage = nd;
-            AppealedAt = luc;
-        }
-
-        /// <param name="conSuat">Chap nhan khieu nai ma con suat thuong (so bai duoc thuong &lt; so suat) → duoc thuong.</param>
-        public void PhanXu(bool chapNhan, string? ghiChu, Guid nguoiXu, bool conSuat, DateTimeOffset luc)
-        {
-            if (AppealState != AppealState.Open)
-            {
-                throw new RuleViolationException("khong_co_khieu_nai_mo", "Bài này không có khiếu nại đang chờ phân xử.");
-            }
-
-            string? gc = string.IsNullOrWhiteSpace(ghiChu) ? null : ghiChu.Trim();
-            if (gc != null && gc.Length > DoDaiKhieuNaiToiDa)
-            {
-                throw new InvalidValueException("ghi_chu_qua_dai", "Ghi chú tối đa " + DoDaiKhieuNaiToiDa + " ký tự.");
-            }
-
-            AppealState = chapNhan ? AppealState.Accepted : AppealState.Rejected;
-            if (chapNhan && conSuat)
-            {
-                Rewarded = true;
-            }
-
-            AppealNote = gc;
-            AppealResolvedBy = nguoiXu;
-            AppealResolvedAt = luc;
         }
     }
 }

@@ -192,15 +192,6 @@ namespace Crowd.Link.Api.Controllers
             await _referrals.NhapMaAsync(body, Caller.TuHttp(HttpContext, ActorRole.Sharer), NguoiGoi.IpHash(HttpContext, _privacy.IpSalt), ct);
             return NoContent();
         }
-
-        /// <summary>POST /links/r/{code}/report {"reason"} — nut "bao cao vi pham" o trang vuot link (khach vang lai).</summary>
-        [HttpPost("r/{code}/report")]
-        [AllowAnonymous]
-        public async Task<IActionResult> BaoCao(string code, [FromBody] ReportLinkRequest body, CancellationToken ct)
-        {
-            await _moderation.BaoCaoAsync(code, body == null ? null : body.Reason, NguoiGoi.IpHash(HttpContext, _privacy.IpSalt), ct);
-            return Accepted();
-        }
     }
 
     /// <summary>Kiem duyet link (admin).</summary>
@@ -251,11 +242,11 @@ namespace Crowd.Link.Api.Controllers
             return NoContent();
         }
 
-        /// <summary>GET /links/admin/review-queue — link bi bao cao vuot nguong.</summary>
-        [HttpGet("review-queue")]
-        public async Task<IActionResult> HangDoi([FromQuery] int page, [FromQuery] int pageSize, CancellationToken ct)
+        /// <summary>GET /links/admin/by-code/{code} — tra link theo ma (admin), roi vo hieu hoa neu vi pham. Khong co → 404 khong_tim_thay.</summary>
+        [HttpGet("by-code/{code}")]
+        public async Task<IActionResult> TraTheoMa(string code, CancellationToken ct)
         {
-            return Ok(await _moderation.HangDoiAsync(page, pageSize, ct));
+            return Ok(await _moderation.TraTheoMaAsync(code, ct));
         }
 
         /// <summary>POST /links/admin/{id}/disable {"reason"} — vo hieu hoa vi vi pham.</summary>
@@ -263,13 +254,6 @@ namespace Crowd.Link.Api.Controllers
         public async Task<IActionResult> VoHieuHoa(Guid id, [FromBody] DisableLinkRequest? body, CancellationToken ct)
         {
             return Ok(await _moderation.VoHieuHoaAsync(id, body, Caller.TuHttp(HttpContext, ActorRole.Admin), ct));
-        }
-
-        /// <summary>POST /links/admin/{id}/dismiss-reports — xem xong, khong vi pham.</summary>
-        [HttpPost("{id:guid}/dismiss-reports")]
-        public async Task<IActionResult> BoQua(Guid id, CancellationToken ct)
-        {
-            return Ok(await _moderation.BoQuaBaoCaoAsync(id, Caller.TuHttp(HttpContext, ActorRole.Admin), ct));
         }
 
         [HttpGet("blocked-domains")]

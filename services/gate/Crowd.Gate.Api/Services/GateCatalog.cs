@@ -6,12 +6,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Crowd.BuildingBlocks.Settings;
 using Crowd.Gate.Domain;
-using Crowd.Gate.Infrastructure.Persistence;
 using Crowd.Gate.Infrastructure.Redis;
 using Crowd.Gate.Infrastructure.Source;
 using Crowd.Labeling;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Crowd.Gate.Api.Services
@@ -79,7 +76,7 @@ namespace Crowd.Gate.Api.Services
     /// Anh chup BAT BIEN, doi ca khoi (Volatile): request dang doc khong bao gio thay nua cu nua moi. Anh chup cu qua
     /// gate.catalog_max_age (DB nguon loi lien tiep) thi cong TAM NGUNG (QuaCu) — khong phuc vu bang du lieu cu.
     /// </summary>
-    public sealed class GateCatalog : IDisposable
+    public sealed class GateCatalog : ICatalogCong, IDisposable
     {
         /// <summary>So mau da loai doc toi da moi chu ky nap; con nua thi chu ky sau doc tiep tu moc moi.</summary>
         public const int MauDaLoaiMoiLan = 5000;
@@ -94,7 +91,6 @@ namespace Crowd.Gate.Api.Services
         private readonly TimeProvider _clock;
         private readonly ISettings _settings;
         private readonly RedisGateStore _redis;
-        private readonly IServiceScopeFactory _scopeFactory;
 
         // Chi mot luong nap (warmup roi worker, khong chong nhau) doc / ghi.
         private readonly Dictionary<Guid, NoiDungDuAn> _noiDung = new Dictionary<Guid, NoiDungDuAn>();
@@ -108,7 +104,7 @@ namespace Crowd.Gate.Api.Services
         private DateTimeOffset? _mocMauDaLoai;
 
         public GateCatalog(
-            ILogger<GateCatalog> logger, TimeProvider clock, ISettings settings, RedisGateStore redis, IServiceScopeFactory scopeFactory)
+            ILogger<GateCatalog> logger, TimeProvider clock, ISettings settings, RedisGateStore redis)
         {
             if (logger == null)
             {
@@ -130,16 +126,10 @@ namespace Crowd.Gate.Api.Services
                 throw new ArgumentNullException(nameof(redis));
             }
 
-            if (scopeFactory == null)
-            {
-                throw new ArgumentNullException(nameof(scopeFactory));
-            }
-
             _logger = logger;
             _clock = clock;
             _settings = settings;
             _redis = redis;
-            _scopeFactory = scopeFactory;
         }
 
         public void Dispose()
@@ -172,21 +162,6 @@ namespace Crowd.Gate.Api.Services
         {
             LinkCong? l;
             return Hien.LinkTheoMa.TryGetValue(code, out l) ? l : null;
-        }
-
-        /// <summary>Cac link con phuc vu duoc, thu tu ngau nhien (de chon "link khac" cho khach vua truot).</summary>
-        public List<LinkCong> LinkDangPhucVu(DateTimeOffset luc)
-        {
-            List<LinkCong> ds = new List<LinkCong>();
-            foreach (LinkCong l in Hien.LinkTheoMa.Values)
-            {
-                if (l.PhucVuDuoc(luc))
-                {
-                    ds.Add(l);
-                }
-            }
-
-            return ds.OrderBy(x => Random.Shared.Next()).ToList();
         }
 
         public MauCong? LayMau(Guid id)
@@ -382,9 +357,9 @@ namespace Crowd.Gate.Api.Services
         /// <summary>
         /// Moi du an phuc vu can khoa gate:issued:{du an} trong Redis (tong tien da phat, chi tang). Thieu khoa:
         ///   - ledger chua chi dong nao (du an moi len cong): khoi tao 0;
-        ///   - ledger DA chi (Redis vua mat trang du lieu): bo dem cu da mat, cac luot dang tren duong (outbox, broker,
-        ///     ledger dang xu ly) chua nam trong so ledger. Cho gate.budget_reseed_wait VA outbox cua gate gui het roi moi
-        ///     khoi tao bang so ledger da chi. Trong luc cho du an khong duoc phat cau (bo dem null) — that tien thi
+        ///   - ledger DA chi (Redis vua mat trang du lieu): bo dem cu da mat, cac luot dang tren duong (stream gate:events,
+        ///     Kafka, ledger dang xu ly) chua nam trong so ledger. Cho gate.budget_reseed_wait VA nhom "outbox" cua stream
+        ///     gate:events da gui het sang Kafka roi moi khoi tao bang so ledger da chi (kien truc 3.75). Trong luc cho du an khong duoc phat cau (bo dem null) — that tien thi
         ///     dung, khong doan.
         /// SET NX: nhieu pod cung khoi tao thi chi mot pod thang, khong pod nao ghi de bo dem dang chay.
         /// </summary>
@@ -403,7 +378,7 @@ namespace Crowd.Gate.Api.Services
 
             Dictionary<Guid, long?> daPhat = await _redis.DocDaPhatAsync(ids);
             DateTimeOffset bayGio = _clock.GetUtcNow();
-            bool? outboxConCho = null;
+            bool? streamConCho = null;
             foreach (Guid id in ids)
             {
                 long? phat;
@@ -436,12 +411,12 @@ namespace Crowd.Gate.Api.Services
                     continue;
                 }
 
-                if (!outboxConCho.HasValue)
+                if (!streamConCho.HasValue)
                 {
-                    outboxConCho = await OutboxConChoAsync(ct);
+                    streamConCho = await _redis.NhomOutboxConChoAsync();
                 }
 
-                if (outboxConCho.Value)
+                if (streamConCho.Value)
                 {
                     continue;
                 }
@@ -452,16 +427,6 @@ namespace Crowd.Gate.Api.Services
                 }
 
                 _choKhoiTao.Remove(id);
-            }
-        }
-
-        /// <summary>Outbox cua gate con event chua gui (luot tien chua toi ledger)?</summary>
-        private async Task<bool> OutboxConChoAsync(CancellationToken ct)
-        {
-            using (IServiceScope scope = _scopeFactory.CreateScope())
-            {
-                GateDbContext db = scope.ServiceProvider.GetRequiredService<GateDbContext>();
-                return await db.Outbox.AnyAsync(o => o.PublishedAt == null, ct);
             }
         }
 

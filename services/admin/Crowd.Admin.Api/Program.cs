@@ -67,14 +67,10 @@ builder.Services.AddScoped<TongHopThongKeService>();
 builder.Services.AddScoped<TongQuanService>();
 builder.Services.AddHostedService<TongHopThongKeWorker>();
 
-// Viec can xu ly tay (kien truc 3.29; hang doi duyet chung da bo o 3.33), mau bai toan (FM-03).
-// Loi ky thuat (message vao DLQ): DlqMonitorWorker dem → the "Tinh trang he thong" + email doi ky thuat; chi tiet o Kibana.
-builder.Services.AddScoped<ViecTayService>();
-builder.Services.AddEventConsumer<AdminDbContext, ManualActionRequired, ManualActionRequiredProcessor>(
-    builder.Configuration, ManualActionRequiredProcessor.TenQueue);
+// Mau bai toan (FM-03), the chu de. Khong con trang "Viec can xu ly tay" / the "Tinh trang he thong" (kien truc 3.74):
+// loi ky thuat (message vao DLQ) do DlqMonitorWorker dem → email doi ky thuat (ops.alert_email); chi tiet o RabbitMQ / Kibana.
 builder.Services.AddScoped<MauBaiToanService>();
 builder.Services.AddScoped<TheChuDeService>();
-builder.Services.AddSingleton<TrangThaiDlq>();
 builder.Services.AddHttpClient("rabbitmq-management", c => c.Timeout = TimeSpan.FromSeconds(10));
 builder.Services.AddHostedService<DlqMonitorWorker>();
 

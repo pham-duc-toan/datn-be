@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Crowd.Admin.Api.Dtos;
@@ -15,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Crowd.Admin.Api.Services
 {
     /// <summary>Danh muc loai bai toan / template workspace (FM-03) — xem MauBaiToan.</summary>
-    public sealed partial class MauBaiToanService
+    public sealed class MauBaiToanService
     {
         private readonly AdminDbContext _db;
         private readonly TimeProvider _clock;
@@ -36,8 +35,14 @@ namespace Crowd.Admin.Api.Services
             _clock = clock;
         }
 
-        [GeneratedRegex("^[a-z0-9][a-z0-9-]{1,59}$")]
-        private static partial Regex MaHopLe();
+        /// <summary>Moi lo hoi CSDL: 20 ma ung vien (goc, goc-2 … goc-20).</summary>
+        private const int KichThuocLo = 20;
+
+        /// <summary>Toi da 50 lo (1000 ma cung ten) truoc khi bao loi.</summary>
+        private const int SoLoToiDa = 50;
+
+        /// <summary>So lan thu lai khi hai admin tao cung luc va dung cung mot ma.</summary>
+        private const int SoLanThuToiDa = 5;
 
         /// <summary>Danh sach cho moi nguoi dang nhap: chi mau dang bat. Admin (tatCa) thay ca mau da tat.</summary>
         public async Task<IReadOnlyList<TemplateResponse>> DanhSachAsync(string? modality, bool tatCa, CancellationToken ct)
@@ -76,26 +81,61 @@ namespace Crowd.Admin.Api.Services
                 throw new ArgumentNullException(nameof(body));
             }
 
-            string ma = (body.Code ?? string.Empty).Trim().ToLowerInvariant();
-            if (!MaHopLe().IsMatch(ma))
-            {
-                throw new AdminException(400, "ma_khong_hop_le", "code: 2–60 ký tự a-z, 0-9, '-' (bắt đầu bằng chữ / số).");
-            }
-
             DuLieuMau d = KiemTra(body);
-            MauBaiToan m = MauBaiToan.Tao(ma, d.Ten, d.MoTa, d.Modality, d.TapNhan, body.SuggestedUnitPriceVnd,
-                body.SuggestedRedundancy, adminId, _clock.GetUtcNow());
-            _db.MauBaiToans.Add(m);
-            try
+
+            // Ma do he thong sinh tu ten (body.Code cu neu con gui thi bo qua). Ten khong con chu / so → ma du phong ngau nhien.
+            string goc = MaMauBaiToan.GocTuTen(d.Ten);
+            if (goc.Length == 0)
             {
-                await _db.SaveChangesAsync(ct);
-            }
-            catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "ux_workspace_templates_code"))
-            {
-                throw new AdminException(409, "ma_da_ton_tai", "Đã có mẫu với code này.");
+                goc = MaMauBaiToan.DuPhong();
             }
 
-            return TaoResponse(m);
+            // Tim ma trong: hoi CSDL theo lo ma ung vien (goc, goc-2, goc-3...) bang IN khop chinh xac — dung chi muc duy nhat,
+            // khong quet bang. Hai admin tao cung luc co the cung chon mot ma: ben thua bi unique violation → thu ma ke tiep.
+            int thuTu = 1;
+            for (int lanThu = 0; lanThu < SoLanThuToiDa; lanThu++)
+            {
+                thuTu = await TimThuTuConTrongAsync(goc, thuTu, ct);
+                string ma = MaMauBaiToan.UngVien(goc, thuTu);
+                MauBaiToan m = MauBaiToan.Tao(ma, d.Ten, d.MoTa, d.Modality, d.TapNhan, body.SuggestedUnitPriceVnd,
+                    body.SuggestedRedundancy, adminId, _clock.GetUtcNow());
+                _db.MauBaiToans.Add(m);
+                try
+                {
+                    await _db.SaveChangesAsync(ct);
+                    return TaoResponse(m);
+                }
+                catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex, "ux_workspace_templates_code"))
+                {
+                    _db.Entry(m).State = EntityState.Detached;
+                    thuTu = thuTu + 1;
+                }
+            }
+
+            throw new AdminException(409, "ma_da_ton_tai", "Không tạo được mã cho mẫu này, vui lòng thử lại hoặc đổi tên mẫu.");
+        }
+
+        /// <summary>Thu tu nho nhat (tu <paramref name="tu"/>) ma ma ung vien chua ai dung.</summary>
+        private async Task<int> TimThuTuConTrongAsync(string goc, int tu, CancellationToken ct)
+        {
+            int batDau = tu;
+            for (int lo = 0; lo < SoLoToiDa; lo++)
+            {
+                List<string> ungVien = MaMauBaiToan.DanhSachUngVien(goc, batDau, KichThuocLo);
+                List<string> daCo = await _db.MauBaiToans.AsNoTracking()
+                    .Where(x => ungVien.Contains(x.Code))
+                    .Select(x => x.Code)
+                    .ToListAsync(ct);
+                int trong = MaMauBaiToan.ThuTuConTrong(goc, batDau, KichThuocLo, new HashSet<string>(daCo));
+                if (trong > 0)
+                {
+                    return trong;
+                }
+
+                batDau = batDau + KichThuocLo;
+            }
+
+            throw new AdminException(409, "ma_da_ton_tai", "Đã có quá nhiều mẫu cùng tên, hãy đặt tên khác cho mẫu này.");
         }
 
         public async Task<TemplateResponse> SuaAsync(Guid id, TemplateRequest body, Guid adminId, CancellationToken ct)

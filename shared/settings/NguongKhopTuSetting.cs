@@ -6,8 +6,9 @@ using Crowd.Labeling;
 namespace Crowd.Settings
 {
     /// <summary>
-    /// Setting labeling.threshold.* -&gt; nguong mac dinh theo loai cong cu (cham dap an va ghep doi tuong khi gop).
-    /// Goi MOI lan cham (khong giu lau) de admin doi la lan cham sau dung gia tri moi.
+    /// Setting labeling.threshold.* + labeling.number_tolerance_percent -&gt; thong so cham HIEN HANH (nguong theo loai cong
+    /// cu, lech cho phep cua cong cu so). Day la gia tri setting luc nay: project-svc goi khi nguoi thue dang du an (chot
+    /// vao du an) hoac khi du an con Nhap; du an da dang cham bang ban DA CHOT, khong goi ham nay (kien truc 3.70).
     /// </summary>
     public static class NguongKhopTuSetting
     {
@@ -28,9 +29,8 @@ namespace Crowd.Settings
             theoLoai[ToolKinds.Polyline] = settings.SoThuc(SettingKeys.LabelingThresholdPolyline);
             theoLoai[ToolKinds.Mask] = settings.SoThuc(SettingKeys.LabelingThresholdMask);
             theoLoai[ToolKinds.Track] = settings.SoThuc(SettingKeys.LabelingThresholdTrack);
-            theoLoai[ToolKinds.Relation] = settings.SoThuc(SettingKeys.LabelingThresholdRelation);
             theoLoai[ToolKinds.Ranking] = settings.SoThuc(SettingKeys.LabelingThresholdRanking);
-            return new NguongKhop(theoLoai);
+            return new NguongKhop(theoLoai, settings.SoThuc(SettingKeys.LabelingNumberTolerancePercent));
         }
     }
 }

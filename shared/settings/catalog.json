@@ -211,7 +211,7 @@
     "max": 200,
     "unit": "ký tự",
     "effect": "newOperations",
-    "description": "Tên đơn vị cung cấp dịch vụ in trên hoá đơn."
+    "description": "Tên đơn vị cung cấp dịch vụ in trên bảng kê phí dịch vụ."
   },
   {
     "key": "invoice.seller_address",
@@ -223,55 +223,7 @@
     "max": 300,
     "unit": "ký tự",
     "effect": "newOperations",
-    "description": "Địa chỉ đơn vị cung cấp dịch vụ in trên hoá đơn."
-  },
-  {
-    "key": "invoice.serial_template",
-    "name": "Ký hiệu hoá đơn",
-    "group": "Phí và tiền",
-    "type": "text",
-    "default": "HD{yy}",
-    "min": null,
-    "max": 20,
-    "unit": "ký tự",
-    "effect": "newOperations",
-    "description": "Ký hiệu hoá đơn; {yy} = 2 số cuối năm. Mỗi ký hiệu đánh số lại từ 1."
-  },
-  {
-    "key": "invoice.auto_issue",
-    "name": "Tự xuất hoá đơn hằng tháng",
-    "group": "Phí và tiền",
-    "type": "bool",
-    "default": true,
-    "min": null,
-    "max": null,
-    "unit": "",
-    "effect": "newOperations",
-    "description": "Bật: đầu mỗi tháng tự xuất hoá đơn tháng trước cho mọi người thuê có phát sinh phí nền tảng."
-  },
-  {
-    "key": "invoice.auto_issue_interval",
-    "name": "Chu kỳ kiểm tra xuất hoá đơn",
-    "group": "Kỹ thuật",
-    "type": "durationSeconds",
-    "default": 3600,
-    "min": 60,
-    "max": 86400,
-    "unit": "giây",
-    "effect": "newOperations",
-    "description": "Chu kỳ worker kiểm tra và tự xuất hoá đơn tháng trước."
-  },
-  {
-    "key": "invoice.allow_open_period",
-    "name": "Cho xuất hoá đơn tháng chưa hết",
-    "group": "Kỹ thuật",
-    "type": "bool",
-    "default": false,
-    "min": null,
-    "max": null,
-    "unit": "",
-    "effect": "newOperations",
-    "description": "CHỈ ĐỂ KIỂM THỬ: cho xuất hoá đơn cho tháng CHƯA kết thúc. Bật trên môi trường thật sẽ chiếm mất kỳ của tháng (mỗi tháng một hoá đơn)."
+    "description": "Địa chỉ đơn vị cung cấp dịch vụ in trên bảng kê phí dịch vụ."
   },
   {
     "key": "project.auto_approve",
@@ -490,28 +442,40 @@
     "description": "Chu kỳ worker dọn đơn xin tham gia / lời mời quá hạn."
   },
   {
-    "key": "project.pass_threshold_min",
-    "name": "Ngưỡng đạt thấp nhất (x)",
+    "key": "project.pass_threshold_percent",
+    "name": "Ngưỡng đạt (tỉ lệ giống đa số)",
     "group": "Dự án",
     "type": "int",
-    "default": 60,
+    "default": 80,
     "min": 1,
     "max": 100,
     "unit": "%",
     "effect": "newOperations",
-    "description": "x — NGƯỠNG DƯỚI người thuê được chọn cho tỉ lệ câu giống đa số (t). Labeler chỉ được thưởng khi tỉ lệ câu trả lời giống đa số ≥ t và không sai câu vàng nào."
+    "description": "Ngưỡng ĐẠT chung cho mọi dự án: người làm chỉ được thưởng khi tỉ lệ câu trả lời của họ giống đa số đạt mức này và họ không sai câu kiểm tra nào. Người thuê không tự chọn ngưỡng. Mức hiện hành được chốt vào dự án lúc người thuê đăng dự án — dự án đang chạy giữ mức đã chốt, chỉ dự án đăng sau khi bạn đổi mới dùng mức mới."
   },
   {
-    "key": "project.pass_threshold_max",
-    "name": "Ngưỡng đạt cao nhất (y)",
+    "key": "project.fill_slots_enabled",
+    "name": "Lấp suất thưởng còn trống",
+    "group": "Dự án",
+    "type": "bool",
+    "default": false,
+    "min": null,
+    "max": null,
+    "unit": "",
+    "effect": "newOperations",
+    "description": "Bật = khi chấm xong mà số bài ĐẠT ít hơn số suất thưởng của dự án, các suất còn trống được trao cho những bài chưa đạt nhưng không sai câu kiểm tra nào và giống đa số từ mức tối thiểu bên dưới (giống nhiều nhất được trước). Tắt = suất trống không trao cho ai. Áp cho mọi dự án; mức hiện hành được chốt vào dự án lúc người thuê đăng dự án."
+  },
+  {
+    "key": "project.fill_slots_min_percent",
+    "name": "Mức giống đa số tối thiểu để lấp suất",
     "group": "Dự án",
     "type": "int",
-    "default": 95,
-    "min": 1,
+    "default": 50,
+    "min": 0,
     "max": 100,
     "unit": "%",
     "effect": "newOperations",
-    "description": "y — NGƯỠNG TRÊN người thuê được chọn cho t (x ≤ t ≤ y)."
+    "description": "Tỉ lệ giống đa số tối thiểu để một bài chưa đạt được nhận suất còn trống — chỉ có tác dụng khi bật “Lấp suất thưởng còn trống”. Nếu cao hơn ngưỡng đạt thì dùng ngưỡng đạt (bài đã đạt thì không cần lấp)."
   },
   {
     "key": "project.max_questions",
@@ -1030,18 +994,6 @@
     "description": "Kích thước tối đa toàn bộ câu trả lời của một bài làm (mỗi câu vẫn giới hạn 256 KB)."
   },
   {
-    "key": "task.appeal_window",
-    "name": "Hạn khiếu nại kết quả",
-    "group": "Gán nhãn và duyệt nhãn",
-    "type": "durationSeconds",
-    "default": 259200,
-    "min": 0,
-    "max": 7776000,
-    "unit": "giây",
-    "effect": "newOperations",
-    "description": "Sau khi chấm, labeler TRƯỢT được khiếu nại kết quả cả bài trong bao lâu. Ký quỹ còn lại chỉ hoàn người thuê khi hết hạn này và không còn khiếu nại mở."
-  },
-  {
     "key": "task.reaper_interval",
     "name": "Chu kỳ quét bài hết hạn",
     "group": "Kỹ thuật",
@@ -1052,18 +1004,6 @@
     "unit": "giây",
     "effect": "newOperations",
     "description": "Chu kỳ quét lượt giữ quá hạn."
-  },
-  {
-    "key": "task.report_auto_exclude",
-    "name": "Tự loại mẫu khi bị báo lỗi",
-    "group": "Dự án",
-    "type": "int",
-    "default": 3,
-    "min": 1,
-    "max": 100,
-    "unit": "người",
-    "effect": "newOperations",
-    "description": "Bao nhiêu labeler khác nhau báo lỗi cùng một mẫu thì tự loại mẫu đó khỏi dự án."
   },
   {
     "key": "task.reaper_batch_size",
@@ -1291,7 +1231,7 @@
     "max": 1,
     "unit": "độ chồng (0–1)",
     "effect": "newOperations",
-    "description": "Hai khung chữ nhật coi là khớp khi phần chồng lên nhau đạt mức này (1 = trùng hoàn toàn). Áp khi dự án không tự đặt ngưỡng."
+    "description": "Hai khung chữ nhật coi là khớp khi phần chồng lên nhau đạt mức này (1 = trùng hoàn toàn). Áp cho mọi dự án, người thuê không tự đặt ngưỡng; dự án đang chạy giữ mức đã chốt lúc đăng."
   },
   {
     "key": "labeling.threshold.polygon",
@@ -1390,18 +1330,6 @@
     "description": "Hai chuỗi khung theo dõi vật thể trong video coi là khớp khi chồng lên nhau (theo cả vị trí và thời gian) đạt mức này."
   },
   {
-    "key": "labeling.threshold.relation",
-    "name": "Ngưỡng khớp quan hệ",
-    "group": "Chất lượng",
-    "type": "double",
-    "default": 1,
-    "min": 0,
-    "max": 1,
-    "unit": "độ khớp (0–1)",
-    "effect": "newOperations",
-    "description": "Các quan hệ giữa đoạn văn bản coi là khớp khi trùng nhau đạt mức này."
-  },
-  {
     "key": "labeling.threshold.ranking",
     "name": "Ngưỡng khớp xếp hạng",
     "group": "Chất lượng",
@@ -1414,6 +1342,18 @@
     "description": "Hai bảng xếp hạng coi là khớp khi tỉ lệ cặp mục được xếp cùng thứ tự đạt mức này."
   },
   {
+    "key": "labeling.number_tolerance_percent",
+    "name": "Độ lệch cho phép của câu trả lời bằng số",
+    "group": "Chất lượng",
+    "type": "double",
+    "default": 0,
+    "min": 0,
+    "max": 50,
+    "unit": "% khoảng nhỏ nhất–lớn nhất",
+    "effect": "newOperations",
+    "description": "Câu hỏi nhập SỐ (thang điểm, số đếm...): hai câu trả lời coi là khớp khi lệch nhau không quá tỉ lệ này của khoảng “nhỏ nhất – lớn nhất” mà người thuê đặt cho câu hỏi. Ví dụ thang 1–5 và mức 25% cho phép lệch 1 điểm. 0 = phải trả lời đúng bằng nhau. Câu hỏi chưa đặt đủ nhỏ nhất và lớn nhất thì luôn phải trả lời bằng nhau. Áp cho mọi dự án; dự án đang chạy giữ mức đã chốt lúc đăng."
+  },
+  {
     "key": "quality.consensus_min_f1",
     "name": "Ngưỡng khớp kết quả chung",
     "group": "Chất lượng",
@@ -1423,7 +1363,7 @@
     "max": 1,
     "unit": "độ khớp (0–1)",
     "effect": "newOperations",
-    "description": "Công cụ có nhiều đối tượng mỗi mẫu (khung, đa giác, đoạn...): một người tính là KHỚP kết quả chung khi các đối tượng của họ trùng với kết quả chung ở mức này. Không quá một nửa số người khớp thì mẫu là tranh chấp."
+    "description": "Công cụ có nhiều đối tượng mỗi mẫu (khung, đa giác, đoạn...): một người tính là KHỚP kết quả chung khi các đối tượng của họ trùng với kết quả chung ở mức này. Không quá một nửa số người khớp thì mẫu là tranh chấp. Áp cho mọi dự án; dự án đang chạy giữ mức đã chốt lúc đăng."
   },
   {
     "key": "quality.freetext_similarity",
@@ -1726,18 +1666,6 @@
     "description": "Mỗi lượt tổng hợp hỏi số liệu của tối đa bấy nhiêu ngày một lần (lần đầu tổng hợp từ ngày sớm nhất có dữ liệu sẽ chia thành nhiều lượt)."
   },
   {
-    "key": "media.watermark_enabled",
-    "name": "Bật watermark",
-    "group": "Bảo vệ dữ liệu",
-    "type": "bool",
-    "default": true,
-    "min": null,
-    "max": null,
-    "unit": "",
-    "effect": "newOperations",
-    "description": "Ảnh / video phát cho người làm, người duyệt và khách cổng link mang chữ mờ ở góc dưới bên phải: “nguồn: <mã người xem> - <địa chỉ trang>”. Âm thanh mang dấu chìm (không nghe thấy) chứa mã người xem ở đoạn đầu và đoạn cuối — để truy ra ai làm lộ dữ liệu."
-  },
-  {
     "key": "gateway.rate_limit_per_minute",
     "name": "Giới hạn request mỗi phút",
     "group": "Kỹ thuật",
@@ -1772,6 +1700,18 @@
     "unit": "request/phút",
     "effect": "newOperations",
     "description": "Mỗi người dùng: tạo lệnh nạp tiền / rút tiền tối đa bấy nhiêu lần mỗi phút."
+  },
+  {
+    "key": "gateway.rate_limit_export_per_minute",
+    "name": "Giới hạn xuất bảng kê chi tiêu mỗi phút",
+    "group": "Kỹ thuật",
+    "type": "int",
+    "default": 5,
+    "min": 1,
+    "max": 1000000,
+    "unit": "request/phút",
+    "effect": "newOperations",
+    "description": "Mỗi người thuê: xuất bảng kê chi tiêu (nút \"Xuất hoá đơn\") tối đa bấy nhiêu lần mỗi phút."
   },
   {
     "key": "notification.email_enabled",
@@ -2011,7 +1951,7 @@
     "max": 1000000,
     "unit": "message",
     "effect": "newOperations",
-    "description": "Một hàng lỗi (DLQ) có từ bấy nhiêu message trở lên thì báo đội kỹ thuật. Chỉ lỗi kỹ thuật mới vào DLQ; ca nghiệp vụ cần người xử lý nằm ở hàng đợi duyệt."
+    "description": "Một hàng lỗi (DLQ) có từ bấy nhiêu message trở lên thì gửi email báo đội kỹ thuật. Chỉ lỗi kỹ thuật (đã thử lại nhiều lần không được) mới vào DLQ. Việc xem hàng lỗi do đội kỹ thuật làm ở RabbitMQ."
   },
   {
     "key": "ops.dlq_check_interval",
@@ -2023,7 +1963,7 @@
     "max": 3600,
     "unit": "giây",
     "effect": "newOperations",
-    "description": "Chu kỳ admin-svc đọc số message trong các DLQ (RabbitMQ management API) — cũng là độ trễ của thẻ “Tình trạng hệ thống”."
+    "description": "Chu kỳ admin-svc đọc số message trong các DLQ (RabbitMQ management API) để báo đội kỹ thuật."
   },
   {
     "key": "ops.alert_repeat",
@@ -2047,7 +1987,7 @@
     "max": 200,
     "unit": "ký tự",
     "effect": "newOperations",
-    "description": "Email đội kỹ thuật nhận cảnh báo lỗi hệ thống (DLQ có message). Trống = chỉ ghi log và hiện trên thẻ “Tình trạng hệ thống”."
+    "description": "Email đội kỹ thuật nhận cảnh báo lỗi hệ thống (hàng lỗi có message, đối soát lệch, ca dữ liệu hỏng). Trống = chỉ ghi log; đội kỹ thuật xem hàng lỗi ở RabbitMQ và log ở Kibana."
   },
   {
     "key": "settings.reload_interval",
@@ -2094,7 +2034,6 @@
       "polyline",
       "mask",
       "span",
-      "relation",
       "transcription",
       "temporalSegment",
       "track",
@@ -2221,7 +2160,7 @@
     "max": 2592000,
     "unit": "giây",
     "effect": "newOperations",
-    "description": "Chặn IP bao lâu khi trượt quá số lần cho phép. Cũng là khoảng đếm số lần trượt và thời gian khoá một link với IP đã trượt link đó."
+    "description": "Chặn IP bao lâu khi trượt quá số lần cho phép. Cũng là khoảng đếm số lần trượt và khoảng nhớ các câu vừa trượt (để lần làm bài khác không gặp lại đúng các câu đó)."
   },
   {
     "key": "gate.cache_refresh_interval",
@@ -2245,7 +2184,7 @@
     "max": 60,
     "unit": "giây",
     "effect": "newOperations",
-    "description": "Gate chuyển lượt vượt từ Redis Stream sang outbox + ClickHouse sau mỗi khoảng này."
+    "description": "Gate chuyển lượt vượt từ Redis Stream sang Kafka (nhãn và tiền) và ClickHouse (thống kê) sau mỗi khoảng này."
   },
   {
     "key": "gate.event_batch_size",
@@ -2281,7 +2220,7 @@
     "max": 1000,
     "unit": "lần",
     "effect": "newOperations",
-    "description": "Một lượt vượt link ghi lỗi bấy nhiêu lần trong khi các lượt khác vẫn ghi được thì để riêng và tạo việc cần xử lý tay cho admin, không chặn các lượt sau."
+    "description": "Một lượt vượt link ghi lỗi bấy nhiêu lần trong khi các lượt khác vẫn ghi được thì để riêng và gửi email báo đội kỹ thuật (một lần cho mỗi lượt), không chặn các lượt sau."
   },
   {
     "key": "gate.event_stream_max",
@@ -2498,18 +2437,6 @@
     "unit": "link",
     "effect": "newOperations",
     "description": "Rút gọn hàng loạt tối đa bấy nhiêu link mỗi lần."
-  },
-  {
-    "key": "link.report_review_threshold",
-    "name": "Ngưỡng báo cáo link",
-    "group": "Cổng link",
-    "type": "int",
-    "default": 3,
-    "min": 1,
-    "max": 1000,
-    "unit": "báo cáo",
-    "effect": "newOperations",
-    "description": "Link bị báo cáo từ bấy nhiêu IP khác nhau thì vào hàng đợi kiểm duyệt."
   },
   {
     "key": "link.scan_interval",

@@ -7,7 +7,7 @@ namespace Crowd.Project.Domain.Annotations
     /// MOI mau o moi lan goi (du an lon, doi tuong day thi vai giay). Nay moi mau giu ket qua lan tinh truoc
     /// kem DAU VAN TAY dau vao:
     ///     SHA-256(tap nhan + nguong ghep + F1 toi thieu + danh sach id nhan DA DUYET cua mau, da sap xep)
-    /// Dau vao khong doi → dung lai; doi bat cu gi (duyet / tu choi / khieu nai / tranh chap lam thay doi
+    /// Dau vao khong doi → dung lai; doi bat cu gi (duyet / tu choi / tranh chap lam thay doi
     /// tap nhan da duyet, admin doi nguong) → dau van tay lech → tinh lai mau do. Khong can ai "xoa cache"
     /// dung luc: cache SAI khong bao gio duoc dung, chi co cache CU bi bo qua.
     /// </summary>

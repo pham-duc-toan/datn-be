@@ -135,7 +135,7 @@ async def _tinh_du_an(s: AsyncSession, project_id: uuid.UUID) -> int:
     except project_client.KhongTimThay as ex:
         raise viec_nen.ViecLoi("Dự án không còn.") from ex
 
-    tham_so, mo = await _tham_so_luc_cham(s, project_id, du_an.label_schema, g.params, g.freetext_method)
+    tham_so, mo = await _tham_so_luc_cham(s, project_id, du_an, g.params, g.freetext_method)
     kq = processors.cham_bai(du_an, bai, nhan, metadata, tham_so, mo)
 
     await s.execute(text("DELETE FROM review_results WHERE project_id = :p"), {"p": project_id})
@@ -148,18 +148,23 @@ async def _tinh_du_an(s: AsyncSession, project_id: uuid.UUID) -> int:
     return len(bai)
 
 
-async def _tham_so_luc_cham(s: AsyncSession, project_id: uuid.UUID, schema: dict, params, phuong_phap_mo: str | None
-                            ) -> tuple[consensus.ThamSoGop, cham.ThamSoMoDuAn | None]:
-    """Tham so dung LUC CHAM (project_gradings.params); du an cham truoc khi luu params → setting hien tai."""
+async def _tham_so_luc_cham(s: AsyncSession, project_id: uuid.UUID, du_an: project_client.DuAn, params,
+                            phuong_phap_mo: str | None) -> tuple[consensus.ThamSoGop, cham.ThamSoMoDuAn | None]:
+    """Tham so dung LUC CHAM (project_gradings.params); thieu params → thong so da chot trong du an (khong doi sau publish)
+    va giong nghia hien tai (F1 gop: ban da chot cua du an, thieu thi setting)."""
+    schema = du_an.label_schema
     p = None if params is None else (params if isinstance(params, dict) else json.loads(params))
     if p is not None:
-        tham_so = consensus.ThamSoGop(nguong={k: float(v) for k, v in p["thresholds"].items()}, f1_toi_thieu=float(p["minF1"]))
+        tham_so = consensus.ThamSoGop(
+            nguong={k: float(v) for k, v in p["thresholds"].items()}, f1_toi_thieu=float(p["minF1"]),
+            sai_lech_so_phan_tram=float(p.get("numberTolerancePercent", du_an.number_tolerance_percent)))
         mo_luu = p.get("freeText")
         phuong_phap = None if mo_luu is None else mo_luu["method"]
         nguong_mo = None if mo_luu is None else float(mo_luu["threshold"])
     else:
-        tham_so = consensus.ThamSoGop(nguong=settings_store.nguong_gop(),
-                                      f1_toi_thieu=settings_store.so_thuc(settings_store.CONSENSUS_MIN_F1))
+        tham_so = consensus.ThamSoGop(nguong=dict(du_an.match_thresholds),
+                                      f1_toi_thieu=processors.f1_gop(du_an),
+                                      sai_lech_so_phan_tram=du_an.number_tolerance_percent)
         phuong_phap = phuong_phap_mo if processors.cong_cu_mo(schema) else None
         nguong_mo = None if phuong_phap is None else settings_store.so_thuc(
             settings_store.FREETEXT_SIMILARITY if phuong_phap == cau_mo.THEO_NGHIA else settings_store.FREETEXT_LEXICAL_SIMILARITY)

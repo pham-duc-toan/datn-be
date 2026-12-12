@@ -24,14 +24,12 @@ rectangle "Module Cổng vượt link" {
   usecase "Giải bài gán nhãn ngắn\n(câu thật + câu vàng)" as K2
   usecase "Xác minh chống bot" as K3
   usecase "Nhận link đích" as K4
-  usecase "Báo cáo link vi phạm" as K5
 }
 SH --> L1
 SH --> L2
 SH --> L3
 SH --> L4
 KV --> K1
-KV --> K5
 K1 ..> K2 : <<include>>
 K2 ..> K3 : <<include>>
 K4 ..> K2 : <<extend>>
@@ -288,20 +286,14 @@ package "link_db (PostgreSQL)" as LDB {
     campaign_id : uuid <<FK>>
     password_hash : varchar
     expires_at : timestamptz
-    status : varchar
-    report_count : int
+    status, status_reason : varchar
+    creator_ip_hash : varchar
   }
   entity campaigns {
     * id : uuid <<PK>>
     --
     owner_id : uuid
     name : varchar
-  }
-  entity link_reports {
-    * id : uuid <<PK>>
-    --
-    link_id : uuid <<FK>>
-    reason, ip_hash : varchar
   }
   entity blocked_domains {
     * domain : varchar <<PK>>
@@ -312,7 +304,21 @@ package "link_db (PostgreSQL)" as LDB {
     * referred_id : uuid <<PK>>
     --
     referrer_id : uuid
-    status : varchar
+    status, flag_reasons : varchar
+    claim_ip_hash : varchar
+    decided_at : timestamptz
+  }
+  entity referral_codes {
+    * user_id : uuid <<PK>>
+    --
+    code : varchar <<UQ>>
+    created_at : timestamptz
+  }
+  entity api_keys {
+    * user_id : uuid <<PK>>
+    --
+    prefix, key_hash : varchar
+    created_at : timestamptz
   }
 }
 package "gate (ClickHouse + Redis + PostgreSQL)" as GDB {
@@ -320,7 +326,7 @@ package "gate (ClickHouse + Redis + PostgreSQL)" as GDB {
     click_id : UUID
     event_time : DateTime
     kind, outcome : String
-    link_id, owner_id, project_id : UUID
+    link_id, owner_id, campaign_id, project_id : UUID
     label_count : UInt16
     revenue_vnd : Int64
     ip_hash_day, referrer_host : String
@@ -331,15 +337,14 @@ package "gate (ClickHouse + Redis + PostgreSQL)" as GDB {
     gate:ip:* : chống trùng IP
     gate:sample:*:n : số nhãn của mẫu, có trần
     gate:issued:* : tiền đã phát của dự án
-    gate:events : stream, 2 nhóm đọc
+    gate:events : stream, 2 nhóm đọc: Kafka và ClickHouse
   }
   entity "gate_db (PostgreSQL)" as gate_pg {
-    outbox
+    outbox : chỉ cảnh báo kỹ thuật
     processed_events
   }
 }
 campaigns ||--o{ links
-links ||--o{ link_reports
 LDB -[hidden]down- GDB
 """
 
@@ -351,6 +356,7 @@ package "notification_db" as NDB {
     user_id : uuid
     type, title, body, link : varchar
     amount_vnd : bigint
+    merged_count : int
     read_at : timestamptz
     email_state : varchar
     email_cursor : uuid
@@ -368,6 +374,12 @@ package "notification_db" as NDB {
     body : varchar
     state : varchar
   }
+  entity language_preferences {
+    * user_id : uuid <<PK>>
+    --
+    language : varchar
+    updated_at : timestamptz
+  }
   entity broadcast_cursors {
     * user_id : uuid <<PK>>
     --
@@ -382,23 +394,36 @@ package "admin_db" as ADB {
     version : int
   }
   entity setting_history {
-    * id : uuid <<PK>>
+    * id : bigint <<PK>>
     --
     key : varchar <<FK>>
     old_value, new_value : jsonb
     reason : varchar
   }
-  entity manual_actions {
-    * action_id : uuid <<PK>>
-    --
-    kind, title : varchar
-    status : varchar
-  }
   entity workspace_templates {
     * id : uuid <<PK>>
     --
     code, name, modality : varchar
+    description : varchar
     label_schema : jsonb
+    suggested_redundancy : int
+    suggested_unit_price_vnd : bigint
+    active : bool
+  }
+  entity tags {
+    * id : uuid <<PK>>
+    --
+    code, name, kind : varchar
+    hidden : bool
+    merged_into : varchar
+  }
+  entity announcements {
+    * id : uuid <<PK>>
+    --
+    title, body, audience : varchar
+    send_email : bool
+    created_by : uuid
+    created_at : timestamptz
   }
 }
 package "ClickHouse admin" as CHR {

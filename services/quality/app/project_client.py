@@ -48,9 +48,13 @@ class DuAn:
     owner_id: uuid.UUID
     modality: str
     label_schema: dict
+    # THONG SO CHAM DA CHOT luc publish (khong doc setting luc cham): nguong dat t, lap suat trong, nguong khop theo
+    # loai cong cu, lech cho phep cua cong cu so (% khoang min–max).
     pass_threshold_percent: int
     slots: int
     fill_slots_min_percent: int | None
+    match_thresholds: dict[str, float]
+    number_tolerance_percent: float
     question_count: int
     status: str
     published_at: datetime
@@ -58,6 +62,9 @@ class DuAn:
     finish_reason: str | None
     collection_finished_at: datetime | None
     excluded_sample_ids: frozenset[str]
+    # F1 gop toi thieu DA CHOT luc publish (quality.consensus_min_f1, kien truc 3.74). None = project-svc ban cu khong gui →
+    # dung setting luc cham (processors.f1_gop).
+    consensus_min_f1: float | None = None
 
 
 @dataclass(frozen=True)
@@ -72,14 +79,13 @@ class Bai:
     gold_correct: int
     started_at: datetime
     submitted_at: datetime
-    # Ket qua cham project-svc dang giu (sau khieu nai); graded False → chua cham.
+    # Ket qua cham project-svc dang giu (ket qua cuoi cung, khong con khieu nai); graded False → chua cham.
     graded: bool
     comparable_count: int
     matched_count: int
     agreement_percent: int
     passed: bool
     rewarded: bool
-    appeal_state: str
     client_ip: str | None
     device_id: str | None
 
@@ -144,10 +150,12 @@ async def du_an(project_id: uuid.UUID) -> DuAn:
         project_id=uuid.UUID(r.project_id), owner_id=uuid.UUID(r.owner_id), modality=r.modality,
         label_schema=json.loads(r.label_schema_json), pass_threshold_percent=r.pass_threshold_percent, slots=r.slots,
         fill_slots_min_percent=r.fill_slots_min_percent if r.HasField("fill_slots_min_percent") else None,
+        match_thresholds=dict(r.match_thresholds), number_tolerance_percent=r.number_tolerance_percent,
         question_count=r.question_count, status=r.status, published_at=_luc(r.published_at),
         finish_reason=r.finish_reason or None,
         collection_finished_at=_luc(r.collection_finished_at) if r.HasField("collection_finished_at") else None,
-        excluded_sample_ids=frozenset(r.excluded_sample_ids))
+        excluded_sample_ids=frozenset(r.excluded_sample_ids),
+        consensus_min_f1=r.consensus_min_f1 if r.HasField("consensus_min_f1") else None)
 
 
 async def bai_da_nop(project_id: uuid.UUID) -> list[Bai]:
@@ -162,7 +170,7 @@ async def bai_da_nop(project_id: uuid.UUID) -> list[Bai]:
         label_count=a.label_count, answered_total=a.answered_total, gold_total=a.gold_total, gold_correct=a.gold_correct,
         started_at=_luc(a.started_at), submitted_at=_luc(a.submitted_at), graded=a.graded,
         comparable_count=a.comparable_count, matched_count=a.matched_count, agreement_percent=a.agreement_percent,
-        passed=a.passed, rewarded=a.rewarded, appeal_state=a.appeal_state,
+        passed=a.passed, rewarded=a.rewarded,
         client_ip=a.client_ip or None, device_id=a.device_id or None) for a in r.attempts]
 
 
