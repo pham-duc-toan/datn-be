@@ -76,7 +76,7 @@ namespace Crowd.Reco.Api.Services
             {
                 // Mot lan goi ES lay 100 ket qua dau, xep lai ca nhan, cat trang theo vi tri.
                 using (JsonDocument d = await _es.TimAsync(
-                    TruyVanTimKiem.Dung(loc, nguoi, TruyVanTimKiem.SoXepLaiCaNhan, null, trangDau), ct))
+                    TruyVanTimKiem.Dung(loc, nguoi, TruyVanTimKiem.SoXepLaiCaNhan, null, trangDau, bayGio), ct))
                 {
                     tong = Tong(d);
                     nhom = trangDau ? Nhom(d) : null;
@@ -120,7 +120,7 @@ namespace Crowd.Reco.Api.Services
             }
             else
             {
-                using (JsonDocument d = await _es.TimAsync(TruyVanTimKiem.Dung(loc, nguoi, n, c == null ? null : c.SauCung, trangDau), ct))
+                using (JsonDocument d = await _es.TimAsync(TruyVanTimKiem.Dung(loc, nguoi, n, c == null ? null : c.SauCung, trangDau, bayGio), ct))
                 {
                     tong = Tong(d);
                     nhom = trangDau ? Nhom(d) : null;
@@ -165,7 +165,7 @@ namespace Crowd.Reco.Api.Services
 
             LabelerGoiY nguoi = await _feed.NguoiTimAsync(user, ct);
             List<GoiYTen> kq = new List<GoiYTen>();
-            using (JsonDocument d = await _es.TimAsync(TruyVanTimKiem.GoiY(s, nguoi), ct))
+            using (JsonDocument d = await _es.TimAsync(TruyVanTimKiem.GoiY(s, nguoi, _clock.GetUtcNow()), ct))
             {
                 foreach (KetQuaHit h in DocHit(d))
                 {

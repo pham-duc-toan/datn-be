@@ -11,6 +11,10 @@ env:
   ConnectionStrings__ProjectDb: Host=db-project;Port=5432;Database=project_db;Username=project_user;Password=$(DB_PROJECT_PASSWORD);Maximum Pool Size=10
   ReadAccess__Readers__gate_reader: $(DB_READER_GATE_PASSWORD)
   ReadAccess__Readers__reco_reader: $(DB_READER_RECO_PASSWORD)
+  # Tim kiem (3.62): project-svc la noi DUY NHAT ghi Elasticsearch (user project_search: ghi + quan ly projects*).
+  Search__Url: http://es-search:9200
+  Search__User: project_search
+  Search__Password: $(ES_SEARCH_WRITER_PASSWORD)
   DatasetImport__AllowedPrivateHosts__0: minio
   InternalApi__IdentityGrpcUrl: http://identity:9101
   InternalApi__QualityGrpcUrl: http://quality:9201

@@ -21,6 +21,7 @@ using Crowd.Project.Domain.Gold;
 using Crowd.Project.Domain.Members;
 using Crowd.Project.Domain.Projects;
 using Crowd.Project.Infrastructure.Persistence;
+using Crowd.Project.Infrastructure.Search;
 using Crowd.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -49,9 +50,18 @@ namespace Crowd.Project.Api.Seeding
         private readonly TimeProvider _clock;
         private readonly ILogger<ProjectSeeder> _logger;
         private readonly ISettings _settings;
+        private readonly IGhiTimKiem _timKiem;
 
-        public ProjectSeeder(ProjectDbContext db, IObjectStorage storage, TimeProvider clock, ILogger<ProjectSeeder> logger, ISettings settings)
+        public ProjectSeeder(
+            ProjectDbContext db, IObjectStorage storage, TimeProvider clock, ILogger<ProjectSeeder> logger, ISettings settings, IGhiTimKiem timKiem)
         {
+            if (timKiem == null)
+            {
+                throw new ArgumentNullException(nameof(timKiem));
+            }
+
+            _timKiem = timKiem;
+
             if (settings == null)
             {
                 throw new ArgumentNullException(nameof(settings));
@@ -90,6 +100,8 @@ namespace Crowd.Project.Api.Seeding
             // Idempotent THEO TUNG DU AN: DB cu da co P1-P4 thi van them P5-P7 khi
             // kich ban moi bo sung du an.
             List<Guid> ids = KichBanSeed.Projects.Select(p => p.Id).ToList();
+            // Bang du an rong = CSDL vua bi drop + nap lai: index tim kiem (nam o Elasticsearch, khong bi drop theo) con tai lieu cu.
+            bool csdlRong = !await _db.Projects.AnyAsync(ct);
             HashSet<Guid> daCo = new HashSet<Guid>(
                 await _db.Projects.Where(p => ids.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct));
 
@@ -118,9 +130,29 @@ namespace Crowd.Project.Api.Seeding
             // Mot SaveChanges cho ca kich ban: hong o dau thi khong luu gi ca.
             // File da day len MinIO van nam do — khoa tat dinh nen lan seed sau ghi de.
             SeedOutbox.BoEventChuaGui(_db);
+
+            // Index tim kiem: xoa SACH tai lieu cu TRUOC khi nap du an. SaveChanges ben duoi chen moi du an seed vao search_sync_queue
+            // (cung transaction), DongBoTimKiemWorker nap len index sau khi service khoi dong.
+            if (csdlRong)
+            {
+                await XoaIndexTimKiemAsync(ct);
+            }
+
             await _db.SaveChangesAsync(ct);
 
             _logger.LogInformation("Seed project: tao {SoDuAn} du an, {SoMau} mau", soDuAn, soMau);
+        }
+
+        private async Task XoaIndexTimKiemAsync(CancellationToken ct)
+        {
+            if (!_timKiem.CoCauHinh)
+            {
+                _logger.LogWarning("Seed project: chua cau hinh Search:Url — khong xoa index tim kiem (tai lieu cu co the con)");
+                return;
+            }
+
+            await _timKiem.XoaSachAsync(ct);
+            _logger.LogInformation("Seed project: da xoa sach index tim kiem truoc khi nap du an");
         }
 
         private async Task<int> TaoDuAnAsync(SeedProject sp, DateTimeOffset bayGio, HashSet<string> fileDaDay, CancellationToken ct)

@@ -31,6 +31,7 @@ using Crowd.Project.Api.Workers;
 using Crowd.Project.Infrastructure.Import;
 using Crowd.Project.Infrastructure.Media;
 using Crowd.Project.Infrastructure.Persistence;
+using Crowd.Project.Infrastructure.Search;
 using Crowd.Seeding;
 using Crowd.Settings;
 using Microsoft.AspNetCore.Builder;
@@ -150,6 +151,15 @@ builder.Services.AddJobHandler<XuatFileHandler>();
 builder.Services.AddJobHandler<GiaiNenZipHandler>();
 builder.Services.AddHostedService<BaiLamWorker>();
 builder.Services.AddHostedService<ClosedProjectPurgeWorker>();
+
+// ---- Tim kiem du an (kien truc 3.62): project-svc la noi DUY NHAT ghi Elasticsearch ----
+// ProjectDbContext.SaveChanges chen dong vao search_sync_queue cung transaction voi thay doi du an / dot thu bai;
+// DongBoTimKiemWorker doc hang doi, ghi _bulk. reco-svc chi DOC (user ES chi doc).
+SearchOptions timKiem = new SearchOptions();
+builder.Configuration.GetSection(SearchOptions.SectionName).Bind(timKiem);
+builder.Services.AddHttpClient<IGhiTimKiem, EsGhiTimKiem>(http => EsGhiTimKiem.CauHinh(http, timKiem));
+builder.Services.AddScoped<DongBoTimKiemService>();
+builder.Services.AddHostedService<DongBoTimKiemWorker>();
 // IP that cua labeler qua X-Forwarded-For cua gateway (chi tin mang noi bo cau hinh) — chong gian lan (FM-07).
 builder.Services.Configure<ForwardedHeadersOptions>(o => ProxyTinCay.CauHinh(o, builder.Configuration));
 

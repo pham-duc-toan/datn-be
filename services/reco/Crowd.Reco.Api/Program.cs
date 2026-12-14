@@ -83,7 +83,7 @@ builder.Services.AddScoped<NhacDaThichService>();
 builder.Services.AddSingleton<LinkXemTruoc>();
 builder.Services.AddSingleton<TuDienThe>();
 
-// ---- Tim kiem du an (kien truc 3.62): cum Elasticsearch rieng ----
+// ---- Tim kiem du an (kien truc 3.62): cum Elasticsearch rieng, reco-svc CHI DOC (project-svc ghi index) ----
 SearchOptions timKiem = new SearchOptions();
 cfg.GetSection(SearchOptions.SectionName).Bind(timKiem);
 builder.Services.AddHttpClient<EsTimKiem>(http => EsTimKiem.CauHinh(http, timKiem));
@@ -106,7 +106,6 @@ builder.Services.AddHostedService<EventRelayWorker>();
 builder.Services.AddHostedService<ModelReloadWorker>();
 builder.Services.AddHostedService<NhacDaThichWorker>();
 builder.Services.AddHostedService<RedisRamWorker>();
-builder.Services.AddHostedService<DongBoTimKiemWorker>();
 
 // ---- Hanh vi (bo dem so thich) + tap loai tru ----
 builder.Services.AddEventConsumer<RecoDbContext, UserRegistered, UserRegisteredProcessor>(cfg, "reco-svc.user-registered");

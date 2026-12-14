@@ -194,11 +194,12 @@ Một số test chứng minh "hai bản cùng chạy không làm trùng" (khoá 
 docker run -d --rm --name datn-test-pg -e POSTGRES_PASSWORD=test -p 55432:5432 postgres:16-alpine
 docker run -d --rm --name datn-test-pgvector -e POSTGRES_PASSWORD=test -p 55433:5432 pgvector/pgvector:pg16   # chỉ cho test migration của ml
 docker run -d --rm --name datn-test-redis -p 56379:6379 redis:7-alpine
+docker run -d --rm --name datn-test-es -p 59201:9200 -e discovery.type=single-node -e xpack.security.enabled=false -e ES_JAVA_OPTS="-Xms512m -Xmx512m" docker.elastic.co/elasticsearch/elasticsearch:8.15.3   # chỉ cho test ghi index tìm kiếm (xoá mọi index projects*)
 
-DATN_TEST_PG="Host=127.0.0.1;Port=55432;Username=postgres;Password=test" DATN_TEST_REDIS=127.0.0.1:56379 dotnet test datn.slnx
+DATN_TEST_PG="Host=127.0.0.1;Port=55432;Username=postgres;Password=test" DATN_TEST_REDIS=127.0.0.1:56379 DATN_TEST_ES=http://127.0.0.1:59201 dotnet test datn.slnx
 cd services/quality && DATN_TEST_PG=postgresql://postgres:test@127.0.0.1:55432/postgres .venv/Scripts/python -m pytest tests/test_khoa_khoi_dong.py
 cd services/ml      && DATN_TEST_PG=postgresql://postgres:test@127.0.0.1:55433/postgres .venv/Scripts/python -m pytest tests/test_khoa_khoi_dong.py
-docker stop datn-test-pg datn-test-pgvector datn-test-redis
+docker stop datn-test-pg datn-test-pgvector datn-test-redis datn-test-es
 ```
 
 Mỗi test tự tạo một database riêng rồi xoá.

@@ -438,9 +438,14 @@ services:
       minio-init: { condition: service_completed_successfully }
       db-project: { condition: service_healthy }
       kafka-init: { condition: service_completed_successfully }
+      # Tim kiem (3.62): project-svc la noi DUY NHAT ghi index; seed xoa sach index nen can es-search + user ghi san sang.
+      es-search-init: { condition: service_completed_successfully }
     environment:
       <<: *dotnet-env
       OTEL_SERVICE_NAME: project-svc
+      Search__Url: http://es-search:9200
+      Search__User: project_search
+      Search__Password: ${ES_SEARCH_WRITER_PASSWORD:?chay python deploy/tao_env.py}
       # Hai cong (Kestrel:Endpoints trong appsettings.json): 8102 REST (HTTP/1.1, gateway goi), 9102 gRPC noi bo
       # (quality, identity, ledger goi — 3.22 / 3.24). HTTP/2 khong TLS, chi trong mang compose —
       # khong publish ra may host.
@@ -609,7 +614,7 @@ services:
       db-project: { condition: service_healthy }
       redis-reco: { condition: service_healthy }
       ch-init: { condition: service_completed_successfully }
-      # Tim kiem (3.62): chi cho user duoc tao luc up lan dau; es-search sap luc chay thi chi tim kiem tra 503.
+      # Tim kiem (3.62): chi DOC index (user reco_search chi doc); es-search sap luc chay thi chi tim kiem tra 503.
       es-search-init: { condition: service_completed_successfully }
     environment:
       <<: *dotnet-env
@@ -757,7 +762,8 @@ services:
     healthcheck: { test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health || exit 1"], interval: 10s, timeout: 5s, retries: 30 }
 
   # Tim kiem du an (kien truc 3.62, G8): cum Elasticsearch RIENG cho nghiep vu — tach khoi cum log o tren (log day
-  # khong lam cham tim kiem va nguoc lai). Bat mat khau; reco-svc dung user reco_search chi co quyen tren projects*.
+  # khong lam cham tim kiem va nguoc lai). Bat mat khau; project-svc (noi DUY NHAT ghi index) dung user project_search co quyen
+  # ghi + quan ly projects*, reco-svc dung user reco_search CHI DOC projects*.
   es-search:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
     container_name: datn-demo-es-search
@@ -785,6 +791,7 @@ services:
     environment:
       ES_SEARCH_PASSWORD: ${ES_SEARCH_PASSWORD:?chay python deploy/tao_env.py}
       ES_SEARCH_APP_PASSWORD: ${ES_SEARCH_APP_PASSWORD:?chay python deploy/tao_env.py}
+      ES_SEARCH_WRITER_PASSWORD: ${ES_SEARCH_WRITER_PASSWORD:?chay python deploy/tao_env.py}
     volumes: ["./deploy/es-search/init.sh:/init.sh:ro"]
     depends_on:
       es-search: { condition: service_healthy }

@@ -59,8 +59,9 @@ def danh_sach_bien() -> list[str]:
             "CH_LEDGER_PASSWORD",
             # ClickHouse database admin (kien truc 3.57): lich su request + thong ke ngay, admin-svc so huu.
             "CH_REQUEST_LOG_PASSWORD",
-            # Cum Elasticsearch tim kiem du an (kien truc 3.62): mat khau elastic + user ung dung reco_search.
-            "ES_SEARCH_PASSWORD", "ES_SEARCH_APP_PASSWORD"] + \
+            # Cum Elasticsearch tim kiem du an (kien truc 3.62): mat khau elastic + user DOC reco_search (reco-svc)
+            # + user GHI project_search (project-svc, noi duy nhat ghi index).
+            "ES_SEARCH_PASSWORD", "ES_SEARCH_APP_PASSWORD", "ES_SEARCH_WRITER_PASSWORD"] + \
         [f"DB_{d.upper()}_PASSWORD" for d in DB] +         [f"DB_READER_{r.upper()}_PASSWORD" for r in READER]
 
 

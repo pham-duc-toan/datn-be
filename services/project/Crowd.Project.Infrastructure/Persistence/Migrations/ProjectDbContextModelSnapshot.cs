@@ -1454,6 +1454,33 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
                     b.ToTable("sample_reports", (string)null);
                 });
 
+            modelBuilder.Entity("Crowd.Project.Domain.Search.MucDongBoTimKiem", b =>
+                {
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("ProjectId");
+
+                    b.ToTable("search_sync_queue", (string)null);
+                });
+
             modelBuilder.Entity("Crowd.BuildingBlocks.Persistence.Jobs.BackgroundJob", b =>
                 {
                     b.HasOne("Crowd.Project.Domain.Projects.LabelingProject", null)

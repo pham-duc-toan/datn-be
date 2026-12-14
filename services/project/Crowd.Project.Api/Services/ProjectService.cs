@@ -439,15 +439,22 @@ namespace Crowd.Project.Api.Services
         /// </summary>
         // Thay ma the ngay trong CSDL (Q12): da co ma moi thi chi bo ma cu, chua co thi thay tai cho. xmin (khoa lac quan)
         // tu doi theo UPDATE nen nguoi dang sua du an cung luc van bi bao xung dot dung nhu cu.
-        private const string GopLinhVucSql =
-            "UPDATE projects SET domains = CASE WHEN domains @> ARRAY[{1}]::text[] "
+        // Moi cau UPDATE di vong change tracker (SaveChanges khong thay) nen TU chen cac du an bi doi vao hang doi dong bo tim kiem
+        // (search_sync_queue, 3.62) trong CUNG cau lenh: CTE `d` giu id du an vua UPDATE → INSERT ... ON CONFLICT vao hang doi.
+        // Ket qua tra ve = so dong hang doi = so du an da doi.
+        /// <summary>Cau SQL tho gop the linh vuc (public de test chay tren Postgres that).</summary>
+        public const string GopLinhVucSql =
+            "WITH d AS (UPDATE projects SET domains = CASE WHEN domains @> ARRAY[{1}]::text[] "
             + "THEN array_remove(domains, {0}) ELSE array_replace(domains, {0}, {1}) END "
-            + "WHERE domains @> ARRAY[{0}]::text[]";
+            + "WHERE domains @> ARRAY[{0}]::text[] RETURNING id) "
+            + HangDoiTimKiem.HauToChenTuCteD;
 
-        private const string GopNgonNguSql =
-            "UPDATE projects SET languages = CASE WHEN languages @> ARRAY[{1}]::text[] "
+        /// <summary>Cau SQL tho gop the ngon ngu.</summary>
+        public const string GopNgonNguSql =
+            "WITH d AS (UPDATE projects SET languages = CASE WHEN languages @> ARRAY[{1}]::text[] "
             + "THEN array_remove(languages, {0}) ELSE array_replace(languages, {0}, {1}) END "
-            + "WHERE languages @> ARRAY[{0}]::text[]";
+            + "WHERE languages @> ARRAY[{0}]::text[] RETURNING id) "
+            + HangDoiTimKiem.HauToChenTuCteD;
 
         /// <summary>
         /// tag.merged: doi ma the trong nhan du an — MOT cau UPDATE trong CSDL (Q12), khong nap moi du an vao bo nho.

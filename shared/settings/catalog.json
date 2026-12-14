@@ -970,6 +970,18 @@
     "description": "Bộ chạy việc nền nghỉ bao lâu khi hết việc."
   },
   {
+    "key": "search.sync_idle",
+    "name": "Nghỉ giữa các lần cập nhật ô tìm kiếm",
+    "group": "Kỹ thuật",
+    "type": "durationSeconds",
+    "default": 1,
+    "min": 0.1,
+    "max": 600,
+    "unit": "giây",
+    "effect": "newOperations",
+    "description": "Khi chưa có dự án nào cần cập nhật lên ô tìm kiếm của Chợ dự án, hệ thống chờ bao lâu rồi kiểm tra lại. Càng ngắn thì dự án vừa mở / vừa đóng càng nhanh hiện / biến khỏi kết quả tìm kiếm."
+  },
+  {
     "key": "task.attempt_duration",
     "name": "Thời gian giữ một bài làm",
     "group": "Gán nhãn và duyệt nhãn",

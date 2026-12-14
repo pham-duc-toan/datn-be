@@ -102,6 +102,7 @@ namespace Crowd.BuildingBlocks.Settings
         public const string JobsLease = "jobs.lease";
         public const string JobsMaxAttempts = "jobs.max_attempts";
         public const string JobsWorkerIdle = "jobs.worker_idle";
+        public const string SearchSyncIdle = "search.sync_idle";
 
         // ---- Gan nhan, duyet ----
         public const string TaskReaperInterval = "task.reaper_interval";
@@ -525,6 +526,8 @@ namespace Crowd.BuildingBlocks.Settings
                 "Việc chạy nền gặp lỗi hệ thống được thử lại tối đa bao nhiêu lần; hết lượt thì báo không làm được, người dùng bấm làm lại."));
             ds.Add(Seconds(SettingKeys.JobsWorkerIdle, NhomKyThuat, 2, 0.1, 600,
                 "Bộ chạy việc nền nghỉ bao lâu khi hết việc."));
+            ds.Add(Seconds(SettingKeys.SearchSyncIdle, NhomKyThuat, 1, 0.1, 600,
+                "Khi chưa có dự án nào cần cập nhật lên ô tìm kiếm của Chợ dự án, hệ thống chờ bao lâu rồi kiểm tra lại. Càng ngắn thì dự án vừa mở / vừa đóng càng nhanh hiện / biến khỏi kết quả tìm kiếm."));
 
             // ================= GAN NHAN VA DUYET =================
             ds.Add(Seconds(SettingKeys.TaskAttemptDuration, NhomGanNhan, 48 * 3600, 600, 30 * Ngay,

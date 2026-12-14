@@ -5,14 +5,15 @@ using System.Text.Json.Nodes;
 using Crowd.Reco.Api.Helpers;
 using Crowd.Reco.Api.Services;
 using Crowd.Reco.Domain;
-using Crowd.Reco.Infrastructure.Search;
 using Xunit;
 
 namespace Crowd.Reco.Tests
 {
-    /// <summary>Tim kiem du an (3.62): dung truy van ES, anh xa dieu kien nguoi tim → bo loc, tai lieu index, con tro.</summary>
+    /// <summary>Tim kiem du an (3.62): dung truy van ES, anh xa dieu kien nguoi tim → bo loc, con tro. Tai lieu index + mapping do project-svc ghi — test o Crowd.Project.Tests.</summary>
     public sealed class TimKiemTests
     {
+        private static readonly DateTimeOffset Gio = new DateTimeOffset(2026, 12, 14, 3, 0, 0, TimeSpan.Zero);
+
         private static LabelerGoiY Nguoi(
             bool xacMinh = false, bool duTuoi = false, int? uyTin = null, IEnumerable<Guid>? loaiTru = null,
             IEnumerable<Guid>? thanhVien = null, IEnumerable<Guid>? chan = null)
@@ -39,7 +40,7 @@ namespace Crowd.Reco.Tests
         [Fact]
         public void Khong_tu_khoa_thi_khong_co_must_chi_loc()
         {
-            JsonObject q = TruyVanTimKiem.Dung(new BoLocTimKiem(), Nguoi(), 20, null, true);
+            JsonObject q = TruyVanTimKiem.Dung(new BoLocTimKiem(), Nguoi(), 20, null, true, Gio);
             JsonObject b = q["query"]!["bool"]!.AsObject();
             Assert.Null(b["must"]);
             Assert.NotNull(q["aggs"]!["domains"]);
@@ -49,7 +50,7 @@ namespace Crowd.Reco.Tests
         [Fact]
         public void Tu_khoa_co_dau_khop_chinh_xac_khong_dau_cho_go_sai()
         {
-            JsonObject q = TruyVanTimKiem.Dung(new BoLocTimKiem { Q = "  gán nhãn y tế " }, Nguoi(), 20, null, false);
+            JsonObject q = TruyVanTimKiem.Dung(new BoLocTimKiem { Q = "  gán nhãn y tế " }, Nguoi(), 20, null, false, Gio);
             string s = Json(q);
             Assert.Equal("gán nhãn y tế", q["query"]!["bool"]!["must"]![0]!["bool"]!["should"]![0]!["multi_match"]!["query"]!.GetValue<string>());
             Assert.Contains("name^4", s, StringComparison.Ordinal);
@@ -72,11 +73,11 @@ namespace Crowd.Reco.Tests
         [Fact]
         public void Nguoi_chua_xac_minh_va_chua_du_tuoi_khong_thay_du_an_can_xac_minh_hay_nhay_cam()
         {
-            string s = Json(TruyVanTimKiem.Dung(new BoLocTimKiem(), Nguoi(), 20, null, false));
+            string s = Json(TruyVanTimKiem.Dung(new BoLocTimKiem(), Nguoi(), 20, null, false, Gio));
             Assert.Contains("{\"term\":{\"require_verified_identity\":true}}", s, StringComparison.Ordinal);
             Assert.Contains("{\"term\":{\"sensitive_content\":true}}", s, StringComparison.Ordinal);
 
-            string daXacMinh = Json(TruyVanTimKiem.Dung(new BoLocTimKiem(), Nguoi(xacMinh: true, duTuoi: true), 20, null, false));
+            string daXacMinh = Json(TruyVanTimKiem.Dung(new BoLocTimKiem(), Nguoi(xacMinh: true, duTuoi: true), 20, null, false, Gio));
             Assert.DoesNotContain("require_verified_identity\":true", daXacMinh, StringComparison.Ordinal);
             Assert.DoesNotContain("sensitive_content\":true", daXacMinh, StringComparison.Ordinal);
         }
@@ -85,11 +86,11 @@ namespace Crowd.Reco.Tests
         public void Du_an_rieng_tu_chi_hien_khi_la_thanh_vien()
         {
             Guid tv = Guid.NewGuid();
-            string s = Json(TruyVanTimKiem.Dung(new BoLocTimKiem(), Nguoi(thanhVien: new[] { tv }), 20, null, false));
+            string s = Json(TruyVanTimKiem.Dung(new BoLocTimKiem(), Nguoi(thanhVien: new[] { tv }), 20, null, false, Gio));
             Assert.Contains("{\"term\":{\"is_private\":false}}", s, StringComparison.Ordinal);
             Assert.Contains("{\"ids\":{\"values\":[\"" + tv + "\"]}}", s, StringComparison.Ordinal);
 
-            string ngoai = Json(TruyVanTimKiem.Dung(new BoLocTimKiem(), Nguoi(), 20, null, false));
+            string ngoai = Json(TruyVanTimKiem.Dung(new BoLocTimKiem(), Nguoi(), 20, null, false, Gio));
             Assert.Contains("{\"bool\":{\"should\":[{\"term\":{\"is_private\":false}}],\"minimum_should_match\":1}}", ngoai, StringComparison.Ordinal);
         }
 
@@ -98,7 +99,7 @@ namespace Crowd.Reco.Tests
         {
             Guid daNop = Guid.NewGuid();
             Guid chuChan = Guid.NewGuid();
-            JsonObject q = TruyVanTimKiem.Dung(new BoLocTimKiem(), Nguoi(loaiTru: new[] { daNop }, chan: new[] { chuChan }), 20, null, false);
+            JsonObject q = TruyVanTimKiem.Dung(new BoLocTimKiem(), Nguoi(loaiTru: new[] { daNop }, chan: new[] { chuChan }), 20, null, false, Gio);
             string mustNot = q["query"]!["bool"]!["must_not"]!.ToJsonString();
             Assert.Contains("\"owner_id\":\"11111111-1111-1111-1111-111111111111\"", mustNot, StringComparison.Ordinal);
             Assert.Contains("{\"ids\":{\"values\":[\"" + daNop + "\"]}}", mustNot, StringComparison.Ordinal);
@@ -108,9 +109,9 @@ namespace Crowd.Reco.Tests
         [Fact]
         public void Chua_co_uy_tin_thi_bo_du_an_dat_nguong_uy_tin()
         {
-            string chuaCo = Json(TruyVanTimKiem.Dung(new BoLocTimKiem(), Nguoi(), 20, null, false));
+            string chuaCo = Json(TruyVanTimKiem.Dung(new BoLocTimKiem(), Nguoi(), 20, null, false, Gio));
             Assert.Contains("{\"exists\":{\"field\":\"min_reputation\"}}", chuaCo, StringComparison.Ordinal);
-            string co = Json(TruyVanTimKiem.Dung(new BoLocTimKiem(), Nguoi(uyTin: 70), 20, null, false));
+            string co = Json(TruyVanTimKiem.Dung(new BoLocTimKiem(), Nguoi(uyTin: 70), 20, null, false, Gio));
             Assert.Contains("\"min_reputation\":{\"lte\":70}", co, StringComparison.Ordinal);
             Assert.Contains("\"min_level\":{\"lte\":2}", co, StringComparison.Ordinal);
         }
@@ -125,16 +126,16 @@ namespace Crowd.Reco.Tests
                 Language = "vi",
                 Tool = "bbox",
                 MinReward = 20000,
-                MaxMinutes = 15,
+                MaxQuestions = 40,
                 DeadlineBefore = new DateTimeOffset(2026, 12, 31, 0, 0, 0, TimeSpan.Zero),
                 NoEntranceTest = true,
             };
-            string f = TruyVanTimKiem.Dung(loc, Nguoi(), 20, null, false)["query"]!["bool"]!["filter"]!.ToJsonString();
+            string f = TruyVanTimKiem.Dung(loc, Nguoi(), 20, null, false, Gio)["query"]!["bool"]!["filter"]!.ToJsonString();
             Assert.Contains("{\"term\":{\"modality\":\"image\"}}", f, StringComparison.Ordinal);
             Assert.Contains("{\"term\":{\"domains\":\"y-te\"}}", f, StringComparison.Ordinal);
             Assert.Contains("{\"term\":{\"tool_kinds\":\"bbox\"}}", f, StringComparison.Ordinal);
             Assert.Contains("\"reward_vnd\":{\"gte\":20000}", f, StringComparison.Ordinal);
-            Assert.Contains("\"est_minutes\":{\"lte\":15}", f, StringComparison.Ordinal);
+            Assert.Contains("\"question_count\":{\"lte\":40}", f, StringComparison.Ordinal);
             Assert.Contains("\"deadline\":{\"lte\":\"2026-12-31T00:00:00.0000000Z\"}", f, StringComparison.Ordinal);
             Assert.Contains("{\"term\":{\"require_entrance_test\":false}}", f, StringComparison.Ordinal);
         }
@@ -146,7 +147,7 @@ namespace Crowd.Reco.Tests
         [InlineData("newest", "published_at")]
         public void Sap_xep_luon_chot_bang_id(string sort, string dau)
         {
-            JsonArray s = TruyVanTimKiem.Dung(new BoLocTimKiem { Sort = sort }, Nguoi(), 20, null, false)["sort"]!.AsArray();
+            JsonArray s = TruyVanTimKiem.Dung(new BoLocTimKiem { Sort = sort }, Nguoi(), 20, null, false, Gio)["sort"]!.AsArray();
             Assert.Contains(dau, s[0]!.ToJsonString(), StringComparison.Ordinal);
             Assert.Equal("{\"id\":\"asc\"}", s[s.Count - 1]!.ToJsonString());
         }
@@ -176,40 +177,35 @@ namespace Crowd.Reco.Tests
         [Fact]
         public void Goi_y_dung_bool_prefix_va_toi_da_8()
         {
-            JsonObject q = TruyVanTimKiem.GoiY("gan nh", Nguoi());
+            JsonObject q = TruyVanTimKiem.GoiY("gan nh", Nguoi(), Gio);
             Assert.Equal(8, q["size"]!.GetValue<int>());
             Assert.Equal("bool_prefix", q["query"]!["bool"]!["must"]![0]!["multi_match"]!["type"]!.GetValue<string>());
             Assert.NotNull(q["query"]!["bool"]!["must_not"]);
         }
 
         [Fact]
-        public void Tai_lieu_index_du_truong_va_dau_van_tay_doi_khi_noi_dung_doi()
+        public void Loc_han_chot_trong_truy_van_khong_han_hoac_han_con_o_tuong_lai()
         {
-            DuAnGoiY p = Mau.DuAn(rieng: true, capToiThieu: 3);
-            TaiLieuDuAn t = TaiLieuDuAn.Tu(p, ThongKeCho.Rong());
-            Assert.Equal(p.Id.ToString(), t.Nguon["id"]!.GetValue<string>());
-            Assert.True(t.Nguon["is_private"]!.GetValue<bool>());
-            Assert.Equal(3, t.Nguon["min_level"]!.GetValue<int>());
-            Assert.Equal(5, t.Nguon["est_minutes"]!.GetValue<int>());
-            Assert.Equal(t.DauVanTay, TaiLieuDuAn.Tu(p, ThongKeCho.Rong()).DauVanTay);
+            JsonArray filter = TruyVanTimKiem.Dung(new BoLocTimKiem(), Nguoi(), 20, null, false, Gio)["query"]!["bool"]!["filter"]!.AsArray();
+            string han = filter[0]!.ToJsonString();
+            Assert.Contains("{\"must_not\":[{\"exists\":{\"field\":\"deadline\"}}]}", han, StringComparison.Ordinal);
+            Assert.Contains("{\"range\":{\"deadline\":{\"gt\":\"2026-12-14T03:00:00.0000000Z\"}}}", han, StringComparison.Ordinal);
+            Assert.Contains("\"minimum_should_match\":1", han, StringComparison.Ordinal);
 
-            DuAnGoiY giongHet = Mau.DuAn(id: p.Id, owner: p.OwnerId, rieng: true, capToiThieu: 3);
-            Assert.Equal(t.DauVanTay, TaiLieuDuAn.Tu(giongHet, ThongKeCho.Rong()).DauVanTay);
-            DuAnGoiY doiThuong = Mau.DuAn(id: p.Id, owner: p.OwnerId, rieng: true, capToiThieu: 3, thuong: 99000);
-            Assert.NotEqual(t.DauVanTay, TaiLieuDuAn.Tu(doiThuong, ThongKeCho.Rong()).DauVanTay);
+            // Goi y khi dang go cung loc han chot.
+            string goiY = TruyVanTimKiem.GoiY("gan", Nguoi(), Gio)["query"]!["bool"]!["filter"]!.ToJsonString();
+            Assert.Contains("\"deadline\":{\"gt\":\"2026-12-14T03:00:00.0000000Z\"}", goiY, StringComparison.Ordinal);
         }
 
         [Fact]
-        public void Mapping_hop_le_va_khoa_truong()
+        public void Loc_so_cau_toi_da_chi_khi_co_chon_va_khong_con_loc_theo_phut()
         {
-            JsonNode m = JsonNode.Parse(EsTimKiem.Mapping)!;
-            Assert.Equal("strict", m["mappings"]!["dynamic"]!.GetValue<string>());
-            JsonObject props = m["mappings"]!["properties"]!.AsObject();
-            DuAnGoiY p = Mau.DuAn();
-            foreach (KeyValuePair<string, JsonNode?> x in TaiLieuDuAn.Tu(p, ThongKeCho.Rong()).Nguon)
-            {
-                Assert.True(props.ContainsKey(x.Key), "thieu mapping cho truong " + x.Key);
-            }
+            string khong = Json(TruyVanTimKiem.Dung(new BoLocTimKiem(), Nguoi(), 20, null, false, Gio));
+            Assert.DoesNotContain("question_count", khong, StringComparison.Ordinal);
+            Assert.DoesNotContain("est_minutes", khong, StringComparison.Ordinal);
+
+            string co = Json(TruyVanTimKiem.Dung(new BoLocTimKiem { MaxQuestions = 25 }, Nguoi(), 20, null, false, Gio));
+            Assert.Contains("{\"range\":{\"question_count\":{\"lte\":25}}}", co, StringComparison.Ordinal);
         }
     }
 }

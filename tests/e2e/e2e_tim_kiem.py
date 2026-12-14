@@ -1,11 +1,12 @@
-# E2E TIM KIEM DU AN (G8, kien truc 3.62): Elasticsearch rieng (es-search), reco-svc dong bo tu anh catalog trong RAM.
+# E2E TIM KIEM DU AN (G8, kien truc 3.62): Elasticsearch rieng (es-search); project-svc ghi index qua hang doi search_sync_queue, reco-svc chi doc.
 #
 # Phu:
 #   - co dau / khong dau / go sai 1–2 chu van ra dung du an; khop dung cum dung dau;
-#   - loc theo nhom + dem nhom; sap xep theo thuong;
+#   - loc theo nhom + dem nhom; sap xep theo thuong; loc so cau toi da (maxQuestions; < 1 → 400 bo_loc_khong_hop_le);
 #   - du an rieng tu KHONG lo cho nguoi ngoai (ca ket qua lan goi y khi go);
 #   - du an da "khong quan tam" va du an da nop bai bien khoi ket qua;
-#   - du an tam dung bien mat trong <= 30 giay;
+#   - du an tam dung bien mat sau vai giay (worker project-svc ~1s + lam moi index 1s), chay lai thi hien lai;
+#   - du an duoc sua ten (rut gui duyet → Nhap → doi ten → gui lai → duyet) tim ra bang ten moi sau vai giay, ten cu khong con;
 #   - es-search tat → 503 kem loi dan bang loi, Cho du an van chay; bat lai thi tim lai duoc.
 #
 # Chi chay voi stack Docker (E2E_PROFILE=demo) — can tat / bat container es-search.
@@ -19,7 +20,7 @@ import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import e2e_cong_cu_helpers as h  # noqa: E402
 from moi_truong import TIEN_TO_CONTAINER  # noqa: E402
-from tro_giup import G, KQ, TAG, cho, dang_ky, kiem, lam_het, nap_lai_goi_y, publish_va_duyet, tao_du_an, tham_gia  # noqa: E402
+from tro_giup import G, KQ, TAG, admin, cho, dang_ky, kiem, lam_het, nap_lai_goi_y, publish_va_duyet, tao_du_an, tham_gia  # noqa: E402
 
 if os.environ.get("E2E_PROFILE", "dev").lower() != "demo":
     print("  SKIP e2e_tim_kiem: chi chay voi stack Docker (E2E_PROFILE=demo)")
@@ -37,9 +38,27 @@ def ids(r):
     return [x["id"] for x in r.json()["items"]] if r.status_code == 200 else []
 
 
+def dau_la(u, id_mong, ten_goc, **q):
+    """Ket qua dau la du an mong doi, HOAC mot ban cung ten cua lan chay truoc (CSDL con du an e2e cu cung ten; "Phu hop nhat" nhan
+    diem ES voi diem ca nhan ±15% nen hai ban cung ten co the doi cho — khong phai loi tim kiem)."""
+    r = tim(u, **q)
+    items = r.json()["items"] if r.status_code == 200 else []
+    return bool(items) and (items[0]["id"] == id_mong or ten_goc.lower() in items[0]["name"].lower())
+
+
+GIOI_HAN_DONG_BO = 15  # giay: worker nghi search.sync_idle (1s) + index lam moi 1s + du phong mang
+
+
 def doi_tim(u, dk, giay=40, **q):
-    """Cho ket qua tim thoa dk (index lam moi ~1 giay + dong bo ~2 giay)."""
-    return cho(lambda: dk(ids(tim(u, **q))), giay, 1)
+    """Cho ket qua tim thoa dk (worker ~1 giay + index lam moi ~1 giay)."""
+    return cho(lambda: dk(ids(tim(u, **q))), giay, 0.5)
+
+
+def do_thoi_gian(u, dk, giay=GIOI_HAN_DONG_BO, **q):
+    """(dat, so giay da cho) — do thoi gian tu luc goi toi khi ket qua tim thoa dk."""
+    t0 = time.time()
+    dat = doi_tim(u, dk, giay, **q)
+    return bool(dat), time.time() - t0
 
 
 try:
@@ -59,17 +78,22 @@ try:
     GIAOTHONG = du_an("Đếm phương tiện giao thông", thuong=10000)
     TAMDUNG = du_an("Nhận diện chữ viết tay", thuong=15000)
     RIENG = du_an("Dữ liệu nội bộ bí mật", rieng=True)
+
+    # Du an dai (6 cau) de kiem loc maxQuestions; 4 du an tren moi du an 2 cau.
+    DAI, _ = tao_du_an(biz, "Chép lời tài liệu dài", {f"m{i}": f"Tài liệu dài mẫu {i}" for i in range(1, 7)}, 1, 1, 10000, thuong=20000)
+    publish_va_duyet(biz, DAI)
     nap_lai_goi_y()
 
     lab = dang_ky(["labeler"], "tk-lab", so_thich={"domains": ["Y te"], "languages": ["vi"], "modalities": ["text"]})
 
     print("\n[2] Co dau / khong dau / go sai")
     kiem("tim co dau 'gán nhãn y tế' → dung du an dung dau",
-         doi_tim(lab, lambda d: d[:1] == [YTE], q=f"gán nhãn y tế {TAG}"), ids(tim(lab, q=f"gán nhãn y tế {TAG}")))
+         doi_tim(lab, lambda d: YTE in d[:3], q=f"gán nhãn y tế {TAG}") and dau_la(lab, YTE, "Gán nhãn ảnh y tế", q=f"gán nhãn y tế {TAG}"),
+         ids(tim(lab, q=f"gán nhãn y tế {TAG}")))
     kiem("tim KHONG dau 'gan nhan y te' → van ra",
-         YTE in ids(tim(lab, q=f"gan nhan y te {TAG}"))[:1], ids(tim(lab, q=f"gan nhan y te {TAG}")))
+         dau_la(lab, YTE, "Gán nhãn ảnh y tế", q=f"gan nhan y te {TAG}"), ids(tim(lab, q=f"gan nhan y te {TAG}")))
     kiem("go sai 'phan loai cam xuk binh luan' → van ra du an cam xuc",
-         ids(tim(lab, q=f"phan loai cam xuk binh luan {TAG}"))[:1] == [CAMXUC], ids(tim(lab, q=f"phan loai cam xuk binh luan {TAG}")))
+         dau_la(lab, CAMXUC, "Phân loại cảm xúc bình luận", q=f"phan loai cam xuk binh luan {TAG}"), f"mong doi {CAMXUC} o dau; ra {ids(tim(lab, q=f'phan loai cam xuk binh luan {TAG}'))}")
     r = tim(lab, q=f"dem phuong tien {TAG}")
     kiem("tra the cung dang feed (ten, thuong, so phut, ma phien tim_)",
          r.status_code == 200 and r.json()["items"] and r.json()["items"][0]["id"] == GIAOTHONG
@@ -91,6 +115,25 @@ try:
     kiem("loc loai du lieu anh → khong co du an van ban nao", ids(tim(lab, q=TAG, modality="image")) == [])
     kiem("sap xep la → 400", tim(lab, q=TAG, sort="abc").status_code == 400)
 
+    print("\n[3b] Loc so cau toi da (maxQuestions)")
+    BON = {YTE, CAMXUC, GIAOTHONG, TAMDUNG, DAI}
+    ngan = [x for x in ids(tim(lab, q=TAG, maxQuestions=3)) if x in BON]
+    kiem("maxQuestions=3 → du an 2 cau con, du an 6 cau bi loai", DAI not in ngan and {YTE, CAMXUC, TAMDUNG}.issubset(ngan), ngan)
+    dai = [x for x in ids(tim(lab, q=TAG, maxQuestions=6)) if x in BON]
+    kiem("maxQuestions=6 → du an 6 cau co mat (ranh gioi <= N)", DAI in dai, dai)
+    kiem("khong loc so cau → du an 6 cau co mat", DAI in ids(tim(lab, q=TAG)))
+    kiem("maxQuestions=1 → khong du an nao (deu >= 2 cau)", [x for x in ids(tim(lab, q=TAG, maxQuestions=1)) if x in BON] == [])
+    for v in (0, -5):
+        r = tim(lab, q=TAG, maxQuestions=v)
+        kiem(f"maxQuestions={v} → 400 bo_loc_khong_hop_le + cau thong bao",
+             r.status_code == 400 and r.json().get("code") == "bo_loc_khong_hop_le" and "Bộ lọc không hợp lệ" in r.text, r.text[:300])
+    r = tim(lab, q=TAG, maxQuestions="abc")
+    kiem("maxQuestions khong phai so → 400", r.status_code == 400, f"{r.status_code} {r.text[:200]}")
+    r = tim(lab, q=TAG, minReward=-1)
+    kiem("minReward am → 400 bo_loc_khong_hop_le", r.status_code == 400 and r.json().get("code") == "bo_loc_khong_hop_le", r.text[:300])
+    r = tim(lab, q=TAG, maxQuestions=3, minReward=40000)
+    kiem("ket hop maxQuestions + minReward → chi cam xuc (2 cau, 50k)", [x for x in ids(r) if x in BON] == [CAMXUC], ids(r))
+
     print("\n[4] Du an rieng tu khong lo cho nguoi ngoai")
     kiem("ket qua tim khong co du an rieng tu", RIENG not in ids(tim(lab, q=f"du lieu noi bo bi mat {TAG}")))
     g = requests.get(G + "/projects/search/suggest", headers=lab["h"], params={"q": "du lieu noi bo"})
@@ -107,12 +150,39 @@ try:
     lam_het(lab, CAMXUC, lambda _t: "a")
     kiem("du an da nop bai bien mat", doi_tim(lab, lambda d: CAMXUC not in d, 30, q=f"phan loai cam xuc {TAG}"))
 
-    print("\n[6] Du an tam dung bien mat trong <= 30 giay")
+    print(f"\n[6] Tam dung bien mat, chay lai hien lai — trong <= {GIOI_HAN_DONG_BO} giay (worker project-svc, khong con quet 30 giay)")
     kiem("truoc khi tam dung: tim thay", TAMDUNG in ids(tim(lab, q=f"chu viet tay {TAG}")))
-    t0 = time.time()
     requests.post(G + f"/projects/{TAMDUNG}/pause", headers=biz["h"]).raise_for_status()
-    mat = doi_tim(lab, lambda d: TAMDUNG not in d, 30, q=f"chu viet tay {TAG}")
-    kiem(f"tam dung → bien khoi ket qua sau {time.time() - t0:.1f}s (<= 30)", mat)
+    mat, s_mat = do_thoi_gian(lab, lambda d: TAMDUNG not in d, q=f"chu viet tay {TAG}")
+    kiem(f"tam dung → bien khoi ket qua sau {s_mat:.1f}s (<= {GIOI_HAN_DONG_BO})", mat)
+    g = requests.get(G + "/projects/search/suggest", headers=lab["h"], params={"q": "nhan dien chu viet"})
+    kiem("du an tam dung cung khong con trong goi y khi go", g.status_code == 200 and all(x["id"] != TAMDUNG for x in g.json()), g.text[:300])
+    requests.post(G + f"/projects/{TAMDUNG}/resume", headers=biz["h"]).raise_for_status()
+    hien, s_hien = do_thoi_gian(lab, lambda d: TAMDUNG in d, q=f"chu viet tay {TAG}")
+    kiem(f"chay lai → hien lai trong ket qua sau {s_hien:.1f}s (<= {GIOI_HAN_DONG_BO})", hien)
+
+    print(f"\n[6b] Doi ten du an → tim bang ten moi ra sau vai giay (<= {GIOI_HAN_DONG_BO}s)")
+    # Du an Dang chay khong sua ten duoc (chi sua khi Nhap) → di vong: gui duyet → admin tu choi → Nhap → doi ten → gui lai → duyet.
+    ten_cu = "Phân loại tiếng chim rừng"
+    ten_moi = "Nhận dạng tiếng ếch đồng"
+    DOI, _ = tao_du_an(biz, ten_cu, {"m1": "chim 1", "m2": "chim 2"}, 1, 1, 10000, thuong=20000)
+    r = requests.patch(G + f"/projects/{DOI}", headers=biz["h"], json={"info": {"name": f"{ten_cu} {TAG}", "description": "e2e", "visibility": "public"}})
+    r.raise_for_status()
+    requests.post(G + f"/projects/{DOI}/publish", headers=biz["h"]).raise_for_status()
+    cho(lambda: requests.get(G + f"/projects/{DOI}", headers=biz["h"]).json()["status"] == "pendingApproval", 30)
+    kiem("du an cho duyet chua co trong ket qua tim kiem", DOI not in ids(tim(lab, q=f"tieng chim rung {TAG}")))
+    requests.post(G + f"/projects/{DOI}/reject", headers=admin, json={"reason": "Doi ten cho ro hon"}).raise_for_status()
+    cho(lambda: requests.get(G + f"/projects/{DOI}", headers=biz["h"]).json()["status"] == "draft", 30)
+    r = requests.patch(G + f"/projects/{DOI}", headers=biz["h"], json={"info": {"name": f"{ten_moi} {TAG}", "description": "e2e", "visibility": "public"}})
+    kiem("sua ten khi Nhap duoc", r.status_code == 200, r.text[:200])
+    publish_va_duyet(biz, DOI)
+    moi, s_moi = do_thoi_gian(lab, lambda d: d[:1] == [DOI], q=f"tiếng ếch đồng {TAG}")
+    kiem(f"tim theo ten moi co dau → ra dung du an sau {s_moi:.1f}s (<= {GIOI_HAN_DONG_BO})", moi)
+    kiem("tim theo ten moi khong dau 'nhan dang tieng ech dong' cung ra", DOI in ids(tim(lab, q=f"nhan dang tieng ech dong {TAG}"))[:1])
+    # Khong dua TAG vao cau tim: TAG nam trong ten moi nen se khop (multi_match OR); chi dung hai tu rieng cua ten cu.
+    kiem("ten cu 'chim rung' khong con ra du an nay", DOI not in ids(tim(lab, q="chim rừng")), ids(tim(lab, q="chim rừng")))
+    r = requests.patch(G + f"/projects/{DOI}", headers=biz["h"], json={"info": {"name": f"Ten khac {TAG}", "description": "x", "visibility": "public"}})
+    kiem("sua ten khi dang chay → bi tu choi (chi sua khi Nhap)", r.status_code in (400, 409), f"{r.status_code} {r.text[:300]}")
 
     print("\n[7] Cum tim kiem tat → 503 bang loi, Cho du an van chay")
     subprocess.run(["docker", "stop", ES], capture_output=True)

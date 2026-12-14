@@ -29,7 +29,7 @@ namespace Crowd.Reco.Api.Helpers
 
         public long? MinReward { get; init; }
 
-        public int? MaxMinutes { get; init; }
+        public int? MaxQuestions { get; init; }
 
         public DateTimeOffset? DeadlineBefore { get; init; }
 
@@ -59,7 +59,7 @@ namespace Crowd.Reco.Api.Helpers
         public static readonly string[] TruongNhom = new string[] { "modality", "domains", "languages", "tool_kinds" };
 
         /// <summary>Truy van tim kiem. searchAfter: gia tri sort cua the cuoi trang truoc (null = trang dau).</summary>
-        public static JsonObject Dung(BoLocTimKiem loc, LabelerGoiY nguoi, int kichThuoc, JsonArray? searchAfter, bool kemNhom)
+        public static JsonObject Dung(BoLocTimKiem loc, LabelerGoiY nguoi, int kichThuoc, JsonArray? searchAfter, bool kemNhom, DateTimeOffset bayGio)
         {
             if (loc == null)
             {
@@ -76,7 +76,7 @@ namespace Crowd.Reco.Api.Helpers
                 ["size"] = kichThuoc,
                 ["track_total_hits"] = true,
                 ["_source"] = new JsonArray("id"),
-                ["query"] = new JsonObject { ["bool"] = Bool(loc, nguoi) },
+                ["query"] = new JsonObject { ["bool"] = Bool(loc, nguoi, bayGio) },
                 ["sort"] = Sort(loc.Sort),
             };
 
@@ -100,9 +100,9 @@ namespace Crowd.Reco.Api.Helpers
         }
 
         /// <summary>Goi y khi dang go: toi da 8 ten, cung bo loc nguoi tim (khong goi y du an minh khong lam duoc).</summary>
-        public static JsonObject GoiY(string q, LabelerGoiY nguoi)
+        public static JsonObject GoiY(string q, LabelerGoiY nguoi, DateTimeOffset bayGio)
         {
-            JsonObject b = Bool(new BoLocTimKiem(), nguoi);
+            JsonObject b = Bool(new BoLocTimKiem(), nguoi, bayGio);
             b["must"] = new JsonArray(new JsonObject
             {
                 ["multi_match"] = new JsonObject
@@ -126,7 +126,7 @@ namespace Crowd.Reco.Api.Helpers
             return s.Length > DoDaiQToiDa ? s.Substring(0, DoDaiQToiDa) : s;
         }
 
-        private static JsonObject Bool(BoLocTimKiem loc, LabelerGoiY nguoi)
+        private static JsonObject Bool(BoLocTimKiem loc, LabelerGoiY nguoi, DateTimeOffset bayGio)
         {
             JsonArray must = new JsonArray();
             string q = Cat(loc.Q);
@@ -164,6 +164,9 @@ namespace Crowd.Reco.Api.Helpers
             JsonArray filter = new JsonArray();
             JsonArray mustNot = new JsonArray();
 
+            // Du an qua han chot ma BaiLamWorker chua kip dong (index chua kip xoa) khong lot ra: khong co han chot HOAC han con o tuong lai.
+            filter.Add(KhongCoHoacConHan(bayGio));
+
             // ---- bo loc nguoi dung chon
             ThemTerm(filter, "modality", loc.Modality);
             ThemTerm(filter, "domains", loc.Domain);
@@ -174,9 +177,9 @@ namespace Crowd.Reco.Api.Helpers
                 filter.Add(Range("reward_vnd", "gte", loc.MinReward.Value));
             }
 
-            if (loc.MaxMinutes.HasValue)
+            if (loc.MaxQuestions.HasValue)
             {
-                filter.Add(Range("est_minutes", "lte", loc.MaxMinutes.Value));
+                filter.Add(Range("question_count", "lte", loc.MaxQuestions.Value));
             }
 
             if (loc.DeadlineBefore.HasValue)
@@ -273,6 +276,33 @@ namespace Crowd.Reco.Api.Helpers
         private static JsonObject Range(string truong, string phep, long giaTri)
         {
             return new JsonObject { ["range"] = new JsonObject { [truong] = new JsonObject { [phep] = giaTri } } };
+        }
+
+        /// <summary>Du an khong co han chot (truong trong) HOAC han chot sau bayGio.</summary>
+        private static JsonObject KhongCoHoacConHan(DateTimeOffset bayGio)
+        {
+            return new JsonObject
+            {
+                ["bool"] = new JsonObject
+                {
+                    ["minimum_should_match"] = 1,
+                    ["should"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["bool"] = new JsonObject
+                            {
+                                ["must_not"] = new JsonArray(new JsonObject { ["exists"] = new JsonObject { ["field"] = "deadline" } }),
+                            },
+                        },
+                        new JsonObject
+                        {
+                            ["range"] = new JsonObject
+                            {
+                                ["deadline"] = new JsonObject { ["gt"] = bayGio.UtcDateTime.ToString("O", CultureInfo.InvariantCulture) },
+                            },
+                        }),
+                },
+            };
         }
 
         /// <summary>Du an khong dat nguong (truong trong) HOAC nguong &lt;= gia tri cua nguoi tim.</summary>

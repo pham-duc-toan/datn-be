@@ -80,6 +80,7 @@ namespace Crowd.BuildingBlocks.Settings
             { "jobs.lease", "Việc nền chạy quá lâu thì làm lại" },
             { "jobs.max_attempts", "Số lần thử một việc nền" },
             { "jobs.worker_idle", "Nghỉ khi không có việc nền" },
+            { "search.sync_idle", "Nghỉ giữa các lần cập nhật ô tìm kiếm" },
             { "dataset.error_summary_max_length", "Độ dài lý do lỗi của mẫu" },
             { "dataset.error_sample_count", "Số dòng lỗi ghi lại" },
             { "sample.name_max_length", "Độ dài tên mẫu" },

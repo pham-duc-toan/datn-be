@@ -86,7 +86,7 @@ namespace Crowd.Reco.Api.Controllers
         }
 
         /// <summary>
-        /// GET /projects/search?q=&amp;modality=&amp;domain=&amp;language=&amp;tool=&amp;minReward=&amp;maxMinutes=&amp;deadlineBefore=
+        /// GET /projects/search?q=&amp;modality=&amp;domain=&amp;language=&amp;tool=&amp;minReward=&amp;maxQuestions=&amp;deadlineBefore=
         /// &amp;noEntranceTest=&amp;sort=relevance|reward|deadline|newest&amp;cursor=&amp;pageSize=
         /// </summary>
         [HttpGet("projects/search")]
@@ -97,7 +97,7 @@ namespace Crowd.Reco.Api.Controllers
             [FromQuery] string? language,
             [FromQuery] string? tool,
             [FromQuery] long? minReward,
-            [FromQuery] int? maxMinutes,
+            [FromQuery] int? maxQuestions,
             [FromQuery] DateTimeOffset? deadlineBefore,
             [FromQuery] bool noEntranceTest,
             [FromQuery] string? sort,
@@ -111,7 +111,7 @@ namespace Crowd.Reco.Api.Controllers
                 throw new RecoException(400, "sap_xep_khong_hop_le", "Cách sắp xếp không hợp lệ.");
             }
 
-            if ((minReward.HasValue && minReward.Value < 0) || (maxMinutes.HasValue && maxMinutes.Value < 1))
+            if ((minReward.HasValue && minReward.Value < 0) || (maxQuestions.HasValue && maxQuestions.Value < 1))
             {
                 throw new RecoException(400, "bo_loc_khong_hop_le", "Bộ lọc không hợp lệ.");
             }
@@ -124,7 +124,7 @@ namespace Crowd.Reco.Api.Controllers
                 Language = language,
                 Tool = tool,
                 MinReward = minReward,
-                MaxMinutes = maxMinutes,
+                MaxQuestions = maxQuestions,
                 DeadlineBefore = deadlineBefore,
                 NoEntranceTest = noEntranceTest,
                 Sort = xep,
