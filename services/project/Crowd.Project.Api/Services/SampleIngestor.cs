@@ -42,6 +42,13 @@ namespace Crowd.Project.Api.Services
     /// File hong / sai loai → mau failed kem ly do (chu du an thay trong danh sach mau); mot file hong khong lam hong
     /// cac file khac. File TRUNG noi dung (va cau hoi) voi cau da co → BO HAN: xoa dong cau + file tren kho, chi cong vao
     /// bo dem "bo qua vi trung" cua du an (BoMauTrungAsync) — khong de lai cau loi nao.
+    ///
+    /// NHIEU BAN WORKER (K8s, kiem-nhieu-ban 5.3): nhan viec bang FOR UPDATE SKIP LOCKED + HAN THUE (ingest_started_at,
+    /// han = jobs.lease). Khong con "dua moi mau processing ve queued luc khoi dong" (pod moi se cuop mau cua pod khac dang
+    /// lam). Mau processing qua han thue (ban truoc chet / treo) moi duoc nhan lai. Ban chot ket qua (hoac ghi loi) phai con
+    /// GIU QUYEN — dong mau con processing va ingest_started_at dung gia tri luc nhan, khoa dong trong cung transaction —
+    /// neu khong (ban khac da nhan lai / da chot) thi bo ket qua cua minh: khong ghi de, khong goi BoMauTrungAsync (de khong
+    /// xoa nham mau goc vua duoc ban kia chot).
     /// </summary>
     public sealed class SampleIngestor
     {
@@ -119,56 +126,102 @@ namespace Crowd.Project.Api.Services
 
             Guid projectId = mau.ProjectId;
             Guid sampleId = mau.Id;
+            DateTimeOffset batDau = mau.IngestStartedAt!.Value;
 
             try
             {
-                await XuLyAsync(mau, ct);
+                await XuLyAsync(mau, batDau, ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
-                // Dung service giua chung: mau o lai processing, worker dua ve queued khi khoi dong lai.
+                // Dung service giua chung: mau o lai processing; het han thue (jobs.lease) thi ban worker nao do nhan lai.
                 throw;
             }
             catch (Exception ex)
             {
                 // Loi khong do file (kho file / CSDL khong tra loi...) — Q13: ve hang doi, thu lai gian dan; het luot moi
                 // bao loi. Chi tiet ky thuat (vd "minio:9000 khong tra loi") chi o log; nguoi thue thay cau de hieu.
-                await ThuLaiHoacBaoLoiAsync(projectId, sampleId, ex, ct);
+                await ThuLaiHoacBaoLoiAsync(projectId, sampleId, batDau, ex, ct);
             }
 
             return true;
         }
 
         /// <summary>
-        /// Khoa MOT mau queued (SKIP LOCKED — nhieu ban sao worker khong tranh nhau) va chuyen sang processing
-        /// trong transaction ngan, roi commit ngay: tai / doc file vai GB khong duoc giu khoa dong suot thoi gian do.
+        /// Khoa MOT mau (SKIP LOCKED — nhieu ban sao worker khong tranh nhau) va chuyen sang processing trong transaction
+        /// ngan, roi commit ngay: tai / doc file vai GB khong duoc giu khoa dong suot thoi gian do. Mau nhan duoc la:
+        ///   - queued den han (ingest_next_at), hoac
+        ///   - processing QUA HAN THUE (ingest_started_at cu hon jobs.lease, hoac chua co moc) — ban truoc chet / treo.
         /// </summary>
         private async Task<Sample?> NhanViecAsync(CancellationToken ct)
         {
             using (IDbContextTransaction tx = await _db.Database.BeginTransactionAsync(ct))
             {
-                // Mau dang hen thu lai (ingest_next_at o tuong lai — Q13) chua nhan.
                 DateTimeOffset bayGio = _clock.GetUtcNow();
-                Sample? mau = await _db.Samples
-                    .FromSqlRaw(
-                        "SELECT * FROM samples WHERE ingest_state = 'queued' AND (ingest_next_at IS NULL OR ingest_next_at <= {0}) "
-                        + "ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED",
-                        bayGio)
-                    .IgnoreQueryFilters()
-                    .FirstOrDefaultAsync(ct);
+                DateTimeOffset hetHan = bayGio - _settings.ThoiGian(SettingKeys.JobsLease);
+                int soLanToiDa = _settings.SoNguyen(SettingKeys.DatasetIngestRetryMax);
+                int doDaiLoi = QuyDinhTuSetting.DuLieu(_settings).DoDaiLoiToiDa;
 
-                if (mau != null)
+                Sample? nhan = null;
+                while (nhan == null)
                 {
-                    mau.BatDauNap();
+                    // Mau dang hen thu lai (ingest_next_at o tuong lai — Q13) chua nhan.
+                    Sample? mau = await _db.Samples
+                        .FromSqlRaw(
+                            "SELECT * FROM samples WHERE (ingest_state = 'queued' AND (ingest_next_at IS NULL OR ingest_next_at <= {0})) "
+                            + "OR (ingest_state = 'processing' AND (ingest_started_at IS NULL OR ingest_started_at < {1})) "
+                            + "ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED",
+                            bayGio,
+                            hetHan)
+                        .IgnoreQueryFilters()
+                        .FirstOrDefaultAsync(ct);
+
+                    if (mau == null)
+                    {
+                        break;
+                    }
+
+                    if (mau.IngestState == TrangThaiNap.DangXuLy)
+                    {
+                        // Het luot thi mau thanh loi (khong nhan mai mot file lam sap worker); tim mau ke tiep.
+                        if (mau.NhanLaiQuaHan(bayGio, soLanToiDa, "Hệ thống gặp sự cố khi xử lý file này — xoá mẫu rồi tải lại file.", doDaiLoi))
+                        {
+                            _logger.LogWarning("Nhan lai mau {SampleId} qua han thue (lan {Lan})", mau.Id, mau.IngestAttempts);
+                            nhan = mau;
+                        }
+                        else
+                        {
+                            _logger.LogError("Mau {SampleId} treo qua han thue {Lan} lan — bao loi cho nguoi thue", mau.Id, mau.IngestAttempts);
+                        }
+                    }
+                    else
+                    {
+                        mau.BatDauNap(bayGio);
+                        nhan = mau;
+                    }
+
                     await _db.SaveChangesAsync(ct);
                 }
 
                 await tx.CommitAsync(ct);
-                return mau;
+                return nhan;
             }
         }
 
-        private async Task XuLyAsync(Sample mau, CancellationToken ct)
+        /// <summary>
+        /// Con GIU QUYEN xu ly mau khong: dong mau van processing va ingest_started_at dung luc minh nhan. UPDATE rong khoa dong
+        /// cho toi het transaction hien tai nen ban khac khong nhan lai / chot chen vao giua. Goi TRONG transaction.
+        /// </summary>
+        private async Task<bool> GiuQuyenXuLyAsync(Guid projectId, Guid sampleId, DateTimeOffset batDau, CancellationToken ct)
+        {
+            int so = await _db.Database.ExecuteSqlInterpolatedAsync(
+                $@"UPDATE samples SET ingest_started_at = ingest_started_at
+                   WHERE project_id = {projectId} AND id = {sampleId} AND ingest_state = 'processing' AND ingest_started_at = {batDau}",
+                ct);
+            return so == 1;
+        }
+
+        private async Task XuLyAsync(Sample mau, DateTimeOffset batDau, CancellationToken ct)
         {
             LabelingProject duAn = await _db.Projects.AsNoTracking().FirstAsync(p => p.Id == mau.ProjectId, ct);
             DateTimeOffset bayGio = _clock.GetUtcNow();
@@ -210,35 +263,53 @@ namespace Crowd.Project.Api.Services
                 mau.NapLoi(ex.Message, doDaiLoi);
             }
 
-            if (mau.IngestState == TrangThaiNap.SanSang)
+            // Chot ket qua trong MOT transaction, sau khi xac nhan con giu quyen (xem ghi chu dau lop).
+            bool boTrung = false;
+            using (IDbContextTransaction tx = await _db.Database.BeginTransactionAsync(ct))
             {
-                // Trung noi dung VA cau hoi rieng voi mau da san sang → khong nhan doi cau hoi
-                // (UNIQUE project_id + sha256 + question). Cung file hoi cau khac nhau la hai mau.
-                string? cauHoi = mau.Question;
-                bool trung = await _db.Samples.AnyAsync(
-                    s => s.ProjectId == mau.ProjectId && s.Sha256 == mau.Sha256 && s.Question == cauHoi && s.Id != mau.Id, ct);
-                if (trung)
+                if (!await GiuQuyenXuLyAsync(mau.ProjectId, mau.Id, batDau, ct))
                 {
-                    // File trung bo han: xoa dong cau + file vua tai len, chi ghi them vao bo dem "bo qua vi trung" cua du an.
-                    // Cac doan cat (doanThem) chua duoc them vao DbContext nen khong luu gi.
-                    await BoMauTrungAsync(mau.ProjectId, mau.Id, ct);
+                    // Ban khac da nhan lai (qua han thue) hoac da chot mau nay: bo ket qua cua minh, KHONG xoa gi.
+                    _db.ChangeTracker.Clear();
+                    _logger.LogWarning("Mau {SampleId}: da mat quyen xu ly (ban khac nhan lai / da chot) — bo ket qua", mau.Id);
                     return;
+                }
+
+                if (mau.IngestState == TrangThaiNap.SanSang)
+                {
+                    // Trung noi dung VA cau hoi rieng voi mau da san sang → khong nhan doi cau hoi
+                    // (UNIQUE project_id + sha256 + question). Cung file hoi cau khac nhau la hai mau.
+                    string? cauHoi = mau.Question;
+                    boTrung = await _db.Samples.AnyAsync(
+                        s => s.ProjectId == mau.ProjectId && s.Sha256 == mau.Sha256 && s.Question == cauHoi && s.Id != mau.Id, ct);
+                }
+
+                if (!boTrung)
+                {
+                    if (mau.IngestState == TrangThaiNap.SanSang && doanThem.Count > 0)
+                    {
+                        _db.Samples.AddRange(doanThem);
+                    }
+
+                    try
+                    {
+                        await _db.SaveChangesAsync(ct);
+                        await tx.CommitAsync(ct);
+                    }
+                    catch (DbUpdateException ex) when (LaTrungDauVanTay(ex))
+                    {
+                        // Hai mau KHAC NHAU cung noi dung xu ly song song: mau ket thuc sau thua o rang buoc UNIQUE — xu ly nhu mau
+                        // trung thuong. (Cung MOT mau chot hai lan khong con xay ra: ban den sau mat quyen o buoc tren.)
+                        // SaveChanges that bai la rollback ca lo (ke ca cac doan cat va event da them), nen khong con gi dung chung file.
+                        boTrung = true;
+                    }
                 }
             }
 
-            if (mau.IngestState == TrangThaiNap.SanSang && doanThem.Count > 0)
+            if (boTrung)
             {
-                _db.Samples.AddRange(doanThem);
-            }
-
-            try
-            {
-                await _db.SaveChangesAsync(ct);
-            }
-            catch (DbUpdateException ex) when (LaTrungDauVanTay(ex))
-            {
-                // Hai mau cung noi dung xu ly song song: mau ket thuc sau thua o rang buoc UNIQUE — xu ly nhu mau trung thuong.
-                // SaveChanges that bai la rollback ca lo (ke ca cac doan cat va event da them), nen khong con gi dung chung file.
+                // File trung bo han: xoa dong cau + file vua tai len, chi ghi them vao bo dem "bo qua vi trung" cua du an.
+                // Cac doan cat (doanThem) chua duoc luu nen khong con gi. Transaction o tren da dong (rollback).
                 await BoMauTrungAsync(mau.ProjectId, mau.Id, ct);
                 return;
             }
@@ -426,17 +497,30 @@ namespace Crowd.Project.Api.Services
         // Ham phu tro
         // =====================================================================
 
-        private async Task ThuLaiHoacBaoLoiAsync(Guid projectId, Guid sampleId, Exception ex, CancellationToken ct)
+        private async Task ThuLaiHoacBaoLoiAsync(Guid projectId, Guid sampleId, DateTimeOffset batDau, Exception ex, CancellationToken ct)
         {
             _db.ChangeTracker.Clear();
-            Sample mau = await _db.Samples.IgnoreQueryFilters().FirstAsync(s => s.ProjectId == projectId && s.Id == sampleId, ct);
-            bool conLuot = mau.ThuLaiNap(
-                _clock.GetUtcNow(),
-                _settings.SoNguyen(SettingKeys.DatasetIngestRetryMax),
-                _settings.ThoiGian(SettingKeys.DatasetIngestRetryDelay),
-                "Hệ thống gặp sự cố khi xử lý file này — xoá mẫu rồi tải lại file.",
-                QuyDinhTuSetting.DuLieu(_settings).DoDaiLoiToiDa);
-            await _db.SaveChangesAsync(ct);
+            Sample mau;
+            bool conLuot;
+            using (IDbContextTransaction tx = await _db.Database.BeginTransactionAsync(ct))
+            {
+                if (!await GiuQuyenXuLyAsync(projectId, sampleId, batDau, ct))
+                {
+                    // Mau da thuoc ban khac (nhan lai sau han thue): khong dat lai trang thai cua ban kia.
+                    _logger.LogWarning(ex, "Xu ly mau {SampleId} loi nhung da mat quyen xu ly — bo qua", sampleId);
+                    return;
+                }
+
+                mau = await _db.Samples.IgnoreQueryFilters().FirstAsync(s => s.ProjectId == projectId && s.Id == sampleId, ct);
+                conLuot = mau.ThuLaiNap(
+                    _clock.GetUtcNow(),
+                    _settings.SoNguyen(SettingKeys.DatasetIngestRetryMax),
+                    _settings.ThoiGian(SettingKeys.DatasetIngestRetryDelay),
+                    "Hệ thống gặp sự cố khi xử lý file này — xoá mẫu rồi tải lại file.",
+                    QuyDinhTuSetting.DuLieu(_settings).DoDaiLoiToiDa);
+                await _db.SaveChangesAsync(ct);
+                await tx.CommitAsync(ct);
+            }
 
             if (conLuot)
             {

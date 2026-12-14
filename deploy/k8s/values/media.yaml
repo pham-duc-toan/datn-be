@@ -1,0 +1,14 @@
+image: { repository: datn/media }
+ports: { http: 8109 }
+resources:
+  requests: { cpu: 100m, memory: 128Mi }
+  limits: { cpu: "1", memory: 512Mi }
+env:
+  OTEL_SERVICE_NAME: media-svc
+  MEDIA_RABBIT_HOST: rabbitmq
+  MEDIA_SETTINGS_DATABASE_URL: postgresql://settings_reader:$(DB_READER_SETTINGS_PASSWORD)@db-admin:5432/admin_db
+  MEDIA_RABBIT_PASSWORD: $(RABBIT_PASSWORD)
+  MEDIA_JWKS_URL: http://identity:8101/.well-known/jwks.json
+  MEDIA_MINIO_ENDPOINT: minio:9000
+  MEDIA_MINIO_SECRET_KEY: $(MINIO_PASSWORD)
+  MEDIA_GRANT_KEY: $(MEDIA_GRANT_KEY)

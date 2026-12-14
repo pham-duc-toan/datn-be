@@ -48,8 +48,26 @@ def rpr(sz=26, b=False, i=False, color=None):
     return s
 
 
+ZWSP = "​"
+_TU_DAI = re.compile(r"\S{16,}")
+_CHO_NGAT = re.compile(r"([./_:])(?=[^\s/])")
+
+
+def cho_phep_ngat(text):
+    """Ten ky thuat / URL dai (vd project.publish_requested, business:{id}:available, https://...) khong co cho ngat dong nen
+    doan can deu bi gian chu rat rong. Chen ky tu ngat vo hinh (zero-width space) SAU cac dau . _ : / ben trong tu dai de Word
+    duoc xuong dong o do; chu hien thi khong doi."""
+    def sua(m):
+        tu = m.group(0)
+        if not re.search(r"[A-Za-z]", tu) or not re.search(r"[./_:]", tu):
+            return tu
+        return _CHO_NGAT.sub(lambda k: k.group(1) + ZWSP, tu)
+    return _TU_DAI.sub(sua, text)
+
+
 def runs(text, sz=26, b=False, i=False):
     """Chuoi co danh dau **dam**, *nghieng*, ***dam nghieng*** -> cac w:r."""
+    text = cho_phep_ngat(text)
     out = []
     pos = 0
     for m in re.finditer(r"(\*\*\*(.+?)\*\*\*|\*\*(.+?)\*\*|\*(.+?)\*)", text):
@@ -90,6 +108,44 @@ class BoDung:
         self.body.insert(len(self.body) - 1, el)  # truoc sectPr cuoi
         return el
 
+    # ------------------------------------------------------------ trang ngang (hinh lon)
+    def _gan_sectpr(self, para, sectpr):
+        """Gan sectPr vao pPr cua doan `para` (doan cuoi cua section) — khong them doan trong (tranh trang trang)."""
+        ppr = para.find(W + "pPr")
+        if ppr is None:
+            ppr = parse_xml('<w:pPr %s/>' % nsdecls("w"))
+            para.insert(0, ppr)
+        ppr.append(sectpr)
+
+    def _ket_thuc_section(self, ngang):
+        """Ket thuc section dang viet: section doc truoc hinh ngang (ngang=False) hoac chinh trang ngang (ngang=True).
+        sectPr cuoi than bai (template) co pgNumType start=1: chi section DAU cua than bai giu start, cac section sau bo
+        start de so trang chay lien tuc."""
+        cuoi = self.body[-1]
+        sp = copy.deepcopy(cuoi)
+        so_trang = cuoi.find(W + "pgNumType")
+        if so_trang is not None and so_trang.get(W + "start") is not None:
+            del so_trang.attrib[W + "start"]          # tu nay section cuoi khong danh lai tu 1
+        if ngang:
+            so = sp.find(W + "pgNumType")
+            if so is not None and so.get(W + "start") is not None:
+                del so.attrib[W + "start"]
+            kho = sp.find(W + "pgSz")
+            rong, cao = kho.get(W + "w"), kho.get(W + "h")
+            kho.set(W + "w", cao)
+            kho.set(W + "h", rong)
+            kho.set(W + "orient", "landscape")
+        truoc = self.body[len(self.body) - 2]
+        if truoc.tag != W + "p" or truoc.find(".//" + W + "sectPr") is not None:
+            truoc = self.chen('<w:p %s><w:pPr><w:spacing w:after="0"/></w:pPr></w:p>' % nsdecls("w"))
+        self._gan_sectpr(truoc, sp)
+
+    def anh_ngang(self, tep, rong, chu_thich, chuong):
+        """Hinh lon tren mot trang NAM NGANG rieng (vd so do kien truc chi tiet); so trang van lien tuc."""
+        self._ket_thuc_section(False)
+        self.anh(tep, rong, chu_thich, chuong)
+        self._ket_thuc_section(True)
+
     # ------------------------------------------------------------ danh so
     def gan_so(self, khoi_tat_ca):
         chuong = 0
@@ -97,7 +153,7 @@ class BoDung:
             if k[0] == "h1":
                 m = re.match(r"Chương (\d+)", k[1])
                 chuong = int(m.group(1)) if m else chuong
-            elif k[0] == "img":
+            elif k[0] in ("img", "img_ngang"):
                 self.so_hinh[chuong] = self.so_hinh.get(chuong, 0) + 1
                 so = "Hình %d.%d" % (chuong, self.so_hinh[chuong])
                 if k[3]:
@@ -142,12 +198,17 @@ class BoDung:
                   '<w:r><w:rPr>%s</w:rPr><w:t xml:space="preserve">%s</w:t></w:r></w:p>' % (nsdecls("w"), rpr(26, False, True), escape(t)))
 
     def ma_gia(self, dong):
-        """Khoi ma gia: moi dong mot doan, phong Consolas 10pt, giu khoang trang dau dong."""
+        """Khoi ma gia: moi dong mot doan, phong Consolas 10pt, giu khoang trang dau dong; nen xam nhat lien mach thanh mot khoi,
+        cach doan truoc / sau mot chut. Dong dai qua ~74 ky tu se bi ngat ve sat le trai: viet nguon cho vua."""
         for k, d in enumerate(dong):
+            if len(d) > 74:
+                self.loi.append("ma gia dong dai %d ky tu (toi da 74): %s" % (len(d), d))
             sau = '<w:keepNext/>' if k < len(dong) - 1 else ''
-            self.chen('<w:p %s><w:pPr>%s<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:ind w:left="360"/></w:pPr>'
-                      '<w:r><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>'
-                      '<w:t xml:space="preserve">%s</w:t></w:r></w:p>' % (nsdecls("w"), sau, escape(d)))
+            truoc_sau = 'w:before="%d" w:after="%d"' % (120 if k == 0 else 0, 160 if k == len(dong) - 1 else 0)
+            self.chen(('<w:p %s><w:pPr>%s<w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/>'
+                       '<w:spacing %s w:line="240" w:lineRule="auto"/><w:ind w:left="360" w:right="360"/></w:pPr>'
+                       '<w:r><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>'
+                       '<w:t xml:space="preserve">%s</w:t></w:r></w:p>') % (nsdecls("w"), sau, truoc_sau, escape(d)))
 
     def nhan_dong(self, t, b=False, i=False):
         self.chen(p_xml('<w:keepNext/><w:spacing w:after="0"/><w:jc w:val="both"/>', t, 26, b=b, i=i))
@@ -178,7 +239,8 @@ class BoDung:
     def tltk(self, ds):
         nid = self.num_moi(ABS_TLTK)
         for t in ds:
-            self.chen(p_xml('<w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="%s"/></w:numPr><w:jc w:val="both"/>' % nid, t))
+            # Can TRAI (khong can deu): muc co URL dai can deu se bi gian chu rong giua cac tu.
+            self.chen(p_xml('<w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="%s"/></w:numPr><w:jc w:val="left"/>' % nid, t))
 
     def anh(self, tep, rong, chu_thich, chuong):
         duong = tep if os.path.isabs(tep) else (os.path.join(HINH, tep) if tep.startswith("h") else os.path.join(ANH, tep))
@@ -264,6 +326,8 @@ class BoDung:
                 self.so([self.thay_nhan(x) for x in k[1]])
             elif loai == "img":
                 self.anh(k[1], k[2], self.thay_nhan(k[4]), chuong)
+            elif loai == "img_ngang":
+                self.anh_ngang(k[1], k[2], self.thay_nhan(k[4]), chuong)
             elif loai == "tbl":
                 _, _, chu_thich, tieu_de, hang, rong = k[:6]
                 giua = k[6] if len(k) > 6 else None
@@ -303,10 +367,40 @@ class BoDung:
         # DANH MUC HINH sang trang moi (muc luc dai hon mot trang)
         ppr = con[27].find(W + "pPr")
         ppr.insert(1, parse_xml('<w:pageBreakBefore %s/>' % nsdecls("w")))
-        self.sua_doan(con[8], nd["ten_de_tai_dong_2"])
-        self.sua_doan(con[7], nd["ten_de_tai_dong_1"])
-        for cu, moi in nd["thong_tin_sv"]:
-            self.thay_trong(con[11], cu, moi)
+        # ten de tai: mau co 2 doan (con[7], con[8]); dong thu 3 tro di chep doan con[8]
+        dong = nd["ten_de_tai"]
+        self.sua_doan(con[7], dong[0])
+        self.sua_doan(con[8], dong[1])
+        truoc = con[8]
+        for t in dong[2:]:
+            p = copy.deepcopy(con[8])
+            self.sua_doan(p, t)
+            truoc.addnext(p)
+            truoc = p
+        # bang thong tin bia: mau co 4 hang (Sinh vien / Ma SV / Lop / GVHD) cho 1 nguoi → moi sinh vien mot hang
+        # "HO TEN – MSV" (nhan "Sinh vien thuc hien" chi o hang dau), bo hang Ma SV, roi Lop, GVHD
+        bang_bia = con[11]
+        hang_bia = bang_bia.findall(W + "tr")
+        mau_sv, hang_msv, hang_lop, hang_gv = hang_bia[0], hang_bia[1], hang_bia[2], hang_bia[3]
+        bang_bia.remove(hang_msv)
+        truoc = mau_sv
+        for k, (ten, msv) in enumerate(nd["sinh_vien"]):
+            h = mau_sv if k == 0 else copy.deepcopy(mau_sv)
+            o = h.findall(W + "tc")
+            self.sua_doan(o[0].find(W + "p"), "Sinh viên thực hiện" if k == 0 else "")
+            self.sua_doan(o[1].find(W + "p"), (": " if k == 0 else "  ") + ten + " – " + msv)
+            if k > 0:
+                truoc.addnext(h)
+                truoc = h
+        self.sua_doan(hang_lop.findall(W + "tc")[1].find(W + "p"), ": " + nd["lop"])
+        self.sua_doan(hang_gv.findall(W + "tc")[1].find(W + "p"), ": " + nd["gvhd"])
+        # cot phai cua mau (4252) chi vua mot ten → noi rong de "HO TEN – MSV" nam tren mot dong (kho chu ~9688)
+        rong = ["2900", "5600"]
+        for gc, w in zip(bang_bia.find(W + "tblGrid").findall(W + "gridCol"), rong):
+            gc.set(W + "w", w)
+        for tr in bang_bia.findall(W + "tr"):
+            for tc, w in zip(tr.findall(W + "tc"), rong):
+                tc.find(W + "tcPr").find(W + "tcW").set(W + "w", w)
         # loi cam on: dung 5 doan san co, them doan neu can
         mau_doan = con[15]
         doan_cu = con[15:20]
@@ -322,6 +416,16 @@ class BoDung:
             self.body.remove(el)
         for cu, moi in nd["chu_ky"]:
             self.thay_trong(con[20], cu, moi)
+        # hang cuoi bang ky (ten): moi nguoi mot doan, cung dinh dang doan mau
+        o_ten = con[20].findall(W + "tr")[-1].findall(W + "tc")[-1]
+        p_ten = o_ten.find(W + "p")
+        self.sua_doan(p_ten, nd["ky_ten"][0])
+        truoc = p_ten
+        for ten in nd["ky_ten"][1:]:
+            p = copy.deepcopy(p_ten)
+            self.sua_doan(p, ten)
+            truoc.addnext(p)
+            truoc = p
         # bang chu viet tat: giu hang dau (tieu de) + hang 1 lam mau
         bang = con[35]
         hang = bang.findall(W + "tr")

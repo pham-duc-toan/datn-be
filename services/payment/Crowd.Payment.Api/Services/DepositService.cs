@@ -175,6 +175,7 @@ namespace Crowd.Payment.Api.Services
                 _logger.LogWarning(ex, "Cong {Cong} loi khi tao lenh nap {IntentId}", cong.Name, intent.Id);
                 intent.ThatBai(_clock.GetUtcNow(), "cong_loi");
                 await _db.SaveChangesAsync(ct);
+                PaymentMetrics.GhiNap(intent.Provider, PaymentMetrics.KetQuaFailed);
                 throw;
             }
 
@@ -215,15 +216,22 @@ namespace Crowd.Payment.Api.Services
             DateTimeOffset bayGio = _clock.GetUtcNow();
             i.BaoDaChuyen(bayGio);
 
+            bool tuDuyet = false;
             if (i.Status == PaymentIntentStatus.AwaitingApproval
                 && i.AmountVnd <= _settings.SoLon(SettingKeys.PaymentManualTransferAutoApproveMaxVnd))
             {
                 i.DuyetChuyenKhoan(null, null, bayGio);
                 PhatDaNap(i, Caller.HeThong(caller.CorrelationId, null));
                 _logger.LogInformation("Lenh nap chuyen khoan {IntentId} tu duyet (duoi nguong)", i.Id);
+                tuDuyet = true;
             }
 
             await LuuAsync(ct);
+            if (tuDuyet)
+            {
+                PaymentMetrics.GhiNap(i.Provider, PaymentMetrics.KetQuaSucceeded);
+            }
+
             return TaoResponse(i);
         }
 
@@ -309,6 +317,7 @@ namespace Crowd.Payment.Api.Services
             PhatDaNap(i, caller);
 
             await LuuAsync(ct);
+            PaymentMetrics.GhiNap(i.Provider, PaymentMetrics.KetQuaSucceeded);
             return TaoResponse(i);
         }
 
@@ -318,6 +327,7 @@ namespace Crowd.Payment.Api.Services
             i.TuChoiChuyenKhoan(caller.LayUserId(), lyDo ?? string.Empty, _clock.GetUtcNow());
 
             await LuuAsync(ct);
+            PaymentMetrics.GhiNap(i.Provider, PaymentMetrics.KetQuaFailed);
             return TaoResponse(i);
         }
 
@@ -366,6 +376,11 @@ namespace Crowd.Payment.Api.Services
                 bool dangCho = intent.Status == PaymentIntentStatus.Pending;
                 intent.ThatBai(bayGio, "cong_" + thongBao.MaKetQua);
                 await _db.SaveChangesAsync(ct);
+                if (dangCho)
+                {
+                    PaymentMetrics.GhiNap(intent.Provider, PaymentMetrics.KetQuaFailed);
+                }
+
                 return dangCho;
             }
 
@@ -532,6 +547,7 @@ namespace Crowd.Payment.Api.Services
             {
                 i.ThatBai(bayGio, "cong_" + kq.MaKetQua);
                 await _db.SaveChangesAsync(ct);
+                PaymentMetrics.GhiNap(i.Provider, PaymentMetrics.KetQuaFailed);
                 return true;
             }
 
@@ -539,6 +555,7 @@ namespace Crowd.Payment.Api.Services
             {
                 i.ThatBai(bayGio, "het_han");
                 await _db.SaveChangesAsync(ct);
+                PaymentMetrics.GhiNap(i.Provider, PaymentMetrics.KetQuaExpired);
                 _logger.LogInformation("Lenh nap {IntentId} ({Cong}) het han — {Ma}", i.Id, i.Provider, kq.MaKetQua);
                 return true;
             }
@@ -578,6 +595,7 @@ namespace Crowd.Payment.Api.Services
                 throw;
             }
 
+            PaymentMetrics.GhiNap(i.Provider, PaymentMetrics.KetQuaSucceeded);
             return true;
         }
 

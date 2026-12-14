@@ -56,7 +56,6 @@ entity users {
   blocked_at : timestamptz
   blocked_reason : varchar
   avatar_key, bio : varchar
-  viewer_code : varchar
   skill_domains, skill_languages : text[]
   skill_modalities : text[]
   created_at : timestamptz

@@ -66,6 +66,26 @@ namespace Crowd.Admin.Api.Persistence.Migrations
                     b.ToTable("announcements", (string)null);
                 });
 
+            modelBuilder.Entity("Crowd.Admin.Api.Entities.DlqCanhBao", b =>
+                {
+                    b.Property<string>("Queue")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("queue");
+
+                    b.Property<DateTimeOffset>("AlertedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("alerted_at");
+
+                    b.Property<long>("Depth")
+                        .HasColumnType("bigint")
+                        .HasColumnName("depth");
+
+                    b.HasKey("Queue");
+
+                    b.ToTable("dlq_alert_state", (string)null);
+                });
+
             modelBuilder.Entity("Crowd.Admin.Api.Entities.MauBaiToan", b =>
                 {
                     b.Property<Guid>("Id")
@@ -340,6 +360,11 @@ namespace Crowd.Admin.Api.Persistence.Migrations
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("published_at");
+
+                    b.Property<string>("TraceParent")
+                        .HasMaxLength(55)
+                        .HasColumnType("character varying(55)")
+                        .HasColumnName("trace_parent");
 
                     b.Property<int>("Version")
                         .HasColumnType("integer")

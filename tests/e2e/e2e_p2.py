@@ -6,7 +6,7 @@ import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from moi_truong import dat_cau_hoi_cong_cu  # noqa: E402
-from moi_truong import G, GOC_REPO, INTERNAL_KEY, RABBIT_MGMT, TIEN_TO_CONTAINER, URL_GATE, URL_LINK, cho_moi_noi_doc_lai_setting, rabbit_container, sql_container  # noqa: E402,F401
+from moi_truong import G, GOC_REPO, ok_lien_tiep, INTERNAL_KEY, RABBIT_MGMT, TIEN_TO_CONTAINER, URL_GATE, URL_LINK, cho_moi_noi_doc_lai_setting, rabbit_container, sql_container  # noqa: E402,F401
 from tro_giup import nap_mau  # noqa: E402
 from tro_giup import HAN_CHOT  # noqa: E402
 
@@ -244,8 +244,8 @@ try:
     kiem("quet Safe Browsing (dev) chan link doc hai", st, requests.get(G + f"/links/{bad}", headers=sh).text)
     kiem("link sach duoc kich hoat", cho(lambda: requests.get(G + f"/links/{lk['id']}", headers=sh).json()["status"] == "active", 15))
     # 3.32: gate doc view v_gate_links moi gate.cache_refresh_interval — link moi len cong sau toi da mot chu ky.
-    kiem("link moi len cong (gate doc lai view)", cho(lambda: requests.get(GATE + f"/g/{code}").status_code == 200, 20))
-    cho(lambda: requests.get(GATE + f"/g/{code}").status_code == 200, 15)
+    kiem("link moi len cong (gate doc lai view)", cho(lambda: ok_lien_tiep(lambda: requests.get(GATE + f"/g/{code}").status_code == 200), 20))
+    cho(lambda: ok_lien_tiep(lambda: requests.get(GATE + f"/g/{code}").status_code == 200), 15)
     r = requests.get(G + f"/g/{code}")
     kiem("GET /g/{code} qua gateway: thong tin trang, khong lo link dich",
          r.status_code == 200 and "example.com" not in r.text and r.json()["turnstileEnabled"], r.text)
@@ -373,7 +373,7 @@ try:
     kiem("nhap lan 2 → 409", r.status_code == 409, r.text)
     kiem("ledger thay quan he gioi thieu (view v_referrals cua link)", cho(lambda: sql("link", f"select referrer_id from v_referrals where referred_id='{sh2_id}'") == sh_id, 15))
     l2 = requests.post(G + "/links", headers=sh2, json={"url": "https://example.com/cua-sharer-2"}).json()
-    cho(lambda: requests.get(GATE + f"/g/{l2['code']}").status_code == 200, 15)
+    cho(lambda: ok_lien_tiep(lambda: requests.get(GATE + f"/g/{l2['code']}").status_code == 200), 15)
     n, _ = vuot(l2["code"], "203.0.113.20")
     kiem("khach vuot link cua nguoi duoc moi", n.status_code == 200 and n.json()["passed"], n.text)
     kiem("nguoi duoc moi: kha dung 2.000", cho(lambda: bal(sh2)["availableVnd"] == 2000, 20), bal(sh2))
@@ -381,7 +381,7 @@ try:
 
     print("\n[7] Mat khau link (FS-06)")
     l3 = requests.post(G + "/links", headers=sh, json={"url": "https://example.com/bi-mat", "password": "mo-khoa-123"}).json()
-    cho(lambda: requests.get(GATE + f"/g/{l3['code']}").status_code == 200, 15)
+    cho(lambda: ok_lien_tiep(lambda: requests.get(GATE + f"/g/{l3['code']}").status_code == 200), 15)
     kiem("trang bao can mat khau", requests.get(GATE + f"/g/{l3['code']}").json()["requiresPassword"])
     kiem("sai mat khau → 403", phien(l3["code"], "203.0.113.30", password="sai").status_code == 403)
     kiem("dung mat khau → phat cau hoi", phien(l3["code"], "203.0.113.30", password="mo-khoa-123").status_code == 200)
@@ -437,7 +437,7 @@ try:
     truoc = bal(sh)["availableVnd"]
     r = requests.post(G + f"/links/admin/{lk['id']}/disable", headers=admin, json={"reason": "Lua dao"})
     kiem("admin vo hieu hoa link", r.status_code == 200 and r.json()["status"] == "disabled", r.text)
-    kiem("trang vuot link → 404", cho(lambda: requests.get(GATE + f"/g/{code}").status_code == 404, 15))
+    kiem("trang vuot link → 404", cho(lambda: ok_lien_tiep(lambda: requests.get(GATE + f"/g/{code}").status_code == 404), 15))
     time.sleep(3)
     kiem("tien da tra cho sharer giu nguyen (khong thu hoi)", bal(sh)["availableVnd"] == truoc, (truoc, bal(sh)))
     kiem("khong co tai khoan platform:withheld", sql("ledger", "select count(*) from accounts where code='platform:withheld'") == "0")
@@ -508,7 +508,7 @@ try:
     cua_chu = set(mau2.values())
     lk_chu = requests.post(G + "/links", headers=chu["h"], json={"url": "https://example.com/cua-chu-du-an"}).json()
     lk_khac = requests.post(G + "/links", headers=sh2, json={"url": "https://example.com/cua-nguoi-khac"}).json()
-    cho(lambda: requests.get(GATE + f"/g/{lk_chu['code']}").status_code == 200 and requests.get(GATE + f"/g/{lk_khac['code']}").status_code == 200, 20)
+    cho(lambda: ok_lien_tiep(lambda: requests.get(GATE + f"/g/{lk_chu['code']}").status_code == 200 and requests.get(GATE + f"/g/{lk_khac['code']}").status_code == 200), 20)
     s_khac = cho(lambda: (lambda j: j if j.get("questions") else None)(phien(lk_khac["code"], "203.0.113.120").json()), 20)
     kiem("link cua NGUOI KHAC duoc phat cau tu du an do (doi chung)",
          s_khac is not None and all(q["sampleId"] in cua_chu for q in s_khac["questions"]), s_khac)

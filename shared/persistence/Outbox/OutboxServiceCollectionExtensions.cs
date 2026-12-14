@@ -1,9 +1,13 @@
 using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Crowd.BuildingBlocks.Observability;
 using Crowd.BuildingBlocks.Persistence.Idempotency;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Crowd.BuildingBlocks.Persistence.Outbox
 {
@@ -75,7 +79,31 @@ namespace Crowd.BuildingBlocks.Persistence.Outbox
                 sp.GetRequiredService<TimeProvider>(),
                 sp.GetRequiredService<ILogger<IdempotencyGuard>>()));
 
+            // Giam sat (docs/giam-sat-va-k8s.md): so lieu outbox + phep kiem san sang cua DB va RabbitMQ cho /health/ready.
+            // DB: bat buoc (DB sap → 503). RabbitMQ: chi canh bao ("degraded", van 200) vi outbox giu tin khi broker sap —
+            // dat Health:BrokerRequired=true neu muon broker sap cung keo pod ra khoi load balancer.
+            OutboxGauges.ThemGauge<TDbContext>(services);
+            services.AddCrowdReadyCheck("db", KiemTraDbAsync<TDbContext>);
+
+            bool brokerBatBuoc = string.Equals(configuration["Health:BrokerRequired"], "true", StringComparison.OrdinalIgnoreCase);
+            services.AddCrowdReadyCheck("rabbitmq", KiemTraRabbitAsync, brokerBatBuoc);
+
             return services;
+        }
+
+        private static async Task<string?> KiemTraDbAsync<TDbContext>(IServiceProvider sp, CancellationToken ct)
+            where TDbContext : DbContext
+        {
+            TDbContext db = sp.GetRequiredService<TDbContext>();
+            bool noiDuoc = await db.Database.CanConnectAsync(ct).ConfigureAwait(false);
+            return noiDuoc ? null : "khong_ket_noi_duoc_db";
+        }
+
+        private static async Task<string?> KiemTraRabbitAsync(IServiceProvider sp, CancellationToken ct)
+        {
+            RabbitMqOptions o = sp.GetRequiredService<IOptions<RabbitMqOptions>>().Value;
+            bool noiDuoc = await KiemTraTcp.NoiDuocAsync(o.Host, o.Port, TimeSpan.FromSeconds(1.5), ct).ConfigureAwait(false);
+            return noiDuoc ? null : "khong_ket_noi_duoc_rabbitmq";
         }
     }
 }

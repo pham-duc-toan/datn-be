@@ -1,0 +1,21 @@
+{{/* Tieu de lay tu cac canh bao DANG BAT (thu "da het": cac canh bao da het) — KHONG lay canh bao dau nhom: nhom gom theo
+     alertname + severity nen co the con mot canh bao da het cua dich vu khac (vd gateway vua het, link moi ngung) lam tieu de sai. */}}
+{{ define "email.tieude" -}}
+{{- $ds := .Alerts.Firing -}}{{- if eq .Status "resolved" -}}{{- $ds = .Alerts.Resolved -}}{{- end -}}
+[{{ if eq .Status "firing" }}CẢNH BÁO{{ else }}ĐÃ HẾT{{ end }}{{ if eq .CommonLabels.severity "emergency" }} - KHẨN CẤP{{ else if eq .CommonLabels.severity "critical" }} - NGHIÊM TRỌNG{{ end }}] {{ (index $ds 0).Annotations.summary }}{{ if gt (len $ds) 1 }} (gồm {{ len $ds }} cảnh báo cùng loại{{ range $i, $a := $ds }}{{ if $a.Labels.service }}{{ if $i }}, {{ else }}: {{ end }}{{ $a.Labels.service }}{{ end }}{{ end }}){{ end }}
+{{- end }}
+
+{{ define "email.noidung" -}}
+<html><body style="font-family:Segoe UI,Arial,sans-serif;font-size:14px;color:#222">
+<h3 style="margin:0 0 8px 0">{{ if eq .Status "firing" }}Hệ thống đang có {{ .Alerts.Firing | len }} cảnh báo{{ else }}Cảnh báo đã hết{{ end }}</h3>
+{{ range .Alerts }}
+<div style="border-left:4px solid {{ if eq .Status "resolved" }}#2e7d32{{ else if eq .Labels.severity "emergency" }}#b71c1c{{ else if eq .Labels.severity "critical" }}#e65100{{ else }}#f9a825{{ end }};padding:6px 10px;margin:8px 0;background:#fafafa">
+  <b>{{ .Annotations.summary }}</b><br/>
+  {{ if .Annotations.description }}{{ .Annotations.description }}<br/>{{ end }}
+  <span style="color:#666">Mức độ: {{ .Labels.severity }}{{ if .Labels.service }} · Dịch vụ: {{ .Labels.service }}{{ end }} · Từ: {{ (.StartsAt | tz "Asia/Ho_Chi_Minh").Format "15:04:05 02/01/2006" }}{{ if eq .Status "resolved" }} · Hết lúc: {{ (.EndsAt | tz "Asia/Ho_Chi_Minh").Format "15:04:05 02/01/2006" }}{{ end }} (giờ Việt Nam)</span><br/>
+  {{ if .Annotations.runbook_url }}Cách xử lý: xem <code>{{ .Annotations.runbook_url }}</code> trong kho mã{{ end }}
+</div>
+{{ end }}
+<p style="color:#888;font-size:12px">Mã cảnh báo: {{ .GroupLabels.alertname }} · <a href="{{ .ExternalURL }}">Mở Alertmanager</a></p>
+</body></html>
+{{- end }}

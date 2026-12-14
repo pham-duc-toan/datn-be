@@ -51,6 +51,9 @@ namespace Crowd.BuildingBlocks.Persistence.Outbox
             builder.Property(x => x.LastError).HasColumnName("last_error").HasMaxLength(2000);
             builder.Property(x => x.NextAttemptAt).HasColumnName("next_attempt_at").IsRequired();
 
+            // traceparent W3C (55 ky tu) cua request sinh ra event — de span gui / nhan noi tiep trace goc.
+            builder.Property(x => x.TraceParent).HasColumnName("trace_parent").HasMaxLength(55);
+
             // INDEX BỘ PHẬN — chi tiết quan trọng nhất của cả file này.
             //
             // Sau vài tháng bảng có hàng triệu dòng ĐÃ gửi, nhưng index chỉ chứa

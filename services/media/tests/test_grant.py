@@ -100,3 +100,35 @@ def test_thieu_truong_bat_buoc_hoac_sai_phien_ban_thi_tu_choi():
             nd.pop("k")
         with pytest.raises(TokenKhongHopLe):
             giai_ma(khoa, _ma_hoa(khoa, nd))
+
+
+# Token xem truoc TAT DINH (C# MediaGrant.MaHoaTatDinh): nonce = HMAC-SHA256(khoa con HKDF, toan bo ban ro) cat 12 byte.
+# Python chi GIAI MA (nonce nam trong token) nen khong phu thuoc cach sinh nonce; vector nay duoc tinh doc lap bang Python
+# (HKDF + HMAC + AES-GCM) roi C# (TokenXemTruocTatDinhTests) phai ra DUNG chuoi do.
+TOKEN_TAT_DINH_VECTOR = (
+    "rZmDBBHQ9BAh1oIQ1HzUzozKSMnLNuwzf4OIq6uewt8QTx7PCMMeAxaaiv0SZ9Fe-R8j5PenK4I12kT4SNPDkDtdN5LcNwrCgkHnZ1EiwZj9BATa"
+    "GY6R6-nZMPtH-9vGRuuo70C9KkBYwE10U5O5mN3gURFxdgUaPAHqWw83OdEreeS3HwWkz-hVClZSKED7xBXjPait9ur8lrCnBRNT_6GAkJxX04h6"
+    "EjeQW_XNpJwB1zQz0rgD6PPk0ADFxkoX5pE2gHapuk8bs7ggmrrbapr7aS9W_2PPLxmNesHQ1mtuxsr-0Xgr46QeKKZk93ZJWOxzg9VUcFW1wVRs"
+    "JXSVDBUv-T26pNNcWHpHYBLRWm7cgCoA"
+)
+
+
+def test_giai_dung_vector_token_tat_dinh_va_nonce_dung_cong_thuc_synthetic_iv():
+    import base64
+    import hashlib
+    import hmac
+
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+    khoa = doc_khoa(KHOA_VECTOR)
+    q = giai_ma(khoa, TOKEN_TAT_DINH_VECTOR)
+    assert q.xem_truoc and q.user_id is None and q.role == "preview"
+    assert q.sample_id == uuid.UUID("22222222-2222-2222-2222-222222222222")
+
+    # Nonce trong token == HMAC(khoa con, ban ro) cat 12 byte; ban ro giai ra tu chinh token.
+    from app.grant import giai_ma_tho
+
+    khoa_con = HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=b"crowd-media-grant-preview-siv-v1").derive(khoa)
+    du = base64.urlsafe_b64decode(TOKEN_TAT_DINH_VECTOR + "=" * (-len(TOKEN_TAT_DINH_VECTOR) % 4))
+    assert du[:12] == hmac.new(khoa_con, giai_ma_tho(khoa, TOKEN_TAT_DINH_VECTOR), hashlib.sha256).digest()[:12]

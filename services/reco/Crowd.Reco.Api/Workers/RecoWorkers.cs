@@ -130,6 +130,10 @@ namespace Crowd.Reco.Api.Workers
     /// the / khong quan tam) theo lo — mot transaction Postgres cho ca lo, khong ghi DB tren duong request.
     /// Thu tu: Postgres COMMIT → ClickHouse → ACK. Chet giua chung thi lan sau doc lai muc chua ACK: ClickHouse gop ban
     /// trung theo event_id; bo dem co the cong lai mot lo nho (chap nhan — chi la tin hieu so thich, khong phai tien).
+    ///
+    /// Nhieu ban / pod bi thay (kiem-nhieu-ban 5.4): ten consumer = may + PID nen pod moi mang ten khac. Moi vong: (1) muc da
+    /// giao cho chinh minh chua ACK; (2) XAUTOCLAIM muc cua consumer khac im lang qua reco.event_claim_idle (nhu gate); (3) muc moi.
+    /// Dinh ky xoa consumer chet khoi nhom de nhom khong phinh theo so lan pod bi thay.
     /// </summary>
     public sealed class EventRelayWorker : BackgroundService
     {
@@ -141,6 +145,15 @@ namespace Crowd.Reco.Api.Workers
         private readonly TimeProvider _clock;
         private readonly ILogger<EventRelayWorker> _logger;
         private readonly string _tenConsumer = Environment.MachineName + "-" + Environment.ProcessId;
+
+        /// <summary>Consumer im lang lau the nay ma khong con muc cho → da chet, xoa khoi nhom.</summary>
+        private static readonly TimeSpan ConsumerChet = TimeSpan.FromHours(1);
+
+        private static readonly TimeSpan ChuKyDonConsumer = TimeSpan.FromMinutes(10);
+
+        private RedisValue _conTroNhanLai = "0-0";
+        private DateTimeOffset _lanNhanLaiCuoi = DateTimeOffset.MinValue;
+        private DateTimeOffset _lanDonConsumerCuoi = DateTimeOffset.MinValue;
 
         public EventRelayWorker(
             IServiceScopeFactory scopeFactory,
@@ -246,7 +259,7 @@ namespace Crowd.Reco.Api.Workers
 
         private async Task<int> ChuyenMotLoAsync(bool docLaiCu, CancellationToken ct)
         {
-            StreamEntry[] lo = await _redis.DocLoAsync(_tenConsumer, _settings.SoNguyen(SettingKeys.RecoEventBatchSize), docLaiCu);
+            StreamEntry[] lo = await LayLoAsync(docLaiCu);
             if (lo.Length == 0)
             {
                 return 0;
@@ -315,6 +328,54 @@ namespace Crowd.Reco.Api.Workers
             await CapNhatLuotQuaAsync(hanhVi);
             await _redis.XacNhanAsync(ids);
             return lo.Length;
+        }
+
+        /// <summary>Lo ke tiep: muc cua minh chua ACK → muc cua consumer khac bi bo do (XAUTOCLAIM) → muc moi.</summary>
+        private async Task<StreamEntry[]> LayLoAsync(bool docLaiCu)
+        {
+            int kichLo = _settings.SoNguyen(SettingKeys.RecoEventBatchSize);
+            StreamEntry[] lo = Array.Empty<StreamEntry>();
+            if (docLaiCu)
+            {
+                lo = await _redis.DocLoAsync(_tenConsumer, kichLo, true);
+            }
+
+            // XAUTOCLAIM khong can moi vong: muc chi duoc nhan khi da im lang qua reco.event_claim_idle.
+            TimeSpan choNhanLai = _settings.ThoiGian(SettingKeys.RecoEventClaimIdle);
+            DateTimeOffset bayGio = _clock.GetUtcNow();
+            if (lo.Length == 0 && bayGio - _lanNhanLaiCuoi >= TimeSpan.FromTicks(choNhanLai.Ticks / 2))
+            {
+                KeyValuePair<RedisValue, StreamEntry[]> r = await _redis.NhanLaiAsync(_tenConsumer, choNhanLai, _conTroNhanLai, kichLo);
+                _conTroNhanLai = r.Key.IsNullOrEmpty ? (RedisValue)"0-0" : r.Key;
+                if (_conTroNhanLai == "0-0")
+                {
+                    // Quet het mot vong danh sach cho — lan sau quet lai tu dau sau nua khoang cho.
+                    _lanNhanLaiCuoi = bayGio;
+                }
+
+                lo = r.Value;
+                if (lo.Length > 0)
+                {
+                    _logger.LogWarning("Relay hanh vi goi y: nhan lai {So} muc bi bo do (consumer cu da dung)", lo.Length);
+                }
+            }
+
+            if (lo.Length == 0)
+            {
+                lo = await _redis.DocLoAsync(_tenConsumer, kichLo, false);
+            }
+
+            if (bayGio - _lanDonConsumerCuoi >= ChuKyDonConsumer)
+            {
+                _lanDonConsumerCuoi = bayGio;
+                int xoa = await _redis.XoaConsumerChetAsync(ConsumerChet);
+                if (xoa > 0)
+                {
+                    _logger.LogInformation("Relay hanh vi goi y: da xoa {So} consumer khong con hoat dong", xoa);
+                }
+            }
+
+            return lo;
         }
 
         /// <summary>

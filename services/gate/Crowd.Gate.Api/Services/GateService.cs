@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Crowd.BuildingBlocks.Messaging;
+using Crowd.BuildingBlocks.Observability;
 using Crowd.BuildingBlocks.Security;
 using Crowd.BuildingBlocks.Settings;
 using Crowd.BuildingBlocks.Storage;
@@ -387,6 +388,23 @@ namespace Crowd.Gate.Api.Services
 
         public async Task<SubmitResponse> NopAsync(Guid sessionId, SubmitRequest? body, KhachVangLai khach, CancellationToken ct)
         {
+            // So lieu crowd_gate_solves_total{result} (giam sat 1a): passed / failed / blocked. Loi khac (phien het han, sai
+            // dinh dang...) khong phai ket cuc cua luot vuot nen khong dem.
+            try
+            {
+                SubmitResponse ketQua = await ChamBoCauHoiAsync(sessionId, body, khach, ct);
+                GateMetrics.GhiLuotVuot(GateMetrics.PhanLoai(ketQua.Passed, ketQua.Blocked));
+                return ketQua;
+            }
+            catch (GateException ex) when (ex.Code == "ip_bi_chan")
+            {
+                GateMetrics.GhiLuotVuot(GateMetrics.KetQuaBlocked);
+                throw;
+            }
+        }
+
+        private async Task<SubmitResponse> ChamBoCauHoiAsync(Guid sessionId, SubmitRequest? body, KhachVangLai khach, CancellationToken ct)
+        {
             if (khach == null)
             {
                 throw new ArgumentNullException(nameof(khach));
@@ -482,6 +500,7 @@ namespace Crowd.Gate.Api.Services
                 Solved = d == null || cauConHieuLuc.Count == 0 ? null : TaoNhan(p, d, traLoi, bayGio),
                 DonGiaVnd = d == null ? 0 : d.DuAn.UnitPriceVnd,
                 PhiMoiNhanVnd = d == null ? 0 : d.DuAn.PlatformFeeVnd,
+                TraceParent = TraceContext.HienTai(),
             };
 
             string jti = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));

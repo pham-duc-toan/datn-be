@@ -1,0 +1,70 @@
+# Canh bao luong nghiep vu: outbox, Kafka, doi soat, hang doi RabbitMQ.
+# KHONG co canh bao "hang loi (DLQ) co tin moi": admin-svc da co DlqMonitorWorker gui email viec do — tranh gui trung.
+groups:
+  - name: nghiep-vu
+    rules:
+      # Outbox: su kien da ghi cung giao dich nhung chua phat len bus. Tin cu nhat > 5 phut = nguoi dung dang thay trang thai cu.
+      - alert: OutboxTonLau
+        expr: max by (service, runtime) (crowd_outbox_oldest_age_seconds) > 300
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Dịch vụ {{ $labels.service }} có sự kiện kẹt chưa gửi quá 5 phút"
+          description: "Sự kiện cũ nhất chưa gửi của {{ $labels.service }} đã chờ {{ $value | humanizeDuration }}. Việc phụ thuộc vào sự kiện này (thông báo, chuyển tiền, cập nhật trạng thái) đang bị trễ."
+          runbook_url: "docs/runbook-canh-bao.md#outboxtonlau"
+
+      # Kafka lag tang lien tuc: lag tren 100, KHONG giam o bat ky buoc 1 phut nao trong 10 phut qua va cao hon 10 phut truoc.
+      - alert: KafkaLagTangLienTuc
+        expr: |
+          (crowd:kafka_lag:sum > 100)
+          and
+          (crowd:kafka_lag:sum > crowd:kafka_lag:sum offset 10m)
+          and
+          (min_over_time((crowd:kafka_lag:sum - crowd:kafka_lag:sum offset 1m)[10m:1m]) >= 0)
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Hàng đợi {{ $labels.topic }} đang dồn ứ, bên nhận không theo kịp"
+          description: "Nhóm nhận {{ $labels.consumergroup }} đang chậm {{ $value | humanize }} bản ghi so với {{ $labels.topic }} và con số này tăng liên tục suốt 10 phút."
+          runbook_url: "docs/runbook-canh-bao.md#kafkalagtanglientuc"
+
+      # Doi soat lech so cai: tien — muc cao nhat.
+      - alert: DoiSoatLech
+        expr: max by (service, kind) (crowd_reconciliation_mismatch_days) > 0
+        for: 5m
+        labels:
+          severity: emergency
+        annotations:
+          summary: "Đối soát tiền đang lệch {{ $value }} ngày ({{ $labels.kind }})"
+          description: "Số liệu giữa cổng thanh toán và sổ cái ({{ $labels.service }}) lệch {{ $value }} ngày trong 30 ngày gần nhất. Đây là chênh lệch tiền thật, cần người xử lý ngay."
+          runbook_url: "docs/runbook-canh-bao.md#doisoatlech"
+
+      # Hang doi chinh (khong tinh .dlq) ton dong: ben nhan khong xu ly kip hoac da chet.
+      - alert: HangDoiRabbitTonDong
+        expr: max by (queue) (rabbitmq_detailed_queue_messages_ready{queue!~".*\\.dlq"}) > 1000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Hàng đợi {{ $labels.queue }} đang tồn {{ $value }} tin chưa xử lý"
+          description: "Hàng đợi {{ $labels.queue }} có hơn 1000 tin chờ suốt 10 phút. Bên nhận có thể đã dừng hoặc xử lý chậm."
+          runbook_url: "docs/runbook-canh-bao.md#hangdoirabbittondong"
+
+      # RabbitMQ bao dong bo nho / dia: no CHAN moi noi gui tin, moi luong nghiep vu qua bus se dung.
+      - alert: RabbitMQDangChanGuiTin
+        expr: (max(rabbitmq_alarms_memory_used_watermark) == 1) or (max(rabbitmq_alarms_free_disk_space_watermark) == 1)
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Bus tin nhắn đang chặn không cho gửi thêm (đầy bộ nhớ hoặc ổ đĩa)"
+          description: "RabbitMQ đang ở trạng thái báo động bộ nhớ hoặc ổ đĩa nên các dịch vụ gửi tin sẽ bị treo."
+          runbook_url: "docs/runbook-canh-bao.md#rabbitmqdangchanguitin"
+
+  # Tong lag tung (nhom nhan, topic): ghi san de luat tren dung subquery re.
+  - name: nghiep-vu-ghi-san
+    rules:
+      - record: crowd:kafka_lag:sum
+        expr: sum by (consumergroup, topic) (kafka_consumergroup_lag)

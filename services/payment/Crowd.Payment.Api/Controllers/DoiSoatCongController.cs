@@ -49,9 +49,17 @@ namespace Crowd.Payment.Api.Controllers
     {
         private readonly PaymentDbContext _db;
         private readonly DoiSoatCongTrigger _trigger;
+        private readonly DoiSoatCongService _doiSoat;
 
-        public DoiSoatCongController(PaymentDbContext db, DoiSoatCongTrigger trigger)
+        public DoiSoatCongController(PaymentDbContext db, DoiSoatCongTrigger trigger, DoiSoatCongService doiSoat)
         {
+            if (doiSoat == null)
+            {
+                throw new ArgumentNullException(nameof(doiSoat));
+            }
+
+            _doiSoat = doiSoat;
+
             if (db == null)
             {
                 throw new ArgumentNullException(nameof(db));
@@ -107,7 +115,7 @@ namespace Crowd.Payment.Api.Controllers
         /// <summary>POST /payments/admin/reconciliation/run[?day=yyyy-MM-dd] — danh thuc job ngay; co day = doi soat lai
         /// ngay do (vd sau khi doi ky thuat sua so lieu). 202.</summary>
         [HttpPost("run")]
-        public IActionResult Chay([FromQuery] string? day)
+        public async Task<IActionResult> Chay([FromQuery] string? day, CancellationToken ct)
         {
             DateOnly? ngay = null;
             if (!string.IsNullOrEmpty(day))
@@ -121,7 +129,14 @@ namespace Crowd.Payment.Api.Controllers
                 ngay = d;
             }
 
-            _trigger.Goi(ngay);
+            if (ngay.HasValue)
+            {
+                // Luu BEN truoc khi danh thuc: ban nhan lenh co the khong lay duoc khoa job (ban khac dang doi soat) — yeu cau van con
+                // do toi khi mot ban lam xong (kiem-nhieu-ban 5.11).
+                await _doiSoat.GhiYeuCauLamLaiAsync(ngay.Value, ct);
+            }
+
+            _trigger.Goi();
             return Accepted();
         }
     }

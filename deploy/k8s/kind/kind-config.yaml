@@ -1,0 +1,28 @@
+# Cum kind cho demo: 1 nut dieu khien + 2 nut chay viec (quyet dinh D1 trong docs/giam-sat-va-k8s.md).
+# Ten cum "datn" -> container datn-control-plane, datn-worker, datn-worker2; context kubectl "kind-datn".
+#
+# Cong ra may (127.0.0.1, khac 18080 / 18107 / 18108 cua compose de hai ben chay song song duoc):
+#   28080 -> ingress-nginx (nut dieu khien, hostPort 80)  -> gateway trong cum
+#   28107 -> NodePort 30107 -> link-svc   (de E2E goi thang, giong 18107 cua compose)
+#   28108 -> NodePort 30108 -> gate-svc   (de E2E goi thang, giong 18108 cua compose)
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: datn
+networking:
+  # Co dinh de values cua cac service ghi dung mang tin cay (ForwardedHeaders__TrustedNetworks).
+  podSubnet: "10.244.0.0/16"
+  serviceSubnet: "10.96.0.0/16"
+nodes:
+  - role: control-plane
+    kubeadmConfigPatches:
+      - |
+        kind: InitConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "ingress-ready=true"
+    extraPortMappings:
+      - { containerPort: 80, hostPort: 28080, listenAddress: "127.0.0.1", protocol: TCP }
+      - { containerPort: 30107, hostPort: 28107, listenAddress: "127.0.0.1", protocol: TCP }
+      - { containerPort: 30108, hostPort: 28108, listenAddress: "127.0.0.1", protocol: TCP }
+  - role: worker
+  - role: worker

@@ -1,0 +1,17 @@
+image: { repository: datn/quality }
+ports: { http: 8201, grpc: 9201 }
+resources:
+  requests: { cpu: 100m, memory: 160Mi }
+  limits: { cpu: "1", memory: 512Mi }
+env:
+  OTEL_SERVICE_NAME: quality-svc
+  QUALITY_DATABASE_URL: postgresql+asyncpg://quality_user:$(DB_QUALITY_PASSWORD)@db-quality:5432/quality_db
+  QUALITY_READ_ACCESS_READERS: '{"identity_reader": "$(DB_READER_IDENTITY_PASSWORD)"}'
+  QUALITY_SETTINGS_DATABASE_URL: postgresql://settings_reader:$(DB_READER_SETTINGS_PASSWORD)@db-admin:5432/admin_db
+  QUALITY_RABBIT_PASSWORD: $(RABBIT_PASSWORD)
+  QUALITY_RABBIT_HOST: rabbitmq
+  QUALITY_JWKS_URL: http://identity:8101/.well-known/jwks.json
+  QUALITY_PROJECT_GRPC: project:9102
+  QUALITY_INTERNAL_API_KEY: $(INTERNAL_API_KEY)
+  QUALITY_GRPC_PORT: "9201"
+  QUALITY_ML_URL: http://ml:8202

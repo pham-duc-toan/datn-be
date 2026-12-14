@@ -22,7 +22,7 @@ def _bang_e2e():
 KHOI = [
     ("h2", "3.4. Kết quả cài đặt"),
     ("p", "Hệ thống được triển khai bằng Docker Compose trên máy tính cá nhân (Windows 11, Docker Desktop) gồm mười ba dịch vụ ứng "
-          "dụng cùng các thành phần hạ tầng; giao diện Next.js chạy ở cổng 5173 và gọi API qua gateway. Dữ liệu mẫu của hệ thống là "
+          "dụng cùng các thành phần hạ tầng, và chạy được trên cụm Kubernetes ba nút (mục 3.4.6); giao diện Next.js chạy ở cổng 5173 và gọi API qua gateway. Dữ liệu mẫu của hệ thống là "
           "dữ liệu thật lấy từ các bộ dữ liệu công khai: ảnh rác thải sinh hoạt TrashNet, ảnh lá đậu Beans, ảnh giống chó mèo Oxford-IIIT Pet, tiêu đề báo điện tử tiếng "
           "Việt có nhãn cảm xúc, bình luận khách mua điện thoại trên Thế Giới Di Động, ghi âm tiếng Việt từ kho VLSP 2020 và cặp câu "
           "trả lời tiếng Anh của mô hình ngôn ngữ trong bộ Orca DPO [33]. Dữ liệu được giữ nguyên ngôn ngữ của bộ gốc; mỗi dự án gắn thẻ "
@@ -61,7 +61,7 @@ KHOI = [
     ("img", "ss11_cho_ct.png", 6.3, "ss_cho_ct", "Giao diện Chi tiết dự án phía người gán nhãn"),
     ("d", "Với dự án yêu cầu kiểm tra đầu vào, người gán nhãn phải làm bài kiểm tra và đạt ngưỡng mới được tham gia:"),
     ("img", "ss12_bai_test.png", 6.3, "ss_bai_test", "Giao diện Bài kiểm tra đầu vào"),
-    ("d", "Giao diện làm bài với dự án phân loại ảnh: ảnh được vẽ trên canvas có phủ mờ mã người xem, công cụ phân loại nằm bên cạnh, thanh câu hỏi cho biết "
+    ("d", "Giao diện làm bài với dự án phân loại ảnh: ảnh được vẽ trên canvas, công cụ phân loại nằm bên cạnh, thanh câu hỏi cho biết "
           "tiến độ và các câu đã trả lời:"),
     ("img", "ss13_lam_anh.png", 6.3, "ss_lam_anh", "Giao diện Làm bài phân loại ảnh"),
     ("d", "Với dữ liệu văn bản, người gán nhãn chọn cảm xúc và bôi đen các thực thể (tên người, địa danh, tổ chức) ngay trên tiêu đề báo:"),
@@ -96,7 +96,44 @@ KHOI = [
           "dữ liệu gửi đi, nhận về làm bằng chứng khi tra soát:"),
     ("img", "ss23_admin_lich_su_request.png", 6.3, "ss_admin_lich_su_request", "Giao diện Lịch sử request"),
 
-    ("h3", "3.4.6. Kiểm thử hệ thống"),
+    ("h3", "3.4.6. Giám sát hệ thống và vận hành trên Kubernetes"),
+    ("p", "Ngoài cách chạy bằng Docker Compose, mười ba dịch vụ được đóng gói bằng một chart Helm dùng chung và chạy trên cụm Kubernetes ba "
+          "nút (kind) trên cùng máy. Các kho dữ liệu (PostgreSQL, RabbitMQ, Kafka, Redis, ClickHouse, MinIO, Elasticsearch) vẫn chạy bằng Docker "
+          "Compose, đóng vai trò dịch vụ dữ liệu nằm ngoài cụm như ở môi trường thật. Mỗi dịch vụ chạy tối thiểu hai bản (trừ dịch vụ học máy), "
+          "có kiểm tra sống và kiểm tra sẵn sàng (kết nối được cơ sở dữ liệu của mình), cập nhật cuốn chiếu không giảm số bản đang phục vụ; "
+          "API Gateway, dịch vụ dự án, cổng vượt link và hệ gợi ý tự tăng từ hai lên bốn bản theo mức dùng CPU. Trước khi chạy nhiều bản, toàn bộ "
+          "việc chạy nền của hệ thống đã được rà và sửa để hai bản cùng chạy không làm một việc hai lần: mỗi việc định kỳ chỉ một bản thực hiện "
+          "nhờ khoá tư vấn của PostgreSQL, việc nạp mẫu có hạn thuê, email gửi theo từng thư, yêu cầu đối soát của quản trị viên được lưu bền."),
+    ("p", "Hệ thống giám sát gồm: mỗi dịch vụ xuất số liệu và dấu vết theo chuẩn OpenTelemetry; Prometheus đọc số liệu mỗi 15 giây từ các dịch "
+          "vụ trong Compose lẫn các pod trong cụm (tự tìm pod mới khi cụm thêm bản); OpenTelemetry Collector giữ toàn bộ dấu vết lỗi hoặc chậm hơn "
+          "1 giây và 10 % dấu vết bình thường rồi lưu vào Tempo; Grafana dựng bốn bảng theo dõi; Alertmanager gửi email cảnh báo cho đội kỹ thuật. "
+          "Log vẫn đi qua bộ ELK, mỗi dòng log mang mã vết để chuyển qua lại giữa log và dấu vết. Các số liệu không gắn mã người dùng hay mã dự án "
+          "nên số chuỗi số liệu không tăng theo số người dùng."),
+    ("d", "Bảng Tổng quan dịch vụ cho biết số dịch vụ đang chạy, lượng yêu cầu, tỉ lệ lỗi hệ thống và độ trễ p95, p99 của từng dịch vụ. Ảnh lấy "
+          "trong ba giờ kiểm thử trên cụm; các đỉnh lỗi là lúc kịch bản kiểm thử cố ý tắt dịch vụ để thử khả năng chịu lỗi:"),
+    ("img", "ss24_grafana_tong_quan.png", 6.3, "ss_gs_tong_quan", "Bảng theo dõi Tổng quan dịch vụ"),
+    ("d", "Bảng Luồng nghiệp vụ theo dõi các con số do chính hệ thống đếm: bài nộp theo kết quả, bài chờ chấm, sự kiện còn chờ gửi trong outbox "
+          "và tuổi của sự kiện cũ nhất, tin nhận được xử lý xong, phải thử lại hay vào hàng lỗi, độ dài hàng đợi RabbitMQ và độ trễ tiêu thụ Kafka:"),
+    ("img", "ss25_grafana_nghiep_vu.png", 6.3, "ss_gs_nghiep_vu", "Bảng theo dõi Luồng nghiệp vụ"),
+    ("d", "Bảng Tiền theo dõi nạp tiền theo kênh và kết quả, trả thưởng, số ngày đối soát sổ cái và đối soát với cổng thanh toán bị lệch, cùng "
+          "mức tiêu hao ngân sách lỗi của mục tiêu nạp tiền:"),
+    ("img", "ss26_grafana_tien.png", 6.3, "ss_gs_tien", "Bảng theo dõi Tiền"),
+    ("d", "Bảng Cụm Kubernetes cho thấy trạng thái pod, số bản của các dịch vụ có HPA – tăng lên bốn bản trong các đợt đẩy tải rồi trở về hai "
+          "bản – cùng CPU và bộ nhớ của từng pod so với mức xin và mức giới hạn:"),
+    ("img", "ss27_grafana_cum.png", 6.3, "ss_gs_cum", "Bảng theo dõi Cụm Kubernetes"),
+    ("d", "Dấu vết của một lượt nộp bài: yêu cầu đi qua API Gateway tới dịch vụ dự án (kèm từng truy vấn cơ sở dữ liệu), sự kiện được gửi qua "
+          "outbox và RabbitMQ rồi được hệ gợi ý và dịch vụ chất lượng nhận. Tất cả nằm chung một dấu vết dù sự kiện được gửi sau khi yêu cầu gốc "
+          "đã kết thúc, nhờ mã vết được lưu cùng dòng outbox:"),
+    ("img", "ss28_trace_nop_bai.png", 5.2, "ss_gs_trace", "Dấu vết một lượt nộp bài qua nhiều dịch vụ"),
+    ("d", "Khi một dịch vụ không còn bản nào phản hồi quá hai phút, Alertmanager gửi email cảnh báo kèm đường dẫn hướng dẫn xử lý; khi dịch vụ "
+          "hoạt động lại, một email báo đã hết được gửi tiếp:"),
+    ("img", "ss29_email_canh_bao.png", 6.3, "ss_gs_email", "Email cảnh báo dịch vụ ngừng"),
+    ("p", "Bộ cảnh báo gồm 30 luật: dịch vụ ngừng, tỉ lệ lỗi tại API Gateway, sự kiện kẹt lâu trong outbox, độ trễ tiêu thụ Kafka tăng liên tục, "
+          "đối soát tiền lệch (mức khẩn cấp), kho dữ liệu gần đầy, pod khởi động lại liên tục, dịch vụ chạm số bản tối đa. Ba mục tiêu mức dịch "
+          "vụ – 99,5 % lượt nộp bài, 95 % lượt nạp tiền và 99,9 % lượt vượt link thành công – được cảnh báo theo tốc độ tiêu hao ngân sách lỗi "
+          "trên bốn cặp cửa sổ thời gian. Mỗi cảnh báo có tài liệu hướng dẫn: nghĩa nghiệp vụ, kiểm tra gì trước, xử lý thế nào."),
+
+    ("h3", "3.4.7. Kiểm thử hệ thống"),
     ("p", "Hệ thống được kiểm thử ở ba mức. Kiểm thử đơn vị kiểm tra các quy tắc nghiệp vụ không cần cơ sở dữ liệu (máy trạng thái dự án, "
           "công thức ký quỹ, ghi kép, kiểm tra nhãn theo tập nhãn, thuật toán chấm và gộp nhãn). Kiểm thử đầu-cuối gọi API thật qua gateway "
           "trên hệ thống chạy bằng Docker Compose với cơ sở dữ liệu, RabbitMQ, Kafka, MinIO thật. Ngoài ra, dòng tiền khi đóng dự án được kiểm "
@@ -109,6 +146,21 @@ KHOI = [
     ("tbl", "bang_e2e", "Một số kịch bản kiểm thử đầu-cuối", ["Kịch bản", "Nội dung kiểm tra", "Số kiểm tra đạt"], _bang_e2e() or [
         ["(chưa cập nhật)", "", ""],
     ], [2500, 5600, 1500], [2]),
+    ("p", "Trên cụm Kubernetes, toàn bộ các bộ kịch bản đầu-cuối được chạy lại với hai bản mỗi dịch vụ và đều đạt; riêng các tình huống "
+          "chỉ có trên cụm được kiểm bằng một bộ kịch bản riêng, kết quả ở {B:bang_k8s}."),
+    ("tbl", "bang_k8s", "Kết quả kiểm thử trên cụm Kubernetes", ["Tình huống", "Kết quả"], [
+        ["Tắt cơ sở dữ liệu của cổng link", "Pod link chuyển sang chưa sẵn sàng và bị gỡ khỏi Service nhưng không bị khởi động lại; "
+                                            "các API khác vẫn chạy; bật lại cơ sở dữ liệu thì cả hai pod sẵn sàng trở lại"],
+        ["Xoá pod dịch vụ dự án khi 20 labeler đang nộp bài vào 6 dự án", "Xoá mềm và xoá cứng đều cho 120/120 lượt nộp thành công; "
+                                                                         "không mất, không trùng bài nộp"],
+        ["Cập nhật cuốn chiếu lần lượt bốn dịch vụ (dự án, gateway, định danh, sổ cái) giữa lúc có tải đọc và ghi",
+         "Cả bốn dịch vụ cập nhật xong và đủ bản sẵn sàng; 317 lượt nạp tiền trong lúc cập nhật cộng đúng số dư, đối soát sổ cái khớp"],
+        ["Tạo tải bằng k6 (khoảng 67 request mỗi giây)", "Dịch vụ dự án và hệ gợi ý tăng từ hai lên bốn bản sau 38 giây, gateway sau 58 giây; "
+                                                        "hết tải khoảng 200 giây thì về hai bản; tỉ lệ lỗi 0 %; p95 của feed 51 ms lúc thường, 699 ms khi tăng tải"],
+        ["Giới hạn đăng nhập sai theo IP khi đi qua ingress", "Hai khách khác IP được đếm riêng; dịch vụ phía sau ghi đúng IP thật của khách"],
+        ["Đổi mật khẩu khi có nhiều pod gateway", "Token cũ bị từ chối ở mọi pod, kể cả pod vừa khởi động"],
+        ["Kafka và cơ sở dữ liệu tạm ngừng giữa lúc khách vượt link", "28/28 kiểm tra đạt: không mất lượt, không trả tiền hai lần"],
+    ], [3600, 6000]),
 
 ] + nd_c35.KHOI + [
     ("h2", "3.6. Kết luận chương"),
@@ -120,7 +172,8 @@ KHOI = [
           "thực thể và cơ sở dữ liệu của từng dịch vụ; biểu đồ lớp thiết kế và biểu đồ tuần tự của bốn chức năng chính – đăng nhập, "
           "tạo và đăng dự án, làm bài gán nhãn, chấm điểm và trả thưởng – trong đó thể hiện rõ các mẫu outbox, saga và idempotent "
           "consumer. Cuối cùng, kết quả cài đặt với dữ liệu thật và kết quả kiểm thử tự động cho thấy hệ thống đã hoạt động đúng các luồng "
-          "nghiệp vụ đề ra."),
+          "nghiệp vụ đề ra; hệ thống giám sát và cụm Kubernetes cho thấy các dịch vụ chạy được nhiều bản, tự tăng số bản theo tải và "
+          "phát hiện được sự cố qua số liệu, dấu vết và cảnh báo."),
     ("p", "Phần đánh giá (mục 3.5) đo sáu đường nóng trên một máy duy nhất: đường tiền và cổng link chịu tải tốt nhất (cổng link không lỗi tới "
           "290 request mỗi giây), còn đăng nhập (băm mật khẩu), feed, thông báo và tìm kiếm bão hoà trước và đều mở rộng được bằng cách thêm "
           "bản chạy; nộp bài là đường duy nhất cần tối ưu thiết kế vì tranh khoá trong cơ sở dữ liệu. Ước tính dung lượng theo số người dùng "
@@ -141,14 +194,15 @@ KHOI = [
     ("b", "Quản lý tiền bằng sổ cái ghi kép bất biến và đối soát; ký quỹ theo dự án, trả thưởng tự động, hoàn tiền, rút tiền "
           "về ngân hàng, thống kê chi tiêu kèm bảng kê PDF; tích hợp cổng thanh toán VNPay, MoMo, ZaloPay ở môi trường thử nghiệm."),
     ("b", "Mở thêm kênh thu thập nhãn qua cổng vượt link với kho dữ liệu riêng (Redis, ClickHouse); bảo vệ dữ liệu bằng chế độ làm bài "
-          "phủ mã người xem; bảo mật tài khoản bằng JWT RS256, xác thực hai lớp, thu hồi phiên tức thì và giới hạn tần suất."),
+          "ẩn nội dung khi rời trang hoặc mở công cụ nhà phát triển; bảo mật tài khoản bằng JWT RS256, xác thực hai lớp, thu hồi phiên tức thì và giới hạn tần suất."),
     ("b", "Xây dựng quy trình kiểm thử và vận hành: kiểm thử đơn vị, kiểm thử đầu-cuối trên hệ thống thật, kiểm chứng hình thức bằng TLA+, "
-          "tích hợp liên tục bằng GitHub Actions, log tập trung bằng ELK; dữ liệu mẫu là dữ liệu thật từ các bộ dữ liệu công khai."),
+          "log tập trung bằng ELK; giám sát bằng Prometheus, Grafana, OpenTelemetry và Tempo với cảnh báo qua email theo mục tiêu mức dịch "
+          "vụ; chạy trên cụm Kubernetes bằng Helm, nhiều bản mỗi dịch vụ, tự tăng số bản theo tải; dữ liệu mẫu là dữ liệu thật từ các bộ dữ liệu công khai."),
     ("b", "Đo hiệu năng sáu đường nóng bằng k6 trên một máy (số đo dùng để tìm điểm nghẽn và thứ tự mở rộng), kèm mô hình ước tính dung lượng dữ liệu "
           "của từng kho theo số người dùng và thời gian."),
     ("lb", "Các hạn chế"),
-    ("b", "Hệ thống mới được triển khai bằng Docker Compose trên một máy; chưa triển khai trên cụm Kubernetes với cơ chế tự mở rộng, "
-          "chính sách mạng riêng cho từng kho dữ liệu và triển khai cuốn chiếu."),
+    ("b", "Cụm Kubernetes mới chạy trên một máy (ba nút là ba container); các kho dữ liệu vẫn nằm ngoài cụm bằng Docker Compose, chưa có "
+          "chính sách mạng riêng cho từng kho dữ liệu, chưa có triển khai canary; ClickHouse và Elasticsearch chưa có số liệu trên bảng giám sát."),
     ("b", "Chế độ gán nhãn cộng tác thời gian thực và các chức năng học máy hỗ trợ gán nhãn (gán nhãn trước, học chủ động, phân vùng "
           "tương tác) chưa được xây dựng."),
     ("b", "Cổng thanh toán mới chạy ở môi trường thử nghiệm; hệ thống chưa được thử với người dùng thật ở quy mô lớn."),
@@ -156,21 +210,25 @@ KHOI = [
           "chuyển sang Kafka; dung lượng theo số người dùng mới là ước tính từ bảng giả định, chưa kiểm chứng bằng dữ liệu thật."),
     ("b", "Hợp đồng sự kiện nghiêm ngặt khiến việc thêm trường vào sự kiện đòi hỏi triển khai đồng loạt các dịch vụ liên quan."),
     ("lb", "Hướng phát triển trong tương lai"),
-    ("p", "Hệ thống hiện tại có thể tiếp tục phát triển theo các hướng:"),
-    ("b", "Triển khai lên Kubernetes với Helm, tự động mở rộng theo tải, NetworkPolicy cho từng kho dữ liệu, triển khai canary và bổ sung "
-          "giám sát số liệu (Prometheus, Grafana), truy vết phân tán (OpenTelemetry)."),
-    ("b", "Xây dựng gán nhãn cộng tác thời gian thực cho dữ liệu nhiều đối tượng (ảnh vệ tinh, ảnh y tế) và các chức năng học máy hỗ trợ: "
-          "gán nhãn trước, học chủ động, phân vùng tương tác."),
-    ("b", "Mở rộng thành chợ dữ liệu: chia sẻ, bán, cho thuê bộ dữ liệu đã gán nhãn kèm mã nguồn và notebook của cộng đồng."),
-    ("b", "Đo tải trên cụm nhiều bản (Kubernetes) để kiểm chứng ngưỡng mở rộng ở mục 3.5, đo lại cổng link sau khi chuyển sang Kafka, và xử lý các "
-          "kho gần trần theo thứ tự chi phí đã nêu: dọn dữ liệu, phân vùng, kho lạnh, bản đọc, cuối cùng chia cụm."),
-    ("b", "Phát triển ứng dụng di động cho người gán nhãn và tích hợp cổng thanh toán ở môi trường thật."),
-    ("b", "Nhân bản Redis của cổng vượt link (bản sao kèm Sentinel, chờ ghi sang bản sao trước khi báo khách đạt) để mất điện không "
-          "làm mất lượt nào; tách trần nhãn tính tiền và nhãn không tính tiền của mỗi mẫu; phát hiện traffic bất thường."),
-    ("b", "Bổ sung phần thuế – phần duy nhất hiện chưa làm theo quy mô vận hành thật: khấu trừ thuế thu nhập cá nhân khi chi trả cho "
-          "người gán nhãn kèm chứng từ khấu trừ; hoá đơn giá trị gia tăng điện tử có ký số và gửi cơ quan thuế; "
-          "mã số thuế cho người thuê muốn hoá đơn đứng tên tổ chức. Sổ cái sẽ thêm tài khoản thuế tạm giữ bằng migration mới, không "
-          "sửa lịch sử đã ghi."),
+    ("p", "Hệ thống hiện tại có thể tiếp tục phát triển theo năm hướng chính:"),
+    ("b", "*Triển khai lên môi trường thật*: đưa hệ thống lên hạ tầng đám mây với tên miền và chứng chỉ riêng, cụm Kubernetes nhiều máy và "
+          "kho dữ liệu dạng dịch vụ có quản lý; dựng quy trình tích hợp và triển khai liên tục (CI/CD) bằng GitHub Actions [28]: mỗi lần "
+          "đẩy mã tự build, chạy kiểm thử đơn vị, kiểm chứng mô hình TLA+ và kiểm thử đầu-cuối trên một hệ thống dựng mới, đạt mới được "
+          "đưa lên cụm; chuyển cổng thanh toán sang môi trường thật."),
+    ("b", "*Watermark truy vết dữ liệu*: nhúng dấu riêng của từng người xem vào ảnh, âm thanh, video (dấu hiện mờ và dấu chìm chịu được "
+          "nén lại, cắt xén), để khi dữ liệu của người thuê bị lộ ra ngoài thì tra ngược được tài khoản đã làm lộ; xử lý dấu ở phía máy "
+          "chủ theo lô và lưu đệm để chi phí không tăng theo số lượt xem."),
+    ("b", "*Xây dựng chợ dữ liệu*: người thuê chia sẻ, bán hoặc cho thuê bộ dữ liệu đã gán nhãn; người mua xem mẫu, giấy phép sử dụng, "
+          "chỉ số chất lượng của bộ dữ liệu trước khi mua; tiền bán đi qua sổ cái ghi kép như các dòng tiền hiện có."),
+    ("b", "*Tích hợp máy ảo để huấn luyện mô hình*: người thuê thuê máy ảo có GPU ngay trên nền tảng, huấn luyện mô hình trên bộ dữ liệu "
+          "vừa gán nhãn mà không phải tải dữ liệu về; tính phí theo giờ máy qua ví hiện có; mô hình huấn luyện xong có thể quay lại gán "
+          "nhãn trước cho các dự án tiếp theo."),
+    ("b", "*Gán nhãn cộng tác thời gian thực*: nhiều người hoặc nhiều thiết bị cùng mở và gán nhãn một bài như soạn chung tài liệu "
+          "trực tuyến: thấy con trỏ và vùng đang vẽ của nhau, nhãn vừa vẽ hiện ngay trên mọi máy, hai người sửa cùng một đối tượng vẫn "
+          "hợp nhất được mà không mất thao tác (dùng cấu trúc dữ liệu hợp nhất không xung đột – CRDT, đồng bộ qua WebSocket), mất mạng "
+          "vẫn làm tiếp và tự đồng bộ khi có mạng lại. Phù hợp dữ liệu nhiều đối tượng như ảnh vệ tinh, ảnh y tế."),
+    ("b", "Ngoài ra, bổ sung phần thuế – phần duy nhất hiện chưa làm theo quy mô vận hành thật: khấu trừ thuế thu nhập cá nhân khi chi trả cho "
+          "người gán nhãn kèm chứng từ khấu trừ; hoá đơn giá trị gia tăng điện tử có ký số và gửi cơ quan thuế."),
 
     # ---------------------------------------------------------------- TAI LIEU THAM KHAO
     ("h1", "DANH MỤC TÀI LIỆU THAM KHẢO"),
@@ -224,5 +282,11 @@ KHOI = [
         "R. Kohavi, D. Tang, Y. Xu (2020), Trustworthy Online Controlled Experiments: A Practical Guide to A/B Testing, Cambridge "
         "University Press.",
         "T. Fawcett (2006), An introduction to ROC analysis, Pattern Recognition Letters, 27(8), 861–874.",
+        "Kubernetes Documentation. https://kubernetes.io/docs/",
+        "Helm Documentation. https://helm.sh/docs/",
+        "Prometheus Documentation. https://prometheus.io/docs/",
+        "OpenTelemetry Documentation. https://opentelemetry.io/docs/ (W3C Trace Context: https://www.w3.org/TR/trace-context/)",
+        "Grafana và Grafana Tempo Documentation. https://grafana.com/docs/",
+        "B. Beyer, N. R. Murphy, D. K. Rensin, K. Kawahara, S. Thorne (2018), The Site Reliability Workbook, O'Reilly Media, chương 2 và 5 (SLO, cảnh báo theo tốc độ tiêu hao ngân sách lỗi).",
     ]),
 ]

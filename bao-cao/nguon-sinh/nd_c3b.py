@@ -8,6 +8,11 @@ KHOI = [
           "sự kiện nghiệp vụ qua RabbitMQ, riêng hai sự kiện của cổng link (click.validated, gate.solved) và lịch sử request qua Kafka, "
           "và gọi nhau qua gRPC ở một số việc chạy nền."),
     ("img", "h3_7_kien_truc.png", 6.4, "kien_truc", "Kiến trúc tổng quan hệ thống"),
+    ("p", "Chi tiết từng dịch vụ được thể hiện ở {H:kien_truc_chi_tiet} (trang sau): cổng HTTP và gRPC của mỗi dịch vụ, kho dữ liệu "
+          "riêng của nó, các dịch vụ khác đọc chéo qua VIEW nào, dịch vụ nào phát hoặc nhận sự kiện qua RabbitMQ và Kafka, các lời gọi "
+          "đồng bộ nội bộ (gRPC, HTTP) kèm chiều gọi, cùng các thành phần giám sát và log tập trung."),
+    ("img_ngang", "h3_7b_kien_truc_chi_tiet.png", 8.9, "kien_truc_chi_tiet",
+     "Sơ đồ chi tiết các dịch vụ, kho dữ liệu và giao thức giao tiếp"),
     ("lbi", "Các phương thức giao tiếp giữa các thành phần:"),
     ("lbi", "- API Gateway:"),
     ("b", "Mọi yêu cầu từ client gửi tới API Gateway bằng REST/JSON kèm access token; gateway kiểm tra chữ ký JWT bằng khoá công khai "
@@ -466,14 +471,17 @@ KHOI = [
     ("lb", "f) Mã giả"),
     ("ma", [
         'hàm TrangĐầu(u, phiên):',
-        '    S ← SởThích(u)                          // một khoá Redis, thiếu thì đọc một dòng labeler_profile',
+        '    S ← SởThích(u)     // khoá Redis; thiếu thì đọc dòng labeler_profile',
         '    L ← { p ∈ DựÁnTrongRAM : LàmĐược(u, p) và p ∉ LoạiTrừ(u) }',
+        '    m ← MôHình(u)',
         '    cho mỗi p ∈ L:',
-        '        x ← ĐặcTrưng(u, S, p)                // 21 số',
-        '        p.điểm ← MôHình(u).PBắtĐầu(x) × R(p) × MôHình(u).PĐạt(x) × x.pLọtSuất / x.phút × h(p) × phạt(u, p)',
+        '        x ← ĐặcTrưng(u, S, p)                       // 21 số',
+        '        p.điểm ← m.PBắtĐầu(x) × R(p) × m.PĐạt(x) × x.pLọtSuất',
+        '                 / x.phút × h(p) × phạt(u, p)',
         '    D ← XếpLại(sắp_xếp_giảm(L, điểm), hạt = phiên)',
         '    LưuRedis(feed:u:phiên, 200 phần tử đầu của D, 15 phút)',
-        '    GhiClickHouse(feed_served, các thẻ trả về kèm x)    // dữ liệu học, không chờ',
+        '    // dữ liệu học cho mô hình, ghi không chờ',
+        '    GhiClickHouse(feed_served, các thẻ trả về kèm x)',
         '    trả trang đầu, con trỏ = vị trí sau thẻ cuối đã trả',
     ]),
 

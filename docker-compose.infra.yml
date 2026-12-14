@@ -75,12 +75,6 @@ services:
       exit 0;
       "
 
-  jaeger:
-    image: jaegertracing/all-in-one:1.57
-    container_name: datn-jaeger
-    environment: { COLLECTOR_OTLP_ENABLED: "true" }
-    ports: ["127.0.0.1:16686:16686", "127.0.0.1:4317:4317", "127.0.0.1:4318:4318"]
-
   mailpit:
     image: axllent/mailpit:latest
     container_name: datn-mailpit

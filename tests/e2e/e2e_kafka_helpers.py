@@ -20,7 +20,7 @@ import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tro_giup import *  # noqa: E402,F401,F403
-from moi_truong import GOC_REPO, INTERNAL_KEY, MAILPIT, TIEN_TO_CONTAINER, URL_GATE  # noqa: E402,F401
+from moi_truong import GOC_REPO, ok_lien_tiep, INTERNAL_KEY, MAILPIT, TIEN_TO_CONTAINER, URL_GATE  # noqa: E402,F401
 
 DEMO = os.environ.get("E2E_PROFILE", "dev").lower() == "demo"
 GATE = URL_GATE
@@ -287,7 +287,7 @@ def tao_nguoi_chia_se(ten, url):
     r = requests.post(G + "/links", headers=sh["h"], json={"url": url})
     assert r.status_code == 201, r.text
     lk = r.json()
-    assert cho(lambda: requests.get(GATE + f"/g/{lk['code']}").status_code == 200, 40), lk
+    assert cho(lambda: ok_lien_tiep(lambda: requests.get(GATE + f"/g/{lk['code']}").status_code == 200), 40), lk
     return sh, lk
 
 

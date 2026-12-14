@@ -1,0 +1,19 @@
+image: { repository: datn/ml }
+ports: { http: 8202 }
+# MOT ban (ngoai le so voi "toi thieu 2 ban"): nap mo hinh nhung cau ~650 MB RAM moi ban, huan luyen goi y chay
+# dem mot lan / ngay (khong nam tren duong request), ml-svc sap thi quality ha xuong so chu. Nhan doi RAM khong co loi.
+replicaCount: 1
+podDisruptionBudget: { enabled: false }     # 1 ban: PDB minAvailable=1 se chan kubectl drain
+resources:
+  requests: { cpu: 200m, memory: 768Mi }
+  limits: { cpu: "2", memory: 1536Mi }
+env:
+  OTEL_SERVICE_NAME: ml-svc
+  ML_DATABASE_URL: postgresql+asyncpg://ml_user:$(DB_ML_PASSWORD)@db-ml:5432/ml_db
+  ML_INTERNAL_API_KEY: $(INTERNAL_API_KEY)
+  ML_RECO_CLICKHOUSE_URL: http://ch-gate:8123
+  ML_RECO_CLICKHOUSE_USER: ml_reader
+  ML_RECO_CLICKHOUSE_PASSWORD: $(CH_ML_READER_PASSWORD)
+  ML_MINIO_ENDPOINT: minio:9000
+  ML_MINIO_ACCESS_KEY: datn
+  ML_MINIO_SECRET_KEY: $(MINIO_PASSWORD)

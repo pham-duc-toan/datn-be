@@ -11,19 +11,15 @@ namespace Crowd.Ledger.Api.Workers
     /// <summary>
     /// Admin bam "doi soat ngay" (POST /ledger/admin/reconciliation/run): danh thuc worker doi soat thay vi cho
     /// het chu ky. Viec van chay trong worker (khong chay trong request HTTP), admin xem ket qua o GET.
+    /// Chi la TIN HIEU danh thuc ban nhan lenh. Yeu cau "doi chieu toan bo" luu BEN o bang reconcile_requests (nhieu ban ledger:
+    /// ban nhan lenh co the khong lay duoc khoa job — kiem-nhieu-ban 5.11), khong con co trong RAM.
     /// </summary>
     public sealed class DoiSoatTrigger : IDisposable
     {
         private readonly SemaphoreSlim _danhThuc = new SemaphoreSlim(0, 1);
-        private int _toanBo;
 
-        public void Goi(bool toanBo)
+        public void Goi()
         {
-            if (toanBo)
-            {
-                Interlocked.Exchange(ref _toanBo, 1);
-            }
-
             try
             {
                 _danhThuc.Release();
@@ -32,12 +28,6 @@ namespace Crowd.Ledger.Api.Workers
             {
                 // da co mot lan goi dang cho — gop lai
             }
-        }
-
-        /// <summary>Lay va xoa co "doi chieu toan bo".</summary>
-        public bool LayToanBo()
-        {
-            return Interlocked.Exchange(ref _toanBo, 0) == 1;
         }
 
         public Task ChoAsync(CancellationToken ct)
@@ -150,13 +140,33 @@ namespace Crowd.Ledger.Api.Workers
             _logger = logger;
         }
 
+        /// <summary>Co yeu cau cua admin dang cho: nhin lai sau khoang nay (ban lay duoc khoa job se lam).</summary>
+        private static readonly TimeSpan ThuLaiYeuCau = TimeSpan.FromSeconds(5);
+
+        private async Task<bool> CoYeuCauAsync(CancellationToken ct)
+        {
+            try
+            {
+                return await _doiSoat.CoYeuCauToanBoAsync(ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Khong doc duoc yeu cau doi chieu toan bo — cho het chu ky");
+                return false;
+            }
+        }
+
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             while (!stoppingToken.IsCancellationRequested)
             {
                 try
                 {
-                    await _doiSoat.ChayAsync(_trigger.LayToanBo(), stoppingToken);
+                    await _doiSoat.ChayAsync(false, stoppingToken);
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                 {
@@ -169,10 +179,14 @@ namespace Crowd.Ledger.Api.Workers
 
                 try
                 {
-                    // Het chu ky HOAC admin bam "doi soat ngay" — cai nao den truoc.
+                    // Het chu ky HOAC admin bam "doi soat ngay" — cai nao den truoc. Con yeu cau cua admin chua lam (ban khac dang giu
+                    // khoa job, hoac chua co ngay nao khep): thu lai sau vai giay chu khong cho het ca chu ky.
+                    bool conYeuCau = await CoYeuCauAsync(stoppingToken);
                     using (CancellationTokenSource ket = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken))
                     {
-                        Task cho = ChoTheoSetting.ChoAsync(_settings, SettingKeys.LedgerReconcileInterval, ket.Token);
+                        Task cho = conYeuCau
+                            ? Task.Delay(ThuLaiYeuCau, ket.Token)
+                            : ChoTheoSetting.ChoAsync(_settings, SettingKeys.LedgerReconcileInterval, ket.Token);
                         Task goi = _trigger.ChoAsync(ket.Token);
                         await Task.WhenAny(cho, goi);
                         ket.Cancel();

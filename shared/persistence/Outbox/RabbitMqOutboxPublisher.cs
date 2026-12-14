@@ -2,6 +2,9 @@ using System;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Collections.Generic;
+using System.Diagnostics;
+using Crowd.BuildingBlocks.Observability;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RabbitMQ.Client;
@@ -66,23 +69,19 @@ namespace Crowd.BuildingBlocks.Persistence.Outbox
 
             await _khoa.WaitAsync(ct).ConfigureAwait(false);
 
+            // Span GUI noi tiep trace cua request da ghi event (traceparent luu o dong outbox); traceparent cua chinh span
+            // nay di trong header tin de ben nhan noi tiep. Khong ai lang nghe trace thi span = null, header chuyen tiep
+            // nguyen traceparent da luu.
+            Activity? span = null;
+
             try
             {
+                span = TraceContext.BatDauGui(
+                    _options.Exchange + " publish", "rabbitmq", _options.Exchange, message.EventType, message.TraceParent, message.CorrelationId);
+
                 IChannel kenh = await LayKenhAsync(ct).ConfigureAwait(false);
 
-                BasicProperties thuocTinh = new BasicProperties();
-
-                // Persistent: message duoc ghi xuong dia cua broker. Khong co
-                // dong nay, RabbitMQ restart la mat sach message trong queue —
-                // dung luc do outbox da danh dau published_at roi.
-                thuocTinh.Persistent = true;
-                thuocTinh.ContentType = "application/json";
-
-                // Ba truong duoi chi de tra cuu tren giao dien RabbitMQ va trong
-                // log; nghiep vu khong doc chung, moi thu that nam trong body.
-                thuocTinh.MessageId = message.Id.ToString();
-                thuocTinh.CorrelationId = message.CorrelationId.ToString();
-                thuocTinh.Type = message.EventType;
+                BasicProperties thuocTinh = TaoThuocTinh(message, TraceContext.GiaTriHeader(span, message.TraceParent));
 
                 byte[] than = Encoding.UTF8.GetBytes(message.EnvelopeJson);
 
@@ -98,10 +97,55 @@ namespace Crowd.BuildingBlocks.Persistence.Outbox
                         cancellationToken: ct)
                     .ConfigureAwait(false);
             }
+            catch (Exception ex)
+            {
+                TraceContext.DanhDauLoi(span, ex);
+                throw;
+            }
             finally
             {
+                if (span != null)
+                {
+                    span.Dispose();
+                }
+
                 _khoa.Release();
             }
+        }
+
+        /// <summary>
+        /// Thuoc tinh cua tin (ham thuan — test duoc): ben, JSON, ba truong tra cuu va header <c>traceparent</c> neu co.
+        /// </summary>
+        public static BasicProperties TaoThuocTinh(OutboxMessage message, string? traceParent)
+        {
+            if (message == null)
+            {
+                throw new ArgumentNullException(nameof(message));
+            }
+
+            BasicProperties thuocTinh = new BasicProperties();
+
+            // Persistent: message duoc ghi xuong dia cua broker. Khong co
+            // dong nay, RabbitMQ restart la mat sach message trong queue —
+            // dung luc do outbox da danh dau published_at roi.
+            thuocTinh.Persistent = true;
+            thuocTinh.ContentType = "application/json";
+
+            // Ba truong duoi chi de tra cuu tren giao dien RabbitMQ va trong
+            // log; nghiep vu khong doc chung, moi thu that nam trong body.
+            thuocTinh.MessageId = message.Id.ToString();
+            thuocTinh.CorrelationId = message.CorrelationId.ToString();
+            thuocTinh.Type = message.EventType;
+
+            if (traceParent != null)
+            {
+                thuocTinh.Headers = new Dictionary<string, object?>
+                {
+                    { CrowdTelemetry.HeaderTraceParent, traceParent },
+                };
+            }
+
+            return thuocTinh;
         }
 
         /// <summary>

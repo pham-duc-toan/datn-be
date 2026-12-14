@@ -391,6 +391,45 @@ namespace Crowd.Reco.Infrastructure.Redis
             return await Db.StreamReadGroupAsync(Stream, NhomRelay, tenConsumer, batDauTuDau ? "0-0" : ">", soLuong);
         }
 
+        /// <summary>
+        /// XAUTOCLAIM: nhan ve consumer nay cac muc chua ACK qua <paramref name="choToiThieu"/> cua BAT KY consumer nao. Ten consumer
+        /// = may + PID (ten pod) nen pod bi thay / HPA bot ban thi muc cho cua no khong ai doc lai — khong nhan lai thi hanh vi
+        /// do khong vao ClickHouse / bo dem so thich va nam trong stream mai (kiem-nhieu-ban 5.4). Tra (con tro ke tiep, cac muc).
+        /// </summary>
+        public async Task<KeyValuePair<RedisValue, StreamEntry[]>> NhanLaiAsync(
+            string tenConsumer, TimeSpan choToiThieu, RedisValue batDauTu, int soLuong)
+        {
+            StreamAutoClaimResult r = await Db.StreamAutoClaimAsync(
+                Stream, NhomRelay, tenConsumer, (long)choToiThieu.TotalMilliseconds, batDauTu, soLuong);
+            StreamEntry[] muc = r.ClaimedEntries == null ? Array.Empty<StreamEntry>() : r.ClaimedEntries;
+            return new KeyValuePair<RedisValue, StreamEntry[]>(r.NextStartId, muc);
+        }
+
+        /// <summary>
+        /// Xoa consumer da chet (khong con muc cho, im lang qua lau): moi lan pod khoi dong / bi thay sinh mot ten moi, ten cu o lai
+        /// trong nhom mai. Tra so consumer da xoa.
+        /// </summary>
+        public async Task<int> XoaConsumerChetAsync(TimeSpan imLang)
+        {
+            if (!await Db.KeyExistsAsync(Stream))
+            {
+                return 0;
+            }
+
+            int xoa = 0;
+            StreamConsumerInfo[] ds = await Db.StreamConsumerInfoAsync(Stream, NhomRelay);
+            foreach (StreamConsumerInfo c in ds)
+            {
+                if (c.PendingMessageCount == 0 && c.IdleTimeInMilliseconds > (long)imLang.TotalMilliseconds)
+                {
+                    await Db.StreamDeleteConsumerAsync(Stream, NhomRelay, c.Name);
+                    xoa++;
+                }
+            }
+
+            return xoa;
+        }
+
         public async Task XacNhanAsync(RedisValue[] ids)
         {
             if (ids == null || ids.Length == 0)

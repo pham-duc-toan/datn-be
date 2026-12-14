@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Crowd.BuildingBlocks.Messaging;
+using Crowd.BuildingBlocks.Observability;
 using Crowd.BuildingBlocks.Persistence.Idempotency;
 using Crowd.BuildingBlocks.Persistence.Outbox;
 using Crowd.BuildingBlocks.Settings;
@@ -275,10 +277,32 @@ namespace Crowd.BuildingBlocks.Persistence.Consumers
                     _tenQueue,
                     ea.BasicProperties.MessageId);
 
+                CrowdTelemetry.GhiEventDaNhan(TPayload.EventType, CrowdTelemetry.KetQuaDead);
                 await kenh.BasicRejectAsync(ea.DeliveryTag, false, ct).ConfigureAwait(false);
                 return;
             }
 
+            // Span NHAN noi tiep span gui qua header traceparent (khong co thi mo trace moi). Handler chay BEN TRONG span nay,
+            // nen cau SQL va event handler phat tiep (outbox luu traceparent hien tai) deu nam chung trace.
+            string? traceParentTin = TraceContext.DocTraceParent(ea.BasicProperties.Headers);
+            Activity? span = TraceContext.BatDauNhan(
+                _tenQueue + " process", "rabbitmq", _tenQueue, TPayload.EventType, traceParentTin, envelope.CorrelationId);
+            try
+            {
+                await XuLyMotTinAsync(kenh, ea, envelope, ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                if (span != null)
+                {
+                    span.Dispose();
+                }
+            }
+        }
+
+        /// <summary>Xu ly mot tin da doc duoc hop dong: handler chay dung mot lan roi ack / thu lai / DLQ (ba loai ket cuc).</summary>
+        private async Task XuLyMotTinAsync(IChannel kenh, BasicDeliverEventArgs ea, EventEnvelope<TPayload> envelope, CancellationToken ct)
+        {
             try
             {
                 using (IServiceScope scope = _scopeFactory.CreateScope())
@@ -305,6 +329,7 @@ namespace Crowd.BuildingBlocks.Persistence.Consumers
                     }
                 }
 
+                CrowdTelemetry.GhiEventDaNhan(TPayload.EventType, CrowdTelemetry.KetQuaOk);
                 await kenh.BasicAckAsync(ea.DeliveryTag, false, ct).ConfigureAwait(false);
                 return;
             }
@@ -318,6 +343,7 @@ namespace Crowd.BuildingBlocks.Persistence.Consumers
                     TPayload.EventType,
                     ex.Message);
 
+                CrowdTelemetry.GhiEventDaNhan(TPayload.EventType, CrowdTelemetry.KetQuaOk);
                 await kenh.BasicAckAsync(ea.DeliveryTag, false, ct).ConfigureAwait(false);
                 return;
             }
@@ -335,6 +361,9 @@ namespace Crowd.BuildingBlocks.Persistence.Consumers
                         ex.Ca.TieuDe,
                         ex.Ca.MoTa);
 
+                    // Ket cuc tat dinh: khong xu ly duoc va khong the thu lai — dem la "dead" (da bao doi ky thuat).
+                    CrowdTelemetry.GhiEventDaNhan(TPayload.EventType, CrowdTelemetry.KetQuaDead);
+                    TraceContext.DanhDauLoi(Activity.Current, ex);
                     await kenh.BasicAckAsync(ea.DeliveryTag, false, ct).ConfigureAwait(false);
                     return;
                 }
@@ -357,8 +386,10 @@ namespace Crowd.BuildingBlocks.Persistence.Consumers
         private async Task ThatBaiAsync(IChannel kenh, BasicDeliverEventArgs ea, Guid eventId, Exception ex, CancellationToken ct)
         {
             long daThatBai = ThuLaiEvent.SoLanDaThatBai(ea.BasicProperties.Headers);
+            TraceContext.DanhDauLoi(Activity.Current, ex);
             if (ThuLaiEvent.LaLanCuoi(daThatBai, _options.DeliveryLimit))
             {
+                CrowdTelemetry.GhiEventDaNhan(TPayload.EventType, CrowdTelemetry.KetQuaDead);
                 _logger.LogError(
                     ex,
                     "Queue {Queue}: event {EventId} ({EventType}) that bai {SoLan} lan — chuyen vao DLQ, can dev xu ly",
@@ -369,6 +400,7 @@ namespace Crowd.BuildingBlocks.Persistence.Consumers
             }
             else
             {
+                CrowdTelemetry.GhiEventDaNhan(TPayload.EventType, CrowdTelemetry.KetQuaRetry);
                 TimeSpan cho = ThuLaiEvent.ChoTruocKhiThuLai(daThatBai, ChoThuLaiToiDa());
                 _logger.LogWarning(
                     ex,

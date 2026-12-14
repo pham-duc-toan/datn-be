@@ -161,8 +161,8 @@ KHOI = [
     ("d", "Mở thêm kênh thu thập nhãn"),
     ("b", "Cổng vượt link rút gọn: khách giải câu gán nhãn ngắn để mở link, người tạo link được trả theo lượt hợp lệ."),
     ("d", "Bảo vệ dữ liệu và tài khoản"),
-    ("b", "Xác thực JWT, xác thực hai lớp, thu hồi phiên tức thì; ở chế độ làm bài, dữ liệu được vẽ trên canvas, "
-          "phủ mờ \"mã người xem\" riêng của từng tài khoản để ảnh chụp màn hình bị lộ truy ra được người chụp."),
+    ("b", "Xác thực JWT, xác thực hai lớp, thu hồi phiên tức thì; ở chế độ làm bài, ảnh được vẽ trên canvas, "
+          "nội dung bị ẩn khi người làm rời trang hoặc mở công cụ nhà phát triển."),
     ("d", "Khả năng mở rộng và bảo trì"),
     ("b", "Mỗi miền nghiệp vụ là một dịch vụ độc lập, mở rộng và triển khai riêng; cấu hình nghiệp vụ thay đổi được lúc hệ thống đang chạy."),
     ("lbi", "Đề xuất kiến trúc thiết kế hệ thống:"),

@@ -6,8 +6,10 @@ using Crowd.BuildingBlocks.Auth.Internal;
 using Crowd.Contracts.Grpc.Project;
 using Crowd.BuildingBlocks.KafkaEvents;
 using Crowd.BuildingBlocks.Persistence.Consumers;
+using Crowd.BuildingBlocks.Observability;
 using Crowd.BuildingBlocks.Persistence.Outbox;
 using Crowd.BuildingBlocks.Persistence.ReadAccess;
+using Crowd.BuildingBlocks.Persistence.Locks;
 using Crowd.Contracts.Gate;
 using Crowd.Contracts.Identity;
 using Crowd.Contracts.Link;
@@ -31,6 +33,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+
+// Quan sat (giam sat 1a): so lieu Prometheus, trace OpenTelemetry, log JSON co trace_id. Dong /metrics + /health/* o MapCrowdOps duoi.
+builder.AddCrowdObservability("ledger-svc");
 ConfigurationManager cfg = builder.Configuration;
 
 string chuoiKetNoi = cfg.GetConnectionString("LedgerDb")
@@ -45,6 +50,8 @@ builder.Services.AddDbContext<LedgerDbContext>(options =>
 // Setting dong (admin-svc quan ly): GOI TRUOC AddOutbox de nap xong truoc moi worker.
 builder.Services.AddCrowdSettings(cfg, "ledger-svc");
 builder.Services.AddOutbox<LedgerDbContext>(cfg);
+// Giam sat 1a: crowd_reconciliation_mismatch_days{kind=ledger} (doc ket qua job doi soat theo chu ky, khong tinh lai luc scrape).
+LedgerMetrics.ThemGaugeDoiSoat(builder.Services);
 builder.Services.AddEventConsumer<LedgerDbContext, ProjectPublishRequested, ProjectPublishRequestedProcessor>(cfg, "ledger-svc.project-publish-requested");
 builder.Services.AddEventConsumer<LedgerDbContext, ProjectPublished, ProjectPublishedProcessor>(cfg, "ledger-svc.project-published");
 // Du an lam trung tam (docs 3.18): tra thuong theo BAI DAT, sau khi du an cham xong (project.graded).
@@ -138,18 +145,25 @@ WebApplication app = builder.Build();
 using (IServiceScope scope = app.Services.CreateScope())
 {
     LedgerDbContext db = scope.ServiceProvider.GetRequiredService<LedgerDbContext>();
-    await db.Database.MigrateAsync();
 
-    // Role chi doc view cho service khac (gate_reader — kien truc 3.32): bat dang nhap + mat khau tu cau hinh.
-    await ReaderRoles.DamBaoDangNhapAsync(
-        db, app.Configuration, app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("ReadAccess"), CancellationToken.None);
-
-    // Du lieu mau (chi Development + Seed:Enabled), truoc khi worker/consumer chay.
-    if (SeedSwitch.DuocChay(app.Environment, app.Configuration))
+    // Nhieu ban len cung luc (K8s >= 2 ban, cuon chieu): migration + role doc cheo + seed chay NOI TIEP duoi mot khoa tu van
+    // tren DB cua service (kiem-nhieu-ban 5.5) — khong "already exists" / "tuple concurrently updated" / "duplicate key" lam pod chet;
+    // ban den sau cho ban truoc xong roi thay du lieu da co (seed phai idempotent).
+    await KhoaKhoiDong.ChayAsync(db, app.Logger, async () =>
     {
-        LedgerSeeder seeder = scope.ServiceProvider.GetRequiredService<LedgerSeeder>();
-        await seeder.ChayAsync(CancellationToken.None);
-    }
+        await db.Database.MigrateAsync();
+
+        // Role chi doc view cho service khac (gate_reader — kien truc 3.32): bat dang nhap + mat khau tu cau hinh.
+        await ReaderRoles.DamBaoDangNhapAsync(
+            db, app.Configuration, app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("ReadAccess"), CancellationToken.None);
+
+        // Du lieu mau (chi Development + Seed:Enabled), truoc khi worker/consumer chay.
+        if (SeedSwitch.DuocChay(app.Environment, app.Configuration))
+        {
+            LedgerSeeder seeder = scope.ServiceProvider.GetRequiredService<LedgerSeeder>();
+            await seeder.ChayAsync(CancellationToken.None);
+        }
+    }, CancellationToken.None);
 }
 
 app.UseExceptionHandler();
@@ -157,6 +171,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapCrowdOps();
 app.MapGrpcService<Crowd.Ledger.Api.Grpc.StatsSourceService>();
 
 await app.RunAsync();

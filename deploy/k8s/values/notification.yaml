@@ -1,0 +1,10 @@
+image: { repository: datn/notification }
+ports: { http: 8110 }
+env:
+  OTEL_SERVICE_NAME: notification-svc
+  ASPNETCORE_URLS: http://+:8110
+  ConnectionStrings__NotificationDb: Host=db-notification;Port=5432;Database=notification_db;Username=notification_user;Password=$(DB_NOTIFICATION_PASSWORD);Maximum Pool Size=10
+  ConnectionStrings__IdentityRead: Host=db-identity;Port=5432;Database=identity_db;Username=notification_reader;Password=$(DB_READER_NOTIFICATION_PASSWORD);Maximum Pool Size=3
+  Realtime__TicketKey: $(NOTIFICATION_TICKET_KEY)
+  Smtp__Host: mailpit
+  Smtp__Port: "1025"

@@ -16,6 +16,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\..\shared\test\postgres-test-support\PostgresTestSupport.cs" Link="PostgresTestSupport.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Crowd.Ledger.Api\Crowd.Ledger.Api.csproj" />
     <ProjectReference Include="..\Crowd.Ledger.Domain\Crowd.Ledger.Domain.csproj" />
   </ItemGroup>

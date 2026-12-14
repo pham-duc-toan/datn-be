@@ -28,10 +28,6 @@
     <Project Path="services/link/Crowd.Link.Api/Crowd.Link.Api.csproj" />
     <Project Path="services/link/Crowd.Link.Tests/Crowd.Link.Tests.csproj" />
   </Folder>
-  <Folder Name="/services/media/">
-    <Project Path="services/media/Crowd.Media.Api/Crowd.Media.Api.csproj" />
-    <Project Path="services/media/Crowd.Media.Tests/Crowd.Media.Tests.csproj" />
-  </Folder>
   <Folder Name="/services/notification/">
     <Project Path="services/notification/Crowd.Notification.Api/Crowd.Notification.Api.csproj" />
     <Project Path="services/notification/Crowd.Notification.Tests/Crowd.Notification.Tests.csproj" />

@@ -1,3 +1,21 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- Quan sat (giam sat + truy vet) dung chung: OpenTelemetry (metrics + traces), /metrics cho Prometheus,
+       /health/live + /health/ready, log JSON co trace_id. Can ASP.NET Core vi map endpoint va middleware.
+       Chon goi: xem docs/giam-sat-va-k8s.md va muc "Quan sat" trong kien-truc-backend.md. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
+    <PackageReference Include="OpenTelemetry.Exporter.Prometheus.AspNetCore" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.GrpcNetClient" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Http" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Process" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.StackExchangeRedis" />
+  </ItemGroup>
+
 </Project>

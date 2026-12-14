@@ -72,6 +72,8 @@ try:
     nap_vi(biz, 3_000_000)
     don_cong_link_khac()
     pid, mau = tao_du_an_cong_link(biz, "kafka cong link", so_that=12, ngan_sach=60000)
+    # Moi ban gate nap catalog rieng moi gate.cache_refresh_interval (dat 2 giay o tren): cho toi da chu ky + 1,5 giay cho MOI ban thay du an moi.
+    cho(lambda: ok_lien_tiep(lambda: dang_chay() == [pid]), 3.5, 0.5)
     kiem("gate chi phuc vu du an cua bo nay", dang_chay() == [pid], dang_chay())
     sh1, lk1 = tao_nguoi_chia_se("kf-sh1", f"https://example.com/kafka-1-{TAG}")
     sh2, lk2 = tao_nguoi_chia_se("kf-sh2", f"https://example.com/kafka-2-{TAG}")

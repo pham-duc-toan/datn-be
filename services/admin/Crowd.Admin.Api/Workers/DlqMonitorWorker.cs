@@ -7,12 +7,15 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Crowd.Admin.Api.Entities;
 using Crowd.Admin.Api.Persistence;
 using Crowd.Admin.Api.Services;
 using Crowd.BuildingBlocks.Messaging;
+using Crowd.BuildingBlocks.Persistence.Locks;
 using Crowd.BuildingBlocks.Persistence.Outbox;
 using Crowd.BuildingBlocks.Settings;
 using Crowd.Contracts.Admin;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -28,9 +31,16 @@ namespace Crowd.Admin.Api.Workers
     /// sau ops.alert_repeat neu van chua xu ly; DLQ ve 0 thi quen trang thai. Khong doc duoc management API
     /// thi log Error (RabbitMQ sap thi moi service khac cung dang bao loi). Khong con API / the "Tinh trang he thong"
     /// cho admin (kien truc 3.74): doi ky thuat nhan email va xem chi tiet o RabbitMQ management / Kibana.
+    ///
+    /// Nhieu ban admin (kiem-nhieu-ban 5.9): MOI vong giu khoa tu van tren admin_db — chi mot ban hoi RabbitMQ va gui
+    /// email; trang thai "da bao" nam o bang dlq_alert_state (khong o RAM) nen ban kia o vong sau, hay pod moi sau khi
+    /// cuon chieu, KHONG bao lai ngay. Email theo so ban admin → khong con.
     /// </summary>
     public sealed class DlqMonitorWorker : BackgroundService
     {
+        /// <summary>Khoa tu van tren admin_db: mot ban kiem tra DLQ moi vong (bang khoa o docs/kien-truc-backend.md 3.77).</summary>
+        public const long KhoaKiemTra = 3_570_011;
+
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly IHttpClientFactory _http;
         private readonly RabbitMqOptions _rabbit;
@@ -38,7 +48,6 @@ namespace Crowd.Admin.Api.Workers
         private readonly ISettings _settings;
         private readonly TimeProvider _clock;
         private readonly ILogger<DlqMonitorWorker> _logger;
-        private readonly Dictionary<string, DateTimeOffset> _daBao = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
 
         public DlqMonitorWorker(
             IServiceScopeFactory scopeFactory,
@@ -123,6 +132,37 @@ namespace Crowd.Admin.Api.Workers
 
         private async Task KiemTraAsync(CancellationToken ct)
         {
+            await ChayVongAsync(() => DocDlqTuRabbitAsync(ct), ct);
+        }
+
+        /// <summary>
+        /// Mot vong kiem tra duoi KHOA TU VAN tren admin_db: ban khac dang kiem tra thi bo vong nay (tra false, khong hoi RabbitMQ);
+        /// ban lay duoc khoa lay danh sach DLQ (layDlq), bao, ghi nho trang thai va tra true.
+        /// </summary>
+        public async Task<bool> ChayVongAsync(Func<Task<List<KeyValuePair<string, long>>>> layDlq, CancellationToken ct)
+        {
+            string chuoiKetNoi;
+            using (IServiceScope scope = _scopeFactory.CreateScope())
+            {
+                chuoiKetNoi = scope.ServiceProvider.GetRequiredService<AdminDbContext>().Database.GetConnectionString()
+                    ?? throw new InvalidOperationException("Thieu ConnectionStrings:AdminDb.");
+            }
+
+            await using (KhoaTuVan? khoa = await KhoaTuVan.ThuLayAsync(chuoiKetNoi, KhoaKiemTra, ct))
+            {
+                if (khoa == null)
+                {
+                    return false;
+                }
+
+                List<KeyValuePair<string, long>> dlq = await layDlq();
+                await CanhBaoAsync(dlq, _clock.GetUtcNow(), ct);
+                return true;
+            }
+        }
+
+        private async Task<List<KeyValuePair<string, long>>> DocDlqTuRabbitAsync(CancellationToken ct)
+        {
             HttpClient http = _http.CreateClient("rabbitmq-management");
             string vhost = Uri.EscapeDataString(string.IsNullOrEmpty(_rabbit.VirtualHost) ? "/" : _rabbit.VirtualHost);
             using (HttpRequestMessage yc = new HttpRequestMessage(HttpMethod.Get, _url.TrimEnd('/') + "/api/queues/" + vhost + "?columns=name,messages"))
@@ -132,9 +172,7 @@ namespace Crowd.Admin.Api.Workers
                 using (HttpResponseMessage r = await http.SendAsync(yc, ct))
                 {
                     r.EnsureSuccessStatusCode();
-                    List<KeyValuePair<string, long>> dlq = DocDlq(await r.Content.ReadAsStringAsync(ct));
-                    DateTimeOffset bayGio = _clock.GetUtcNow();
-                    await CanhBaoAsync(dlq, bayGio, ct);
+                    return DocDlq(await r.Content.ReadAsStringAsync(ct));
                 }
             }
         }
@@ -162,45 +200,101 @@ namespace Crowd.Admin.Api.Workers
             return ra.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).ToList();
         }
 
-        private async Task CanhBaoAsync(List<KeyValuePair<string, long>> dlq, DateTimeOffset bayGio, CancellationToken ct)
+        /// <summary>Ket qua quyet dinh cua mot vong: DLQ can bao (kem so message) va DLQ can quen trang thai.</summary>
+        public sealed class QuyetDinhBao
         {
-            int nguong = _settings.SoNguyen(SettingKeys.OpsDlqAlertThreshold);
-            TimeSpan nhacLai = _settings.ThoiGian(SettingKeys.OpsAlertRepeat);
-            List<OpsDlqAlert> canBao = new List<OpsDlqAlert>();
+            public List<KeyValuePair<string, long>> CanBao { get; } = new List<KeyValuePair<string, long>>();
+
+            public List<string> CanQuen { get; } = new List<string>();
+        }
+
+        /// <summary>
+        /// Ham thuan — test duoc. daBao = trang thai da luu (queue → lan bao gan nhat). DLQ duoi nguong hoac khong con trong
+        /// danh sach → quen (de loi tai dien duoc bao lai); tu nguong tro len: chua bao, hoac lan bao truoc da qua nhacLai
+        /// → bao.
+        /// </summary>
+        public static QuyetDinhBao QuyetDinh(
+            IReadOnlyList<KeyValuePair<string, long>> dlq, IReadOnlyDictionary<string, DateTimeOffset> daBao, DateTimeOffset bayGio, int nguong, TimeSpan nhacLai)
+        {
+            if (dlq == null)
+            {
+                throw new ArgumentNullException(nameof(dlq));
+            }
+
+            if (daBao == null)
+            {
+                throw new ArgumentNullException(nameof(daBao));
+            }
+
+            QuyetDinhBao ra = new QuyetDinhBao();
+            HashSet<string> conDay = new HashSet<string>(StringComparer.Ordinal);
             foreach (KeyValuePair<string, long> q in dlq)
             {
                 if (q.Value < nguong)
                 {
-                    _daBao.Remove(q.Key);
                     continue;
                 }
 
+                conDay.Add(q.Key);
                 DateTimeOffset lanTruoc;
-                if (_daBao.TryGetValue(q.Key, out lanTruoc) && bayGio - lanTruoc < nhacLai)
+                if (daBao.TryGetValue(q.Key, out lanTruoc) && bayGio - lanTruoc < nhacLai)
                 {
                     continue;
                 }
 
-                _daBao[q.Key] = bayGio;
-                _logger.LogWarning("DLQ {Queue} co {So} message (nguong {Nguong}) — can xu ly / dua lai", q.Key, q.Value, nguong);
-                canBao.Add(new OpsDlqAlert { Queue = q.Key, Depth = q.Value, Threshold = nguong });
+                ra.CanBao.Add(q);
             }
 
-            if (canBao.Count == 0)
+            foreach (string ten in daBao.Keys)
             {
-                return;
+                if (!conDay.Contains(ten))
+                {
+                    ra.CanQuen.Add(ten);
+                }
             }
+
+            return ra;
+        }
+
+        /// <summary>Bao theo trang thai da luu trong bang dlq_alert_state; goi duoi khoa (xem ChayVongAsync).</summary>
+        public async Task CanhBaoAsync(List<KeyValuePair<string, long>> dlq, DateTimeOffset bayGio, CancellationToken ct)
+        {
+            int nguong = _settings.SoNguyen(SettingKeys.OpsDlqAlertThreshold);
+            TimeSpan nhacLai = _settings.ThoiGian(SettingKeys.OpsAlertRepeat);
 
             using (IServiceScope scope = _scopeFactory.CreateScope())
             {
                 AdminDbContext db = scope.ServiceProvider.GetRequiredService<AdminDbContext>();
                 IOutboxWriter outbox = scope.ServiceProvider.GetRequiredService<IOutboxWriter>();
-                Guid correlationId = Guid.CreateVersion7();
-                foreach (OpsDlqAlert a in canBao)
+
+                Dictionary<string, DlqCanhBao> daLuu = await db.DlqCanhBaos.ToDictionaryAsync(x => x.Queue, StringComparer.Ordinal, ct);
+                Dictionary<string, DateTimeOffset> daBao = daLuu.ToDictionary(x => x.Key, x => x.Value.AlertedAt, StringComparer.Ordinal);
+                QuyetDinhBao qd = QuyetDinh(dlq, daBao, bayGio, nguong, nhacLai);
+
+                foreach (string ten in qd.CanQuen)
                 {
-                    outbox.Enqueue(EventEnvelope.Create(SettingService.Producer, correlationId, a, null, null));
+                    db.DlqCanhBaos.Remove(daLuu[ten]);
                 }
 
+                Guid correlationId = Guid.CreateVersion7();
+                foreach (KeyValuePair<string, long> q in qd.CanBao)
+                {
+                    DlqCanhBao? dong;
+                    if (daLuu.TryGetValue(q.Key, out dong))
+                    {
+                        dong.BaoLai(q.Value, bayGio);
+                    }
+                    else
+                    {
+                        db.DlqCanhBaos.Add(DlqCanhBao.Tao(q.Key, q.Value, bayGio));
+                    }
+
+                    _logger.LogWarning("DLQ {Queue} co {So} message (nguong {Nguong}) — can xu ly / dua lai", q.Key, q.Value, nguong);
+                    outbox.Enqueue(EventEnvelope.Create(
+                        SettingService.Producer, correlationId, new OpsDlqAlert { Queue = q.Key, Depth = q.Value, Threshold = nguong }, null, null));
+                }
+
+                // Trang thai "da bao" va su kien (outbox) cung mot transaction: khong bao ma khong ghi nho, khong ghi nho ma khong bao.
                 await db.SaveChangesAsync(ct);
             }
         }

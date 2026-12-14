@@ -1,0 +1,36 @@
+# Canh bao cum Kubernetes (so lieu tu kube-state-metrics).
+groups:
+  - name: cum-kubernetes
+    rules:
+      - alert: PodKhoiDongLaiLienTuc
+        expr: increase(kube_pod_container_status_restarts_total{namespace="datn"}[15m]) > 3
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Pod {{ $labels.pod }} khởi động lại liên tục"
+          description: "Container {{ $labels.container }} của pod {{ $labels.pod }} đã tự khởi động lại {{ $value | humanize }} lần trong 15 phút."
+          runbook_url: "docs/runbook-canh-bao.md#podkhoidonglailientuc"
+
+      - alert: PodKhongSanSang
+        expr: kube_pod_status_ready{namespace="datn", condition="false"} == 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Pod {{ $labels.pod }} chưa sẵn sàng quá 10 phút"
+          description: "Pod {{ $labels.pod }} chạy nhưng không qua kiểm tra sẵn sàng nên không được nhận yêu cầu."
+          runbook_url: "docs/runbook-canh-bao.md#podkhongsansang"
+
+      # HPA da len toi so ban toi da ma van can them: het du dia de tu mo rong.
+      - alert: HPAChamTran
+        expr: |
+          kube_horizontalpodautoscaler_status_current_replicas{namespace="datn"}
+          >= kube_horizontalpodautoscaler_spec_max_replicas{namespace="datn"}
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Dịch vụ {{ $labels.horizontalpodautoscaler }} đã chạy tối đa số bản cho phép"
+          description: "{{ $labels.horizontalpodautoscaler }} đã ở {{ $value }} bản (mức trần) suốt 10 phút. Tải còn tăng thì sẽ không mở rộng thêm được."
+          runbook_url: "docs/runbook-canh-bao.md#hpachamtran"

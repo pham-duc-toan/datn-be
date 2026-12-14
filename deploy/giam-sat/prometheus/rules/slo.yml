@@ -1,0 +1,269 @@
+# SLO (multi-window, multi-burn-rate theo sach Google SRE, chuong 5) viet bang recording rules thu cong.
+# File nay do mot script sinh ra mot lan cho 3 SLO x 7 cua so; sua tay duoc — giu ba nhom: muc tieu, ty le loi theo cua so, canh bao.
+# Ba SLO: nop bai (99.5%), nap tien (95%), vuot link (99.9%). Ty le loi = su kien xau / tong su kien, GOP moi noi chay (compose + cum).
+# Khong co luu luong thi ty le khong xac dinh (NaN) → khong canh bao. Muc tieu la con so de chu do an chot lai (xem runbook).
+groups:
+  - name: slo-muc-tieu
+    rules:
+      - record: slo:objective:ratio
+        expr: vector(0.995)
+        labels:
+          slo: nop_bai
+      - record: slo:objective:ratio
+        expr: vector(0.95)
+        labels:
+          slo: nap_tien
+      - record: slo:objective:ratio
+        expr: vector(0.999)
+        labels:
+          slo: vuot_link
+
+  - name: slo-ty-le-loi
+    interval: 30s
+    rules:
+      # Labeler nop bai thanh cong (khong tinh bai bi tu choi theo luat nghiep vu)
+      - record: slo:error_ratio:rate5m
+        expr: (sum(rate(crowd_attempts_submitted_total{result="error"}[5m])) or vector(0)) / (sum(rate(crowd_attempts_submitted_total[5m])))
+        labels:
+          slo: nop_bai
+      - record: slo:error_ratio:rate30m
+        expr: (sum(rate(crowd_attempts_submitted_total{result="error"}[30m])) or vector(0)) / (sum(rate(crowd_attempts_submitted_total[30m])))
+        labels:
+          slo: nop_bai
+      - record: slo:error_ratio:rate1h
+        expr: (sum(rate(crowd_attempts_submitted_total{result="error"}[1h])) or vector(0)) / (sum(rate(crowd_attempts_submitted_total[1h])))
+        labels:
+          slo: nop_bai
+      - record: slo:error_ratio:rate2h
+        expr: (sum(rate(crowd_attempts_submitted_total{result="error"}[2h])) or vector(0)) / (sum(rate(crowd_attempts_submitted_total[2h])))
+        labels:
+          slo: nop_bai
+      - record: slo:error_ratio:rate6h
+        expr: (sum(rate(crowd_attempts_submitted_total{result="error"}[6h])) or vector(0)) / (sum(rate(crowd_attempts_submitted_total[6h])))
+        labels:
+          slo: nop_bai
+      - record: slo:error_ratio:rate1d
+        expr: (sum(rate(crowd_attempts_submitted_total{result="error"}[1d])) or vector(0)) / (sum(rate(crowd_attempts_submitted_total[1d])))
+        labels:
+          slo: nop_bai
+      - record: slo:error_ratio:rate3d
+        expr: (sum(rate(crowd_attempts_submitted_total{result="error"}[3d])) or vector(0)) / (sum(rate(crowd_attempts_submitted_total[3d])))
+        labels:
+          slo: nop_bai
+      # Lenh nap tien duoc chot thanh cong (that bai / het han tinh la xau)
+      - record: slo:error_ratio:rate5m
+        expr: (sum(rate(crowd_deposits_total{result=~"failed|expired"}[5m])) or vector(0)) / (sum(rate(crowd_deposits_total[5m])))
+        labels:
+          slo: nap_tien
+      - record: slo:error_ratio:rate30m
+        expr: (sum(rate(crowd_deposits_total{result=~"failed|expired"}[30m])) or vector(0)) / (sum(rate(crowd_deposits_total[30m])))
+        labels:
+          slo: nap_tien
+      - record: slo:error_ratio:rate1h
+        expr: (sum(rate(crowd_deposits_total{result=~"failed|expired"}[1h])) or vector(0)) / (sum(rate(crowd_deposits_total[1h])))
+        labels:
+          slo: nap_tien
+      - record: slo:error_ratio:rate2h
+        expr: (sum(rate(crowd_deposits_total{result=~"failed|expired"}[2h])) or vector(0)) / (sum(rate(crowd_deposits_total[2h])))
+        labels:
+          slo: nap_tien
+      - record: slo:error_ratio:rate6h
+        expr: (sum(rate(crowd_deposits_total{result=~"failed|expired"}[6h])) or vector(0)) / (sum(rate(crowd_deposits_total[6h])))
+        labels:
+          slo: nap_tien
+      - record: slo:error_ratio:rate1d
+        expr: (sum(rate(crowd_deposits_total{result=~"failed|expired"}[1d])) or vector(0)) / (sum(rate(crowd_deposits_total[1d])))
+        labels:
+          slo: nap_tien
+      - record: slo:error_ratio:rate3d
+        expr: (sum(rate(crowd_deposits_total{result=~"failed|expired"}[3d])) or vector(0)) / (sum(rate(crowd_deposits_total[3d])))
+        labels:
+          slo: nap_tien
+      # Cong link tra loi khong loi he thong (khong tinh 5xx)
+      - record: slo:error_ratio:rate5m
+        expr: (sum(rate(http_server_request_duration_seconds_count{service="gate", http_route!~"/health.*|/metrics", http_response_status_code=~"5.."}[5m])) or vector(0)) / (sum(rate(http_server_request_duration_seconds_count{service="gate", http_route!~"/health.*|/metrics"}[5m])))
+        labels:
+          slo: vuot_link
+      - record: slo:error_ratio:rate30m
+        expr: (sum(rate(http_server_request_duration_seconds_count{service="gate", http_route!~"/health.*|/metrics", http_response_status_code=~"5.."}[30m])) or vector(0)) / (sum(rate(http_server_request_duration_seconds_count{service="gate", http_route!~"/health.*|/metrics"}[30m])))
+        labels:
+          slo: vuot_link
+      - record: slo:error_ratio:rate1h
+        expr: (sum(rate(http_server_request_duration_seconds_count{service="gate", http_route!~"/health.*|/metrics", http_response_status_code=~"5.."}[1h])) or vector(0)) / (sum(rate(http_server_request_duration_seconds_count{service="gate", http_route!~"/health.*|/metrics"}[1h])))
+        labels:
+          slo: vuot_link
+      - record: slo:error_ratio:rate2h
+        expr: (sum(rate(http_server_request_duration_seconds_count{service="gate", http_route!~"/health.*|/metrics", http_response_status_code=~"5.."}[2h])) or vector(0)) / (sum(rate(http_server_request_duration_seconds_count{service="gate", http_route!~"/health.*|/metrics"}[2h])))
+        labels:
+          slo: vuot_link
+      - record: slo:error_ratio:rate6h
+        expr: (sum(rate(http_server_request_duration_seconds_count{service="gate", http_route!~"/health.*|/metrics", http_response_status_code=~"5.."}[6h])) or vector(0)) / (sum(rate(http_server_request_duration_seconds_count{service="gate", http_route!~"/health.*|/metrics"}[6h])))
+        labels:
+          slo: vuot_link
+      - record: slo:error_ratio:rate1d
+        expr: (sum(rate(http_server_request_duration_seconds_count{service="gate", http_route!~"/health.*|/metrics", http_response_status_code=~"5.."}[1d])) or vector(0)) / (sum(rate(http_server_request_duration_seconds_count{service="gate", http_route!~"/health.*|/metrics"}[1d])))
+        labels:
+          slo: vuot_link
+      - record: slo:error_ratio:rate3d
+        expr: (sum(rate(http_server_request_duration_seconds_count{service="gate", http_route!~"/health.*|/metrics", http_response_status_code=~"5.."}[3d])) or vector(0)) / (sum(rate(http_server_request_duration_seconds_count{service="gate", http_route!~"/health.*|/metrics"}[3d])))
+        labels:
+          slo: vuot_link
+
+  - name: slo-toc-do-dot-ngan-sach
+    rules:
+      - alert: SLONopBaiDot1H
+        expr: |
+          (slo:error_ratio:rate1h{slo="nop_bai"} > (14.4 * (1 - slo:objective:ratio{slo="nop_bai"})))
+          and
+          (slo:error_ratio:rate5m{slo="nop_bai"} > (14.4 * (1 - slo:objective:ratio{slo="nop_bai"})))
+        for: 2m
+        labels:
+          severity: critical
+          slo: nop_bai
+        annotations:
+          summary: "Mục tiêu nộp bài đang bị đốt nhanh gấp 14.4 lần mức cho phép (cửa sổ 1h)"
+          description: "Lượt nộp bài của người làm bị lỗi hệ thống với tỷ lệ {{ $value | humanizePercentage }} (cửa sổ 1h); mục tiêu 99.5%. Nếu cứ giữ tốc độ này, ngân sách lỗi của kỳ 30 ngày sẽ cạn sớm."
+          runbook_url: "docs/runbook-canh-bao.md#slo-nop-bai"
+      - alert: SLONopBaiDot6H
+        expr: |
+          (slo:error_ratio:rate6h{slo="nop_bai"} > (6 * (1 - slo:objective:ratio{slo="nop_bai"})))
+          and
+          (slo:error_ratio:rate30m{slo="nop_bai"} > (6 * (1 - slo:objective:ratio{slo="nop_bai"})))
+        for: 2m
+        labels:
+          severity: critical
+          slo: nop_bai
+        annotations:
+          summary: "Mục tiêu nộp bài đang bị đốt nhanh gấp 6 lần mức cho phép (cửa sổ 6h)"
+          description: "Lượt nộp bài của người làm bị lỗi hệ thống với tỷ lệ {{ $value | humanizePercentage }} (cửa sổ 6h); mục tiêu 99.5%. Nếu cứ giữ tốc độ này, ngân sách lỗi của kỳ 30 ngày sẽ cạn sớm."
+          runbook_url: "docs/runbook-canh-bao.md#slo-nop-bai"
+      - alert: SLONopBaiDot1D
+        expr: |
+          (slo:error_ratio:rate1d{slo="nop_bai"} > (3 * (1 - slo:objective:ratio{slo="nop_bai"})))
+          and
+          (slo:error_ratio:rate2h{slo="nop_bai"} > (3 * (1 - slo:objective:ratio{slo="nop_bai"})))
+        for: 2m
+        labels:
+          severity: warning
+          slo: nop_bai
+        annotations:
+          summary: "Mục tiêu nộp bài đang hao dần: tốc độ đốt gấp 3 lần mức cho phép trong 1d"
+          description: "Lượt nộp bài của người làm bị lỗi hệ thống với tỷ lệ {{ $value | humanizePercentage }} (cửa sổ 1d); mục tiêu 99.5%. Nếu cứ giữ tốc độ này, ngân sách lỗi của kỳ 30 ngày sẽ cạn sớm."
+          runbook_url: "docs/runbook-canh-bao.md#slo-nop-bai"
+      - alert: SLONopBaiDot3D
+        expr: |
+          (slo:error_ratio:rate3d{slo="nop_bai"} > (1 * (1 - slo:objective:ratio{slo="nop_bai"})))
+          and
+          (slo:error_ratio:rate6h{slo="nop_bai"} > (1 * (1 - slo:objective:ratio{slo="nop_bai"})))
+        for: 2m
+        labels:
+          severity: warning
+          slo: nop_bai
+        annotations:
+          summary: "Mục tiêu nộp bài đang hao dần: tốc độ đốt gấp 1 lần mức cho phép trong 3d"
+          description: "Lượt nộp bài của người làm bị lỗi hệ thống với tỷ lệ {{ $value | humanizePercentage }} (cửa sổ 3d); mục tiêu 99.5%. Nếu cứ giữ tốc độ này, ngân sách lỗi của kỳ 30 ngày sẽ cạn sớm."
+          runbook_url: "docs/runbook-canh-bao.md#slo-nop-bai"
+      - alert: SLONapTienDot1H
+        expr: |
+          (slo:error_ratio:rate1h{slo="nap_tien"} > (14.4 * (1 - slo:objective:ratio{slo="nap_tien"})))
+          and
+          (slo:error_ratio:rate5m{slo="nap_tien"} > (14.4 * (1 - slo:objective:ratio{slo="nap_tien"})))
+        for: 2m
+        labels:
+          severity: critical
+          slo: nap_tien
+        annotations:
+          summary: "Mục tiêu nạp tiền đang bị đốt nhanh gấp 14.4 lần mức cho phép (cửa sổ 1h)"
+          description: "Lệnh nạp tiền thất bại hoặc hết hạn với tỷ lệ {{ $value | humanizePercentage }} (cửa sổ 1h); mục tiêu 95%. Nếu cứ giữ tốc độ này, ngân sách lỗi của kỳ 30 ngày sẽ cạn sớm."
+          runbook_url: "docs/runbook-canh-bao.md#slo-nap-tien"
+      - alert: SLONapTienDot6H
+        expr: |
+          (slo:error_ratio:rate6h{slo="nap_tien"} > (6 * (1 - slo:objective:ratio{slo="nap_tien"})))
+          and
+          (slo:error_ratio:rate30m{slo="nap_tien"} > (6 * (1 - slo:objective:ratio{slo="nap_tien"})))
+        for: 2m
+        labels:
+          severity: critical
+          slo: nap_tien
+        annotations:
+          summary: "Mục tiêu nạp tiền đang bị đốt nhanh gấp 6 lần mức cho phép (cửa sổ 6h)"
+          description: "Lệnh nạp tiền thất bại hoặc hết hạn với tỷ lệ {{ $value | humanizePercentage }} (cửa sổ 6h); mục tiêu 95%. Nếu cứ giữ tốc độ này, ngân sách lỗi của kỳ 30 ngày sẽ cạn sớm."
+          runbook_url: "docs/runbook-canh-bao.md#slo-nap-tien"
+      - alert: SLONapTienDot1D
+        expr: |
+          (slo:error_ratio:rate1d{slo="nap_tien"} > (3 * (1 - slo:objective:ratio{slo="nap_tien"})))
+          and
+          (slo:error_ratio:rate2h{slo="nap_tien"} > (3 * (1 - slo:objective:ratio{slo="nap_tien"})))
+        for: 2m
+        labels:
+          severity: warning
+          slo: nap_tien
+        annotations:
+          summary: "Mục tiêu nạp tiền đang hao dần: tốc độ đốt gấp 3 lần mức cho phép trong 1d"
+          description: "Lệnh nạp tiền thất bại hoặc hết hạn với tỷ lệ {{ $value | humanizePercentage }} (cửa sổ 1d); mục tiêu 95%. Nếu cứ giữ tốc độ này, ngân sách lỗi của kỳ 30 ngày sẽ cạn sớm."
+          runbook_url: "docs/runbook-canh-bao.md#slo-nap-tien"
+      - alert: SLONapTienDot3D
+        expr: |
+          (slo:error_ratio:rate3d{slo="nap_tien"} > (1 * (1 - slo:objective:ratio{slo="nap_tien"})))
+          and
+          (slo:error_ratio:rate6h{slo="nap_tien"} > (1 * (1 - slo:objective:ratio{slo="nap_tien"})))
+        for: 2m
+        labels:
+          severity: warning
+          slo: nap_tien
+        annotations:
+          summary: "Mục tiêu nạp tiền đang hao dần: tốc độ đốt gấp 1 lần mức cho phép trong 3d"
+          description: "Lệnh nạp tiền thất bại hoặc hết hạn với tỷ lệ {{ $value | humanizePercentage }} (cửa sổ 3d); mục tiêu 95%. Nếu cứ giữ tốc độ này, ngân sách lỗi của kỳ 30 ngày sẽ cạn sớm."
+          runbook_url: "docs/runbook-canh-bao.md#slo-nap-tien"
+      - alert: SLOVuotLinkDot1H
+        expr: |
+          (slo:error_ratio:rate1h{slo="vuot_link"} > (14.4 * (1 - slo:objective:ratio{slo="vuot_link"})))
+          and
+          (slo:error_ratio:rate5m{slo="vuot_link"} > (14.4 * (1 - slo:objective:ratio{slo="vuot_link"})))
+        for: 2m
+        labels:
+          severity: critical
+          slo: vuot_link
+        annotations:
+          summary: "Mục tiêu vượt link đang bị đốt nhanh gấp 14.4 lần mức cho phép (cửa sổ 1h)"
+          description: "Cổng link trả lỗi hệ thống (5xx) với tỷ lệ {{ $value | humanizePercentage }} (cửa sổ 1h); mục tiêu 99.9%. Nếu cứ giữ tốc độ này, ngân sách lỗi của kỳ 30 ngày sẽ cạn sớm."
+          runbook_url: "docs/runbook-canh-bao.md#slo-vuot-link"
+      - alert: SLOVuotLinkDot6H
+        expr: |
+          (slo:error_ratio:rate6h{slo="vuot_link"} > (6 * (1 - slo:objective:ratio{slo="vuot_link"})))
+          and
+          (slo:error_ratio:rate30m{slo="vuot_link"} > (6 * (1 - slo:objective:ratio{slo="vuot_link"})))
+        for: 2m
+        labels:
+          severity: critical
+          slo: vuot_link
+        annotations:
+          summary: "Mục tiêu vượt link đang bị đốt nhanh gấp 6 lần mức cho phép (cửa sổ 6h)"
+          description: "Cổng link trả lỗi hệ thống (5xx) với tỷ lệ {{ $value | humanizePercentage }} (cửa sổ 6h); mục tiêu 99.9%. Nếu cứ giữ tốc độ này, ngân sách lỗi của kỳ 30 ngày sẽ cạn sớm."
+          runbook_url: "docs/runbook-canh-bao.md#slo-vuot-link"
+      - alert: SLOVuotLinkDot1D
+        expr: |
+          (slo:error_ratio:rate1d{slo="vuot_link"} > (3 * (1 - slo:objective:ratio{slo="vuot_link"})))
+          and
+          (slo:error_ratio:rate2h{slo="vuot_link"} > (3 * (1 - slo:objective:ratio{slo="vuot_link"})))
+        for: 2m
+        labels:
+          severity: warning
+          slo: vuot_link
+        annotations:
+          summary: "Mục tiêu vượt link đang hao dần: tốc độ đốt gấp 3 lần mức cho phép trong 1d"
+          description: "Cổng link trả lỗi hệ thống (5xx) với tỷ lệ {{ $value | humanizePercentage }} (cửa sổ 1d); mục tiêu 99.9%. Nếu cứ giữ tốc độ này, ngân sách lỗi của kỳ 30 ngày sẽ cạn sớm."
+          runbook_url: "docs/runbook-canh-bao.md#slo-vuot-link"
+      - alert: SLOVuotLinkDot3D
+        expr: |
+          (slo:error_ratio:rate3d{slo="vuot_link"} > (1 * (1 - slo:objective:ratio{slo="vuot_link"})))
+          and
+          (slo:error_ratio:rate6h{slo="vuot_link"} > (1 * (1 - slo:objective:ratio{slo="vuot_link"})))
+        for: 2m
+        labels:
+          severity: warning
+          slo: vuot_link
+        annotations:
+          summary: "Mục tiêu vượt link đang hao dần: tốc độ đốt gấp 1 lần mức cho phép trong 3d"
+          description: "Cổng link trả lỗi hệ thống (5xx) với tỷ lệ {{ $value | humanizePercentage }} (cửa sổ 3d); mục tiêu 99.9%. Nếu cứ giữ tốc độ này, ngân sách lỗi của kỳ 30 ngày sẽ cạn sớm."
+          runbook_url: "docs/runbook-canh-bao.md#slo-vuot-link"

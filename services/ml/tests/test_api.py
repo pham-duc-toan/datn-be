@@ -116,3 +116,12 @@ def test_mo_hinh_that_tach_cau_cung_nghia_voi_cau_lac_de():
     mh = MoHinhFastEmbed(Settings().model_name, os.environ.get("ML_MODEL_CACHE_DIR"))
     v = np.array(mh.nhung(["Con mèo đang ngủ trên ghế sofa", "Chú mèo say giấc trên ghế", "Giá vàng hôm nay tăng mạnh"]))
     assert float(v[0] @ v[1]) > 0.6 > float(v[0] @ v[2])
+
+
+async def test_thong_bao_loi_tieng_viet_co_dau(app_test):
+    r = await goi(app_test, "/internal/embeddings", {"texts": []})
+    assert r.status_code == 400
+    assert r.json()["detail"] == "Cần ít nhất một câu."
+    r = await goi(app_test, "/internal/embeddings", {"texts": ["a", "  "]})
+    assert r.status_code == 400
+    assert r.json()["detail"] == "Câu thứ 1 rỗng."

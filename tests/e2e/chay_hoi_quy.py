@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from moi_truong import G, GOC_REPO, RABBIT_MGMT, RABBIT_PASSWORD, RABBIT_USER, URL_GATE, URL_LINK, cho_moi_noi_doc_lai_setting, rabbit_container, sql_container  # noqa: E402,F401
+from moi_truong import G, GOC_REPO, K8S, RABBIT_MGMT, RABBIT_PASSWORD, RABBIT_USER, URL_GATE, URL_LINK, cho_moi_noi_doc_lai_setting, rabbit_container, sql_container  # noqa: E402,F401
 from tai_khoan_e2e import mo_rong_gioi_han, tra_gioi_han  # noqa: E402
 
 S = os.path.dirname(os.path.abspath(__file__))
@@ -102,6 +102,14 @@ ok &= chay("chan_labeler", "e2e_chan_labeler.py")
 ok &= chay("gui_duyet_lai", "e2e_gui_duyet_lai.py")
 ok &= chay("chi_rut_va_han_link", "e2e_chi_rut_va_han_link.py")
 ok &= chay("kafka_cong_link", "e2e_kafka_cong_link.py")
+# Giam sat (docs/giam-sat-va-k8s.md): health live/ready 13 service, gateway khong lo /metrics, so lieu nghiep vu, trace khong dut qua outbox,
+# canh bao DichVuNgung → email. Dung db-link / link it phut (tra lai trong finally) → dat truoc cac bo pha hoai; can bo giam sat dang chay (khong co thi SKIP).
+if K8S:
+    # Bo nay goi /health/* cua container compose (docker exec curl http://datn-demo-<svc>) va dung container link + db-link: khong ap dung khi app
+    # chay trong cum. Giam sat cum duoc kiem rieng (Prometheus job dich-vu-cum, bang "Cum Kubernetes", log / trace cua pod) va probe that o e2e_k8s.
+    print("giam_sat                     SKIP (profile k8s: bo nay kiem container compose; probe / giam sat cum nam o bo k8s)", flush=True)
+else:
+    ok &= chay("giam_sat", "e2e_giam_sat.py")
 # So cai dang lan chuyen (transfers) + doi soat bang job (3.48): ban sao ClickHouse, khep ngay, doi soat voi cong, tien treo.
 # doi_soat sua thang so du / tat payment-svc trong luc chay — dat cuoi, khong bo nao chay song song.
 ok &= chay("so_cai_chuyen_khoan", "e2e_so_cai_chuyen_khoan.py")
@@ -119,6 +127,9 @@ finally:
     dat("ledger.gate_batch_interval", 60)
 # Bo pha hoai (G4): tat / bat db-ledger, db-project, kafka giua luc khach vuot link — dat CUOI, khong bo nao chay song song.
 ok &= chay("kafka_pha_hoai", "e2e_kafka_pha_hoai.py")
+# Chi tren cum (E2E_PROFILE=k8s): xoa pod giua luc nop bai, rollout restart, HPA, IP that qua ingress, thu hoi phien, gRPC, pool Postgres, admin 2 ban.
+if K8S:
+    ok &= chay("k8s", "e2e_k8s.py")
 print("\n== Kiem tra tong sau hoi quy")
 time.sleep(10)
 q = requests.get(f"{RABBIT_MGMT}/api/queues/%2F", auth=(RABBIT_USER, RABBIT_PASSWORD)).json()

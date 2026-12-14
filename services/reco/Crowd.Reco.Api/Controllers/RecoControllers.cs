@@ -216,44 +216,6 @@ namespace Crowd.Reco.Api.Controllers
     }
 
     /// <summary>
-    /// Suc khoe (probe K8s / docker, doi ky thuat) — gateway khong dinh tuyen toi day.
-    ///   /health/live  : tien trinh con chay;  /health/ready : bo nho du an da nap (warm-up).
-    /// </summary>
-    [ApiController]
-    [AllowAnonymous]
-    public sealed class HealthController : ControllerBase
-    {
-        private readonly CatalogGoiY _catalog;
-
-        public HealthController(CatalogGoiY catalog)
-        {
-            if (catalog == null)
-            {
-                throw new ArgumentNullException(nameof(catalog));
-            }
-
-            _catalog = catalog;
-        }
-
-        [HttpGet("health/live")]
-        public IActionResult Live()
-        {
-            return Ok(new { status = "live" });
-        }
-
-        [HttpGet("health/ready")]
-        public IActionResult Ready()
-        {
-            if (!_catalog.DaNap)
-            {
-                return StatusCode(StatusCodes.Status503ServiceUnavailable, new { status = "warming_up" });
-            }
-
-            return Ok(new { status = "ready" });
-        }
-    }
-
-    /// <summary>
     /// GET /reco/internal/catalog — tom tat bo nho (doi ky thuat, E2E). POST /reco/internal/refresh — nap lai ngay.
     /// Khoa noi bo (X-Internal-Key), khong co so lieu tung nguoi.
     /// </summary>

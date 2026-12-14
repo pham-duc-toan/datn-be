@@ -35,4 +35,18 @@ namespace Crowd.Payment.Infrastructure.Persistence
 
         public DateTimeOffset CheckedAt { get; set; }
     }
+
+    /// <summary>
+    /// Yeu cau cua admin "doi soat lai ngay X" (bang gateway_reconcile_requests, khoa = ngay). Luu BEN trong Postgres thay cho
+    /// danh sach trong RAM cua ban nhan lenh HTTP: nhieu ban payment, ban nhan lenh co the khong lay duoc khoa job (ban kia dang
+    /// doi soat) hoac bi thay giua chung — yeu cau van cho o day toi khi MOT ban lay duoc khoa va doi soat xong ngay do (kiem-nhieu-ban
+    /// 5.11).
+    /// </summary>
+    public sealed class YeuCauDoiSoatCong
+    {
+        public DateOnly Day { get; set; }
+
+        /// <summary>Lan admin bam gan nhat. Job chi xoa dong khi dong van la ban no da doc (bam them luc dang chay thi giu).</summary>
+        public DateTimeOffset RequestedAt { get; set; }
+    }
 }

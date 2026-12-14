@@ -26,7 +26,7 @@ _pool: asyncpg.Pool | None = None
 async def _lay_pool() -> asyncpg.Pool:
     global _pool
     if _pool is None:
-        _pool = await asyncpg.create_pool(settings().settings_database_url, min_size=1, max_size=2)
+        _pool = await asyncpg.create_pool(settings().settings_database_url, min_size=1, max_size=1)
     return _pool
 
 

@@ -1,0 +1,70 @@
+# Canh bao kho du lieu / ha tang gan day: Postgres, Redis, MinIO, o dia may ao Docker. (ClickHouse chua co so lieu — xem runbook.)
+# Docker Desktop (WSL2): volume nam o dia /var/lib cua may ao; Linux that: dia goc "/".
+groups:
+  - name: kho-du-lieu
+    rules:
+      # Exporter van tra HTTP 200 khi khong noi duoc DB (up = 1) nen phai doc pg_up / redis_up.
+      - alert: KhoDuLieuMatKetNoi
+        expr: (pg_up == 0) or (redis_up == 0)
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Không kết nối được tới kho dữ liệu {{ $labels.service }}"
+          description: "Bộ giám sát không truy cập được {{ $labels.service }}. Các dịch vụ dùng kho này đang lỗi hoặc sắp lỗi."
+          runbook_url: "docs/runbook-canh-bao.md#khodulieumatketnoi"
+
+      - alert: PostgresGanHetKetNoi
+        expr: |
+          sum by (service, instance) (pg_stat_database_numbackends)
+          / max by (service, instance) (pg_settings_max_connections) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Cơ sở dữ liệu {{ $labels.service }} sắp hết chỗ cho kết nối"
+          description: "{{ $labels.service }} đang dùng {{ $value | humanizePercentage }} số kết nối tối đa. Hết chỗ thì dịch vụ sẽ báo lỗi khi cần truy cập dữ liệu."
+          runbook_url: "docs/runbook-canh-bao.md#postgresganhetketnoi"
+
+      - alert: PostgresDungLuongLon
+        expr: max by (service, datname) (pg_database_size_bytes{datname!~"template.*|postgres"}) > 5 * 1024 * 1024 * 1024
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Cơ sở dữ liệu {{ $labels.service }} đã lớn hơn 5 GiB"
+          description: "Dung lượng {{ $labels.datname }} là {{ $value | humanize1024 }}B. Kiểm tra bảng nào phình to bất thường (nhật ký, outbox chưa dọn)."
+          runbook_url: "docs/runbook-canh-bao.md#postgresdungluonglon"
+
+      - alert: MinIOGanDay
+        expr: minio_cluster_capacity_usable_free_bytes / minio_cluster_capacity_usable_total_bytes < 0.15
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Kho lưu file (MinIO) còn dưới 15% dung lượng"
+          description: "MinIO còn trống {{ $value | humanizePercentage }}. Hết chỗ thì không tải lên được ảnh / âm thanh / tệp xuất."
+          runbook_url: "docs/runbook-canh-bao.md#minioganday"
+
+      - alert: RedisGanDay
+        expr: (redis_memory_used_bytes / redis_memory_max_bytes > 0.8) and (redis_memory_max_bytes > 0)
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Bộ nhớ đệm {{ $labels.service }} dùng trên 80% giới hạn"
+          description: "{{ $labels.service }} đang dùng {{ $value | humanizePercentage }} bộ nhớ cho phép."
+          runbook_url: "docs/runbook-canh-bao.md#redisganday"
+
+      # O dia cua may ao Docker (noi chua moi volume: Postgres, ClickHouse, MinIO, Elasticsearch, Kafka).
+      - alert: OCungDockerGanDay
+        expr: |
+          max by (device) (node_filesystem_avail_bytes{mountpoint=~"/|/var/lib", fstype=~"ext4|xfs|btrfs"})
+          / max by (device) (node_filesystem_size_bytes{mountpoint=~"/|/var/lib", fstype=~"ext4|xfs|btrfs"}) < 0.15
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Ổ đĩa của máy chạy Docker còn dưới 15% chỗ trống"
+          description: "Ổ đĩa chứa dữ liệu của mọi kho (Postgres, ClickHouse, MinIO, Elasticsearch, Kafka) còn trống {{ $value | humanizePercentage }}."
+          runbook_url: "docs/runbook-canh-bao.md#ocungdockerganday"

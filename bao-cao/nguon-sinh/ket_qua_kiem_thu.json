@@ -23,12 +23,12 @@
   [
    "modality",
    "Dữ liệu mẫu thật (ảnh, văn bản NER, ghi âm, cặp câu trả lời) và dự án mới nhiều công cụ",
-   101
+   88
   ],
   [
    "bao_ve_du_lieu",
-   "Bảo vệ dữ liệu mẫu: link xem ký hạn ngắn (sửa → 403, hết hạn → 410), phát theo đoạn, tra mã người xem",
-   50
+   "Bảo vệ dữ liệu mẫu: link xem ký hạn ngắn (sửa → 403, hết hạn → 410), phát theo đoạn",
+   37
   ],
   [
    "bao_mat_tai_khoan",
@@ -76,6 +76,11 @@
    37
   ],
   [
+   "giam_sat",
+   "Số liệu nghiệp vụ tăng đúng sau thao tác thật, dấu vết nộp bài nối qua nhiều dịch vụ và log, kiểm tra sẵn sàng khi cơ sở dữ liệu tắt, email cảnh báo dịch vụ ngừng",
+   73
+  ],
+  [
    "lich_su_request",
    "Lịch sử request giữ nguyên nội dung hai chiều, chỉ thêm, không mất khi ClickHouse hoặc Kafka tạm dừng; thống kê ngày đã chốt khớp dịch vụ chủ",
    71
@@ -89,18 +94,18 @@
  "tong_hop": [
   [
    "Kiểm thử đơn vị .NET (xUnit)",
-   "17 project kiểm thử: quy tắc miền của các dịch vụ C#, thư viện dùng chung, hợp đồng sự kiện, dữ liệu mẫu, ghi lịch sử request",
-   "1.009/1.009 ca đạt"
+   "17 project kiểm thử: quy tắc miền của các dịch vụ C#, thư viện dùng chung (cả số liệu, dấu vết, kiểm tra sống), hợp đồng sự kiện, dữ liệu mẫu, ghi lịch sử request",
+   "1.108/1.108 ca đạt"
   ],
   [
    "Kiểm thử đơn vị Python (pytest)",
    "quality-svc, ml-svc, media-svc",
-   "261 ca đạt, 1 ca bỏ qua (cần tải mô hình nhúng thật)"
+   "292 ca đạt, 1 ca bỏ qua (cần tải mô hình nhúng thật)"
   ],
   [
    "Kiểm thử đầu-cuối (E2E)",
-   "47 bộ kịch bản qua API Gateway trên hệ thống Docker Compose",
-   "2.117 kiểm tra đạt, 0 không đạt"
+   "48 bộ kịch bản qua API Gateway trên hệ thống Docker Compose",
+   "2.164 kiểm tra đạt, 0 không đạt"
   ],
   [
    "Kiểm chứng hình thức",
@@ -146,7 +151,7 @@
   ],
   [
    "modality",
-   101,
+   88,
    0
   ],
   [
@@ -176,7 +181,7 @@
   ],
   [
    "bao_ve_du_lieu",
-   50,
+   37,
    0
   ],
   [
@@ -317,6 +322,11 @@
   [
    "kafka_cong_link",
    37,
+   0
+  ],
+  [
+   "giam_sat",
+   73,
    0
   ],
   [

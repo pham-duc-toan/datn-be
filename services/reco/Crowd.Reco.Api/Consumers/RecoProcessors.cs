@@ -377,30 +377,4 @@ namespace Crowd.Reco.Api.Consumers
             return p.Blocked ? _redis.DatLoaiTruAsync(p.LabelerId, truong) : _redis.XoaLoaiTruAsync(p.LabelerId, truong);
         }
     }
-
-    /// <summary>
-    /// Du an mo / tam dung / chay lai / huy / dong thu bai → nap lai bo nho NGAY (khong doi chu ky 30 giay). Mot
-    /// processor chung cho nhieu loai event: chi danh thuc worker nap (gop nhieu event thanh mot lan nap).
-    /// </summary>
-    public sealed class NapLaiKhiDoiDuAn<TPayload> : IEventProcessor<TPayload>
-        where TPayload : class, IEventPayload
-    {
-        private readonly CatalogGoiY _catalog;
-
-        public NapLaiKhiDoiDuAn(CatalogGoiY catalog)
-        {
-            if (catalog == null)
-            {
-                throw new ArgumentNullException(nameof(catalog));
-            }
-
-            _catalog = catalog;
-        }
-
-        public Task XuLyAsync(EventEnvelope<TPayload> envelope, CancellationToken ct)
-        {
-            _catalog.YeuCauNapLai();
-            return Task.CompletedTask;
-        }
-    }
 }

@@ -66,7 +66,7 @@ KHOI = [
     ("b", "Mật khẩu băm bằng PBKDF2; access token JWT ký RS256 sống 15 phút, refresh token xoay vòng; xác thực hai lớp; thu hồi phiên tức thì "
           "khi đổi mật khẩu hoặc bị khoá; giới hạn 20 yêu cầu xác thực mỗi phút cho mỗi địa chỉ IP."),
     ("b", "Phân quyền theo vai trò và theo thành viên dự án; API nội bộ yêu cầu khoá riêng; chỉ API Gateway được mở ra mạng."),
-    ("b", "File mẫu chỉ xem qua đường dẫn mã hoá hết hạn sau 5 phút, chế độ làm bài phủ mã người xem; số giấy tờ tuỳ thân chỉ lưu dạng băm và bốn số cuối."),
+    ("b", "File mẫu chỉ xem qua đường dẫn mã hoá hết hạn sau 5 phút, chế độ làm bài ẩn nội dung khi rời trang hoặc mở công cụ nhà phát triển; số giấy tờ tuỳ thân chỉ lưu dạng băm và bốn số cuối."),
     ("li", "- Toàn vẹn dữ liệu tiền:"),
     ("b", "Sổ cái ghi kép bất biến: mỗi lần chuyển tiền đi từ một tài khoản sang một tài khoản với số tiền dương, chỉ được thêm, không sửa, "
           "không xoá; đối soát kiểm tra số dư từng tài khoản khớp lịch sử và tổng toàn hệ thống bằng 0."),
@@ -180,7 +180,7 @@ KHOI = [
         "Use case *Xử lý hồ sơ nghi gian lận* cho phép xem thông tin từng người trong hồ sơ (cấp độ, uy tín, lịch sử làm bài), xem từng câu trả lời của bài bị nghi, rồi bỏ qua hoặc xác nhận; khi xác nhận, quản trị viên có thể khoá tài khoản và/hoặc trừ một số điểm uy tín của từng người trong hồ sơ (người bị trừ nhận thông báo kèm lý do).",
         "Use case *Quản lý cài đặt hệ thống* cho phép đổi phí nền tảng, ngưỡng, thời hạn, chu kỳ worker; mọi thay đổi được ghi lịch sử.",
         "Use case *Quản lý mẫu bài toán và thẻ* cho phép quản lý các mẫu tập nhãn dựng sẵn và danh mục lĩnh vực, ngôn ngữ.",
-        "Use case *Xem lịch sử request, thống kê*, *Gửi thông báo toàn hệ thống*, *Chặn tên miền, vô hiệu hoá link* và *Tra mã người xem* hỗ trợ vận hành và truy vết.",
+        "Use case *Xem lịch sử request, thống kê*, *Gửi thông báo toàn hệ thống* và *Chặn tên miền, vô hiệu hoá link* hỗ trợ vận hành và truy vết.",
     )]], RONG),
     ("lbi", "- Module Cổng vượt link"),
     ("img", "h3_6_uc_cong_link.png", 6.0, "uc_cong_link", "Biểu đồ use case chi tiết module Cổng vượt link"),

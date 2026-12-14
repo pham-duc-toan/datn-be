@@ -1,0 +1,7 @@
+# Dung chung cho quality / ml / media (Python): khong co khoi x-dotnet-env, chi LOG_FORMAT.
+env:
+  LOG_FORMAT: json
+  # Trace -> otel-collector cua docker-compose.giam-sat.yml (cung mang compose, pod phan giai ten qua DNS Docker). Collector chua co thi service van chay.
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+  OTEL_TRACES_SAMPLER: parentbased_traceidratio
+  OTEL_TRACES_SAMPLER_ARG: "1.0"

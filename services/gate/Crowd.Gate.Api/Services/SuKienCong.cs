@@ -29,6 +29,13 @@ namespace Crowd.Gate.Api.Services
 
         /// <summary>Phi nen tang moi nhan.</summary>
         public long PhiMoiNhanVnd { get; set; }
+
+        /// <summary>
+        /// traceparent W3C cua request nop bai (giam sat 1a). Relay doc stream o tien trinh nen — khong con request goc —
+        /// nen ngu canh di cung muc stream roi vao header Kafka, de ben nhan (ledger / project) noi tiep trace cua khach.
+        /// null voi muc ghi truoc khi co truong nay.
+        /// </summary>
+        public string? TraceParent { get; set; }
     }
 
     /// <summary>Doc + hoan tat muc stream thanh su kien cuoi (ham thuan, test duoc).</summary>

@@ -53,14 +53,14 @@ namespace Crowd.Reco.Api.Services
     /// moi reco.cache_refresh_interval va ngay khi co event mo / dong du an. Request KHONG BAO GIO doi nap: ban moi dung o
     /// cho khac roi doi con tro mot lan (request dang chay van doc ban cu).
     /// </summary>
-    public sealed class CatalogGoiY : IDisposable
+    public sealed class CatalogGoiY : IDisposable, INapLaiCatalog
     {
         private readonly NguonDuAn _nguon;
         private readonly RecoRedis _redis;
         private readonly TimeProvider _clock;
         private readonly ILogger<CatalogGoiY> _logger;
         private readonly ConcurrentDictionary<Guid, DateTimeOffset> _moLuc = new ConcurrentDictionary<Guid, DateTimeOffset>();
-        private readonly SemaphoreSlim _coYeuCau = new SemaphoreSlim(0, 1);
+        private readonly TinHieuNapLai _coYeuCau = new TinHieuNapLai();
         private readonly SemaphoreSlim _dangNap = new SemaphoreSlim(1, 1);
         private AnhCatalog? _anh;
 
@@ -130,26 +130,19 @@ namespace Crowd.Reco.Api.Services
             return Anh.DuAn.TryGetValue(id, out p) ? p : null;
         }
 
-        /// <summary>Event mo / dong du an: danh thuc worker nap lai ngay (gop nhieu yeu cau thanh mot lan nap).</summary>
+        /// <summary>
+        /// Danh muc du an doi (mo / tam dung / chay lai / huy / dong thu bai): danh thuc worker nap lai ngay (gop nhieu yeu cau
+        /// thanh mot lan nap). Goi boi CatalogReloadListener — MOI ban reco tu nhan event qua queue rieng cua minh.
+        /// </summary>
         public void YeuCauNapLai()
         {
-            if (_coYeuCau.CurrentCount == 0)
-            {
-                try
-                {
-                    _coYeuCau.Release();
-                }
-                catch (SemaphoreFullException)
-                {
-                    // Da co yeu cau dang cho — mot lan nap la du.
-                }
-            }
+            _coYeuCau.Dat();
         }
 
         /// <summary>Cho toi khi co yeu cau nap lai hoac het thoi gian.</summary>
         public async Task ChoYeuCauAsync(TimeSpan toiDa, CancellationToken ct)
         {
-            await _coYeuCau.WaitAsync(toiDa, ct);
+            await _coYeuCau.ChoAsync(toiDa, ct);
         }
 
         private static MauXemTruocRam TaoMau(DongMauXemTruoc x)

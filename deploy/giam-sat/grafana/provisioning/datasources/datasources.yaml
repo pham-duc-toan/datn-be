@@ -1,0 +1,59 @@
+# Nguon du lieu cua Grafana — khai san, khong chinh tay. uid co dinh de bang dieu khien va lien ket tham chieu.
+apiVersion: 1
+prune: true
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 15s
+      httpMethod: POST
+
+  # Truy vet. Tu span nhay sang log cua trace do (Elasticsearch, truong app.trace_id).
+  - name: Tempo
+    uid: tempo
+    type: tempo
+    access: proxy
+    url: http://tempo:3200
+    editable: false
+    jsonData:
+      nodeGraph:
+        enabled: true
+      tracesToLogsV2:
+        datasourceUid: elasticsearch-logs
+        spanStartTimeShift: "-5m"
+        spanEndTimeShift: "5m"
+        filterByTraceID: false
+        filterBySpanID: false
+        customQuery: true
+        query: 'app.trace_id:"$${__trace.traceId}"'
+      tracesToMetrics:
+        datasourceUid: prometheus
+        spanStartTimeShift: "-5m"
+        spanEndTimeShift: "5m"
+        tags:
+          - { key: service.name, value: service }
+
+  # Log chung compose + cum (data stream crowd-logs, cung data view crowd-logs* trong Kibana).
+  # Tu dong log co app.trace_id nhay sang trace trong Tempo.
+  - name: Nhật ký (Elasticsearch)
+    uid: elasticsearch-logs
+    type: elasticsearch
+    access: proxy
+    url: http://elasticsearch:9200
+    editable: false
+    jsonData:
+      index: "crowd-logs*"
+      timeField: "@timestamp"
+      logMessageField: "app.Message"
+      logLevelField: "app.LogLevel"
+      maxConcurrentShardRequests: 5
+      dataLinks:
+        - field: app.trace_id
+          url: "$${__value.raw}"
+          urlDisplayLabel: "Xem trace"
+          datasourceUid: tempo

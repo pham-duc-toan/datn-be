@@ -1,5 +1,6 @@
 using System;
 using System.Text.Json;
+using System.Threading;
 using Confluent.Kafka;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -57,6 +58,12 @@ namespace Crowd.BuildingBlocks.RequestLog
         private readonly string _topic;
         private readonly int _tran;
         private readonly ILogger<GhiRequestKafka> _logger;
+        private int _daDong;
+
+        // Ghi giu khoa doc (nhieu request cung luc khong chan nhau), Dispose giu khoa ghi khi huy producer: Produce tren
+        // handle native da huy khong nem loi ma lam CHET tien trinh (access violation trong librdkafka). Khong Dispose
+        // khoa nay: request cuoi luc tat van co the vao Ghi.
+        private readonly ReaderWriterLockSlim _khoaDong = new ReaderWriterLockSlim(LockRecursionPolicy.NoRecursion);
 
         public GhiRequestKafka(IOptions<RequestLogOptions> options, ILogger<GhiRequestKafka> logger)
         {
@@ -96,6 +103,25 @@ namespace Crowd.BuildingBlocks.RequestLog
             _logger = logger;
         }
 
+        /// <summary>Dung cho test: dua san producer (vd da dong) de thu Dispose. DI chi xet constructor public nen khong dung toi.</summary>
+        internal GhiRequestKafka(IProducer<string, byte[]> producer, string topic, int tran, ILogger<GhiRequestKafka> logger)
+        {
+            if (producer == null)
+            {
+                throw new ArgumentNullException(nameof(producer));
+            }
+
+            if (logger == null)
+            {
+                throw new ArgumentNullException(nameof(logger));
+            }
+
+            _producer = producer;
+            _topic = topic;
+            _tran = tran;
+            _logger = logger;
+        }
+
         public void Ghi(BanGhiRequest banGhi)
         {
             if (banGhi == null)
@@ -103,8 +129,16 @@ namespace Crowd.BuildingBlocks.RequestLog
                 throw new ArgumentNullException(nameof(banGhi));
             }
 
+            _khoaDong.EnterReadLock();
             try
             {
+                if (Volatile.Read(ref _daDong) != 0)
+                {
+                    // Service dang tat: producer da / sap bi huy, bo ban ghi thay vi lam chet tien trinh.
+                    _logger.LogWarning("Lich su request: service dang tat, bo ban ghi {Id}", banGhi.Id);
+                    return;
+                }
+
                 byte[] noiDung = ThanhByte(banGhi, _tran);
                 Message<string, byte[]> m = new Message<string, byte[]>
                 {
@@ -121,6 +155,15 @@ namespace Crowd.BuildingBlocks.RequestLog
             catch (KafkaException ex)
             {
                 _logger.LogError(ex, "Lich su request: loi Kafka voi ban ghi {Id} — mat ban ghi nay", banGhi.Id);
+            }
+            catch (ObjectDisposedException)
+            {
+                // Producer bi dong o noi khac (khong qua Dispose cua lop nay): bo qua, khong lam hong request.
+                _logger.LogWarning("Lich su request: service dang tat, bo ban ghi {Id}", banGhi.Id);
+            }
+            finally
+            {
+                _khoaDong.ExitReadLock();
             }
         }
 
@@ -186,19 +229,48 @@ namespace Crowd.BuildingBlocks.RequestLog
             }
         }
 
-        /// <summary>Tat service: day not bo dem (toi da 10 giay) truoc khi dong.</summary>
+        /// <summary>Han day not bo dem luc tat service.</summary>
+        public static readonly TimeSpan HanDayBoDem = TimeSpan.FromSeconds(10);
+
+        /// <summary>
+        /// Tat service: day not bo dem (toi da <see cref="HanDayBoDem"/>) roi dong producer. IDEMPOTENT: DI dang ky cung mot
+        /// instance duoi hai kieu (GhiRequestKafka va IGhiRequest) nen goi Dispose hai lan; lan hai (hoac producer da dong
+        /// san) khong duoc nem — nem ObjectDisposedException luc tat la lam chet tien trinh bang crash thay vi tat gon.
+        /// </summary>
         public void Dispose()
         {
+            if (Interlocked.Exchange(ref _daDong, 1) != 0)
+            {
+                return;
+            }
+
             try
             {
-                _producer.Flush(TimeSpan.FromSeconds(10));
+                _producer.Flush(HanDayBoDem);
             }
             catch (KafkaException ex)
             {
                 _logger.LogWarning(ex, "Lich su request: khong day het bo dem luc tat service");
             }
+            catch (ObjectDisposedException)
+            {
+                // Producer da bi dong o noi khac: khong con gi de day.
+            }
 
-            _producer.Dispose();
+            // Co da bat: Ghi moi bo qua ngay. Cho cac Ghi dang Produce xong roi moi huy handle native.
+            _khoaDong.EnterWriteLock();
+            try
+            {
+                _producer.Dispose();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Da dong roi: coi nhu xong.
+            }
+            finally
+            {
+                _khoaDong.ExitWriteLock();
+            }
         }
     }
 }

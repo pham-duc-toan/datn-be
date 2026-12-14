@@ -1,0 +1,25 @@
+image: { repository: datn/gate }
+ports: { http: 8108 }
+# Image hien tai DA co /health/live + /health/ready (warm-up xong moi san sang) -> httpGet theo hop dong.
+resources:
+  requests: { cpu: 200m, memory: 192Mi }
+  limits: { cpu: "1500m", memory: 512Mi }
+hpa: { enabled: true, minReplicas: 2, maxReplicas: 4, cpuUtilization: 70 }
+# Mo ra may o 127.0.0.1:28108 (kind-config.yaml) de E2E goi thang, giong 18108 cua compose.
+service: { type: NodePort, nodePort: 30108 }
+env:
+  OTEL_SERVICE_NAME: gate-svc
+  ASPNETCORE_URLS: http://+:8108
+  ConnectionStrings__GateDb: Host=db-gate;Port=5432;Database=gate_db;Username=gate_user;Password=$(DB_GATE_PASSWORD);Maximum Pool Size=10
+  Gate__Redis: redis-gate:6379
+  Gate__ClickHouse: Host=ch-gate;Port=8123;Username=gate_user;Password=$(DB_GATE_PASSWORD);Database=gate_db
+  ForwardedHeaders__TrustedNetworks__0: 10.244.0.0/16
+  # NodePort (28107 / 28108) tu may: nguon thay trong pod la cau noi docker cua mang kind (172.18.0.0/16) — tin de E2E gia lap IP khach bang X-Forwarded-For.
+  # Chi la cong demo goi thang; production khong mo NodePort nay.
+  ForwardedHeaders__TrustedNetworks__1: 172.18.0.0/16
+  # Khoa Turnstile TEST cua Cloudflare (moi token deu dat) — giong gia tri mac dinh cua compose khi .env khong dat.
+  Gate__Turnstile__SiteKey: 1x00000000000000000000AA
+  Gate__Turnstile__SecretKey: 1x0000000000000000000000000000000AA
+  ConnectionStrings__ProjectRead: Host=db-project;Port=5432;Database=project_db;Username=gate_reader;Password=$(DB_READER_GATE_PASSWORD);Maximum Pool Size=3
+  ConnectionStrings__LedgerRead: Host=db-ledger;Port=5432;Database=ledger_db;Username=gate_reader;Password=$(DB_READER_GATE_PASSWORD);Maximum Pool Size=3
+  ConnectionStrings__LinkRead: Host=db-link;Port=5432;Database=link_db;Username=gate_reader;Password=$(DB_READER_GATE_PASSWORD);Maximum Pool Size=3

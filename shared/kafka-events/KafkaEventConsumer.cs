@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Confluent.Kafka;
 using Crowd.BuildingBlocks.Messaging;
+using Crowd.BuildingBlocks.Observability;
 using Crowd.BuildingBlocks.Persistence.Consumers;
 using Crowd.BuildingBlocks.Persistence.Idempotency;
 using Crowd.BuildingBlocks.Settings;
@@ -216,9 +218,37 @@ namespace Crowd.BuildingBlocks.KafkaEvents
             catch (EventContractException ex)
             {
                 // Sai hop dong: thu lai bao nhieu lan cung sai → .dlt ngay.
+                CrowdTelemetry.GhiEventDaNhan(TPayload.EventType, CrowdTelemetry.KetQuaDead);
                 await DayDltAsync(m, Guid.CreateVersion7(), QuyetDinhKafka.LoaiSaiHopDong, ex.Message, ex, stop);
                 return;
             }
+
+            // Span NHAN noi tiep span gui qua header traceparent cua ban ghi (giam sat 1a); handler chay BEN TRONG span.
+            string? traceParentTin = null;
+            byte[]? giaTriHeader;
+            if (m.Message.Headers != null && m.Message.Headers.TryGetLastBytes(CrowdTelemetry.HeaderTraceParent, out giaTriHeader))
+            {
+                traceParentTin = TraceContext.DocGiaTriHeader(giaTriHeader);
+            }
+
+            Activity? span = TraceContext.BatDauNhan(
+                _tenHandler + " process", "kafka", m.Topic, m.Topic, traceParentTin, envelope.CorrelationId);
+            try
+            {
+                await XuLyEnvelopeAsync(consumer, m, envelope, stop);
+            }
+            finally
+            {
+                if (span != null)
+                {
+                    span.Dispose();
+                }
+            }
+        }
+
+        private async Task XuLyEnvelopeAsync(
+            IConsumer<string, byte[]> consumer, ConsumeResult<string, byte[]> m, EventEnvelope<TPayload> envelope, CancellationToken stop)
+        {
 
             BoXuLyBanGhi bo = new BoXuLyBanGhi(
                 token => ChayHandlerAsync(envelope, token),
@@ -229,6 +259,15 @@ namespace Crowd.BuildingBlocks.KafkaEvents
                 _o.SoLanThuToiDa);
 
             KetQuaBanGhi kq = await bo.ChayAsync(stop);
+
+            // Ket cuc cuoi cua ban ghi: xong / bo qua = ok; ca ky thuat va chep sang .dlt = dead (cac lan thu lai da dem "retry").
+            bool thanhCong = kq.KetCuc == KetCucBanGhi.Xong || kq.KetCuc == KetCucBanGhi.BoQua;
+            CrowdTelemetry.GhiEventDaNhan(TPayload.EventType, thanhCong ? CrowdTelemetry.KetQuaOk : CrowdTelemetry.KetQuaDead);
+            if (!thanhCong && kq.Loi != null)
+            {
+                TraceContext.DanhDauLoi(Activity.Current, kq.Loi);
+            }
+
             switch (kq.KetCuc)
             {
                 case KetCucBanGhi.BoQua:
@@ -366,6 +405,7 @@ namespace Crowd.BuildingBlocks.KafkaEvents
             }
 
             TimeSpan cho = ThuLaiEvent.ChoTruocKhiThuLai(lan - 1, toiDa);
+            CrowdTelemetry.GhiEventDaNhan(TPayload.EventType, CrowdTelemetry.KetQuaRetry);
             _logger.LogWarning("Kafka {Nhom}: xu ly ban ghi that bai (lan {Lan}/{ToiDa}), thu lai sau {Cho}", _tenHandler, lan, _o.SoLanThuToiDa, cho);
             return Task.Delay(cho, ct);
         }

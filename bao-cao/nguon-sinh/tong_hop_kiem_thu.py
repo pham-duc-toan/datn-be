@@ -21,7 +21,7 @@ MO_TA = {
     "bao_mat_tai_khoan": "Đăng ký, xác thực email, xác thực hai lớp, quên mật khẩu, thu hồi phiên",
     "cong_thanh_toan": "Nạp tiền qua cổng thanh toán thử nghiệm, webhook có chữ ký, chống ghi trùng",
     "hang_doi_duyet": "Duyệt xác minh danh tính, duyệt dự án, duyệt rút tiền",
-    "bao_ve_du_lieu": "Bảo vệ dữ liệu mẫu: link xem ký hạn ngắn (sửa → 403, hết hạn → 410), phát theo đoạn, tra mã người xem",
+    "bao_ve_du_lieu": "Bảo vệ dữ liệu mẫu: link xem ký hạn ngắn (sửa → 403, hết hạn → 410), phát theo đoạn",
     "grpc_phu_thuoc": "Hành vi đúng khi dịch vụ được gọi qua gRPC tạm ngừng",
     "hoa_don": "Thống kê chi tiêu theo dự án và tháng, xuất bảng kê phí dịch vụ PDF có giới hạn số lần",
     "goi_y": "Feed chợ dự án cá nhân hoá, thích dự án, phạt mềm dự án đã lướt qua",
@@ -31,6 +31,7 @@ MO_TA = {
     "gui_duyet_lai": "Từ chối về Nháp, gửi duyệt lại với ký quỹ theo từng lần, rút gửi duyệt, quá hạn duyệt",
     "kafka_cong_link": "Cổng link qua Kafka: khoá phân vùng, message hỏng vào hàng lỗi kèm một email kỹ thuật, message trùng chỉ trả tiền một lần",
     "kafka_pha_hoai": "Tắt rồi bật cơ sở dữ liệu ledger, project và Kafka giữa lúc khách vượt link: không mất lượt, sổ cái vẫn khớp",
+    "giam_sat": "Số liệu nghiệp vụ tăng đúng sau thao tác thật, dấu vết nộp bài nối qua nhiều dịch vụ và log, kiểm tra sẵn sàng khi cơ sở dữ liệu tắt, email cảnh báo dịch vụ ngừng",
     "lich_su_request":"Lịch sử request giữ nguyên nội dung hai chiều, chỉ thêm, không mất khi ClickHouse hoặc Kafka tạm dừng; thống kê ngày đã chốt khớp dịch vụ chủ",
 }
 e2e = []

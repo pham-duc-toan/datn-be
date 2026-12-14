@@ -12,7 +12,7 @@ import aio_pika
 import uvicorn
 from fastapi import FastAPI
 
-from app import settings_store, settings_sync
+from app import settings_store, settings_sync, telemetry
 from app.xem_truoc import XemTruocSan
 from app.api import router
 from app.config import settings
@@ -20,7 +20,14 @@ from app.errors import LoiApi, xu_ly_loi_api
 from app.grant import doc_khoa
 
 cau_hinh_log()
+# Quan sat (giam sat 1a): dung TRUOC khi tao ket noi / HTTP de instrumentation bat duoc.
+telemetry.khoi_tao("media-svc")
 log = logging.getLogger("media-svc")
+
+
+async def _kiem_rabbit() -> str | None:
+    cfg = settings()
+    return None if await telemetry.noi_duoc_tcp(cfg.rabbit_host, cfg.rabbit_port) else "khong_ket_noi_duoc_rabbitmq"
 
 
 async def noi_rabbitmq(cfg) -> aio_pika.abc.AbstractRobustConnection:
@@ -62,6 +69,9 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="media-svc", lifespan=lifespan)
 app.add_exception_handler(LoiApi, xu_ly_loi_api)
 app.include_router(router)
+# /metrics, /health/live, /health/ready + span cho moi request. media-svc KHONG co database rieng: san sang = da qua warm-up
+# setting (lifespan xong moi nhan request) + RabbitMQ (chi "degraded" khi sap, tru khi HEALTH_BROKER_REQUIRED=true).
+telemetry.gan_vao(app, "media-svc", [telemetry.PhepKiem("rabbitmq", _kiem_rabbit, bat_buoc=False)])
 
 
 @app.get("/health")

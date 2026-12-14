@@ -1,5 +1,7 @@
 using System;
+using System.Linq;
 using Crowd.BuildingBlocks.Messaging;
+using Crowd.BuildingBlocks.Observability;
 using Crowd.BuildingBlocks.Persistence.Consumers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -37,6 +39,28 @@ namespace Crowd.BuildingBlocks.KafkaEvents
             }
 
             services.Configure<KafkaEventOptions>(muc);
+
+            // Phep kiem san sang cho /health/ready: Kafka con nhan ket noi TCP khong. Chi canh bao ("degraded", van 200)
+            // vi gate giu su kien trong Redis Stream khi Kafka sap (kien truc 3.75); dat Health:BrokerRequired=true neu muon
+            // Kafka sap keo pod ra khoi load balancer. Dang ky MOT lan du AddKafkaEvents duoc goi nhieu lan.
+            if (!services.Any(d => d.ServiceType == typeof(KafkaEventProducer)))
+            {
+                bool batBuoc = string.Equals(configuration["Health:BrokerRequired"], "true", StringComparison.OrdinalIgnoreCase);
+                string bootstrap = o.Bootstrap;
+                services.AddCrowdReadyCheck("kafka", async (sp, ct) =>
+                {
+                    string host;
+                    int cong;
+                    if (!KiemTraTcp.TachDiaChiDauTien(bootstrap, 9092, out host, out cong))
+                    {
+                        return "cau_hinh_kafka_sai";
+                    }
+
+                    bool noiDuoc = await KiemTraTcp.NoiDuocAsync(host, cong, TimeSpan.FromSeconds(1.5), ct).ConfigureAwait(false);
+                    return noiDuoc ? null : "khong_ket_noi_duoc_kafka";
+                }, batBuoc);
+            }
+
             services.TryAddSingleton<KafkaEventProducer>();
             return services;
         }

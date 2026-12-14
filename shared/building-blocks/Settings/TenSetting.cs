@@ -160,6 +160,7 @@ namespace Crowd.BuildingBlocks.Settings
             { "notification.cleanup_interval", "Chu kỳ dọn thông báo" },
             { "notification.realtime_ticket_ttl", "Hạn vé WebSocket" },
             { "notification.email_max_attempts", "Số lần gửi lại email lỗi" },
+            { "notification.email_lease", "Thời gian nhận lại lô email gửi dở" },
             { "notification.broadcast_email_per_minute", "Tốc độ gửi email thông báo hệ thống" },
             { "outbox.poll_interval", "Outbox nghỉ khi rảnh" },
             { "outbox.batch_size", "Số event mỗi lô outbox" },
@@ -216,6 +217,7 @@ namespace Crowd.BuildingBlocks.Settings
             { "reco.ab_treatment_percent", "Tỉ lệ labeler dùng thử gợi ý mới" },
             { "reco.event_flush_interval", "Chu kỳ ghi lượt xem thẻ chợ" },
             { "reco.event_batch_size", "Số lượt xem thẻ chợ mỗi lô" },
+            { "reco.event_claim_idle", "Thời gian nhận lại lượt xem thẻ chợ bị bỏ dở" },
             { "reco.model_check_interval", "Chu kỳ kiểm tra cách gợi ý mới" },
         };
 

@@ -279,6 +279,11 @@
   ],
   // địa chỉ của gateway
   "GlobalConfiguration": {
-    "BaseUrl": "http://localhost:8080"
+    "BaseUrl": "http://localhost:8080",
+    // Ket noi xuong service song toi da 4 giay (< preStopSleepSeconds 8 cua chart K8s): pod dang tat duoc bo khoi Service truoc,
+    // het 4 giay gateway da bo moi ket noi cu toi no -> khong gui request vao ket noi pod cu vua dong luc nhan SIGTERM (502).
+    "HttpHandlerOptions": {
+      "PooledConnectionLifetimeSeconds": 4
+    }
   }
 }

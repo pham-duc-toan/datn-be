@@ -1,0 +1,32 @@
+# Tempo mot tien trinh, luu trace tren dia cuc bo, giu 3 ngay (quyet dinh D3). Chi nhan trace tu OpenTelemetry Collector;
+# Grafana doc qua cong 3200. Khong mo cong ra may.
+server:
+  http_listen_port: 3200
+  log_level: warn
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+
+ingester:
+  max_block_duration: 5m
+
+compactor:
+  compaction:
+    block_retention: 72h
+
+storage:
+  trace:
+    backend: local
+    wal:
+      path: /var/tempo/wal
+    local:
+      path: /var/tempo/blocks
+
+usage_report:
+  reporting_enabled: false

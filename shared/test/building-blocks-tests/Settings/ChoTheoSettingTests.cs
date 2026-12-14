@@ -10,7 +10,7 @@ namespace Crowd.BuildingBlocks.Tests.Settings
     {
         private const string Khoa = "worker.interval";
 
-        /// <summary>Setting gia: chu ky doi duoc giua chung.</summary>
+        /// <summary>Setting gia: chu ky co dinh.</summary>
         private sealed class SettingGia : ISettings
         {
             private long _ticks;
@@ -20,14 +20,61 @@ namespace Crowd.BuildingBlocks.Tests.Settings
                 _ticks = chuKy.Ticks;
             }
 
-            public void Doi(TimeSpan chuKy)
+            public TimeSpan ThoiGian(string key)
             {
-                Interlocked.Exchange(ref _ticks, chuKy.Ticks);
+                return TimeSpan.FromTicks(Interlocked.Read(ref _ticks));
+            }
+
+            public bool DungSai(string key)
+            {
+                throw new NotSupportedException();
+            }
+
+            public int SoNguyen(string key)
+            {
+                throw new NotSupportedException();
+            }
+
+            public long SoLon(string key)
+            {
+                throw new NotSupportedException();
+            }
+
+            public double SoThuc(string key)
+            {
+                throw new NotSupportedException();
+            }
+
+            public string Chuoi(string key)
+            {
+                throw new NotSupportedException();
+            }
+        }
+
+        /// <summary>
+        /// Setting doi theo SO LAN DOC (khong theo gio): lan doc dau tra chu ky dau, tu lan hai tra chu ky moi. Mo phong
+        /// admin doi setting ngay sau nhip dau ma khong phu thuoc may ban hay ranh (chay song song van tat dinh).
+        /// </summary>
+        private sealed class SettingDoiSauLanDau : ISettings
+        {
+            private readonly TimeSpan _dau;
+            private readonly TimeSpan _sau;
+            private int _soLanDoc;
+
+            public SettingDoiSauLanDau(TimeSpan dau, TimeSpan sau)
+            {
+                _dau = dau;
+                _sau = sau;
+            }
+
+            public int SoLanDoc
+            {
+                get { return Volatile.Read(ref _soLanDoc); }
             }
 
             public TimeSpan ThoiGian(string key)
             {
-                return TimeSpan.FromTicks(Interlocked.Read(ref _ticks));
+                return Interlocked.Increment(ref _soLanDoc) == 1 ? _dau : _sau;
             }
 
             public bool DungSai(string key)
@@ -70,30 +117,27 @@ namespace Crowd.BuildingBlocks.Tests.Settings
         [Fact]
         public async Task Rut_ngan_chu_ky_giua_chung_thi_ket_thuc_som()
         {
-            // Bat dau cho 30 giay; 200 ms sau admin doi xuong 100 ms → phai xong ngay o nhip ke.
-            SettingGia s = new SettingGia(TimeSpan.FromSeconds(30));
+            // Lan doc dau: 30 giay; tu nhip sau admin da rut xuong 100 ms → xong o nhip ke, khong ngu not 30 giay.
+            SettingDoiSauLanDau s = new SettingDoiSauLanDau(TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(100));
             Stopwatch dh = Stopwatch.StartNew();
 
-            Task cho = ChoTheoSetting.ChoAsync(s, Khoa, TimeSpan.FromMilliseconds(50), CancellationToken.None);
-            await Task.Delay(200);
-            s.Doi(TimeSpan.FromMilliseconds(100));
-            await cho;
+            await ChoTheoSetting.ChoAsync(s, Khoa, TimeSpan.FromMilliseconds(50), CancellationToken.None);
 
-            Assert.True(dh.Elapsed < TimeSpan.FromSeconds(5), dh.Elapsed.ToString());
+            Assert.True(s.SoLanDoc >= 2, "phai doc lai setting moi nhip");
+            Assert.True(dh.Elapsed < TimeSpan.FromSeconds(10), dh.Elapsed.ToString());
         }
 
         [Fact]
         public async Task Keo_dai_chu_ky_giua_chung_thi_cho_them()
         {
-            SettingGia s = new SettingGia(TimeSpan.FromMilliseconds(200));
+            // Lan doc dau: 200 ms; tu nhip sau admin da keo len 600 ms → phai cho du 600 ms tinh tu luc bat dau.
+            // Doi theo so lan doc nen khong con dua voi Task.Delay cua test (may ban, nhip dau dai hon 200 ms).
+            SettingDoiSauLanDau s = new SettingDoiSauLanDau(TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(600));
             Stopwatch dh = Stopwatch.StartNew();
 
-            Task cho = ChoTheoSetting.ChoAsync(s, Khoa, TimeSpan.FromMilliseconds(50), CancellationToken.None);
-            await Task.Delay(50);
-            s.Doi(TimeSpan.FromMilliseconds(600));
-            await cho;
+            await ChoTheoSetting.ChoAsync(s, Khoa, TimeSpan.FromMilliseconds(50), CancellationToken.None);
 
-            Assert.True(dh.Elapsed >= TimeSpan.FromMilliseconds(590), dh.Elapsed.ToString());
+            Assert.True(dh.Elapsed >= TimeSpan.FromMilliseconds(600), dh.Elapsed.ToString());
         }
 
         [Fact]

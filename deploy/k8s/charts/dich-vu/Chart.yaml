@@ -1,0 +1,6 @@
+apiVersion: v2
+name: dich-vu
+description: Chart dung chung cho 13 service ung dung cua he thong (moi service la mot release, tham so rieng o deploy/k8s/values/<ten>.yaml)
+type: application
+version: 0.1.0
+appVersion: "demo"

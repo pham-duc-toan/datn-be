@@ -98,15 +98,64 @@ namespace Crowd.Payment.Api.Services
             _logger = logger;
         }
 
-        /// <summary>Mot vong: doi soat lai cac ngay admin yeu cau (da xong, khong qua 31 ngay), roi moi ngay moi da du
-        /// dieu kien, theo thu tu, toi da 31 ngay.</summary>
-        public async Task ChayAsync(IReadOnlyList<DateOnly> ngayLamLai, CancellationToken ct)
+        /// <summary>
+        /// Admin bam "doi soat lai ngay X": ghi yeu cau BEN (upsert theo ngay). Job (ban nao lay duoc khoa) doc thay va lam; xong moi
+        /// xoa (kiem-nhieu-ban 5.11). Ban nhan lenh khong can giu khoa.
+        /// </summary>
+        public async Task GhiYeuCauLamLaiAsync(DateOnly ngay, CancellationToken ct)
         {
-            if (ngayLamLai == null)
+            DateTimeOffset bayGio = _clock.GetUtcNow();
+            using (IServiceScope scope = _scopeFactory.CreateScope())
             {
-                throw new ArgumentNullException(nameof(ngayLamLai));
+                PaymentDbContext db = scope.ServiceProvider.GetRequiredService<PaymentDbContext>();
+                await db.Database.ExecuteSqlInterpolatedAsync(
+                    $@"INSERT INTO gateway_reconcile_requests (day, requested_at) VALUES ({ngay}, {bayGio})
+                       ON CONFLICT (day) DO UPDATE SET requested_at = EXCLUDED.requested_at",
+                    ct);
+            }
+        }
+
+        /// <summary>Con yeu cau lam lai chua xu ly khong (worker rut ngan thoi gian cho khi con).</summary>
+        public async Task<bool> CoYeuCauLamLaiAsync(CancellationToken ct)
+        {
+            using (IServiceScope scope = _scopeFactory.CreateScope())
+            {
+                PaymentDbContext db = scope.ServiceProvider.GetRequiredService<PaymentDbContext>();
+                return await db.YeuCauDoiSoatCong.AsNoTracking().AnyAsync(ct);
+            }
+        }
+
+        /// <summary>Cac yeu cau lam lai dang cho, ngay cu nhat truoc, toi da <see cref="SoNgayToiDaMoiLan"/>.</summary>
+        public async Task<List<YeuCauDoiSoatCong>> DocYeuCauLamLaiAsync(CancellationToken ct)
+        {
+            using (IServiceScope scope = _scopeFactory.CreateScope())
+            {
+                PaymentDbContext db = scope.ServiceProvider.GetRequiredService<PaymentDbContext>();
+                return await db.YeuCauDoiSoatCong.AsNoTracking().OrderBy(x => x.Day).Take(SoNgayToiDaMoiLan).ToListAsync(ct);
+            }
+        }
+
+        /// <summary>Xoa yeu cau chi khi no van la ban da doc: admin bam them luc job dang chay thi yeu cau moi duoc giu.</summary>
+        public async Task XoaYeuCauLamLaiAsync(YeuCauDoiSoatCong daDoc, CancellationToken ct)
+        {
+            if (daDoc == null)
+            {
+                throw new ArgumentNullException(nameof(daDoc));
             }
 
+            using (IServiceScope scope = _scopeFactory.CreateScope())
+            {
+                PaymentDbContext db = scope.ServiceProvider.GetRequiredService<PaymentDbContext>();
+                DateOnly ngay = daDoc.Day;
+                DateTimeOffset luc = daDoc.RequestedAt;
+                await db.YeuCauDoiSoatCong.Where(x => x.Day == ngay && x.RequestedAt <= luc).ExecuteDeleteAsync(ct);
+            }
+        }
+
+        /// <summary>Mot vong: doi soat lai cac ngay admin yeu cau (luu ben o gateway_reconcile_requests; da xong, khong qua 31 ngay),
+        /// roi moi ngay moi da du dieu kien, theo thu tu, toi da 31 ngay.</summary>
+        public async Task ChayAsync(CancellationToken ct)
+        {
             await using (NpgsqlConnection khoa = new NpgsqlConnection(_pgPayment))
             {
                 await khoa.OpenAsync(ct);
@@ -128,16 +177,18 @@ namespace Crowd.Payment.Api.Services
                     return;
                 }
 
-                // Lam lai chi ngay DA doi soat (< batDau): ngay chua toi luot se duoc lam theo thu tu ben duoi.
-                int lamLai = 0;
-                foreach (DateOnly n in ngayLamLai)
+                // Lam lai chi ngay DA doi soat (< batDau): ngay chua toi luot se duoc lam theo thu tu ben duoi. Yeu cau chi xoa SAU khi
+                // doi soat xong ngay do (loi giua chung thi vong sau lam lai); yeu cau cho ngay chua toi luot cung xoa vi se duoc lam
+                // theo thu tu ben duoi.
+                foreach (YeuCauDoiSoatCong y in await DocYeuCauLamLaiAsync(ct))
                 {
-                    if (n < batDau.Value && lamLai < SoNgayToiDaMoiLan)
+                    if (y.Day < batDau.Value)
                     {
-                        _logger.LogInformation("Doi soat payment ↔ so cai: lam lai ngay {Ngay} theo yeu cau", n);
-                        await DoiSoatNgayAsync(n, ct);
-                        lamLai++;
+                        _logger.LogInformation("Doi soat payment ↔ so cai: lam lai ngay {Ngay} theo yeu cau", y.Day);
+                        await DoiSoatNgayAsync(y.Day, ct);
                     }
+
+                    await XoaYeuCauLamLaiAsync(y, ct);
                 }
 
                 DateOnly d = batDau.Value;

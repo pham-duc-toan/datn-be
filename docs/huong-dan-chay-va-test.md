@@ -99,8 +99,36 @@ Chế độ chạy service trên máy (mục 0, `docker-compose.infra.yml` + `ap
 | `InternalApi__ProjectGrpcUrl` (gate, identity, ledger: `http://project:9102`) | gate-svc kéo mẫu + câu vàng của dự án bật cổng link qua gRPC lúc publish (kiến trúc 3.23); identity đọc số câu được chấp nhận / bảng xếp hạng, ledger đọc tên dự án in hoá đơn (3.24). Dev: `http://localhost:9102` (appsettings.Development.json) |
 | `InternalApi__IdentityGrpcUrl` (project: `http://identity:9101`), `InternalApi__QualityGrpcUrl` (project: `http://quality:9201`) | project-svc hỏi identity lúc mời / vào dự án / mở bài, nhờ quality gộp nhãn cho kết quả giao người thuê (3.24). identity mở thêm cổng gRPC `Kestrel__Endpoints__Grpc__Url` (9101); quality `QUALITY_GRPC_PORT` (9201). Dev: `localhost:9101` / `localhost:9201` |
 | `QUALITY_PROJECT_GRPC` (`project:9102`), `QUALITY_INTERNAL_API_KEY` | quality-svc đọc đề bài / bài nộp / nhãn qua gRPC nội bộ của project-svc (kiến trúc 3.22). project-svc mở hai cổng: `Kestrel__Endpoints__Http__Url` (8102, REST) và `Kestrel__Endpoints__Grpc__Url` (9102, HTTP/2). Chạy quality ngoài Docker: mặc định `localhost:9102`. Sửa `contracts/grpc/**/*.proto` thì sinh lại stub Python: `services/quality/.venv/Scripts/python services/quality/sinh_grpc.py` |
+| `OTEL_SERVICE_NAME`, `OTEL_EXPORTER_OTLP_ENDPOINT` (compose: `http://otel-collector:4317`), `OTEL_TRACES_SAMPLER=parentbased_traceidratio`, `OTEL_TRACES_SAMPLER_ARG=1.0` | Quan sát (kiến trúc 3.76, hợp đồng `docs/giam-sat-va-k8s.md`): mọi service đặt sẵn trong compose. Không đặt endpoint (hoặc Collector chưa dựng) thì service vẫn chạy bình thường, chỉ không xuất trace. Số liệu Prometheus ở `GET /metrics`, kiểm tra sống / sẵn sàng ở `GET /health/live`, `/health/ready` của từng service (cổng nội bộ; gateway không chuyển tiếp). `Health__BrokerRequired=true` (Python `HEALTH_BROKER_REQUIRED=true`): broker sập cũng làm `/health/ready` trả 503 (mặc định chỉ báo `degraded`) |
 | `Logging__Console__FormatterName=json` (.NET), `LOG_FORMAT=json` (python) | Log một dòng JSON mỗi bản ghi → Filebeat → Elasticsearch (data stream `crowd-logs`, giữ 7 ngày); xem ở Kibana `http://localhost:15601` (stack demo, kiến trúc 3.27) |
 | setting `ops.alert_email` | Email đội kỹ thuật nhận cảnh báo lỗi hệ thống: hàng lỗi (DLQ) có message (kiến trúc 3.29) và từng ca dữ liệu hỏng / code lỗi (`ops.technical_alert`, mỗi ca một email — kiến trúc 3.74). Trống = chỉ ghi log Error. Admin không còn trang "Việc cần xử lý tay" / thẻ "Tình trạng hệ thống": đội kỹ thuật xem hàng lỗi ở RabbitMQ management (cổng 25672 trên stack demo), log ở Kibana (`app.LogLevel : Error`), email thử ở Mailpit (cổng 18025) |
+
+## 0.1b Giám sát và chạy trên Kubernetes
+
+Chi tiết: [deploy/giam-sat/README.md](../deploy/giam-sat/README.md), [deploy/k8s/README.md](../deploy/k8s/README.md), hợp đồng ở [giam-sat-va-k8s.md](giam-sat-va-k8s.md), xử lý từng cảnh báo ở [runbook-canh-bao.md](runbook-canh-bao.md).
+
+```bash
+bash deploy/giam-sat/bat.sh      # Prometheus, Grafana, Alertmanager, Tempo, OTel Collector (stack demo phải đang chạy)
+bash deploy/giam-sat/tat.sh      # tắt, giữ dữ liệu
+```
+
+| Thành phần | Địa chỉ |
+|---|---|
+| Grafana (thư mục "Đồ án DATN", 4 bảng) | http://127.0.0.1:13000 — xem không cần đăng nhập; sửa bảng: `admin` + mật khẩu trong `deploy/giam-sat/secrets/grafana.env` (`bat.sh` tự đồng bộ) |
+| Prometheus / Alertmanager | http://127.0.0.1:19090 / http://127.0.0.1:19093 |
+| Email cảnh báo | Mailpit http://127.0.0.1:18025 |
+| Số liệu gateway | cổng vận hành `9464` (`Ops:Port`), chỉ trong mạng nội bộ; cổng công khai 18080 trả 404 cho `/metrics`, `/health/*` |
+
+Chạy 13 service trên cụm kind (kho dữ liệu vẫn ở compose), gateway cụm ở http://127.0.0.1:28080:
+
+```bash
+bash deploy/k8s/scripts/dung-cum.sh && bash deploy/k8s/scripts/tao-secret.sh && bash deploy/k8s/scripts/nap-image.sh
+bash deploy/k8s/scripts/tam-dung-compose.sh && bash deploy/k8s/scripts/cai-dich-vu.sh
+E2E_PROFILE=k8s PYTHONIOENCODING=utf-8 python tests/e2e/e2e_k8s.py     # pod chết, rollout, HPA, IP thật, thu hồi phiên
+bash deploy/k8s/scripts/go-dich-vu.sh && bash deploy/k8s/scripts/bat-lai-compose.sh   # trả về compose
+```
+
+`bat-lai-compose.sh` dùng `docker compose up -d --no-deps`: image đã build lại thì container được tạo lại bằng image mới.
 
 ## 0.2 Bộ test E2E và CI
 
@@ -156,11 +184,24 @@ Mật khẩu RabbitMQ (để kiểm DLQ) E2E đọc từ biến `E2E_RABBIT_PASS
 
 Kết quả từng bộ ghi vào `tests/e2e/ket-qua/`. Địa chỉ và tên container đọc từ `moi_truong.py` (`E2E_PROFILE`, `E2E_GATEWAY`...).
 
-**CI** (`.github/workflows/ci.yml`, mỗi push và pull request):
-1. `unit`: `dotnet test -c Release` và `pytest` của quality-svc.
-2. `e2e`: `python deploy/tao_env.py` (mật khẩu ngẫu nhiên) → `docker compose -f docker-compose.demo.yml up --build` trên máy sạch → `cho_san_sang.py` → `chay_hoi_quy.py`. Lỗi thì tải log mọi container về dạng artifact.
-
 ---
+
+### Test chạy nhiều bản (cần Postgres / Redis tạm)
+
+Một số test chứng minh "hai bản cùng chạy không làm trùng" (khoá tư vấn, hạn thuê nạp mẫu, gửi email giữa lô, yêu cầu đối soát bền, nhận lại mục chờ của relay — kiến trúc 3.77) cần Postgres / Redis **thật**. Chúng bị bỏ qua nếu không đặt biến môi trường nên `dotnet test datn.slnx` / `pytest` vẫn xanh. Chạy bằng container tạm RIÊNG (không đụng stack demo):
+
+```bash
+docker run -d --rm --name datn-test-pg -e POSTGRES_PASSWORD=test -p 55432:5432 postgres:16-alpine
+docker run -d --rm --name datn-test-pgvector -e POSTGRES_PASSWORD=test -p 55433:5432 pgvector/pgvector:pg16   # chỉ cho test migration của ml
+docker run -d --rm --name datn-test-redis -p 56379:6379 redis:7-alpine
+
+DATN_TEST_PG="Host=127.0.0.1;Port=55432;Username=postgres;Password=test" DATN_TEST_REDIS=127.0.0.1:56379 dotnet test datn.slnx
+cd services/quality && DATN_TEST_PG=postgresql://postgres:test@127.0.0.1:55432/postgres .venv/Scripts/python -m pytest tests/test_khoa_khoi_dong.py
+cd services/ml      && DATN_TEST_PG=postgresql://postgres:test@127.0.0.1:55433/postgres .venv/Scripts/python -m pytest tests/test_khoa_khoi_dong.py
+docker stop datn-test-pg datn-test-pgvector datn-test-redis
+```
+
+Mỗi test tự tạo một database riêng rồi xoá.
 
 ## 1. Yêu cầu
 

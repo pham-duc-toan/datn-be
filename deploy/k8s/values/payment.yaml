@@ -1,0 +1,30 @@
+image: { repository: datn/payment }
+ports: { http: 8106 }
+env:
+  OTEL_SERVICE_NAME: payment-svc
+  ASPNETCORE_URLS: http://+:8106
+  ConnectionStrings__PaymentDb: Host=db-payment;Port=5432;Database=payment_db;Username=payment_user;Password=$(DB_PAYMENT_PASSWORD);Maximum Pool Size=10
+  ConnectionStrings__LedgerRead: Host=db-ledger;Port=5432;Database=ledger_db;Username=payment_reader;Password=$(DB_READER_PAYMENT_PASSWORD);Maximum Pool Size=3
+  ConnectionStrings__IdentityRead: Host=db-identity;Port=5432;Database=identity_db;Username=payment_reader;Password=$(DB_READER_PAYMENT_PASSWORD);Maximum Pool Size=3
+  ForwardedHeaders__TrustedNetworks__0: 10.244.0.0/16
+  # Cong nap that: compose lay khoa tu .env (khong co thi cong TAT). Cum chay o che do cong TAT; muon bat thi
+  # them khoa vao Secret datn-secrets (VNPAY_TMN_CODE, ...) roi khai bao $(VNPAY_TMN_CODE) o day.
+  PaymentProviders__VnPay__TmnCode: ""
+  PaymentProviders__VnPay__HashSecret: ""
+  PaymentProviders__VnPay__PayUrl: https://sandbox.vnpayment.vn/paymentv2/vpcpay.html
+  PaymentProviders__VnPay__ApiUrl: https://sandbox.vnpayment.vn/merchant_webapi/api/transaction
+  PaymentProviders__VnPay__ReturnUrl: http://localhost:5173/nap-tien/ket-qua
+  PaymentProviders__VnPay__IpnUrl: http://payment:8106/payments/webhooks/vnpay
+  PaymentProviders__MoMo__PartnerCode: ""
+  PaymentProviders__MoMo__AccessKey: ""
+  PaymentProviders__MoMo__SecretKey: ""
+  PaymentProviders__MoMo__ApiUrl: https://test-payment.momo.vn
+  PaymentProviders__MoMo__RedirectUrl: http://localhost:5173/nap-tien/ket-qua
+  PaymentProviders__MoMo__IpnUrl: http://payment:8106/payments/webhooks/momo
+  PaymentProviders__MoMo__RequestType: payWithMethod
+  PaymentProviders__ZaloPay__AppId: ""
+  PaymentProviders__ZaloPay__Key1: ""
+  PaymentProviders__ZaloPay__Key2: ""
+  PaymentProviders__ZaloPay__ApiUrl: https://sb-openapi.zalopay.vn
+  PaymentProviders__ZaloPay__RedirectUrl: http://localhost:5173/nap-tien/ket-qua
+  PaymentProviders__ZaloPay__CallbackUrl: http://payment:8106/payments/webhooks/zalopay

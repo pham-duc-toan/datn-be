@@ -1,0 +1,18 @@
+image: { repository: datn/reco }
+ports: { http: 8112 }
+# Image hien tai DA co /health/live + /health/ready (ready = warm-up bo nho du an xong) -> httpGet theo hop dong.
+resources:
+  requests: { cpu: 200m, memory: 256Mi }
+  limits: { cpu: "1", memory: 768Mi }     # warm-up nap bo nho du an tu view cua project
+hpa: { enabled: true, minReplicas: 2, maxReplicas: 4, cpuUtilization: 70 }
+env:
+  OTEL_SERVICE_NAME: reco-svc
+  ASPNETCORE_URLS: http://+:8112
+  Search__Url: http://es-search:9200
+  Search__User: reco_search
+  Search__Password: $(ES_SEARCH_APP_PASSWORD)
+  ConnectionStrings__RecoDb: Host=db-reco;Port=5432;Database=reco_db;Username=reco_user;Password=$(DB_RECO_PASSWORD);Maximum Pool Size=10
+  ConnectionStrings__ProjectRead: Host=db-project;Port=5432;Database=project_db;Username=reco_reader;Password=$(DB_READER_RECO_PASSWORD);Maximum Pool Size=3
+  Reco__Redis: redis-reco:6379
+  Reco__ClickHouse: Host=ch-gate;Port=8123;Username=reco_user;Password=$(CH_RECO_PASSWORD);Database=reco
+  ObjectStorage__Bucket: ml-models

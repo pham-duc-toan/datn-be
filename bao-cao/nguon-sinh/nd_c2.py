@@ -345,15 +345,37 @@ KHOI = [
           "động một hệ thống nhiều container bằng một file cấu hình. Toàn bộ nền tảng – mười ba dịch vụ ứng dụng cùng PostgreSQL, "
           "Redis, ClickHouse, RabbitMQ, Kafka, MinIO, Mailpit và bộ ELK – được dựng bằng một lệnh docker compose. Một Dockerfile chung build "
           "mọi dịch vụ .NET trong một bước, các dịch vụ Python có Dockerfile riêng."),
-    ("h3", "2.6.2. GitHub Actions"),
-    ("p", "GitHub Actions [28] là dịch vụ tích hợp liên tục (CI) của GitHub. Mỗi lần đẩy mã, pipeline của đồ án build và chạy toàn bộ "
-          "kiểm thử đơn vị .NET và Python, chạy bộ kiểm chứng mô hình TLA+, sau đó dựng cả hệ thống bằng Docker Compose và chạy toàn "
-          "bộ kiểm thử đầu-cuối qua API thật; kết quả và log được lưu lại dưới dạng artifact."),
-    ("h3", "2.6.3. Bộ công cụ ELK"),
+    ("h3", "2.6.2. Bộ công cụ ELK"),
     ("p", "Bộ công cụ Elastic [29] gồm Filebeat thu thập log từ các container, Elasticsearch lưu trữ và đánh chỉ mục, Kibana tìm kiếm và "
           "trực quan hoá. Mọi dịch vụ ghi log dạng JSON có kèm correlation ID, nhờ đó có thể lần theo một yêu cầu hoặc một sự kiện lỗi "
           "đi qua nhiều dịch vụ; thông điệp rơi vào hàng đợi lỗi cũng được ghi log mức Error để đội kỹ thuật tra cứu."),
-    ("h3", "2.6.4. TLA+"),
+    ("h3", "2.6.3. Kubernetes và Helm"),
+    ("p", "Kubernetes [41] là nền tảng điều phối container. Người vận hành khai báo trạng thái mong muốn – mỗi dịch vụ chạy mấy bản, "
+          "được dùng bao nhiêu CPU và bộ nhớ, kiểm tra sống bằng cách nào – và Kubernetes liên tục đưa hệ thống về trạng thái đó: khởi động lại "
+          "container hỏng, dựng lại bản trên nút khác khi một nút chết, cập nhật phiên bản mới cuốn chiếu từng bản. Các khái niệm đồ án sử dụng:"),
+    ("b", "*Pod* là đơn vị chạy nhỏ nhất (một container của dịch vụ); *Deployment* giữ đúng số pod của một dịch vụ và thực hiện cập nhật cuốn "
+          "chiếu; *Service* cho các pod một tên và một địa chỉ chung để dịch vụ khác gọi tới; *Ingress* đưa yêu cầu từ ngoài cụm vào API Gateway."),
+    ("b", "*Probe* kiểm tra sức khoẻ của pod: *startup* chờ dịch vụ khởi động xong, *liveness* hỏi \"tiến trình còn chạy không\" – không trả "
+          "lời thì khởi động lại pod, *readiness* hỏi \"đã sẵn sàng nhận yêu cầu chưa\" – chưa thì pod bị rút khỏi danh sách nhận yêu cầu."),
+    ("b", "*HorizontalPodAutoscaler (HPA)* tự tăng, giảm số bản theo mức dùng CPU; *PodDisruptionBudget* giữ tối thiểu một số bản luôn chạy "
+          "khi nút được bảo trì."),
+    ("p", "Helm [42] đóng gói các bản khai báo Kubernetes thành *chart* có tham số. Đồ án dùng một chart chung cho mười ba dịch vụ, mỗi dịch vụ "
+          "một file giá trị riêng (cổng, số bản, giới hạn tài nguyên, biến môi trường). Cụm chạy trên máy cá nhân bằng kind (Kubernetes in Docker), "
+          "mỗi nút của cụm là một container."),
+    ("h3", "2.6.4. Prometheus, Grafana và OpenTelemetry"),
+    ("p", "Giám sát một hệ thống phân tán dựa trên ba loại tín hiệu: *số liệu* (metrics) cho biết hệ thống có khoẻ không, *dấu vết* (traces) cho biết "
+          "một yêu cầu đã đi qua những dịch vụ nào và chậm hay hỏng ở bước nào, *log* cho biết bên trong mỗi bước đã xảy ra chuyện gì."),
+    ("p", "Prometheus [43] là cơ sở dữ liệu chuỗi thời gian theo mô hình *kéo*: mỗi dịch vụ mở một địa chỉ /metrics chứa giá trị hiện tại của các bộ "
+          "đếm và đồng hồ đo; Prometheus định kỳ đọc, lưu mỗi giá trị kèm thời điểm và các nhãn (tên dịch vụ, kết quả…), đồng thời tính các luật "
+          "cảnh báo; Alertmanager gom nhóm cảnh báo, chống gửi trùng và gửi thông báo. Grafana [45] dựng bảng theo dõi từ nhiều nguồn dữ liệu."),
+    ("p", "OpenTelemetry [44] là chuẩn mở để sinh số liệu và dấu vết, không phụ thuộc nơi lưu. Một dấu vết gồm nhiều *span* có chung mã vết; mã này "
+          "được truyền giữa các dịch vụ qua tiêu đề traceparent theo chuẩn W3C Trace Context, cả qua lời gọi HTTP, gRPC lẫn tin nhắn RabbitMQ, Kafka. "
+          "Dấu vết được gửi về OpenTelemetry Collector để lọc, rồi lưu ở Grafana Tempo [45]."),
+    ("p", "*Mục tiêu mức dịch vụ* (Service Level Objective – SLO) [46] đặt ra tỉ lệ yêu cầu thành công phải đạt trong một khoảng thời gian, ví dụ 99,5 % "
+          "lượt nộp bài trong ba ngày. Phần còn lại (0,5 %) là *ngân sách lỗi*. Thay vì báo động mỗi khi tỉ lệ lỗi vượt một ngưỡng tức thời, hệ thống "
+          "cảnh báo theo *tốc độ tiêu hao ngân sách* đo trên đồng thời một cửa sổ dài và một cửa sổ ngắn: lỗi kéo dài thì báo, lỗi thoáng qua thì "
+          "không, nhờ đó giảm báo động giả."),
+    ("h3", "2.6.5. TLA+"),
     ("p", "TLA+ [30] là ngôn ngữ đặc tả hình thức do Leslie Lamport phát triển, dùng để mô tả và kiểm chứng các hệ thống đồng thời, phân "
           "tán; bộ kiểm chứng mô hình TLC duyệt mọi trạng thái có thể xảy ra để tìm vi phạm bất biến. Đồ án đặc tả dòng tiền khi đóng "
           "dự án bằng TLA+, nhờ đó phát hiện một kịch bản sự kiện đến lệch thứ tự khiến người gán nhãn có thể không được trả tiền và "
@@ -484,7 +506,7 @@ KHOI = [
     ("p", "Tiếp theo, chương đã giới thiệu các công nghệ frontend (HTML, CSS, Tailwind CSS, TypeScript, React, Next.js, shadcn/ui, Konva) "
           "và backend (C#, .NET 10, ASP.NET Core, Entity Framework Core, Ocelot, JWT, Python, FastAPI cùng các thư viện học máy). So với "
           "một hệ thống thông thường, đồ án sử dụng thêm nhiều loại kho dữ liệu theo đúng đặc điểm truy cập (PostgreSQL, Redis, "
-          "ClickHouse, MinIO), các công cụ triển khai và vận hành (Docker, GitHub Actions, ELK) và kiểm chứng hình thức bằng TLA+. "
+          "ClickHouse, MinIO), các công cụ triển khai và vận hành (Docker, Kubernetes, Helm, ELK, Prometheus, Grafana, OpenTelemetry) và kiểm chứng hình thức bằng TLA+. "
           "Cuối cùng là cơ sở lý thuyết về đảm bảo chất lượng nhãn (gộp đa số, câu hỏi vàng, điểm uy tín trung bình trượt, các mô "
           "hình đã cân nhắc) và về hệ gợi ý (kiến trúc nhiều tầng, lọc theo nội dung, Beta–Bernoulli và quên dần, xếp theo giá trị "
           "kỳ vọng, logistic / LightGBM / AUC, khai thác – khám phá, A/B, HyperLogLog). Đây là nền tảng để phân tích, thiết kế và cài đặt hệ thống ở chương tiếp theo."),

@@ -23,7 +23,7 @@ Mục lục:
 13. [Người thuê xác minh danh tính trước khi publish](#13-người-thuê-xác-minh-danh-tính-trước-khi-publish-kiến-trúc-350)
 14. [Thông báo trong ứng dụng và email](#14-thông-báo-trong-ứng-dụng-và-email)
 15. [Hồ sơ, kỹ năng, cấp độ, bảng xếp hạng](#15-hồ-sơ-kỹ-năng-cấp-độ-bảng-xếp-hạng)
-16. [Bảo vệ dữ liệu: link xem file, mã người xem](#16-bảo-vệ-dữ-liệu-link-xem-file-mã-người-xem)
+16. [Bảo vệ dữ liệu: link xem file, che nội dung](#16-bảo-vệ-dữ-liệu-link-xem-file-che-nội-dung)
 17. [Bổ sung đợt hoàn thiện 10/2026](#17-bổ-sung-đợt-hoàn-thiện-102026) — 2FA, xác minh danh tính, VNPay / MoMo, thống kê chi tiêu (thay hoá đơn), bảo vệ dự án, lời mời, công cụ / định dạng xuất mới, chỉ số chất lượng, watermark âm thanh / video, thông báo realtime + ngôn ngữ, hàng đợi duyệt chung, mẫu bài toán
 
 ---
@@ -237,7 +237,6 @@ Lưu ý: mốc thu hồi tính theo **giây** — token cấp trong cùng giây 
 | | Hồ sơ nghi gian lận | `GET /quality/admin/fraud-cases`, `GET /quality/admin/fraud-cases/{id}`, `POST /quality/admin/fraud-cases/{id}/resolve` (mục 7.6) |
 | | Lịch sử request, báo cáo tổng quan | `GET /admin/requests[/{id}]`, `GET /admin/stats/overview` (mục 7.7) |
 | | Thông báo toàn hệ thống | `POST /admin/announcements`, `GET /admin/announcements` (mục 7.8) |
-| | Tra mã người xem (thay "Truy người làm lộ dữ liệu") | `GET /users/admin/viewer-code/{code}` (mục 16.2) |
 
 ---
 
@@ -1224,7 +1223,7 @@ GET /ledger/me/earnings?from=2026-10-01&to=2026-10-31&groupBy=day|project
 | Trường | Ý nghĩa |
 |---|---|
 | `modality` | Chọn khung hiển thị mẫu: ảnh, văn bản, player âm thanh, player video, hai cột A/B, danh sách mục |
-| `fileUrl` | Link xem / nghe file qua media-svc, sống 5 phút. `null` với text / pair. Là **file gốc** (mọi vai trò như nhau, C23); video cắt đoạn thì tự phát đúng đoạn `[segmentStart, segmentEnd]` trong `metadata` (mục 16). Chữ truy vết do frontend vẽ bằng mã người xem (mục 16.2). Hết hạn khi đang làm thì gọi lại `next` (trả lại đúng task, kèm link mới) |
+| `fileUrl` | Link xem / nghe file qua media-svc, sống 5 phút. `null` với text / pair. Là **file gốc** (mọi vai trò như nhau, C23); video cắt đoạn thì tự phát đúng đoạn `[segmentStart, segmentEnd]` trong `metadata` (mục 16). Hết hạn khi đang làm thì gọi lại `next` (trả lại đúng task, kèm link mới) |
 | `content` | Nội dung text (`{"text"}`), pair (`{"a", "b"}`) hoặc list (`{"items": [...]}`). `null` với dữ liệu file |
 | `question` | Ngữ cảnh / câu hỏi riêng của mẫu (tuỳ chọn, `null` = không có). Hiện ở đầu câu; câu hỏi bắt buộc nằm ở từng công cụ `labelSchema.tools[].question` (mục 22) |
 | `metadata` | Thông tin mẫu, chỉ có những trường liên quan: `width`, `height` (ảnh, video), `durationSec`, `segmentStart`, `segmentEnd`, `sourceDurationSec` (audio, video), `length` (text), `itemCount` (list) |
@@ -2300,7 +2299,6 @@ Danh sách các `code` thường gặp để frontend dịch. Mã không có tro
 | `link_khong_hop_le` | 403 | Link xem file sai / bị sửa (mục 16) |
 | `link_het_han` | 410 | Link xem file quá 5 phút — lấy link mới từ API đã trả nó |
 | `khong_co_file`, `anh_hong` | 404 / 409 | File mẫu không còn trong kho / file hỏng (`anh_hong` không còn phát sinh từ C23) |
-| `ma_khong_hop_le` | 400 / 404 | (admin) Tra mã người xem: sai định dạng (400) / không có tài khoản mang mã (404) |
 
 ---
 
@@ -2626,11 +2624,11 @@ GET /users/leaderboard?period=all|month|week&limit=20
 
 ---
 
-## 16. Bảo vệ dữ liệu: link xem file, mã người xem
+## 16. Bảo vệ dữ liệu: link xem file, che nội dung
 
 Mọi file mẫu (ảnh, âm thanh, video) đi qua **media-svc**. Frontend không thấy địa chỉ kho file, chỉ nhận link `/media/v/{token}` sống 5 phút. **Từ C23 chỉ còn MỘT kiểu phát cho mọi vai trò** (chủ dự án, admin, labeler, reviewer, khách cổng link): file **gốc** qua proxy, hỗ trợ `Range`. Server không còn chữ đè, dấu chìm, HLS (`.m3u8`, hls.js bỏ), không còn chuẩn bị video.
 
-- `Cache-Control: no-store` và `Content-Disposition: inline`. Frontend tự bảo vệ (C24): ảnh vẽ lên `<canvas>`, video / âm thanh nạp bằng `fetch` rồi blob URL, tắt chuột phải / kéo thả / in, mờ khi mất focus. Không chặn được tuyệt đối quay / chụp màn hình — nên lộ ra thì phải biết ai (mục 16.2).
+- `Cache-Control: no-store` và `Content-Disposition: inline`. Frontend tự bảo vệ (C24): ảnh vẽ lên `<canvas>`, video / âm thanh nạp bằng `fetch` rồi blob URL, tắt chuột phải / kéo thả / in, che nội dung khi rời trang hoặc mở DevTools (mục 16.2). Không chặn được tuyệt đối quay / chụp màn hình.
 - **Video cắt đoạn (`segmentSeconds`)**: `fileUrl` là cả file gốc; mỗi câu là đoạn `[metadata.segmentStart, metadata.segmentEnd]` (giây). Frontend **luôn** tua tới `segmentStart` và dừng ở `segmentEnd` (trước đây link `.m3u8` có mốc 0 = đầu đoạn — không còn). Hệ quả đã chấp nhận: người làm tự gõ link vẫn xem được cả file; đó là dữ liệu của dự án họ được giao.
 - Không còn trường `watermarkText` ở bất kỳ response nào (task, bài test đầu vào, xem thử, nhãn, feed). Không còn setting `media.watermark_enabled`.
 - Link gọi nhiều lần: mỗi lần API trả link mới (nonce ngẫu nhiên); link cũ hết hạn sau 5 phút là 410, **không** còn thời gian gia hạn (trước đây mảnh HLS sống thêm 6 giờ).
@@ -2650,20 +2648,15 @@ Mọi file mẫu (ảnh, âm thanh, video) đi qua **media-svc**. Frontend khôn
 
 Thẻ `<img>` không đọc được mã lỗi: dùng sự kiện `onerror` rồi gọi lại API lấy link mới (một lần); vẫn lỗi thì hiện thông báo.
 
-### 16.2 Mã người xem (C24) và admin tra mã
+### 16.2 Che nội dung khi làm bài (C24, chỉ ở frontend)
 
-```http
-GET /me/profile  → { ..., "viewerCode": "K7QM2XPD" }            (mọi người đăng nhập)
-GET /users/admin/viewer-code/{code}   (admin)  → AdminUserResponse (userId, email, username, displayName, roles, status, ...)
-   400 ma_khong_hop_le  (sai định dạng)     404 (không có tài khoản mang mã này)
-```
+Backend không tham gia: không có API hay trường nào cho việc này. Trang làm bài, bài test đầu vào và trang vượt link bọc mẫu trong một khung bảo vệ với **một kiểu che duy nhất** — ẩn hẳn nội dung, dừng âm thanh / video, hiện thông báo:
 
-- **Mã** = 8 ký tự `A–Z` và `2–9` (không có `O`, `I`, `0`, `1`), cố định suốt đời tài khoản, **không lộ id**. Lấy ở **`GET /me/profile`** (trường `viewerCode`; tài khoản cũ được lấp mã ở lần mở hồ sơ đầu tiên — frontend gọi hồ sơ lúc vào ứng dụng nên luôn có). `GET /me` chỉ đọc token nên không có trường này.
-- **Frontend vẽ**: lớp phủ mờ "mã + giờ" lên mọi ảnh / video / văn bản của câu (lát kín, trôi vị trí mỗi vài giây). Âm thanh không có chữ (giới hạn).
-- **Trang vượt link (khách, không có tài khoản)**: mã = **8 ký tự cuối của `sessionId`** (response `POST /g/{code}/sessions` đã có `sessionId`), bỏ dấu gạch, chữ hoa — dùng ĐUÔI vì `sessionId` là UUID v7, 8 ký tự đầu là thời gian nên trùng nhau giữa nhiều phiên. Mã khách **không tra được** bằng API trên (phiên sống ngắn trong Redis).
-- **Admin**: ô "Nhập mã đọc trên ảnh" → gọi API trên → hiện tài khoản. Chấp nhận nhập chữ thường, có khoảng trắng / gạch nối. Thay trang "Truy người làm lộ dữ liệu" (bỏ route `/admin/watermark`, bỏ menu, bỏ `POST /media/admin/watermark/decode`).
+- Rời trang (mất focus, chuyển tab), PrintScreen, in trang → "Quay lại để tiếp tục làm bài".
+- Mở công cụ nhà phát triển → "Đóng công cụ nhà phát triển để tiếp tục".
 
 ---
+
 
 ## 17. Bổ sung đợt hoàn thiện 10/2026
 

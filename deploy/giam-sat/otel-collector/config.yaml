@@ -1,0 +1,81 @@
+# OpenTelemetry Collector (ban contrib vi can tail_sampling). Service gui OTLP toi otel-collector:4317 (gRPC) / :4318 (HTTP).
+# Lay mau theo DUOI (hop dong docs/giam-sat-va-k8s.md muc 2.3): doi du span cua mot trace roi moi quyet:
+#   giu 100 % trace co loi hoac cham hon 1 giay, 10 % trace con lai. Roi xuat sang Tempo.
+# Luu y quy mo: lay mau theo duoi doi MOI span cua mot trace phai den CUNG mot Collector. Chay nhieu Collector thi
+# dat them loadbalancing exporter (routing_key: traceID) o tang truoc.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 2s
+    limit_mib: 192
+    spike_limit_mib: 48
+  tail_sampling:
+    decision_wait: 10s
+    num_traces: 20000
+    expected_new_traces_per_sec: 100
+    policies:
+      - name: trace-co-loi
+        type: status_code
+        status_code:
+          status_codes: [ERROR]
+      - name: trace-tra-ma-5xx
+        type: numeric_attribute
+        numeric_attribute:
+          key: http.response.status_code
+          min_value: 500
+          max_value: 599
+      - name: trace-cham-hon-1-giay
+        type: latency
+        latency:
+          threshold_ms: 1000
+      - name: mot-phan-muoi-con-lai
+        type: probabilistic
+        probabilistic:
+          sampling_percentage: 10
+
+exporters:
+  # Gom lo ngay o tang xuat (bo xu ly "batch" da bi khai tu).
+  otlp_grpc/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 60s
+    sending_queue:
+      enabled: true
+      queue_size: 2000
+      batch:
+        flush_timeout: 5s
+        min_size: 256
+        max_size: 512
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check]
+  telemetry:
+    logs:
+      level: warn
+    metrics:
+      level: normal
+      readers:
+        - pull:
+            exporter:
+              prometheus:
+                host: 0.0.0.0
+                port: 8888
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, tail_sampling]
+      exporters: [otlp_grpc/tempo]

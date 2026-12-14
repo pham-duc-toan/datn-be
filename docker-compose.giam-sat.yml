@@ -1,0 +1,189 @@
+# ============================================================================
+# BO GIAM SAT (quyet dinh D3, D4 trong docs/giam-sat-va-k8s.md): Prometheus + Grafana + Alertmanager + Tempo
+# (trace qua OpenTelemetry Collector) + cac exporter. Log van la ELK cua docker-compose.demo.yml.
+#
+# Chay CUNG VOI stack demo, noi vao mang cua no (datn-demo_default) — stack demo phai dang chay truoc:
+#     bash deploy/giam-sat/bat.sh      # sinh mat khau / token vao deploy/giam-sat/secrets (khong commit) roi up -d
+#     bash deploy/giam-sat/tat.sh      # dung bo giam sat (giu du lieu); tat.sh --xoa-du-lieu de xoa volume
+#
+# Cong ra may (chi 127.0.0.1): Prometheus 19090, Grafana 13000, Alertmanager 19093, OTLP 14317 (gRPC) / 14318 (HTTP).
+# Tempo, exporter chi trong mang noi bo. Gioi han RAM tung container o duoi (mem_limit).
+# Huong dan: deploy/giam-sat/README.md. Canh bao + cach xu ly: docs/runbook-canh-bao.md.
+# ============================================================================
+name: datn-giam-sat
+
+networks:
+  default:
+    name: datn-demo_default
+    external: true
+
+x-restart: &restart
+  restart: "no"
+
+volumes:
+  prometheus-data:
+  grafana-data:
+  tempo-data:
+
+services:
+  # ------------------------------------------------------------------ so lieu
+  prometheus:
+    <<: *restart
+    image: prom/prometheus:v3.13.7
+    container_name: datn-gs-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=3GB
+      - --web.enable-lifecycle
+      - --web.external-url=http://127.0.0.1:19090
+    mem_limit: 768m
+    ports: ["127.0.0.1:19090:9090"]
+    volumes:
+      - prometheus-data:/prometheus
+      - ./deploy/giam-sat/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/giam-sat/prometheus/rules:/etc/prometheus/rules:ro
+      # postgres_exporter.yml (khong dung toi), minio.token: do bat.sh sinh, nam ngoai git.
+      - ./deploy/giam-sat/secrets:/etc/prometheus/secrets:ro
+      # Token chi doc cua cum kind: bash deploy/k8s/scripts/tao-token-prometheus.sh
+      - ./deploy/k8s/secrets:/etc/prometheus/k8s:ro
+    healthcheck: { test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"], interval: 10s, timeout: 5s, retries: 12 }
+
+  alertmanager:
+    <<: *restart
+    image: prom/alertmanager:v0.35.1
+    container_name: datn-gs-alertmanager
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.external-url=http://127.0.0.1:19093
+    mem_limit: 96m
+    ports: ["127.0.0.1:19093:9093"]
+    # Khong luu /alertmanager ra volume: so "da gui" (nflog) con lai sau khi stack demo dung lai sach (down -v, Mailpit trong) lam
+    # Alertmanager tuong da bao va NUOT email canh bao dau tien trong repeat_interval. Container tao lai thi so ghi moi; canh bao
+    # dang bat van duoc Prometheus gui lai ngay, nen khong mat canh bao nao. Doi lai: lenh tam tat (silence) mat khi tao lai container.
+    # tmpfs (khong phai bo volume): image tu khai VOLUME /alertmanager nen compose se gan lai volume cu khi tao lai container.
+    # mode=1777: Alertmanager chay bang user nobody, tmpfs mac dinh thuoc root → khong ghi duoc so nflog / silence.
+    tmpfs: ["/alertmanager:mode=1777"]
+    volumes:
+      - ./deploy/giam-sat/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./deploy/giam-sat/alertmanager/mau-email.tmpl:/etc/alertmanager/mau-email.tmpl:ro
+    healthcheck: { test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9093/-/ready"], interval: 10s, timeout: 5s, retries: 12 }
+
+  grafana:
+    <<: *restart
+    image: grafana/grafana:12.4.17
+    container_name: datn-gs-grafana
+    # Dang nhap an danh chi XEM (Viewer). Sua bang dieu khien: tai khoan admin, mat khau trong
+    # deploy/giam-sat/secrets/grafana.env (GF_SECURITY_ADMIN_PASSWORD, do bat.sh sinh).
+    env_file: ["./deploy/giam-sat/secrets/grafana.env"]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "false"
+      GF_USERS_DEFAULT_LANGUAGE: vi-VN
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/tong-quan-dich-vu.json
+      GF_SERVER_ROOT_URL: http://127.0.0.1:13000
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_LOG_LEVEL: warn
+    mem_limit: 384m
+    ports: ["127.0.0.1:13000:3000"]
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./deploy/giam-sat/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/giam-sat/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on: [prometheus, tempo]
+    healthcheck: { test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/health"], interval: 10s, timeout: 5s, retries: 12 }
+
+  # ------------------------------------------------------------------ truy vet
+  # Service gui OTLP toi otel-collector:4317 (OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317).
+  otel-collector:
+    <<: *restart
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    container_name: datn-gs-otel-collector
+    command: ["--config=/etc/otelcol/config.yaml"]
+    mem_limit: 256m
+    ports:
+      - "127.0.0.1:14317:4317"
+      - "127.0.0.1:14318:4318"
+    volumes:
+      - ./deploy/giam-sat/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    depends_on: [tempo]
+
+  tempo:
+    <<: *restart
+    image: grafana/tempo:2.10.11
+    container_name: datn-gs-tempo
+    command: ["-config.file=/etc/tempo.yaml"]
+    # Volume moi tao thuoc root; Tempo mac dinh chay user 10001 se khong ghi duoc.
+    user: "0"
+    mem_limit: 384m
+    volumes:
+      - tempo-data:/var/tempo
+      - ./deploy/giam-sat/tempo/tempo.yaml:/etc/tempo.yaml:ro
+
+  # ------------------------------------------------------------------ exporter
+  # RabbitMQ khong can exporter: image da bat plugin rabbitmq_prometheus (cong 15692) — Prometheus keo thang.
+  kafka-exporter:
+    <<: *restart
+    image: danielqsj/kafka-exporter:v1.12.0
+    container_name: datn-gs-kafka-exporter
+    command: ["--kafka.server=kafka:9092", "--kafka.version=3.8.0"]
+    mem_limit: 64m
+
+  redis-exporter:
+    <<: *restart
+    image: oliver006/redis_exporter:v1.100.0
+    container_name: datn-gs-redis-exporter
+    mem_limit: 48m
+
+  # Mot exporter hoi ca 11 DB (multi-target). Role giam_sat thuoc nhom pg_monitor (chi doc thong ke, khong doc du lieu bang);
+  # bat.sh tao role + sinh secrets/postgres_exporter.yml.
+  postgres-exporter:
+    <<: *restart
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    container_name: datn-gs-postgres-exporter
+    command: ["--config.file=/etc/postgres_exporter.yml"]
+    mem_limit: 96m
+    volumes:
+      - ./deploy/giam-sat/secrets/postgres_exporter.yml:/etc/postgres_exporter.yml:ro
+
+  # CPU / RAM / mang cua tung container compose. Docker Desktop (WSL2): can quyen doc /sys va /var/lib/docker.
+  cadvisor:
+    <<: *restart
+    image: gcr.io/cadvisor/cadvisor:v0.55.1
+    container_name: datn-gs-cadvisor
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=30s
+      - --store_container_labels=false
+      - --disable_metrics=percpu,sched,tcp,udp,advtcp,process,hugetlb,referenced_memory,resctrl,cpuset,memory_numa,cpu_topology
+    privileged: true
+    mem_limit: 256m
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+
+  # Dung luong dia cua may ao Docker (noi chua moi volume cua Postgres / ClickHouse / MinIO / Elasticsearch / Kafka).
+  node-exporter:
+    <<: *restart
+    image: prom/node-exporter:v1.12.1
+    container_name: datn-gs-node-exporter
+    command:
+      - --path.rootfs=/host
+      - --collector.disable-defaults
+      - --collector.filesystem
+      - --collector.meminfo
+      - --collector.loadavg
+      - --collector.cpu
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
+    mem_limit: 48m
+    volumes:
+      - /:/host:ro

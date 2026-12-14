@@ -98,6 +98,14 @@ namespace Crowd.Project.Domain.Datasets
         public DateTimeOffset? IngestNextAt { get; private set; }
 
         /// <summary>
+        /// Luc worker NHAN mau (chi co khi IngestState = processing). Dung lam HAN THUE + the rao: nhieu ban worker chay cung luc
+        /// (K8s), khong ban nao duoc dat lai mau cua ban khac khi khoi dong; chi mau qua han thue (jobs.lease) moi bi nhan lai, va
+        /// ban chot ket qua phai con dung gia tri nay (xem SampleIngestor.GiuQuyenXuLyAsync). Lam tron den micro giay de so sanh
+        /// bang voi gia tri Postgres da luu.
+        /// </summary>
+        public DateTimeOffset? IngestStartedAt { get; private set; }
+
+        /// <summary>
         /// Luc mau bi LOAI khoi du an do bao loi (chi chu du an quyet dinh loai). null = con dung.
         /// Mau bi loai khong vao bai lam moi va bi bo khoi phan cham (project.collection_finished mang
         /// ExcludedSampleIds) — ai da tra loi cau do cung khong bi tinh.
@@ -158,8 +166,8 @@ namespace Crowd.Project.Domain.Datasets
             return IngestState == TrangThaiNap.ChoXuLy;
         }
 
-        /// <summary>Worker nhan viec (queued → processing).</summary>
-        public void BatDauNap()
+        /// <summary>Worker nhan viec (queued → processing), ghi luc nhan lam han thue.</summary>
+        public void BatDauNap(DateTimeOffset? bayGio = null)
         {
             if (IngestState != TrangThaiNap.ChoXuLy)
             {
@@ -167,15 +175,45 @@ namespace Crowd.Project.Domain.Datasets
             }
 
             IngestState = TrangThaiNap.DangXuLy;
+            IngestStartedAt = bayGio.HasValue ? LamTronMicro(bayGio.Value) : (DateTimeOffset?)null;
         }
 
-        /// <summary>Service khoi dong lai giua chung: mau dang xu ly do duoc dua ve hang doi de lam lai.</summary>
+        /// <summary>
+        /// Nhan LAI mau dang xu ly nhung da qua han thue (ban worker truoc chet / treo): van la processing, han thue moi.
+        /// Tinh mot luot thu (nhu loi ha tang) de mot file lam sap worker lien tuc khong bi nhan mai; het luot → NapLoi, tra false.
+        /// </summary>
+        public bool NhanLaiQuaHan(DateTimeOffset bayGio, int soLanToiDa, string lyDoKhiHet, int doDaiToiDa)
+        {
+            if (IngestState != TrangThaiNap.DangXuLy)
+            {
+                throw new RuleViolationException("mau_khong_dang_nap", "Mẫu không đang xử lý (" + IngestState + ").");
+            }
+
+            IngestAttempts = IngestAttempts + 1;
+            if (IngestAttempts >= soLanToiDa)
+            {
+                NapLoi(lyDoKhiHet, doDaiToiDa);
+                return false;
+            }
+
+            IngestStartedAt = LamTronMicro(bayGio);
+            return true;
+        }
+
+        /// <summary>Dua mau dang xu ly ve hang doi de lam lai (khong dung luc khoi dong — chi khi biet chac khong ban nao con giu).</summary>
         public void VeHangDoi()
         {
             if (IngestState == TrangThaiNap.DangXuLy)
             {
                 IngestState = TrangThaiNap.ChoXuLy;
+                IngestStartedAt = null;
             }
+        }
+
+        private static DateTimeOffset LamTronMicro(DateTimeOffset luc)
+        {
+            long ticks = luc.UtcTicks;
+            return new DateTimeOffset(ticks - (ticks % 10), TimeSpan.Zero);
         }
 
         /// <summary>Worker doc xong file: chot thong tin that cua mau → ready. Video con phai cho media-svc chuan hoa.</summary>
@@ -204,6 +242,7 @@ namespace Crowd.Project.Domain.Datasets
             IngestError = null;
             IngestSource = null;
             IngestNextAt = null;
+            IngestStartedAt = null;
         }
 
         /// <summary>Mau goc giu doan cat dau tien: them "[bat dau-ket thuc s]" vao ten.</summary>
@@ -221,6 +260,7 @@ namespace Crowd.Project.Domain.Datasets
             IngestState = TrangThaiNap.Loi;
             IngestSource = null;
             IngestNextAt = null;
+            IngestStartedAt = null;
             Sha256 = null;
         }
 
@@ -244,6 +284,7 @@ namespace Crowd.Project.Domain.Datasets
 
             int heSo = Math.Min(1 << (IngestAttempts - 1), 8);
             IngestState = TrangThaiNap.ChoXuLy;
+            IngestStartedAt = null;
             IngestNextAt = bayGio + TimeSpan.FromTicks(choCoBan.Ticks * heSo);
             return true;
         }

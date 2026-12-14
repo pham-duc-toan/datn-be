@@ -5,8 +5,10 @@ using System.Threading.Tasks;
 using Crowd.BuildingBlocks.Auth.Internal;
 using Crowd.BuildingBlocks.Auth.Jwt;
 using Crowd.BuildingBlocks.Persistence.Consumers;
+using Crowd.BuildingBlocks.Observability;
 using Crowd.BuildingBlocks.Persistence.Outbox;
 using Crowd.BuildingBlocks.Persistence.ReadAccess;
+using Crowd.BuildingBlocks.Persistence.Locks;
 using Crowd.BuildingBlocks.Storage;
 using Crowd.Contracts.Admin;
 using Crowd.Contracts.Grpc.Project;
@@ -42,6 +44,9 @@ namespace Crowd.Identity.Api
         public static async Task Main(string[] args)
         {
             WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+
+            // Quan sat (giam sat 1a): so lieu Prometheus, trace OpenTelemetry, log JSON co trace_id. Dong /metrics + /health/* o MapCrowdOps duoi.
+            builder.AddCrowdObservability("identity-svc");
 
             string chuoiKetNoi = builder.Configuration.GetConnectionString("IdentityDb")
                 ?? throw new InvalidOperationException(
@@ -167,17 +172,24 @@ namespace Crowd.Identity.Api
             using (IServiceScope scope = app.Services.CreateScope())
             {
                 IdentityDbContext db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-                await db.Database.MigrateAsync();
 
-                // Role chi doc view cho service khac (notification_reader — kien truc 3.32).
-                await ReaderRoles.DamBaoDangNhapAsync(
-                    db, app.Configuration, app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("ReadAccess"), CancellationToken.None);
-
-                if (SeedSwitch.DuocChay(app.Environment, app.Configuration))
+                // Nhieu ban len cung luc (K8s >= 2 ban, cuon chieu): migration + role doc cheo + seed chay NOI TIEP duoi mot khoa tu van
+                // tren DB cua service (kiem-nhieu-ban 5.5) — khong "already exists" / "tuple concurrently updated" / "duplicate key" lam pod chet;
+                // ban den sau cho ban truoc xong roi thay du lieu da co (seed phai idempotent).
+                await KhoaKhoiDong.ChayAsync(db, app.Logger, async () =>
                 {
-                    IdentitySeeder seeder = scope.ServiceProvider.GetRequiredService<IdentitySeeder>();
-                    await seeder.ChayAsync(CancellationToken.None);
-                }
+                    await db.Database.MigrateAsync();
+
+                    // Role chi doc view cho service khac (notification_reader — kien truc 3.32).
+                    await ReaderRoles.DamBaoDangNhapAsync(
+                        db, app.Configuration, app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("ReadAccess"), CancellationToken.None);
+
+                    if (SeedSwitch.DuocChay(app.Environment, app.Configuration))
+                    {
+                        IdentitySeeder seeder = scope.ServiceProvider.GetRequiredService<IdentitySeeder>();
+                        await seeder.ChayAsync(CancellationToken.None);
+                    }
+                }, CancellationToken.None);
             }
 
             app.UseExceptionHandler();
@@ -185,6 +197,7 @@ namespace Crowd.Identity.Api
             app.UseAuthorization();
 
             app.MapControllers();
+            app.MapCrowdOps();
             app.MapGrpcService<IdentityDataService>();
             // So lieu tong quan cho admin (kien truc 3.56).
             app.MapGrpcService<StatsSourceService>();

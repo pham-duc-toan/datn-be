@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using Crowd.BuildingBlocks.Messaging;
+using Crowd.BuildingBlocks.Observability;
 
 namespace Crowd.BuildingBlocks.Persistence.Outbox
 {
@@ -78,6 +79,13 @@ namespace Crowd.BuildingBlocks.Persistence.Outbox
         /// </summary>
         public DateTimeOffset NextAttemptAt { get; private set; }
 
+        /// <summary>
+        /// Ngu canh truy vet W3C (traceparent) cua request / tin da sinh ra event nay, chep luc ghi dong. Dispatcher gui
+        /// BAT DONG BO (khong con request goc), nen can luu lai de span gui + span nhan noi tiep vao trace cua request
+        /// (giam sat 1a). null khi ghi ngoai request (job, seed) hoac chua bat quan sat.
+        /// </summary>
+        public string? TraceParent { get; private set; }
+
         /// <summary>Đóng gói một envelope thành dòng chờ gửi.</summary>
         public static OutboxMessage From<TPayload>(EventEnvelope<TPayload> envelope)
             where TPayload : class, IEventPayload
@@ -99,6 +107,7 @@ namespace Crowd.BuildingBlocks.Persistence.Outbox
             dong.AttemptCount = 0;
             dong.LastError = null;
             dong.NextAttemptAt = envelope.OccurredAt;
+            dong.TraceParent = TraceContext.HienTai();
 
             return dong;
         }

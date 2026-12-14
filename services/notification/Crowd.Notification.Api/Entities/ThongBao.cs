@@ -188,6 +188,39 @@ namespace Crowd.Notification.Api.Entities
             return true;
         }
 
+        /// <summary>
+        /// Worker nhan email nay de gui: day email_next_at ra tuong lai (HAN THUE) roi commit NGAY, truoc khi goi SMTP. Nhieu ban
+        /// khong gui trung (khong ban nao chon email chua den han), va pod bi thay giua lo thi cac email DA danh dau xong
+        /// khong gui lai; chua danh dau thi het han thue ban khac gui tiep (kiem-nhieu-ban 5.8).
+        /// </summary>
+        public void GiuCho(DateTimeOffset den)
+        {
+            if (EmailState == EmailState.Pending)
+            {
+                EmailNextAt = den;
+            }
+        }
+
+        /// <summary>Pod dung giua lo: tra email chua gui ve hang cho ngay (khong cho het han thue).</summary>
+        public void TraLaiCho(DateTimeOffset luc)
+        {
+            if (EmailState == EmailState.Pending)
+            {
+                EmailNextAt = luc;
+            }
+        }
+
+        /// <summary>Dot phat chung: ghi con tro sau MOI nguoi nhan da gui (khong dung toi han lo sau).</summary>
+        public void GhiConTro(Guid conTro)
+        {
+            if (!LaPhatChung || EmailState != EmailState.Pending)
+            {
+                throw new InvalidOperationException("Chi dong phat chung dang gui email moi ghi con tro.");
+            }
+
+            EmailCursor = conTro;
+        }
+
         public void DaGuiEmail(DateTimeOffset luc)
         {
             EmailState = EmailState.Sent;

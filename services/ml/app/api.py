@@ -38,7 +38,7 @@ def _dung_khoa(khoa: str | None) -> bool:
 @router.get("/internal/model")
 async def mo_hinh(request: Request, x_internal_key: str | None = Header(default=None)):
     if not _dung_khoa(x_internal_key):
-        return _loi(404, "khong_tim_thay", "Not Found")
+        return _loi(404, "khong_tim_thay", "Không tìm thấy.")
     mh = request.app.state.mo_hinh
     return {"model": mh.ten, "ready": mh.san_sang()}
 
@@ -47,25 +47,29 @@ async def mo_hinh(request: Request, x_internal_key: str | None = Header(default=
 async def hoc_goi_y(x_internal_key: str | None = Header(default=None)):
     """Chay NGAY mot lan hoc mo hinh goi y (doi ky thuat, E2E) — binh thuong worker chay moi dem."""
     if not _dung_khoa(x_internal_key):
-        return _loi(404, "khong_tim_thay", "Not Found")
-    from app import reco_job
-    return await asyncio.to_thread(reco_job.chay_mot_lan, settings())
+        return _loi(404, "khong_tim_thay", "Không tìm thấy.")
+    from app import db, reco_job
+    # Moi luc chi MOT ban hoc (kiem-nhieu-ban 5.10): ban khac dang hoc → 409, goi lai sau.
+    async with db.thu_khoa(db.KHOA_HOC_GOI_Y) as duoc:
+        if not duoc:
+            return _loi(409, "dang_hoc", "Đang có lần học khác chạy — thử lại sau.")
+        return await asyncio.to_thread(reco_job.chay_mot_lan, settings())
 
 
 @router.post("/internal/embeddings")
 async def nhung(body: YeuCauNhung, request: Request, x_internal_key: str | None = Header(default=None)):
     if not _dung_khoa(x_internal_key):
-        return _loi(404, "khong_tim_thay", "Not Found")
+        return _loi(404, "khong_tim_thay", "Không tìm thấy.")
     cfg = settings()
     if not body.texts:
-        return _loi(400, "thieu_van_ban", "Can it nhat mot cau.")
+        return _loi(400, "thieu_van_ban", "Cần ít nhất một câu.")
     if len(body.texts) > cfg.max_texts:
-        return _loi(400, "qua_nhieu_van_ban", f"Toi da {cfg.max_texts} cau mot lan.")
+        return _loi(400, "qua_nhieu_van_ban", f"Tối đa {cfg.max_texts} câu một lần.")
     for i, t in enumerate(body.texts):
         if not t.strip():
-            return _loi(400, "van_ban_rong", f"Cau thu {i} rong.")
+            return _loi(400, "van_ban_rong", f"Câu thứ {i} rỗng.")
         if len(t) > cfg.max_chars:
-            return _loi(400, "van_ban_qua_dai", f"Cau thu {i} dai hon {cfg.max_chars} ky tu.")
+            return _loi(400, "van_ban_qua_dai", f"Câu thứ {i} dài hơn {cfg.max_chars} ký tự.")
 
     mh = request.app.state.mo_hinh
     kho = request.app.state.kho

@@ -88,6 +88,11 @@ namespace Crowd.Ledger.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("published_at");
 
+                    b.Property<string>("TraceParent")
+                        .HasMaxLength(55)
+                        .HasColumnType("character varying(55)")
+                        .HasColumnName("trace_parent");
+
                     b.Property<int>("Version")
                         .HasColumnType("integer")
                         .HasColumnName("version");
@@ -193,6 +198,22 @@ namespace Crowd.Ledger.Infrastructure.Persistence.Migrations
                     b.HasKey("Key");
 
                     b.ToTable("reconciliation_alerts", (string)null);
+                });
+
+            modelBuilder.Entity("Crowd.Ledger.Domain.DoiSoat.YeuCauDoiSoat", b =>
+                {
+                    b.Property<string>("Kind")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.HasKey("Kind");
+
+                    b.ToTable("reconcile_requests", (string)null);
                 });
 
             modelBuilder.Entity("Crowd.Ledger.Domain.Earnings.Earning", b =>

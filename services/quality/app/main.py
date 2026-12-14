@@ -15,7 +15,7 @@ from fastapi import FastAPI
 
 from app import (
     cleanup, db, grpc_server, phan_tich_mo, processors, project_client, seeding, settings_store, settings_sync,
-    viec_cho,
+    telemetry, viec_cho,
 )
 from app.api import router
 from app.config import settings
@@ -25,9 +25,49 @@ from app.contracts import (
 from app.errors import LoiApi, xu_ly_khong_goi_duoc, xu_ly_loi_api
 from app.messaging.consumer import Consumer
 from app.messaging.outbox import Dispatcher
+from sqlalchemy import text
 
 cau_hinh_log()
+# Quan sat (giam sat 1a): dung TRUOC khi tao ket noi CSDL / HTTP de instrumentation bat duoc.
+telemetry.khoi_tao("quality-svc")
 log = logging.getLogger("quality-svc")
+
+# Gauge doc CSDL (nap theo chu ky, scrape khong cham CSDL). Tran 100000 dong: backlog lon hon thi so bao hoa (da la su co).
+_TRAN = 100000
+
+
+async def _doc_so_dong_outbox() -> list[tuple[str | None, int]]:
+    async with db.session_factory()() as s:
+        so = (await s.execute(text(
+            f"SELECT count(*)::bigint FROM (SELECT 1 FROM outbox WHERE published_at IS NULL LIMIT {_TRAN}) t"))).scalar_one()
+    return [(None, int(so))]
+
+
+async def _doc_tuoi_outbox() -> list[tuple[str | None, int]]:
+    async with db.session_factory()() as s:
+        giay = (await s.execute(text(
+            "SELECT COALESCE(EXTRACT(EPOCH FROM (now() - min(occurred_at))), 0)::float8 FROM "
+            f"(SELECT occurred_at FROM outbox WHERE published_at IS NULL ORDER BY next_attempt_at LIMIT {_TRAN}) t"))).scalar_one()
+    return [(None, max(0, int(giay)))]
+
+
+async def _doc_cho_cham() -> list[tuple[str | None, int]]:
+    # Du an da dong thu bai, cho cham (ix_project_gradings_cho: chi co dong graded_at IS NULL).
+    async with db.session_factory()() as s:
+        so = (await s.execute(text(
+            f"SELECT count(*)::bigint FROM (SELECT 1 FROM project_gradings WHERE graded_at IS NULL LIMIT {_TRAN}) t"))).scalar_one()
+    return [(None, int(so))]
+
+
+async def _kiem_db() -> str | None:
+    async with db.engine().connect() as conn:
+        await conn.execute(text("SELECT 1"))
+    return None
+
+
+async def _kiem_rabbit() -> str | None:
+    cfg = settings()
+    return None if await telemetry.noi_duoc_tcp(cfg.rabbit_host, cfg.rabbit_port) else "khong_ket_noi_duoc_rabbitmq"
 
 # Ten queue theo quy uoc "<service>.<event>" giong cac service C#. Khong nghe project.published nua: de bai
 # doc qua gRPC tu project-svc luc can (3.22) — queue cu quality-svc.project-published phai xoa tren broker.
@@ -58,22 +98,33 @@ async def noi_rabbitmq(cfg) -> aio_pika.abc.AbstractRobustConnection:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     cfg = settings()
-    await db.chay_migration()
-    # Role chi doc view cho service khac (identity_reader doc v_reputations — kien truc 3.32).
-    await db.dam_bao_role_doc()
+    # Nhieu ban len cung luc (K8s >= 2 ban, cuon chieu): migration + role doc cheo chay NOI TIEP duoi khoa tu van
+    # (kiem-nhieu-ban 5.5) — khong "relation already exists" / "tuple concurrently updated" lam pod chet.
+    async with db.khoa_khoi_dong():
+        await db.chay_migration()
+        # Role chi doc view cho service khac (identity_reader doc v_reputations — kien truc 3.32).
+        await db.dam_bao_role_doc()
 
     # Setting (kien truc 3.32): WARM-UP — doc view v_settings cua admin_db TRUOC moi viec khac (prefetch, chu ky
     # viec cho... doc tu day). admin_db chua tra loi thi cho, chua nhan viec nao.
     await settings_sync.warm_up()
 
-    await seeding.chay()
+    # Seed cung duoi khoa (idempotent: ON CONFLICT DO NOTHING) — ban den sau khong thay du lieu do dang.
+    async with db.khoa_khoi_dong():
+        await seeding.chay()
 
     ket_noi = await noi_rabbitmq(cfg)
     for c in CONSUMERS:
         await c.bat_dau(ket_noi)
 
     dung = asyncio.Event()
+    gauges = [
+        telemetry.GaugeNapTheoChuKy("crowd.outbox.pending", "So dong outbox chua gui (bao hoa o 100000).", "{message}", _doc_so_dong_outbox),
+        telemetry.GaugeNapTheoChuKy("crowd.outbox.oldest_age", "Tuoi (giay) cua dong outbox chua gui cu nhat; 0 khi rong.", "s", _doc_tuoi_outbox),
+        telemetry.GaugeNapTheoChuKy("crowd.grading.pending", "So du an da dong thu bai dang cho cham (bao hoa o 100000).", "{project}", _doc_cho_cham),
+    ]
     viec_nen = [
+        *[asyncio.create_task(g.vong_lap(dung), name=g.ten) for g in gauges],
         asyncio.create_task(Dispatcher().chay(dung), name="outbox"),
         asyncio.create_task(settings_sync.vong_lap_nap_lai(dung), name="settings-reload"),
         asyncio.create_task(cleanup.vong_lap(dung), name="don-du-lieu-qua-han"),
@@ -101,6 +152,11 @@ app = FastAPI(title="quality-svc", lifespan=lifespan)
 app.add_exception_handler(LoiApi, xu_ly_loi_api)
 app.add_exception_handler(project_client.KhongGoiDuoc, xu_ly_khong_goi_duoc)
 app.include_router(router)
+# /metrics, /health/live, /health/ready + span cho moi request. Broker sap chi "degraded" (outbox giu tin) tru khi HEALTH_BROKER_REQUIRED=true.
+telemetry.gan_vao(app, "quality-svc", [
+    telemetry.PhepKiem("db", _kiem_db),
+    telemetry.PhepKiem("rabbitmq", _kiem_rabbit, bat_buoc=False),
+])
 
 
 @app.get("/health")

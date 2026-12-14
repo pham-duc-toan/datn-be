@@ -515,6 +515,7 @@ namespace Crowd.Ledger.Api.Services
             }
 
             _logger.LogInformation("Du an {ProjectId}: tra thuong {Moi} bai dat (tong {Tong})", p.ProjectId, moi, daTra + moi);
+            LedgerMetrics.GhiTraThuong(LedgerMetrics.KetQuaOk, moi);
             await DongNeuDaTraDuAsync(escrow, daTra + moi, caller, ct);
         }
 

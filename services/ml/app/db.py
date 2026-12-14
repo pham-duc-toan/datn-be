@@ -3,7 +3,10 @@
 Giong quality-svc: SQL ro rang, SQLAlchemy chi lo pool ket noi va transaction.
 """
 
+import asyncio
 import logging
+import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Protocol
 
@@ -24,6 +27,62 @@ def engine() -> AsyncEngine:
     if _engine is None:
         _engine = create_async_engine(settings().database_url, pool_size=5, max_overflow=5, pool_pre_ping=True)
     return _engine
+
+
+# Khoa tu van Postgres (pg_advisory_lock) — nhieu ban cung chay (K8s; kiem-nhieu-ban 5.5, 5.10). Ma khoa theo TUNG database;
+# bang tra o docs/kien-truc-backend.md muc 3.77. KHOI_DONG trung ma voi KhoaKhoiDong.Ma cua C#.
+KHOA_KHOI_DONG = 3_900_001
+# Hoc mo hinh goi y moi dem + POST /internal/reco/train: moi luc chi MOT ban hoc (hai ban cung hoc se ghi de manifest A/B cua nhau).
+KHOA_HOC_GOI_Y = 3_900_002
+CHO_KHOA_TOI_DA_GIAY = 600.0
+NHIP_THU_KHOA_GIAY = 0.5
+
+
+async def _thu_khoa(conn, khoa: int) -> bool:
+    return bool((await conn.execute(text("SELECT pg_try_advisory_lock(:k)"), {"k": khoa})).scalar_one())
+
+
+async def _nha_khoa(conn, khoa: int) -> None:
+    """Nha khoa TRUOC khi tra ket noi ve pool: khoa cap phien nam tren ket noi, tra ve pool ma chua nha thi khoa o lai."""
+    try:
+        await conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": khoa})
+    except Exception:  # noqa: BLE001 — ket noi hong: dong han de Postgres tu nha khoa phien
+        log.warning("Khong nha duoc khoa tu van %s — dong ket noi", khoa, exc_info=True)
+        await conn.invalidate()
+
+
+@asynccontextmanager
+async def khoa_khoi_dong(cho_toi_da: float = CHO_KHOA_TOI_DA_GIAY, nhip: float = NHIP_THU_KHOA_GIAY):
+    """Bao quanh buoc khoi dong (migration) bang MOT khoa tu van: nhieu ban len cung luc thi chay NOI TIEP — ban den sau CHO
+    ban truoc xong roi thay migration da chay. Qua cho_toi_da giay thi TimeoutError (pod khoi dong lai)."""
+    async with engine().connect() as conn:
+        han = time.monotonic() + cho_toi_da
+        da_bao = False
+        while not await _thu_khoa(conn, KHOA_KHOI_DONG):
+            await conn.rollback()
+            if time.monotonic() >= han:
+                raise TimeoutError(f"Cho khoa khoi dong qua {cho_toi_da:.0f} giay")
+            if not da_bao:
+                da_bao = True
+                log.info("Khoa khoi dong: ban khac dang chay migration — cho")
+            await asyncio.sleep(nhip)
+        try:
+            yield
+        finally:
+            await _nha_khoa(conn, KHOA_KHOI_DONG)
+
+
+@asynccontextmanager
+async def thu_khoa(khoa: int):
+    """Thu lay khoa MOT lan, khong cho: yield True neu lay duoc (giu den het khoi with), False neu ban khac dang giu
+    (job dinh ky: bo vong do)."""
+    async with engine().connect() as conn:
+        duoc = await _thu_khoa(conn, khoa)
+        try:
+            yield duoc
+        finally:
+            if duoc:
+                await _nha_khoa(conn, khoa)
 
 
 async def chay_migration() -> None:

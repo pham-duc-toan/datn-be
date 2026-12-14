@@ -27,9 +27,18 @@ namespace Crowd.Ledger.Api.Controllers
         private readonly ReconciliationService _recon;
         private readonly WithdrawalApprovalService _duyetRut;
         private readonly DoiSoatTrigger _doiSoatNgay;
+        private readonly DoiSoatSoCaiService _doiSoatSoCai;
 
-        public LedgerController(WalletService wallet, ReconciliationService recon, WithdrawalApprovalService duyetRut, DoiSoatTrigger doiSoatNgay)
+        public LedgerController(
+            WalletService wallet, ReconciliationService recon, WithdrawalApprovalService duyetRut, DoiSoatTrigger doiSoatNgay, DoiSoatSoCaiService doiSoatSoCai)
         {
+            if (doiSoatSoCai == null)
+            {
+                throw new ArgumentNullException(nameof(doiSoatSoCai));
+            }
+
+            _doiSoatSoCai = doiSoatSoCai;
+
             if (duyetRut == null)
             {
                 throw new ArgumentNullException(nameof(duyetRut));
@@ -104,9 +113,16 @@ namespace Crowd.Ledger.Api.Controllers
         /// </summary>
         [HttpPost("admin/reconciliation/run")]
         [Authorize(Roles = CrowdRoles.Admin)]
-        public IActionResult ChayDoiSoat([FromQuery] bool full)
+        public async Task<IActionResult> ChayDoiSoat([FromQuery] bool full, CancellationToken ct)
         {
-            _doiSoatNgay.Goi(full);
+            if (full)
+            {
+                // Luu BEN truoc khi danh thuc: ban nhan lenh co the khong lay duoc khoa job (ban khac dang doi soat) — yeu cau van con
+                // do toi khi mot ban lam xong (kiem-nhieu-ban 5.11).
+                await _doiSoatSoCai.GhiYeuCauToanBoAsync(ct);
+            }
+
+            _doiSoatNgay.Goi();
             return Accepted();
         }
 

@@ -16,6 +16,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../postgres-test-support/PostgresTestSupport.cs" Link="PostgresTestSupport.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../persistence/Crowd.BuildingBlocks.Persistence.csproj" />
   </ItemGroup>
 

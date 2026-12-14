@@ -8,9 +8,17 @@ import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tro_giup import *  # noqa: E402,F401,F403
-from moi_truong import RABBIT_MGMT, RABBIT_PASSWORD, RABBIT_USER, URL_ES, URL_KIBANA  # noqa: E402
+from moi_truong import K8S, RABBIT_MGMT, RABBIT_PASSWORD, RABBIT_USER, URL_ES, URL_KIBANA  # noqa: E402
 
 MGMT = (RABBIT_USER, RABBIT_PASSWORD)
+
+
+def cua(svc):
+    """Loc log cua mot service. Compose: theo ten container. Cum k8s (Filebeat DaemonSet): theo service.name + labels.runtime=kind, va chi lay dong da giai
+    ma JSON (app.Message) — dong stack trace roi khong phai log cau truc; viec pod tat co in stack hay khong duoc kiem rieng o e2e_k8s."""
+    if K8S:
+        return {"bool": {"filter": [{"term": {"service.name": svc}}, {"term": {"labels.runtime": "kind"}}, {"exists": {"field": "app.Message"}}]}}
+    return {"term": {"container.name": f"datn-demo-{svc}"}}
 
 
 def tim(query, size=5):
@@ -37,13 +45,13 @@ try:
     u = dang_ky(["business"], "log-es")
     requests.get(G + "/projects", headers=u["h"])
     for ct in ("project", "identity", "admin", "gateway", "gate", "ledger", "quality", "media"):
-        c = f"datn-demo-{ct}"
-        ok = cho(lambda c=c: dem({"term": {"container.name": c}}) > 0, 90)
+        c = ct if K8S else f"datn-demo-{ct}"
+        ok = cho(lambda ct=ct: dem(cua(ct)) > 0, 90)
         kiem(f"co log cua service {ct} trong Elasticsearch", ok, c)
-    h = tim({"term": {"container.name": "datn-demo-project"}}, 1)
+    h = tim(cua("project"), 1)
     app = h[0]["_source"].get("app", {}) if h else {}
     kiem("dong log .NET duoc giai ma JSON: co LogLevel + Category + Message", {"LogLevel", "Category", "Message"} <= set(app), h and h[0]["_source"])
-    hp = tim({"term": {"container.name": "datn-demo-quality"}}, 1)
+    hp = tim(cua("quality"), 1)
     appp = hp[0]["_source"].get("app", {}) if hp else {}
     kiem("dong log python (quality) cung truong LogLevel / Category / Message", {"LogLevel", "Category", "Message"} <= set(appp), hp and hp[0]["_source"])
     kiem("loc duoc theo muc log (LogLevel: Information)", dem({"term": {"app.LogLevel": "Information"}}) > 0)

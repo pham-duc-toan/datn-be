@@ -1,0 +1,16 @@
+image: { repository: datn/link }
+ports: { http: 8107 }
+# Mo ra may o 127.0.0.1:28107 (kind-config.yaml) de E2E goi thang, giong 18107 cua compose.
+service: { type: NodePort, nodePort: 30107 }
+env:
+  OTEL_SERVICE_NAME: link-svc
+  ASPNETCORE_URLS: http://+:8107
+  InternalApi__IdentityUrl: http://identity:8101
+  ConnectionStrings__LinkDb: Host=db-link;Port=5432;Database=link_db;Username=link_user;Password=$(DB_LINK_PASSWORD);Maximum Pool Size=10
+  ReadAccess__Readers__gate_reader: $(DB_READER_GATE_PASSWORD)
+  ReadAccess__Readers__ledger_reader: $(DB_READER_LEDGER_PASSWORD)
+  Links__ShortBaseUrl: http://localhost:5173/g/
+  ForwardedHeaders__TrustedNetworks__0: 10.244.0.0/16
+  # NodePort (28107 / 28108) tu may: nguon thay trong pod la cau noi docker cua mang kind (172.18.0.0/16) — tin de E2E gia lap IP khach bang X-Forwarded-For.
+  # Chi la cong demo goi thang; production khong mo NodePort nay.
+  ForwardedHeaders__TrustedNetworks__1: 172.18.0.0/16

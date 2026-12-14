@@ -1,0 +1,43 @@
+image: { repository: datn/gateway }
+# 9464: cong quan tri (/health/*, /metrics) — khong qua Service ra ingress; probe + Prometheus goi thang pod.
+ports: { http: 8080, ops: 9464 }
+metrics: { port: 9464 }
+probes: { port: ops }   # /health/live + /health/ready o cong quan tri (gateway chi tra loi o day)
+resources:
+  requests: { cpu: 200m, memory: 160Mi }
+  # 1Gi: lich su request giu NGUYEN VAN than request toi 16 MiB (JSON hoa them nhieu ban sao); .NET theo gioi han cgroup nen 512Mi → OutOfMemory voi than 17 MiB.
+  limits: { cpu: "1", memory: 1Gi }
+hpa: { enabled: true, minReplicas: 2, maxReplicas: 4, cpuUtilization: 70 }
+# Cong vao tu may: ingress-nginx (hostPort 80 tren nut dieu khien) -> 127.0.0.1:28080.
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    # Tai file len (tap du lieu, anh) va WebSocket thong bao: khong gioi han than request, giu ket noi lau.
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+env:
+  OTEL_SERVICE_NAME: gateway
+  ASPNETCORE_URLS: http://+:8080;http://+:9464
+  Ops__Port: "9464"
+  SessionRevocation__IdentityUrl: http://identity:8101
+  ConnectionStrings__GatewayRedis: redis-gateway:6379
+  # ocelot.json ghi localhost:<cong>; trong cum moi cong la mot Service cung ten voi service compose.
+  DownstreamHosts__8101: identity
+  DownstreamHosts__8102: project
+  DownstreamHosts__8105: ledger
+  DownstreamHosts__8106: payment
+  DownstreamHosts__8107: link
+  DownstreamHosts__8108: gate
+  DownstreamHosts__8110: notification
+  DownstreamHosts__8111: admin
+  DownstreamHosts__8201: quality
+  DownstreamHosts__8109: media
+  DownstreamHosts__8112: reco
+  # IP that cua khach (kiem-nhieu-ban 5.2): gateway chi tin X-Forwarded-For tu pod trong dai nay (ingress-nginx la pod, dai pod co dinh o
+  # kind/kind-config.yaml). Khong khai thi header bi bo qua va moi khach la IP cua ingress.
+  ForwardedHeaders__TrustedNetworks__0: 10.244.0.0/16
+  Cors__AllowedOrigins__0: http://localhost:3000
+  Cors__AllowedOrigins__1: http://localhost:5173

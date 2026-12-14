@@ -24,6 +24,8 @@ namespace Crowd.Admin.Api.Persistence
 
         public DbSet<TheChuDe> TheChuDes => Set<TheChuDe>();
 
+        public DbSet<DlqCanhBao> DlqCanhBaos => Set<DlqCanhBao>();
+
         public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
 
         public DbSet<ProcessedEvent> ProcessedEvents => Set<ProcessedEvent>();
@@ -112,6 +114,15 @@ namespace Crowd.Admin.Api.Persistence
                 b.Property(x => x.UpdatedBy).HasColumnName("updated_by").IsRequired();
                 b.HasIndex(x => x.Code).IsUnique().HasDatabaseName("ux_workspace_templates_code");
                 b.HasIndex(x => new { x.Active, x.Modality }).HasDatabaseName("ix_workspace_templates_loai");
+            });
+
+            modelBuilder.Entity<DlqCanhBao>(b =>
+            {
+                b.ToTable("dlq_alert_state");
+                b.HasKey(x => x.Queue);
+                b.Property(x => x.Queue).HasColumnName("queue").HasMaxLength(300);
+                b.Property(x => x.AlertedAt).HasColumnName("alerted_at").IsRequired();
+                b.Property(x => x.Depth).HasColumnName("depth").IsRequired();
             });
 
             modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());

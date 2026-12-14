@@ -1,0 +1,112 @@
+# kube-state-metrics (phan 1b): trang thai pod / Deployment / HPA / PDB / nut cua cum, de Prometheus ngoai cum ve
+# bang "Cum Kubernetes" va canh bao (pod restart lien tuc, HPA cham tran). Chay o namespace giam-sat (da tao boi prometheus-rbac.yaml).
+# Prometheus keo qua API proxy:  /api/v1/namespaces/giam-sat/services/kube-state-metrics:http-metrics/proxy/metrics
+# (ClusterRole prometheus-datn da co services/proxy, get). Cai: bash deploy/giam-sat/cai-vao-cum.sh
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: giam-sat
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kube-state-metrics
+  namespace: giam-sat
+  labels: { app.kubernetes.io/name: kube-state-metrics }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kube-state-metrics
+  labels: { app.kubernetes.io/name: kube-state-metrics }
+rules:
+  - apiGroups: [""]
+    resources: [nodes, pods, services, endpoints, namespaces, resourcequotas, limitranges]
+    verbs: [list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets, statefulsets, daemonsets]
+    verbs: [list, watch]
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: [list, watch]
+  - apiGroups: [policy]
+    resources: [poddisruptionbudgets]
+    verbs: [list, watch]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kube-state-metrics
+  labels: { app.kubernetes.io/name: kube-state-metrics }
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kube-state-metrics
+subjects:
+  - kind: ServiceAccount
+    name: kube-state-metrics
+    namespace: giam-sat
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kube-state-metrics
+  namespace: giam-sat
+  labels: { app.kubernetes.io/name: kube-state-metrics }
+spec:
+  clusterIP: None
+  selector: { app.kubernetes.io/name: kube-state-metrics }
+  ports:
+    - { name: http-metrics, port: 8080, targetPort: http-metrics }
+    - { name: telemetry, port: 8081, targetPort: telemetry }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kube-state-metrics
+  namespace: giam-sat
+  labels: { app.kubernetes.io/name: kube-state-metrics }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: kube-state-metrics }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: kube-state-metrics }
+    spec:
+      serviceAccountName: kube-state-metrics
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: kube-state-metrics
+          image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.21.0
+          args:
+            - --port=8080
+            - --telemetry-port=8081
+            - --resources=pods,deployments,replicasets,horizontalpodautoscalers,poddisruptionbudgets,nodes,namespaces
+            # Nhan pod can de nhom theo dich vu (khong lay het nhan: tranh tang so chuoi).
+            - --metric-labels-allowlist=pods=[app.kubernetes.io/name],deployments=[app.kubernetes.io/name]
+          ports:
+            - { name: http-metrics, containerPort: 8080 }
+            - { name: telemetry, containerPort: 8081 }
+          readinessProbe:
+            httpGet: { path: /readyz, port: telemetry }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /livez, port: http-metrics }
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 20m, memory: 48Mi }
+            limits: { cpu: 200m, memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }

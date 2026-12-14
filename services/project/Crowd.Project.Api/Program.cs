@@ -7,8 +7,10 @@ using Crowd.BuildingBlocks.Auth.Jwt;
 using Crowd.BuildingBlocks.KafkaEvents;
 using Crowd.BuildingBlocks.Persistence.Consumers;
 using Crowd.BuildingBlocks.Persistence.Jobs;
+using Crowd.BuildingBlocks.Observability;
 using Crowd.BuildingBlocks.Persistence.Outbox;
 using Crowd.BuildingBlocks.Persistence.ReadAccess;
+using Crowd.BuildingBlocks.Persistence.Locks;
 using Crowd.BuildingBlocks.Storage;
 using Crowd.Contracts.Admin;
 using Crowd.Contracts.Gate;
@@ -38,6 +40,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Crowd.BuildingBlocks.RequestLog;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+
+// Quan sat (giam sat 1a): so lieu Prometheus, trace OpenTelemetry, log JSON co trace_id. Dong /metrics + /health/* o MapCrowdOps duoi.
+builder.AddCrowdObservability("project-svc");
 
 string chuoiKetNoi = builder.Configuration.GetConnectionString("ProjectDb")
     ?? throw new InvalidOperationException("Thieu ConnectionStrings:ProjectDb trong appsettings.");
@@ -202,19 +207,26 @@ WebApplication app = builder.Build();
 using (IServiceScope scope = app.Services.CreateScope())
 {
     ProjectDbContext db = scope.ServiceProvider.GetRequiredService<ProjectDbContext>();
-    await db.Database.MigrateAsync();
 
-    // Role chi doc view cho service khac (gate_reader — kien truc 3.32): bat dang nhap + mat khau tu cau hinh.
-    await ReaderRoles.DamBaoDangNhapAsync(
-        db, app.Configuration, app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("ReadAccess"), CancellationToken.None);
-
-    // Du lieu mau (chi Development + Seed:Enabled). Chay TRUOC app.RunAsync nen
-    // worker va consumer chua chay — khong ai chen vao giua luc seed.
-    if (SeedSwitch.DuocChay(app.Environment, app.Configuration))
+    // Nhieu ban len cung luc (K8s >= 2 ban, cuon chieu): migration + role doc cheo + seed chay NOI TIEP duoi mot khoa tu van
+    // tren DB cua service (kiem-nhieu-ban 5.5) — khong "already exists" / "tuple concurrently updated" / "duplicate key" lam pod chet;
+    // ban den sau cho ban truoc xong roi thay du lieu da co (seed phai idempotent).
+    await KhoaKhoiDong.ChayAsync(db, app.Logger, async () =>
     {
-        ProjectSeeder seeder = scope.ServiceProvider.GetRequiredService<ProjectSeeder>();
-        await seeder.ChayAsync(CancellationToken.None);
-    }
+        await db.Database.MigrateAsync();
+
+        // Role chi doc view cho service khac (gate_reader — kien truc 3.32): bat dang nhap + mat khau tu cau hinh.
+        await ReaderRoles.DamBaoDangNhapAsync(
+            db, app.Configuration, app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("ReadAccess"), CancellationToken.None);
+
+        // Du lieu mau (chi Development + Seed:Enabled). Chay TRUOC app.RunAsync nen
+        // worker va consumer chua chay — khong ai chen vao giua luc seed.
+        if (SeedSwitch.DuocChay(app.Environment, app.Configuration))
+        {
+            ProjectSeeder seeder = scope.ServiceProvider.GetRequiredService<ProjectSeeder>();
+            await seeder.ChayAsync(CancellationToken.None);
+        }
+    }, CancellationToken.None);
 }
 
 app.UseExceptionHandler();
@@ -223,6 +235,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapCrowdOps();
 app.MapGrpcService<QualityDataService>();
 app.MapGrpcService<LabelerStatsService>();
 app.MapGrpcService<LedgerDataService>();

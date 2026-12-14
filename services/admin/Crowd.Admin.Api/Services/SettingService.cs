@@ -9,6 +9,7 @@ using Crowd.Admin.Api.Dtos;
 using Crowd.Admin.Api.Entities;
 using Crowd.Admin.Api.Persistence;
 using Crowd.BuildingBlocks.Messaging;
+using Crowd.BuildingBlocks.Persistence;
 using Crowd.BuildingBlocks.Persistence.Outbox;
 using Crowd.BuildingBlocks.Settings;
 using Crowd.Contracts.Admin;
@@ -41,6 +42,9 @@ namespace Crowd.Admin.Api.Services
     public sealed class SettingService
     {
         public const string Producer = "admin-svc";
+
+        /// <summary>So lan thu lai khi hai ban cung them khoa khoi tao (vi pham khoa chinh).</summary>
+        public const int SoLanThuToiDa = 3;
 
         /// <summary>Cap (nho, lon) phai giu nho ≤ lon sau moi lan doi.</summary>
         private static readonly (string Nho, string Lon)[] RangBuocCap = new (string, string)[]
@@ -240,25 +244,52 @@ namespace Crowd.Admin.Api.Services
         /// lich su "khoi tao"). Khong bao gio ghi de gia tri admin da dat. Development co
         /// the dung gia tri dev rieng (vd treo tien 2 phut de test nhanh).
         ///
-        /// Khoa da BO khoi danh muc (vd quality.fraud_submission_retention, kien truc 3.22) → xoa khoi
-        /// bang (lich su giu lai): khong xoa thi settings.snapshot phat no mai mai, moi service ghi canh
-        /// bao "khong hop le voi catalog" moi lan nhan.
+        /// KHONG XOA khoa nao luc khoi dong (chay nhieu ban, cuon chieu — kiem-nhieu-ban 5.1): ban CU khoi dong lai
+        /// (rollback, HPA nhan ban tu ReplicaSet cu) khong biet khoa moi cua ban moi, nen "khoa khong co trong danh
+        /// muc cua toi" co the chinh la khoa moi + gia tri admin da dat (vd phi nen tang) — xoa la quay ve mac dinh.
+        /// Khoa da bo khoi danh muc (vd quality.fraud_submission_retention, kien truc 3.22) nam yen trong bang: vo hai —
+        /// DanhSachAsync di theo danh muc, cac service doc view v_settings bo qua khoa la (SettingsStore.ApDung).
+        /// Dong khoa chet chi go bang migration cua admin-svc (co version, chay mot lan).
+        ///
+        /// Hai ban khoi dong cung luc: ban thua gap vi pham khoa chinh → tinh lai danh sach thieu roi them tiep (toi da
+        /// <see cref="SoLanThuToiDa"/> lan), khong lam pod chet.
         /// </summary>
         public async Task<int> KhoiTaoAsync(IReadOnlyDictionary<string, JsonNode> giaTriDev, CancellationToken ct)
+        {
+            int so = 0;
+            for (int lan = 1; lan <= SoLanThuToiDa; lan++)
+            {
+                try
+                {
+                    so = await ThemKhoaThieuAsync(giaTriDev, ct);
+                    break;
+                }
+                catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolation(ex) && lan < SoLanThuToiDa)
+                {
+                    // Ban kia vua them cung khoa — bo thay doi dang do, doc lai bang roi them phan con thieu.
+                    _db.ChangeTracker.Clear();
+                    _logger.LogInformation("Setting: ban khac vua them khoa khoi tao — doc lai bang (lan {Lan})", lan);
+                }
+            }
+
+            await NapVaoBoNhoAsync(ct);
+            return so;
+        }
+
+        private async Task<int> ThemKhoaThieuAsync(IReadOnlyDictionary<string, JsonNode> giaTriDev, CancellationToken ct)
         {
             HashSet<string> co = new HashSet<string>(await _db.Settings.Select(s => s.Key).ToListAsync(ct), StringComparer.Ordinal);
             DateTimeOffset bayGio = _clock.GetUtcNow();
             int so = 0;
 
             HashSet<string> trongDanhMuc = new HashSet<string>(SettingCatalog.TatCa.Select(d => d.Key), StringComparer.Ordinal);
-            List<string> thua = co.Where(k => !trongDanhMuc.Contains(k)).ToList();
-            if (thua.Count > 0)
+            int soKhoaLa = co.Count(k => !trongDanhMuc.Contains(k));
+            if (soKhoaLa > 0)
             {
-                await _db.Settings.Where(s => thua.Contains(s.Key)).ExecuteDeleteAsync(ct);
-                _logger.LogInformation("Setting: xoa {So} khoa khong con trong danh muc: {Khoa}", thua.Count, string.Join(", ", thua));
+                _logger.LogInformation("Setting: {So} khoa trong bang khong co trong danh muc cua ban nay — giu nguyen (khong xoa)", soKhoaLa);
             }
 
-            // Khoa tung bi bo roi them lai van con lich su cu: danh so TIEP (khong trung (key, version), va ban sao
+            // Khoa tung bi go roi them lai van con lich su cu: danh so TIEP (khong trung (key, version), va ban sao
             // o cac service — chi nhan version moi hon — khong bo qua gia tri moi).
             List<string> moi = SettingCatalog.TatCa.Select(d => d.Key).Where(k => !co.Contains(k)).ToList();
             Dictionary<string, long> lichSuCu = await _db.SettingHistory
@@ -287,7 +318,6 @@ namespace Crowd.Admin.Api.Services
             }
 
             await _db.SaveChangesAsync(ct);
-            await NapVaoBoNhoAsync(ct);
             return so;
         }
 

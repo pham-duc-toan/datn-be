@@ -112,8 +112,9 @@ namespace Crowd.BuildingBlocks.Storage
 
         /// <summary>
         /// Link ban xem truoc DUNG CHUNG tren the cho du an (kien truc 3.40): "{PublicUrl}/media/xt/{token}". Token khong gan
-        /// nguoi xem, song tron ngay UTC (het han cuoi ngay mai) de trinh duyet / CDN giu lai duoc — noi goi nen GIU link theo
-        /// (mau, ngay) thay vi tao moi moi lan (nonce ngau nhien → moi lan mot link khac). null = mau khong co file.
+        /// nguoi xem, song tron ngay UTC (het han cuoi ngay mai) de trinh duyet / CDN giu lai duoc. TAT DINH theo (mau, ngay
+        /// UTC): bao nhieu ban reco, goi bao nhieu lan trong ngay deu ra CUNG mot link (ban ro tat dinh + nonce kieu synthetic
+        /// IV, xem MediaGrant.MaHoaTatDinh) → trinh duyet / CDN dung chung cache. null = mau khong co file.
         /// </summary>
         string? TaoLinkXemTruoc(MauCanXem mau);
     }
@@ -206,8 +207,9 @@ namespace Crowd.BuildingBlocks.Storage
 
             DateTimeOffset bayGio = _clock.GetUtcNow();
             DateTimeOffset dauNgay = new DateTimeOffset(bayGio.UtcDateTime.Date, TimeSpan.Zero);
-            byte[] noiDung = MediaGrant.TaoNoiDung(mau, NguoiXem.XemTruoc(), Guid.NewGuid(), dauNgay, dauNgay.AddDays(2), true);
-            string token = MediaGrant.MaHoa(_khoa, noiDung, RandomNumberGenerator.GetBytes(MediaGrant.DoDaiNonce));
+            Guid grantId = MediaGrant.GrantIdXemTruoc(_khoa, mau.SampleId, dauNgay);
+            byte[] noiDung = MediaGrant.TaoNoiDung(mau, NguoiXem.XemTruoc(), grantId, dauNgay, dauNgay.AddDays(2), true);
+            string token = MediaGrant.MaHoaTatDinh(_khoa, noiDung);
             return _options.PublicUrl.TrimEnd('/') + "/media/xt/" + token;
         }
     }
@@ -299,6 +301,57 @@ namespace Crowd.BuildingBlocks.Storage
 
                 return ms.ToArray();
             }
+        }
+
+        /// <summary>Thong tin (info) HKDF tach khoa con dung de sinh nonce tat dinh — khoa con KHONG BAO GIO dung de ma hoa.</summary>
+        public static readonly byte[] InfoKhoaNonceTatDinh = Encoding.ASCII.GetBytes("crowd-media-grant-preview-siv-v1");
+
+        /// <summary>Khoa con (HKDF-SHA256 tu khoa token, 32 byte) cho HMAC sinh nonce / grantId tat dinh cua token xem truoc.</summary>
+        public static byte[] KhoaConTatDinh(byte[] khoa)
+        {
+            if (khoa == null)
+            {
+                throw new ArgumentNullException(nameof(khoa));
+            }
+
+            return HKDF.DeriveKey(HashAlgorithmName.SHA256, khoa, 32, null, InfoKhoaNonceTatDinh);
+        }
+
+        /// <summary>
+        /// Nonce tat dinh kieu synthetic IV: HMAC-SHA256(khoa con, TOAN BO ban ro) cat 12 byte. Nonce chi lap lai khi ban ro
+        /// GIONG HET (khi do ban ma cung giong het — an toan); hai ban ro khac nhau chi trung nonce neu va cham 96 bit cua PRF.
+        /// </summary>
+        public static byte[] NonceTatDinh(byte[] khoa, byte[] noiDung)
+        {
+            if (noiDung == null)
+            {
+                throw new ArgumentNullException(nameof(noiDung));
+            }
+
+            byte[] mac = HMACSHA256.HashData(KhoaConTatDinh(khoa), noiDung);
+            byte[] nonce = new byte[DoDaiNonce];
+            Buffer.BlockCopy(mac, 0, nonce, 0, DoDaiNonce);
+            return nonce;
+        }
+
+        /// <summary>
+        /// Ma hoa TAT DINH: cung (khoa, ban ro) → cung token. DUNG CHI cho token xem truoc dung chung (ban ro tat dinh theo
+        /// (mau, khung thoi gian), khong gan nguoi xem). AES-GCM tuyet doi khong duoc dung lai nonce cho hai ban ro khac nhau
+        /// — nonce lay tu HMAC cua chinh ban ro nen dieu do khong xay ra. Giai ma khong doi (nonce nam trong token).
+        /// </summary>
+        public static string MaHoaTatDinh(byte[] khoa, byte[] noiDung)
+        {
+            return MaHoa(khoa, noiDung, NonceTatDinh(khoa, noiDung));
+        }
+
+        /// <summary>grantId tat dinh cua token xem truoc: HMAC(khoa con, "xt|mau|moc thoi gian") cat 16 byte.</summary>
+        public static Guid GrantIdXemTruoc(byte[] khoa, Guid sampleId, DateTimeOffset dauKhung)
+        {
+            string goc = "xt|" + sampleId.ToString("D") + "|" + dauKhung.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
+            byte[] mac = HMACSHA256.HashData(KhoaConTatDinh(khoa), Encoding.UTF8.GetBytes(goc));
+            byte[] g = new byte[16];
+            Buffer.BlockCopy(mac, 0, g, 0, 16);
+            return new Guid(g);
         }
 
         /// <summary>token = base64url(nonce 12 byte | ban ma | tag 16 byte).</summary>

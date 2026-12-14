@@ -1,0 +1,26 @@
+# ingress-nginx cho kind: chay tren nut dieu khien (nhan ingress-ready=true), hostPort 80 -> may 127.0.0.1:28080
+# (extraPortMappings trong kind/kind-config.yaml). Chi dung cho gateway.
+controller:
+  replicaCount: 1
+  hostPort:
+    enabled: true
+  service:
+    type: NodePort
+  nodeSelector:
+    ingress-ready: "true"
+  tolerations:
+    - { key: node-role.kubernetes.io/control-plane, operator: Equal, effect: NoSchedule }
+    - { key: node-role.kubernetes.io/master, operator: Equal, effect: NoSchedule }
+  # Khong dung webhook kiem tra (job cap chung chi them, khong can cho demo).
+  admissionWebhooks:
+    enabled: false
+  ingressClassResource:
+    default: true
+  config:
+    # Gateway tu ghi X-Forwarded-For / nhan IP that: giu header ingress gui toi.
+    use-forwarded-headers: "true"
+    # Tai file lon (tap du lieu) khong bi cat o ingress; gateway / service moi la noi gioi han.
+    proxy-body-size: "0"
+  resources:
+    requests: { cpu: 50m, memory: 96Mi }
+    limits: { cpu: "1", memory: 256Mi }

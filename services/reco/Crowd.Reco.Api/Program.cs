@@ -2,7 +2,9 @@ using System;
 using Crowd.BuildingBlocks.Auth.Internal;
 using Crowd.BuildingBlocks.Auth.Jwt;
 using Crowd.BuildingBlocks.Persistence.Consumers;
+using Crowd.BuildingBlocks.Observability;
 using Crowd.BuildingBlocks.Persistence.Outbox;
+using Crowd.BuildingBlocks.Persistence.Locks;
 using Crowd.BuildingBlocks.Storage;
 using Crowd.Contracts.Admin;
 using Crowd.Contracts.Identity;
@@ -29,6 +31,9 @@ using StackExchange.Redis;
 // reco-svc (kien truc 3.39): feed cho du an ca nhan hoa theo kha nang kiem tien. Doc du an qua view cua project-svc
 // (role reco_reader, nap RAM moi 30 giay), so thich / tap loai tru o Redis rieng, hanh vi o ClickHouse database reco.
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+
+// Quan sat (giam sat 1a): so lieu Prometheus, trace OpenTelemetry, log JSON co trace_id. Dong /metrics + /health/* o MapCrowdOps duoi.
+builder.AddCrowdObservability("reco-svc");
 ConfigurationManager cfg = builder.Configuration;
 
 string chuoiKetNoi = cfg.GetConnectionString("RecoDb")
@@ -86,6 +91,17 @@ builder.Services.AddScoped<TimKiemService>();
 
 builder.Services.AddHostedService<CatalogWarmup>();
 builder.Services.AddHostedService<CatalogRefreshWorker>();
+
+// /health/ready (giam sat 1a): bo nho du an da nap (warm-up) + Redis cua reco. DB va RabbitMQ do AddOutbox them.
+builder.Services.AddCrowdReadyCheck("warm_up", (sp, ct) =>
+{
+    return Task.FromResult<string?>(sp.GetRequiredService<CatalogGoiY>().DaNap ? null : "warming_up");
+}, true, TimeSpan.Zero);
+builder.Services.AddCrowdReadyCheck("redis", async (sp, ct) =>
+{
+    await sp.GetRequiredService<IConnectionMultiplexer>().GetDatabase().PingAsync();
+    return null;
+});
 builder.Services.AddHostedService<EventRelayWorker>();
 builder.Services.AddHostedService<ModelReloadWorker>();
 builder.Services.AddHostedService<NhacDaThichWorker>();
@@ -106,11 +122,10 @@ builder.Services.AddEventConsumer<RecoDbContext, MemberUnblocked, MemberUnblocke
 builder.Services.AddEventConsumer<RecoDbContext, OwnerBlocklistChanged, OwnerBlocklistChangedProcessor>(cfg, "reco-svc.owner-blocklist-changed");
 
 // ---- Du an mo / dong → nap lai bo nho ngay ----
-builder.Services.AddEventConsumer<RecoDbContext, ProjectPublished, NapLaiKhiDoiDuAn<ProjectPublished>>(cfg, "reco-svc.project-published");
-builder.Services.AddEventConsumer<RecoDbContext, ProjectPaused, NapLaiKhiDoiDuAn<ProjectPaused>>(cfg, "reco-svc.project-paused");
-builder.Services.AddEventConsumer<RecoDbContext, ProjectResumed, NapLaiKhiDoiDuAn<ProjectResumed>>(cfg, "reco-svc.project-resumed");
-builder.Services.AddEventConsumer<RecoDbContext, ProjectCancelled, NapLaiKhiDoiDuAn<ProjectCancelled>>(cfg, "reco-svc.project-cancelled");
-builder.Services.AddEventConsumer<RecoDbContext, ProjectCollectionFinished, NapLaiKhiDoiDuAn<ProjectCollectionFinished>>(cfg, "reco-svc.project-collection-finished");
+// MOI ban reco tu nghe event doi danh muc qua queue RIENG (khong canh tranh): event chi vao mot ban thi cac ban con lai
+// giu danh muc cu toi het chu ky nap. Chi danh dau nap lai, khong xu ly nghiep vu / ghi DB nen khong can consumer ben vung.
+builder.Services.AddSingleton<INapLaiCatalog>(sp => sp.GetRequiredService<CatalogGoiY>());
+builder.Services.AddHostedService<CatalogReloadListener>();
 
 builder.Services.AddCrowdJwtAuthentication(cfg);
 builder.Services.AddControllers();
@@ -122,14 +137,21 @@ WebApplication app = builder.Build();
 using (IServiceScope scope = app.Services.CreateScope())
 {
     RecoDbContext db = scope.ServiceProvider.GetRequiredService<RecoDbContext>();
-    await db.Database.MigrateAsync();
+
+    // Nhieu ban len cung luc (K8s >= 2 ban, cuon chieu): migration + role doc cheo + seed chay NOI TIEP duoi mot khoa tu van
+    // tren DB cua service (kiem-nhieu-ban 5.5) — khong "already exists" / "tuple concurrently updated" / "duplicate key" lam pod chet;
+    // ban den sau cho ban truoc xong roi thay du lieu da co (seed phai idempotent).
+    await KhoaKhoiDong.ChayAsync(db, app.Logger, async () =>
+    {
+        await db.Database.MigrateAsync();
+    }, CancellationToken.None);
 }
 
 // Chot thu hai cua warm-up: bo nho chua nap thi tra 503 (Retry-After) — khong bao gio xep feed tu bo nho rong.
 CatalogGoiY catalogKhoiDong = app.Services.GetRequiredService<CatalogGoiY>();
 app.Use(async (context, next) =>
 {
-    if (!catalogKhoiDong.DaNap && !context.Request.Path.StartsWithSegments("/health"))
+    if (!catalogKhoiDong.DaNap && !CrowdHealth.LaDuongVanHanh(context.Request.Path))
     {
         context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
         context.Response.Headers.RetryAfter = "2";
@@ -143,5 +165,6 @@ app.UseExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapCrowdOps();
 
 await app.RunAsync();

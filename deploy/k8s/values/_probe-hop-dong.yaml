@@ -1,0 +1,7 @@
+# Dung khi image da co /health/live va /health/ready (hop dong muc 2.1 cua docs/giam-sat-va-k8s.md):
+#   scripts/cai-dich-vu.sh --probe-hop-dong
+# Ghi de probes tam (tcp / /health) trong values/<ten>.yaml bang httpGet theo hop dong.
+probes:
+  mode: httpGet
+  livePath: /health/live
+  readyPath: /health/ready

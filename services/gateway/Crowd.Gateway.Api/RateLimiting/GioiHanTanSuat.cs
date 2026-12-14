@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Threading;
 using System.Threading.RateLimiting;
 using System.Threading.Tasks;
+using Crowd.BuildingBlocks.Observability;
 using Crowd.BuildingBlocks.Settings;
 using Crowd.Gateway.Api.Middlewares;
 using Crowd.Gateway.Api.Sessions;
@@ -61,6 +62,13 @@ namespace Crowd.Gateway.Api.RateLimiting
                 tuyChon.AbortOnConnectFail = false;
                 services.AddSingleton<IConnectionMultiplexer>(ConnectionMultiplexer.Connect(tuyChon));
                 services.AddSingleton<DemTanSuatRedis>();
+
+                // /health/ready cua gateway: Redis dem tan suat con tra loi (giam sat 1a).
+                services.AddCrowdReadyCheck("redis", async (sp, ct) =>
+                {
+                    await sp.GetRequiredService<IConnectionMultiplexer>().GetDatabase().PingAsync();
+                    return null;
+                });
             }
 
             // Bo dem trong bo nho: che do chinh khi khong co Redis, va duong lui khi Redis loi.
@@ -209,7 +217,7 @@ namespace Crowd.Gateway.Api.RateLimiting
 
             ctx.Response.ContentType = "application/problem+json";
             await ctx.Response.WriteAsync(
-                LoiJson.Tao(StatusCodes.Status429TooManyRequests, "qua_nhieu_yeu_cau", "Gui qua nhieu yeu cau — thu lai sau it giay."), ct);
+                LoiJson.Tao(StatusCodes.Status429TooManyRequests, "qua_nhieu_yeu_cau", "Gửi quá nhiều yêu cầu — thử lại sau ít giây."), ct);
         }
 
         private static async ValueTask TuChoiAsync(OnRejectedContext ctx, CancellationToken ct)

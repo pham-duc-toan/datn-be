@@ -295,6 +295,23 @@ namespace Crowd.Project.Api.Services
         public async Task<SubmitAttemptResponse> NopAsync(
             Guid attemptId, SubmitAttemptRequest? body, string? clientIp, string? deviceId, Caller caller, CancellationToken ct)
         {
+            // So lieu crowd_attempts_submitted_total{result} (giam sat 1a): ok / rejected (luat tu choi) / error (loi he thong).
+            try
+            {
+                SubmitAttemptResponse ketQua = await NopTrongTransactionAsync(attemptId, body, clientIp, deviceId, caller, ct);
+                ProjectMetrics.GhiBaiNop(ProjectMetrics.KetQuaOk);
+                return ketQua;
+            }
+            catch (Exception ex)
+            {
+                ProjectMetrics.GhiBaiNop(ProjectMetrics.PhanLoaiLoi(ex));
+                throw;
+            }
+        }
+
+        private async Task<SubmitAttemptResponse> NopTrongTransactionAsync(
+            Guid attemptId, SubmitAttemptRequest? body, string? clientIp, string? deviceId, Caller caller, CancellationToken ct)
+        {
             Guid labelerId = caller.LayUserId();
             DateTimeOffset bayGio = _clock.GetUtcNow();
 

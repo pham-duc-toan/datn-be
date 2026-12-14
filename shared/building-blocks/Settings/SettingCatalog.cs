@@ -181,6 +181,7 @@ namespace Crowd.BuildingBlocks.Settings
         public const string NotificationEmailInterval = "notification.email_interval";
         public const string NotificationEmailBatchSize = "notification.email_batch_size";
         public const string NotificationEmailMaxAttempts = "notification.email_max_attempts";
+        public const string NotificationEmailLease = "notification.email_lease";
         public const string NotificationRetentionDays = "notification.retention_days";
         public const string NotificationCleanupInterval = "notification.cleanup_interval";
         public const string NotificationRealtimeTicketTtl = "notification.realtime_ticket_ttl";
@@ -228,6 +229,7 @@ namespace Crowd.BuildingBlocks.Settings
         public const string RecoAbTreatmentPercent = "reco.ab_treatment_percent";
         public const string RecoEventFlushInterval = "reco.event_flush_interval";
         public const string RecoEventBatchSize = "reco.event_batch_size";
+        public const string RecoEventClaimIdle = "reco.event_claim_idle";
         public const string RecoModelCheckInterval = "reco.model_check_interval";
         public const string RecoLikedReminderHours = "reco.liked_reminder_hours";
 
@@ -679,6 +681,8 @@ namespace Crowd.BuildingBlocks.Settings
                 "Vé mở kết nối nhận thông báo tức thời sống bao lâu. Trong thời hạn này vé dùng lại được, nên để ngắn."));
             ds.Add(Int(SettingKeys.NotificationEmailMaxAttempts, NhomKyThuat, 5, 1, 50, "lần",
                 "Gửi email lỗi bao nhiêu lần thì bỏ (thông báo trong ứng dụng vẫn còn)."));
+            ds.Add(Seconds(SettingKeys.NotificationEmailLease, NhomKyThuat, 120, 10, 3600,
+                "Một lô email đang gửi dở mà bị bỏ lại (máy chủ thông báo bị thay hoặc khởi động lại giữa chừng) quá khoảng này thì máy chủ khác gửi tiếp phần chưa gửi — email đã gửi không bị gửi lại."));
             ds.Add(Int(SettingKeys.NotificationBroadcastEmailPerMinute, NhomThongBao, 600, 1, 1000000, "email/phút",
                 "Số email tối đa mỗi phút khi gửi thông báo hệ thống tới nhiều người (tránh bị nhà cung cấp email chặn). Không áp cho email riêng như rút tiền, bảo mật."));
 
@@ -780,6 +784,8 @@ namespace Crowd.BuildingBlocks.Settings
                 "Bộ gợi ý ghi lượt xem / bấm thẻ chợ vào kho thống kê sau mỗi khoảng này."));
             ds.Add(Int(SettingKeys.RecoEventBatchSize, NhomKyThuat, 500, 1, 10000, "lượt",
                 "Số lượt xem / bấm thẻ chợ ghi mỗi lô."));
+            ds.Add(Seconds(SettingKeys.RecoEventClaimIdle, NhomKyThuat, 60, 5, 3600,
+                "Một lô lượt xem / bấm thẻ chợ đang ghi dở mà bị bỏ lại (máy chủ gợi ý bị thay hoặc khởi động lại giữa chừng) quá khoảng này thì máy chủ khác nhận lại và ghi tiếp — không lượt nào bị bỏ sót."));
             ds.Add(Seconds(SettingKeys.RecoModelCheckInterval, NhomKyThuat, 3600, 60, Ngay,
                 "Bộ gợi ý kiểm tra có cách gợi ý mới (học từ hành vi mỗi đêm) sau mỗi khoảng này."));
             ds.Add(Int(SettingKeys.LinkCodeLength, NhomCongLink, 7, 5, 12, "ký tự",

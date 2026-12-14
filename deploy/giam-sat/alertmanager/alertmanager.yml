@@ -1,0 +1,48 @@
+# Alertmanager: gui canh bao bang email vao Mailpit (quyet dinh D4) — xem tai http://127.0.0.1:18025.
+# Hang loi (DLQ) co tin moi KHONG nam o day: admin-svc da co DlqMonitorWorker gui email viec do (tranh gui trung).
+global:
+  smtp_smarthost: "mailpit:1025"
+  smtp_from: "giam-sat@datn.local"
+  smtp_require_tls: false
+  resolve_timeout: 5m
+
+templates:
+  - /etc/alertmanager/mau-email.tmpl
+
+route:
+  receiver: email-quan-tri
+  group_by: [alertname, severity]
+  group_wait: 30s
+  group_interval: 2m
+  repeat_interval: 4h
+  routes:
+    # Doi soat lech: muc cao nhat — gui som. Nhac lai 24 gio/lan: admin-svc cung gui email doi soat lech (kien truc 3.66,
+    # nhac toi da moi ngay mot lan) — giu cung nhip de doi ky thuat khong nhan hai luong email cho mot viec.
+    - matchers: [severity="emergency"]
+      receiver: email-quan-tri
+      group_wait: 10s
+      group_interval: 1m
+      repeat_interval: 24h
+    - matchers: [severity="critical"]
+      receiver: email-quan-tri
+      group_wait: 20s
+      repeat_interval: 1h
+
+receivers:
+  - name: email-quan-tri
+    email_configs:
+      - to: "quan-tri@crowd.local"
+        send_resolved: true
+        headers:
+          Subject: '{{ template "email.tieude" . }}'
+        html: '{{ template "email.noidung" . }}'
+
+# Dich vu da ngung thi cac canh bao phu cua chinh dich vu do (loi 5xx, outbox ton...) la he qua — chi gui canh bao ngung.
+inhibit_rules:
+  - source_matchers: [alertname="DichVuNgung"]
+    target_matchers: [alertname!="DichVuNgung"]
+    equal: [service]
+  # Cung mot SLO: dang bao muc khan thi bo muc nhe hon.
+  - source_matchers: [severity="critical", slo!=""]
+    target_matchers: [severity="warning"]
+    equal: [slo]

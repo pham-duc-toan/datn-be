@@ -15,4 +15,8 @@
     <PackageReference Include="Confluent.Kafka" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Crowd.BuildingBlocks.RequestLog.Tests" />
+  </ItemGroup>
+
 </Project>

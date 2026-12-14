@@ -1,6 +1,8 @@
 using System;
+using Crowd.BuildingBlocks.Auth.Http;
 using Crowd.BuildingBlocks.Auth.Internal;
 using Crowd.BuildingBlocks.Auth.Jwt;
+using Crowd.BuildingBlocks.Observability;
 using Crowd.BuildingBlocks.Persistence.Outbox;
 using Crowd.BuildingBlocks.RequestLog;
 using Crowd.Gateway.Api.Middlewares;
@@ -9,12 +11,17 @@ using Crowd.Gateway.Api.Sessions;
 using Crowd.Settings;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration;
 using Ocelot.DependencyInjection;
 using Ocelot.Middleware;
 using Ocelot.Request.Middleware;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+
+// Quan sat (giam sat 1a): so lieu Prometheus, trace OpenTelemetry, log JSON co trace_id. Gateway KHONG co DB: /health/ready = tien trinh + Redis
+// gateway (xem AddGioiHanTanSuat); RabbitMQ chi bao "degraded" (thu hoi phien tu nghe lai khi broker song lai).
+builder.AddCrowdObservability("gateway");
 
 // Bang dinh tuyen nam o file rieng ocelot.json (quy uoc cua Ocelot),
 // tach khoi appsettings de doc mot cho la thay het route.
@@ -67,9 +74,33 @@ builder.Services.AddGioiHanTanSuat(builder.Configuration);
 // ClickHouse doc thang topic. Body dang file chi giu SHA-256 + kich thuoc.
 builder.Services.AddRequestLog(builder.Configuration);
 
+// IP that cua khach (kiem-nhieu-ban 5.2): sau ingress / load balancer cua K8s, Connection.RemoteIpAddress la IP cua ingress, khong
+// phai khach → gioi han dang nhap 20/phut theo IP gom ca he thong, chong gian lan theo IP o gate / link / project coi moi nguoi la mot.
+// UseForwardedHeaders (duoi) doc X-Forwarded-For va GHI DE RemoteIpAddress — CHI khi nguoi gui nam trong loopback hoac cac mang
+// khai o ForwardedHeaders:TrustedNetworks (K8s: dai pod 10.244.0.0/16 cua ingress-nginx; compose: khong khai → hanh vi cu, header
+// tu ben ngoai bi bo qua nen khach khong gia IP duoc). Ocelot {RemoteIpAddress} va GioiHanTanSuat deu doc gia tri da ghi de.
+builder.Services.Configure<ForwardedHeadersOptions>(o => ProxyTinCay.CauHinh(o, builder.Configuration));
+
 builder.Services.AddOcelot(builder.Configuration);
 
 WebApplication app = builder.Build();
+
+// DAU TIEN: moi middleware sau (lich su request, gioi han tan suat, Ocelot) thay IP khach that.
+app.UseForwardedHeaders();
+
+// Cong quan tri (Ops:Port, vd 9464): /health/*, /metrics cua gateway CHI tra loi tren cong nay — cong 8080 mo ra nguoi dung tra 404
+// cho cac duong do (khong lo luu luong / duong API / phu thuoc). Compose va cum chi mo 8080 ra ngoai.
+app.UseCrowdOpsPort(app.Configuration);
+
+// Duong van hanh cua CHINH gateway (kubelet / Prometheus goi): /health/live, /health/ready, /metrics. Dat TRUOC lich su request, CORS, gioi
+// han tan suat, chan token... de probe khong bi ghi lich su, khong ton luot dem, khong bi chan. Ocelot khong dinh tuyen /health, /metrics ra
+// service nao (xem ocelot.json va test GatewayKhongChuyenTiepDuongVanHanhTests) — cac duong nay chi tra loi o day.
+// UseEndpoints tuong minh (khong dung app.Map... cap cao nhat): Ocelot la khau CUOI va khong goi middleware ke tiep, nen endpoint
+// cap cao nhat (chay o cuoi ong) khong bao gio toi duoc — phai chay endpoint NGAY TAI DAY.
+app.UseRouting();
+#pragma warning disable ASP0014
+app.UseEndpoints(endpoints => endpoints.MapCrowdOps());
+#pragma warning restore ASP0014
 
 // Ghi lich su request DAU TIEN: ca request bi CORS / gioi han tan suat / thu hoi phien chan cung co ban ghi.
 // Ben nhan = host service Ocelot da chuyen toi (compose: identity, project...).

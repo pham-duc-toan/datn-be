@@ -27,6 +27,8 @@ namespace Crowd.Payment.Infrastructure.Persistence
         /// <summary>Ket qua doi soat payment ↔ so cai theo ngay (kien truc 3.48).</summary>
         public DbSet<DoiSoatCongNgay> DoiSoatCong => Set<DoiSoatCongNgay>();
 
+        public DbSet<YeuCauDoiSoatCong> YeuCauDoiSoatCong => Set<YeuCauDoiSoatCong>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             if (modelBuilder == null)
@@ -122,6 +124,15 @@ namespace Crowd.Payment.Infrastructure.Persistence
                 b.Property(x => x.Summary).HasColumnName("summary").HasMaxLength(1000).IsRequired();
                 b.Property(x => x.Detail).HasColumnName("detail").HasColumnType("jsonb").IsRequired();
                 b.Property(x => x.CheckedAt).HasColumnName("checked_at").IsRequired();
+            });
+
+            // Admin bam "doi soat lai ngay X": yeu cau luu ben de ban nao lay duoc khoa job cung thay (nhieu ban payment).
+            modelBuilder.Entity<YeuCauDoiSoatCong>(b =>
+            {
+                b.ToTable("gateway_reconcile_requests");
+                b.HasKey(x => x.Day);
+                b.Property(x => x.Day).HasColumnName("day").ValueGeneratedNever();
+                b.Property(x => x.RequestedAt).HasColumnName("requested_at").IsRequired();
             });
 
             modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());

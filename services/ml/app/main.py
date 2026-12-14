@@ -14,19 +14,31 @@ from contextlib import asynccontextmanager
 import uvicorn
 from fastapi import FastAPI
 
-from app import db
+from sqlalchemy import text
+
+from app import db, telemetry
 from app.api import router
 from app.config import settings
 from app.embedder import MoHinhFastEmbed
 
 cau_hinh_log()
+# Quan sat (giam sat 1a): dung TRUOC khi tao ket noi CSDL / HTTP de instrumentation bat duoc.
+telemetry.khoi_tao("ml-svc")
 log = logging.getLogger("ml-svc")
+
+
+async def _kiem_db() -> str | None:
+    async with db.engine().connect() as conn:
+        await conn.execute(text("SELECT 1"))
+    return None
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     cfg = settings()
-    await db.chay_migration()
+    # Nhieu ban len cung luc: migration chay NOI TIEP duoi khoa tu van (kiem-nhieu-ban 5.5).
+    async with db.khoa_khoi_dong():
+        await db.chay_migration()
     app.state.kho = db.KhoPostgres()
     app.state.mo_hinh = MoHinhFastEmbed(cfg.model_name, cfg.model_cache_dir)
     # Nap mo hinh NGAY (nen) de yeu cau dau tien khong phai cho ~20 giay.
@@ -57,13 +69,21 @@ async def _hoc_goi_y_moi_dem() -> None:
             ke = ke + timedelta(days=1)
         await asyncio.sleep((ke - bay_gio).total_seconds())
         try:
-            await asyncio.to_thread(reco_job.chay_mot_lan, cfg)
+            # Moi luc chi MOT ban hoc (kiem-nhieu-ban 5.10): ban nao lay duoc khoa thi hoc, ban kia bo qua dem nay.
+            async with db.thu_khoa(db.KHOA_HOC_GOI_Y) as duoc:
+                if duoc:
+                    await asyncio.to_thread(reco_job.chay_mot_lan, cfg)
+                else:
+                    log.info("Hoc mo hinh goi y: ban khac dang hoc — bo qua")
         except Exception:  # noqa: BLE001 — viec nen, khong duoc lam chet ml-svc
             log.exception("Hoc mo hinh goi y loi — dem sau thu lai")
 
 
 app = FastAPI(title="ml-svc", lifespan=lifespan)
 app.include_router(router)
+# /metrics, /health/live, /health/ready + span cho moi request. ml-svc khong dung broker; mo hinh nhung cau nap nen
+# (nap xong hay chua khong lam pod "chua san sang": quality-svc tu ha xuong so chu khi ml-svc cham — VD-A-04).
+telemetry.gan_vao(app, "ml-svc", [telemetry.PhepKiem("db", _kiem_db)])
 
 
 @app.get("/health")

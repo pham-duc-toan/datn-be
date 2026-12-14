@@ -13,18 +13,33 @@ import uuid
 GOC_REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 _PROFILE = os.environ.get("E2E_PROFILE", "dev").lower()
+# Profile k8s: 13 service app chay trong cum kind (deploy/k8s), kho du lieu van la container cua docker-compose.demo.yml.
+# Cac bo E2E chi biet "demo" (container ten datn-demo-*, doc .env) nen k8s duoc chuan hoa thanh demo + E2E_NEN=k8s; tien trinh con
+# (chay_hoi_quy.py goi tung bo) ke thua E2E_NEN nen van biet dang o cum. Lenh `docker stop/start/logs/exec` toi container APP duoc
+# dich sang kubectl o ap_k8s.py.
+if _PROFILE == "k8s":
+    os.environ["E2E_NEN"] = "k8s"
+    os.environ["E2E_PROFILE"] = "demo"
+    _PROFILE = "demo"
+K8S = os.environ.get("E2E_NEN", "").lower() == "k8s"
+if K8S:
+    import ap_k8s  # noqa: E402  (cung thu muc)
+    ap_k8s.cai_dat()
 # Stack demo lech cong +10000 va dat ten container "datn-demo-*" (xem docker-compose.demo.yml).
 _LECH = 10000 if _PROFILE == "demo" else 0
 _TIEN_TO = "datn-demo-" if _PROFILE == "demo" else "datn-"
+# Gateway / link / gate trong cum ra may o 28080 / 28107 / 28108 (deploy/k8s/README.md), con lai (RabbitMQ, ES, Mailpit...) la cua compose.
+_LECH_APP = 20000 if K8S else _LECH
+_HOST = "127.0.0.1" if K8S else "localhost"
 
 
-def _url(bien: str, cong: int) -> str:
-    return os.environ.get(bien, f"http://localhost:{cong + _LECH}")
+def _url(bien: str, cong: int, lech: int | None = None) -> str:
+    return os.environ.get(bien, f"http://{_HOST}:{cong + (_LECH if lech is None else lech)}")
 
 
-G = _url("E2E_GATEWAY", 8080)
-URL_LINK = _url("E2E_LINK_URL", 8107)
-URL_GATE = _url("E2E_GATE_URL", 8108)
+G = _url("E2E_GATEWAY", 8080, _LECH_APP)
+URL_LINK = _url("E2E_LINK_URL", 8107, _LECH_APP)
+URL_GATE = _url("E2E_GATE_URL", 8108, _LECH_APP)
 RABBIT_MGMT = _url("E2E_RABBIT_MGMT", 15672)
 # Elasticsearch / Kibana (log tap trung, docker-compose.demo.yml): dev tra log o day thay cho man hinh DLQ.
 URL_ES = _url("E2E_ES_URL", 9200)
@@ -92,6 +107,15 @@ def dat_cau_hoi_cong_cu(headers: dict, pid: str, cau: str = "Chon dap an dung ch
     for t in tn["tools"]:
         t.setdefault("question", cau)
     requests.patch(G + f"/projects/{pid}", headers=headers, json={"labelSchema": tn}).raise_for_status()
+
+
+# Nhieu ban cung phuc vu mot Service: bo nho catalog (gate, reco) cua tung ban tuoi doi nhau toi da mot chu ky lam tuoi. De "da len cong"
+# dung cho MOI ban, doi lien tiep nhieu lan do deu dat (kube-proxy chon ban ngau nhien). Compose (1 ban): 1 lan nhu cu.
+LIEN_TIEP = 12 if K8S else 1
+
+
+def ok_lien_tiep(f) -> bool:
+    return all(f() for _ in range(LIEN_TIEP))
 
 
 def sql_container(db: str) -> str:

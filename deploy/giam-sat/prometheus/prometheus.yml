@@ -1,0 +1,241 @@
+# Prometheus cho bo giam sat (docker-compose.giam-sat.yml). Hop dong so lieu: docs/giam-sat-va-k8s.md muc 2.2.
+# Hai noi chay cung mot bo nhan: service = ten dich vu (identity, project, gateway...), runtime = compose | kind.
+#   - compose: 13 service ung dung cua docker-compose.demo.yml (job dich-vu-compose)
+#   - kind:    pod trong cum Kubernetes, tim qua API server + keo /metrics qua API proxy (job dich-vu-cum)
+# Mot bang Grafana dung chung cho ca hai; chon "Noi chay" de loc.
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  # ------------------------------------------------------------------ chinh bo giam sat
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+        labels: { service: prometheus, runtime: giam-sat }
+
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["alertmanager:9093"]
+        labels: { service: alertmanager, runtime: giam-sat }
+
+  - job_name: grafana
+    static_configs:
+      - targets: ["grafana:3000"]
+        labels: { service: grafana, runtime: giam-sat }
+
+  - job_name: tempo
+    static_configs:
+      - targets: ["tempo:3200"]
+        labels: { service: tempo, runtime: giam-sat }
+
+  - job_name: otel-collector
+    static_configs:
+      - targets: ["otel-collector:8888"]
+        labels: { service: otel-collector, runtime: giam-sat }
+
+  # ------------------------------------------------------------------ 13 service ung dung chay bang docker-compose.demo.yml
+  # Dia chi = ten container : cong HTTP cua service. Image chua co /metrics thi target DOWN (404) — khong phai loi cau hinh.
+  - job_name: dich-vu-compose
+    metrics_path: /metrics
+    static_configs:
+      - { targets: ["datn-demo-gateway:9464"], labels: { service: gateway, runtime: compose } }
+      - { targets: ["datn-demo-identity:8101"], labels: { service: identity, runtime: compose } }
+      - { targets: ["datn-demo-project:8102"], labels: { service: project, runtime: compose } }
+      - { targets: ["datn-demo-ledger:8105"], labels: { service: ledger, runtime: compose } }
+      - { targets: ["datn-demo-payment:8106"], labels: { service: payment, runtime: compose } }
+      - { targets: ["datn-demo-link:8107"], labels: { service: link, runtime: compose } }
+      - { targets: ["datn-demo-gate:8108"], labels: { service: gate, runtime: compose } }
+      - { targets: ["datn-demo-media:8109"], labels: { service: media, runtime: compose } }
+      - { targets: ["datn-demo-notification:8110"], labels: { service: notification, runtime: compose } }
+      - { targets: ["datn-demo-admin:8111"], labels: { service: admin, runtime: compose } }
+      - { targets: ["datn-demo-reco:8112"], labels: { service: reco, runtime: compose } }
+      - { targets: ["datn-demo-quality:8201"], labels: { service: quality, runtime: compose } }
+      - { targets: ["datn-demo-ml:8202"], labels: { service: ml, runtime: compose } }
+
+  # ------------------------------------------------------------------ pod trong cum kind (xem deploy/k8s/README.md, muc Prometheus)
+  # Prometheus nam ngoai cum nen khong toi duoc dai pod 10.244.0.0/16: di qua API proxy cua API server
+  # (token chi doc tu scripts/tao-token-prometheus.sh, gan vao /etc/prometheus/k8s/prometheus.token).
+  - job_name: dich-vu-cum
+    scheme: https
+    authorization:
+      credentials_file: /etc/prometheus/k8s/prometheus.token
+    tls_config:
+      insecure_skip_verify: true
+    kubernetes_sd_configs:
+      - role: pod
+        api_server: https://datn-control-plane:6443
+        authorization:
+          credentials_file: /etc/prometheus/k8s/prometheus.token
+        tls_config:
+          insecure_skip_verify: true
+        namespaces:
+          names: [datn]
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape], regex: "true", action: keep }
+      - { source_labels: [__meta_kubernetes_pod_phase], regex: Running, action: keep }
+      - { source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name], target_label: service }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: pod }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: instance }
+      - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
+      - { target_label: runtime, replacement: kind }
+      - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_pod_name, __meta_kubernetes_pod_annotation_prometheus_io_port, __meta_kubernetes_pod_annotation_prometheus_io_path]
+        regex: "(.+);(.+);(.+);(.+)"
+        replacement: "/api/v1/namespaces/$1/pods/$2:$3/proxy$4"
+        target_label: __metrics_path__
+      - { target_label: __address__, replacement: "datn-control-plane:6443" }
+
+  # kube-state-metrics (deploy/k8s/ha-tang/kube-state-metrics.yaml): trang thai pod, HPA, so ban...
+  - job_name: kube-state-metrics
+    scheme: https
+    authorization:
+      credentials_file: /etc/prometheus/k8s/prometheus.token
+    tls_config:
+      insecure_skip_verify: true
+    metrics_path: /api/v1/namespaces/giam-sat/services/kube-state-metrics:http-metrics/proxy/metrics
+    honor_labels: true
+    static_configs:
+      - targets: ["datn-control-plane:6443"]
+        labels: { service: kube-state-metrics, runtime: kind }
+
+  - job_name: kube-apiserver
+    scheme: https
+    authorization:
+      credentials_file: /etc/prometheus/k8s/prometheus.token
+    tls_config:
+      insecure_skip_verify: true
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["datn-control-plane:6443"]
+        labels: { service: kube-apiserver, runtime: kind }
+    # API server co hang tram nhom do do tre — chi giu cac nhom can cho canh bao / bang dieu khien.
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "apiserver_request_(duration_seconds_bucket|slo_duration_seconds_bucket|sli_duration_seconds_bucket)"
+        action: drop
+
+  # CPU / RAM cua tung pod: cAdvisor trong kubelet, di qua nodes/proxy cua API server.
+  - job_name: cum-cadvisor
+    scheme: https
+    authorization:
+      credentials_file: /etc/prometheus/k8s/prometheus.token
+    tls_config:
+      insecure_skip_verify: true
+    kubernetes_sd_configs:
+      - role: node
+        api_server: https://datn-control-plane:6443
+        authorization:
+          credentials_file: /etc/prometheus/k8s/prometheus.token
+        tls_config:
+          insecure_skip_verify: true
+    relabel_configs:
+      - { target_label: __address__, replacement: "datn-control-plane:6443" }
+      - source_labels: [__meta_kubernetes_node_name]
+        regex: "(.+)"
+        replacement: "/api/v1/nodes/$1/proxy/metrics/cadvisor"
+        target_label: __metrics_path__
+      - { source_labels: [__meta_kubernetes_node_name], target_label: node }
+      - { target_label: runtime, replacement: kind }
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "container_(network_tcp_usage_total|network_udp_usage_total|tasks_state|cpu_load_average_10s|memory_failures_total|fs_inodes_.*|fs_reads_.*|fs_writes_.*|blkio_.*|spec_.*|file_descriptors|sockets|threads_max|threads|ulimits_soft|last_seen|start_time_seconds|oom_events_total)"
+        action: drop
+      # Pod ten <service>-<hash replicaset>-<hash pod> → nhan service dung chung voi compose.
+      - source_labels: [pod]
+        regex: "(.+)-[a-z0-9]{8,10}-[a-z0-9]{5}"
+        target_label: service
+        replacement: "$1"
+
+  # ------------------------------------------------------------------ container cua compose (cAdvisor chay trong bo giam sat)
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+        labels: { service: cadvisor, runtime: giam-sat }
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "container_(network_tcp_usage_total|network_udp_usage_total|tasks_state|cpu_load_average_10s|memory_failures_total|fs_inodes_.*|fs_reads_.*|fs_writes_.*|blkio_.*|spec_.*|file_descriptors|sockets|threads_max|threads|ulimits_soft|last_seen|start_time_seconds|oom_events_total)"
+        action: drop
+      # Ten container datn-demo-<service> → nhan service (container ha tang cung duoc gan: db-identity, kafka...).
+      - source_labels: [name]
+        regex: "datn-demo-(.+)"
+        target_label: service
+        replacement: "$1"
+      - { target_label: runtime, replacement: compose }
+
+  - job_name: node-exporter
+    static_configs:
+      - targets: ["node-exporter:9100"]
+        labels: { service: node-exporter, runtime: giam-sat }
+
+  # ------------------------------------------------------------------ kho du lieu / hang doi
+  - job_name: rabbitmq
+    static_configs:
+      - targets: ["datn-demo-rabbitmq:15692"]
+        labels: { service: rabbitmq, runtime: compose }
+
+  # Do dai tung hang doi (rabbitmq_detailed_queue_*): so hang doi = so loai su kien x 2 (chinh + .dlq), khong tang theo nguoi dung.
+  - job_name: rabbitmq-hang-doi
+    metrics_path: /metrics/detailed
+    params:
+      family: [queue_coarse_metrics]
+    static_configs:
+      - targets: ["datn-demo-rabbitmq:15692"]
+        labels: { service: rabbitmq, runtime: compose }
+
+  - job_name: kafka
+    static_configs:
+      - targets: ["kafka-exporter:9308"]
+        labels: { service: kafka, runtime: compose }
+
+  # Mot redis-exporter hoi ca 3 Redis (multi-target); nhan service = ten Redis.
+  - job_name: redis
+    metrics_path: /scrape
+    static_configs:
+      - { targets: ["redis://datn-demo-redis-gateway:6379"], labels: { service: redis-gateway, runtime: compose } }
+      - { targets: ["redis://datn-demo-redis-gate:6379"], labels: { service: redis-gate, runtime: compose } }
+      - { targets: ["redis://datn-demo-redis-reco:6379"], labels: { service: redis-reco, runtime: compose } }
+    relabel_configs:
+      - { source_labels: [__address__], target_label: __param_target }
+      - { source_labels: [__param_target], target_label: instance }
+      - { target_label: __address__, replacement: "redis-exporter:9121" }
+
+  # Mot postgres-exporter hoi ca 11 DB (multi-target, role chi doc giam_sat thuoc nhom pg_monitor; mat khau nam trong
+  # deploy/giam-sat/secrets/postgres_exporter.yml do bat.sh sinh, khong vao repo).
+  - job_name: postgres
+    metrics_path: /probe
+    params:
+      auth_module: [giam_sat]
+    static_configs:
+      - { targets: ["datn-demo-db-identity:5432/identity_db"], labels: { service: db-identity, runtime: compose } }
+      - { targets: ["datn-demo-db-project:5432/project_db"], labels: { service: db-project, runtime: compose } }
+      - { targets: ["datn-demo-db-ledger:5432/ledger_db"], labels: { service: db-ledger, runtime: compose } }
+      - { targets: ["datn-demo-db-payment:5432/payment_db"], labels: { service: db-payment, runtime: compose } }
+      - { targets: ["datn-demo-db-link:5432/link_db"], labels: { service: db-link, runtime: compose } }
+      - { targets: ["datn-demo-db-gate:5432/gate_db"], labels: { service: db-gate, runtime: compose } }
+      - { targets: ["datn-demo-db-quality:5432/quality_db"], labels: { service: db-quality, runtime: compose } }
+      - { targets: ["datn-demo-db-ml:5432/ml_db"], labels: { service: db-ml, runtime: compose } }
+      - { targets: ["datn-demo-db-reco:5432/reco_db"], labels: { service: db-reco, runtime: compose } }
+      - { targets: ["datn-demo-db-admin:5432/admin_db"], labels: { service: db-admin, runtime: compose } }
+      - { targets: ["datn-demo-db-notification:5432/notification_db"], labels: { service: db-notification, runtime: compose } }
+    relabel_configs:
+      - { source_labels: [__address__], target_label: __param_target }
+      - { source_labels: [__param_target], target_label: instance }
+      - { target_label: __address__, replacement: "postgres-exporter:9187" }
+
+  # MinIO: so lieu cum can token JWT (mc admin prometheus generate) — bat.sh sinh vao secrets/minio.token.
+  - job_name: minio
+    metrics_path: /minio/v2/metrics/cluster
+    authorization:
+      credentials_file: /etc/prometheus/secrets/minio.token
+    static_configs:
+      - targets: ["datn-demo-minio:9000"]
+        labels: { service: minio, runtime: compose }

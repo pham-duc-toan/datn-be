@@ -1,0 +1,30 @@
+# Khoi "x-dotnet-env" cua docker-compose.demo.yml — dung chung cho 10 service C#.
+# Gia tri $(TEN) la bien bi mat lay tu Secret datn-secrets (sinh tu .env), khong nam trong repo.
+# Ten host (rabbitmq, minio, kafka, db-*, ch-gate, redis-*, mailpit, es-search) la container cua compose:
+# nut kind duoc noi vao mang compose nen tu phan giai ten (xem deploy/k8s/README.md, muc "Mang lai").
+env:
+  # Development = moi pod seed du lieu that + dung gia tri dev. An toan khi nhieu pod len cung luc: seed idempotent va migration + role + seed chay
+  # NOI TIEP duoi khoa tu van tren DB cua service (kien truc 3.77, kiem-nhieu-ban 5.5). Production that: dat Production (khong seed).
+  ASPNETCORE_ENVIRONMENT: Development
+  RabbitMq__Host: rabbitmq
+  Auth__MetadataAddress: http://identity:8101/.well-known/openid-configuration
+  ObjectStorage__ServiceUrl: http://minio:9000
+  # Link xem / tai file ky bang dia chi TRINH DUYET toi duoc: MinIO van cong bo 127.0.0.1:19000 cua compose.
+  ObjectStorage__PublicUrl: http://localhost:19000
+  InternalApi__Key: $(INTERNAL_API_KEY)
+  RabbitMq__Password: $(RABBIT_PASSWORD)
+  ObjectStorage__SecretKey: $(MINIO_PASSWORD)
+  # Link xem mau qua media-svc di THEO GATEWAY TRONG CUM (cong 28080 ra may), khong phai 18080 cua compose.
+  MediaLinks__PublicUrl: http://localhost:28080
+  MediaLinks__GrantKey: $(MEDIA_GRANT_KEY)
+  ConnectionStrings__SettingsRead: Host=db-admin;Port=5432;Database=admin_db;Username=settings_reader;Password=$(DB_READER_SETTINGS_PASSWORD);Maximum Pool Size=1
+  RequestLog__KafkaBootstrap: kafka:9092
+  KafkaEvents__Bootstrap: kafka:9092
+  Logging__Console__FormatterName: json
+  Logging__Console__FormatterOptions__TimestampFormat: "yyyy-MM-ddTHH:mm:ss.fffZ"
+  Logging__Console__FormatterOptions__UseUtcTimestamp: "true"
+  Logging__Console__FormatterOptions__JsonWriterOptions__Indented: "false"
+  # Trace -> otel-collector cua docker-compose.giam-sat.yml (cung mang compose, pod phan giai ten qua DNS Docker). Collector chua co thi service van chay.
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+  OTEL_TRACES_SAMPLER: parentbased_traceidratio
+  OTEL_TRACES_SAMPLER_ARG: "1.0"

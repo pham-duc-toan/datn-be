@@ -1,10 +1,10 @@
-# E2E BAO VE DU LIEU (media-svc + identity, kien truc 3.73 — C23 / C24).
+# E2E BAO VE DU LIEU (media-svc + identity, kien truc 3.73 — C23).
 # Sau C23 server KHONG con watermark: moi vai tro nhan DUNG file goc qua mot kieu phat duy nhat (/media/v/{token}, co Range,
-# khong luu dem), token ma hoa het han ngan → 410, video khong con buoc cat HLS nen publish khong phai cho. Chu truy vet do
-# frontend ve bang "ma nguoi xem" (C24): backend chi cap ma (GET /me/profile) va cho admin tra nguoc ma → tai khoan.
+# khong luu dem), token ma hoa het han ngan → 410, video khong con buoc cat HLS nen publish khong phai cho. Lop che noi dung khi
+# lam bai nam o frontend (khung bao ve) nen khong kiem o day.
 # Anh mau: data/mat.jpg (anh NASA, public domain), data/canh.png; video: media/clip.mp4. Tu tao tai khoan + du an moi.
 # Chay: python e2e_bao_ve_du_lieu.py   (stack demo: E2E_PROFILE=demo)
-import hashlib, io, os, re, sys, time, zipfile
+import hashlib, io, os, sys, time, zipfile
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -23,7 +23,6 @@ def doc(thu_muc, ten):
 
 ANH = {"mat.jpg": doc(DATA, "mat.jpg"), "canh.png": doc(DATA, "canh.png")}
 CLIP = doc(MEDIA, "clip.mp4")
-MA_NGUOI_XEM = re.compile(r"^[A-HJ-NP-Z2-9]{8}$")   # A-Z va 2-9, bo O / I / 0 / 1 (3.73 V1)
 
 
 def code(r):
@@ -196,32 +195,6 @@ try:
     kiem("chu du an tai anh cua nhan = file goc", bool(ds_chu) and sha(tai(ds_chu[0]["fileUrl"]).content) == sha(ANH[ten1]))
     kiem("labeler khac khong xem duoc nhan cua du an → 403 / 404",
          requests.get(G + f"/annotations/projects/{P}", headers=lab2["h"]).status_code in (403, 404))
-
-    # =================================================================================
-    print("\n[8] Ma nguoi xem (C24): moi tai khoan mot ma co dinh; admin tra nguoc ma → tai khoan")
-    hs1 = requests.get(G + "/me/profile", headers=lab1["h"]).json()
-    hs2 = requests.get(G + "/me/profile", headers=lab2["h"]).json()
-    ma1, ma2 = hs1.get("viewerCode"), hs2.get("viewerCode")
-    kiem("GET /me/profile co viewerCode 8 ky tu (A-Z, 2-9, khong O / I / 0 / 1)", bool(ma1) and bool(MA_NGUOI_XEM.match(ma1 or "")), ma1)
-    kiem("hai tai khoan → hai ma khac nhau", ma1 != ma2 and bool(ma2), (ma1, ma2))
-    kiem("ma co dinh: goi lai profile van ra cung ma", requests.get(G + "/me/profile", headers=lab1["h"]).json().get("viewerCode") == ma1)
-    kiem("ma khong lo user id", lab1["id"].replace("-", "").upper()[:8] != ma1)
-    r = requests.get(G + f"/users/admin/viewer-code/{ma1}", headers=admin)
-    kiem("admin tra ma → dung tai khoan labeler 1 (userId, email, vai tro)",
-         r.status_code == 200 and r.json().get("userId") == lab1["id"] and r.json().get("email") == lab1["email"] and "labeler" in r.json().get("roles", []), r.text[:300])
-    r = requests.get(G + f"/users/admin/viewer-code/{ma1[:4].lower()}-{ma1[4:].lower()}", headers=admin)
-    kiem("nhap chu thuong + dau gach (vd k7qm-2xpd) van tra ra cung tai khoan", r.status_code == 200 and r.json().get("userId") == lab1["id"], r.text[:200])
-    r = requests.get(G + "/users/admin/viewer-code/ABC", headers=admin)
-    kiem("ma sai dinh dang → 400 ma_khong_hop_le", r.status_code == 400 and code(r) == "ma_khong_hop_le", r.text[:300])
-    r = requests.get(G + "/users/admin/viewer-code/OOOO0000", headers=admin)
-    kiem("ma co ky tu khong thuoc bang (O, 0) → 400 ma_khong_hop_le", r.status_code == 400 and code(r) == "ma_khong_hop_le", r.text[:300])
-    r = requests.get(G + "/users/admin/viewer-code/22222222", headers=admin)
-    kiem("ma hop le nhung khong tai khoan nao mang → 404", r.status_code == 404, (r.status_code, r.text[:200]))
-    kiem("labeler tra ma → 403", requests.get(G + f"/users/admin/viewer-code/{ma2}", headers=lab1["h"]).status_code == 403)
-    kiem("nguoi thue tra ma → 403", requests.get(G + f"/users/admin/viewer-code/{ma2}", headers=biz["h"]).status_code == 403)
-    kiem("khong dang nhap → 401", requests.get(G + f"/users/admin/viewer-code/{ma2}").status_code == 401)
-    ma_biz = requests.get(G + "/me/profile", headers=biz["h"]).json().get("viewerCode")
-    kiem("nguoi thue cung co ma nguoi xem rieng", bool(MA_NGUOI_XEM.match(ma_biz or "")) and ma_biz not in (ma1, ma2), ma_biz)
 
 finally:
     for key, v in GOC.items():

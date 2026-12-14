@@ -40,6 +40,8 @@ namespace Crowd.Ledger.Infrastructure.Persistence
 
         public DbSet<CanhBaoDoiSoat> CanhBaoDoiSoats => Set<CanhBaoDoiSoat>();
 
+        public DbSet<YeuCauDoiSoat> YeuCauDoiSoats => Set<YeuCauDoiSoat>();
+
 
         public DbSet<ChiTieuNgay> ChiTieuNgays => Set<ChiTieuNgay>();
 
@@ -158,6 +160,15 @@ namespace Crowd.Ledger.Infrastructure.Persistence
                 b.Property(x => x.Key).HasColumnName("key").HasMaxLength(CanhBaoDoiSoat.DoDaiKhoaToiDa).ValueGeneratedNever();
                 b.Property(x => x.LastAlertAt).HasColumnName("last_alert_at").IsRequired();
                 b.Property(x => x.AlertCount).HasColumnName("alert_count").IsRequired();
+            });
+
+            // Admin bam "doi chieu toan bo": yeu cau luu ben de ban nao lay duoc khoa job cung thay (nhieu ban ledger).
+            modelBuilder.Entity<YeuCauDoiSoat>(b =>
+            {
+                b.ToTable("reconcile_requests");
+                b.HasKey(x => x.Kind);
+                b.Property(x => x.Kind).HasColumnName("kind").HasMaxLength(YeuCauDoiSoat.DoDaiLoaiToiDa).ValueGeneratedNever();
+                b.Property(x => x.RequestedAt).HasColumnName("requested_at").IsRequired();
             });
 
             modelBuilder.Entity<ProjectEscrow>(b =>

@@ -1,0 +1,40 @@
+# Quyen DOC cho Prometheus chay NGOAI cum (docker-compose.giam-sat.yml, phan 1b): tim pod qua API server
+# (kubernetes_sd_configs) va keo /metrics qua API proxy — khong can route toi dai pod 10.244.0.0/16.
+# Token: scripts/tao-token-prometheus.sh. Chi quyen doc, khong sua duoc gi trong cum.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: giam-sat
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: prometheus
+  namespace: giam-sat
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: prometheus-datn
+rules:
+  - apiGroups: [""]
+    resources: [nodes, nodes/metrics, services, endpoints, pods]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [pods/proxy, services/proxy, nodes/proxy]
+    verbs: [get]
+  - nonResourceURLs: [/metrics, /metrics/cadvisor]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: prometheus-datn
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: prometheus-datn
+subjects:
+  - kind: ServiceAccount
+    name: prometheus
+    namespace: giam-sat

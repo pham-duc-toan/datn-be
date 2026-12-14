@@ -5,7 +5,9 @@ using System.Text.Json.Serialization;
 using Crowd.BuildingBlocks.Auth.Http;
 using Crowd.BuildingBlocks.Auth.Jwt;
 using Crowd.BuildingBlocks.Persistence.Consumers;
+using Crowd.BuildingBlocks.Observability;
 using Crowd.BuildingBlocks.Persistence.Outbox;
+using Crowd.BuildingBlocks.Persistence.Locks;
 using Crowd.BuildingBlocks.Settings;
 using Crowd.Contracts.Ledger;
 using Crowd.Payment.Api.Consumers;
@@ -27,6 +29,9 @@ using Microsoft.Extensions.Logging;
 using Crowd.BuildingBlocks.RequestLog;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+
+// Quan sat (giam sat 1a): so lieu Prometheus, trace OpenTelemetry, log JSON co trace_id. Dong /metrics + /health/* o MapCrowdOps duoi.
+builder.AddCrowdObservability("payment-svc");
 ConfigurationManager cfg = builder.Configuration;
 
 string chuoiKetNoi = cfg.GetConnectionString("PaymentDb")
@@ -40,6 +45,8 @@ builder.Services.AddDbContext<PaymentDbContext>(options =>
 // Setting dong (admin-svc quan ly): GOI TRUOC AddOutbox de nap xong truoc moi worker.
 builder.Services.AddCrowdSettings(cfg, "payment-svc");
 builder.Services.AddOutbox<PaymentDbContext>(cfg);
+// Giam sat 1a: crowd_reconciliation_mismatch_days{kind=payment}.
+PaymentMetrics.ThemGaugeDoiSoat(builder.Services);
 builder.Services.AddEventConsumer<PaymentDbContext, PayoutRequested, PayoutRequestedProcessor>(cfg, "payment-svc.payout-requested");
 
 // ---- Cong thanh toan (chieu NAP) ----
@@ -128,26 +135,33 @@ WebApplication app = builder.Build();
 using (IServiceScope scope = app.Services.CreateScope())
 {
     PaymentDbContext db = scope.ServiceProvider.GetRequiredService<PaymentDbContext>();
-    await db.Database.MigrateAsync();
 
-    // Du lieu mau (chi Development + Seed:Enabled), truoc khi worker/consumer chay.
-    if (SeedSwitch.DuocChay(app.Environment, app.Configuration))
+    // Nhieu ban len cung luc (K8s >= 2 ban, cuon chieu): migration + role doc cheo + seed chay NOI TIEP duoi mot khoa tu van
+    // tren DB cua service (kiem-nhieu-ban 5.5) — khong "already exists" / "tuple concurrently updated" / "duplicate key" lam pod chet;
+    // ban den sau cho ban truoc xong roi thay du lieu da co (seed phai idempotent).
+    await KhoaKhoiDong.ChayAsync(db, app.Logger, async () =>
     {
-        PaymentSeeder seeder = scope.ServiceProvider.GetRequiredService<PaymentSeeder>();
-        await seeder.ChayAsync(CancellationToken.None);
+        await db.Database.MigrateAsync();
 
-        // Ledger seed song song: vong doi soat dau cho so cai co du lenh nap mau, tranh bao lech gia.
-        List<string> napMau = new List<string>();
-        foreach (SeedDeposit d in KichBanSeed.Deposits)
+        // Du lieu mau (chi Development + Seed:Enabled), truoc khi worker/consumer chay.
+        if (SeedSwitch.DuocChay(app.Environment, app.Configuration))
         {
-            if (d.DaThanhToan)
-            {
-                napMau.Add("deposit:" + d.IntentId);
-            }
-        }
+            PaymentSeeder seeder = scope.ServiceProvider.GetRequiredService<PaymentSeeder>();
+            await seeder.ChayAsync(CancellationToken.None);
 
-        app.Services.GetRequiredService<DoiSoatCongChoSeed>().Cho(napMau);
-    }
+            // Ledger seed song song: vong doi soat dau cho so cai co du lenh nap mau, tranh bao lech gia.
+            List<string> napMau = new List<string>();
+            foreach (SeedDeposit d in KichBanSeed.Deposits)
+            {
+                if (d.DaThanhToan)
+                {
+                    napMau.Add("deposit:" + d.IntentId);
+                }
+            }
+
+            app.Services.GetRequiredService<DoiSoatCongChoSeed>().Cho(napMau);
+        }
+    }, CancellationToken.None);
 }
 
 app.UseForwardedHeaders();
@@ -156,5 +170,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapCrowdOps();
 
 await app.RunAsync();

@@ -9,6 +9,8 @@ using Crowd.Admin.Api.Workers;
 using Crowd.BuildingBlocks.Auth.Internal;
 using Crowd.BuildingBlocks.Auth.Jwt;
 using Crowd.BuildingBlocks.Persistence.Consumers;
+using Crowd.BuildingBlocks.Persistence.Locks;
+using Crowd.BuildingBlocks.Observability;
 using Crowd.BuildingBlocks.Persistence.Outbox;
 using Crowd.BuildingBlocks.Persistence.ReadAccess;
 using Crowd.BuildingBlocks.Settings;
@@ -23,6 +25,9 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+
+// Quan sat (giam sat 1a): so lieu Prometheus, trace OpenTelemetry, log JSON co trace_id. Dong /metrics + /health/* o MapCrowdOps duoi.
+builder.AddCrowdObservability("admin-svc");
 
 string chuoiKetNoi = builder.Configuration.GetConnectionString("AdminDb")
     ?? throw new InvalidOperationException("Thieu ConnectionStrings:AdminDb trong appsettings.");
@@ -40,6 +45,10 @@ builder.Services.AddSingleton<ISettings>(sp => sp.GetRequiredService<SettingsSto
 builder.Services.AddOutbox<AdminDbContext>(builder.Configuration);
 
 builder.Services.AddScoped<SettingService>();
+
+// Nhieu ban admin: moi ban nap lai bo nho setting tu bang moi settings.reload_interval (kiem-nhieu-ban 5.6) — khong thi chi ban
+// nhan lenh PUT thay gia tri moi.
+builder.Services.AddHostedService<SettingNapLaiWorker>();
 
 // Thong bao toan he thong (FM-09).
 builder.Services.AddScoped<AnnouncementService>();
@@ -84,42 +93,49 @@ WebApplication app = builder.Build();
 using (IServiceScope scope = app.Services.CreateScope())
 {
     AdminDbContext db = scope.ServiceProvider.GetRequiredService<AdminDbContext>();
-    await db.Database.MigrateAsync();
 
-    // Khoa moi trong danh muc → them voi gia tri khoi tao (chi khi THEM MOI, khong ghi de gia tri admin da dat).
-    // Hien khong co gia tri rieng cho Development (truoc day: ledger.hold_duration ngan — da bo, kien truc 3.52).
-    Dictionary<string, JsonNode> giaTriDev = new Dictionary<string, JsonNode>(StringComparer.Ordinal);
-
-    SettingService service = scope.ServiceProvider.GetRequiredService<SettingService>();
-    int moi = await service.KhoiTaoAsync(giaTriDev, CancellationToken.None);
-
-    // Role chi doc view cho service khac (settings_reader — kien truc 3.32): bat dang nhap + mat khau tu cau hinh.
-    await ReaderRoles.DamBaoDangNhapAsync(
-        db, app.Configuration, app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("ReadAccess"), CancellationToken.None);
-
-    app.Logger.LogInformation("Setting: khoi tao {Moi} khoa moi, {Tong} khoa trong danh muc", moi, SettingCatalog.TatCa.Count);
-
-    // Queue cua nhat ky audit da bo (3.56) gan routing key "#" — khong xoa thi gom mai moi event.
-    await DonHangDoiCu.ChayAsync(
-        app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<RabbitMqOptions>>().Value,
-        app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DonHangDoiCu"), CancellationToken.None);
-
-    // Danh muc the chu de mac dinh (linh vuc / ngon ngu) — du lieu tham chieu, moi moi truong.
-    int soThe = await scope.ServiceProvider.GetRequiredService<TheChuDeService>().SeedAsync(CancellationToken.None);
-    app.Logger.LogInformation("Danh muc the: them {So}", soThe);
-
-    // Mau bai toan co san (FM-03) cho moi truong dev.
-    if (SeedSwitch.DuocChay(app.Environment, app.Configuration))
+    // Nhieu ban admin len cung luc (K8s >= 2 ban, cuon chieu): migration + khoi tao setting + role doc cheo + seed chay
+    // NOI TIEP duoi mot khoa tu van (kiem-nhieu-ban 5.5) — khong "duplicate key" / "tuple concurrently updated" lam pod chet.
+    await KhoaKhoiDong.ChayAsync(db, app.Logger, async () =>
     {
-        int soMau = await scope.ServiceProvider.GetRequiredService<MauBaiToanService>().SeedAsync(KichBanSeed.User("admin").Id, CancellationToken.None);
-        app.Logger.LogInformation("Seed mau bai toan: them {So}", soMau);
-    }
+        await db.Database.MigrateAsync();
+
+        // Khoa moi trong danh muc → them voi gia tri khoi tao (chi khi THEM MOI, khong ghi de gia tri admin da dat).
+        // Hien khong co gia tri rieng cho Development (truoc day: ledger.hold_duration ngan — da bo, kien truc 3.52).
+        Dictionary<string, JsonNode> giaTriDev = new Dictionary<string, JsonNode>(StringComparer.Ordinal);
+
+        SettingService service = scope.ServiceProvider.GetRequiredService<SettingService>();
+        int moi = await service.KhoiTaoAsync(giaTriDev, CancellationToken.None);
+
+        // Role chi doc view cho service khac (settings_reader — kien truc 3.32): bat dang nhap + mat khau tu cau hinh.
+        await ReaderRoles.DamBaoDangNhapAsync(
+            db, app.Configuration, app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("ReadAccess"), CancellationToken.None);
+
+        app.Logger.LogInformation("Setting: khoi tao {Moi} khoa moi, {Tong} khoa trong danh muc", moi, SettingCatalog.TatCa.Count);
+
+        // Queue cua nhat ky audit da bo (3.56) gan routing key "#" — khong xoa thi gom mai moi event.
+        await DonHangDoiCu.ChayAsync(
+            app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<RabbitMqOptions>>().Value,
+            app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DonHangDoiCu"), CancellationToken.None);
+
+        // Danh muc the chu de mac dinh (linh vuc / ngon ngu) — du lieu tham chieu, moi moi truong.
+        int soThe = await scope.ServiceProvider.GetRequiredService<TheChuDeService>().SeedAsync(CancellationToken.None);
+        app.Logger.LogInformation("Danh muc the: them {So}", soThe);
+
+        // Mau bai toan co san (FM-03) cho moi truong dev.
+        if (SeedSwitch.DuocChay(app.Environment, app.Configuration))
+        {
+            int soMau = await scope.ServiceProvider.GetRequiredService<MauBaiToanService>().SeedAsync(KichBanSeed.User("admin").Id, CancellationToken.None);
+            app.Logger.LogInformation("Seed mau bai toan: them {So}", soMau);
+        }
+    }, CancellationToken.None);
 }
 
 app.UseExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapCrowdOps();
 
 await app.RunAsync();
 

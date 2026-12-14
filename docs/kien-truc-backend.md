@@ -145,7 +145,7 @@ Từ container task nối mạng sang db-ledger
 | 14 PostgreSQL | ~1,2 GB |
 | 1 ClickHouse (`gate`) | ~0,4 GB |
 | 4 Redis | ~40 MB |
-| Core (RabbitMQ, MinIO, Jaeger, Mailpit) | ~0,8 GB |
+| Core (RabbitMQ, MinIO, Mailpit) | ~0,8 GB |
 | **Tổng nếu bật hết** | **~2,4 GB** |
 | **Chỉ P0** (4 PG + 2 Redis + core) | **~1,2 GB** |
 
@@ -191,7 +191,7 @@ Không mặc định Postgres cho tất cả. Mỗi service chọn store hợp v
 - **RabbitMQ** — bus tồn tại để nối các service; cách ly bằng vhost + user riêng từng service.
 - **MinIO** — mỗi service một bucket + access key giới hạn đúng bucket đó. Cách ly tương đương mà không tốn 15 container.
 
-**Tổng container hạ tầng:** 14 PostgreSQL + 1 ClickHouse + 4 Redis + RabbitMQ + MinIO + Jaeger + Mailpit.
+**Tổng container hạ tầng:** 14 PostgreSQL + 1 ClickHouse + 4 Redis + RabbitMQ + MinIO + Mailpit.
 
 ### 3.3. Tiền: sổ cái ghi kép (double-entry)
 
@@ -2905,7 +2905,7 @@ Khoảng xem trên màn hình tối đa 60 tháng (chặn truy vấn / biểu đ
 
 **Kiểm thử.** `ChiTieuTests` (ledger): từng loại ghi sổ → cột đúng (nạp, ký quỹ nhiều lần gửi, thưởng + phí, cổng link lẻ + theo lô, hoàn / trả còn dư, rút và hoa hồng không tính), ngày giờ VN (18:00 UTC = 01:00 ngày hôm sau), giao dịch lặp không cộng hai lần, tổng bảng = tổng sổ cái theo khoảng / dự án / ngày, giới hạn 12 tháng (ngày biên), chuỗi tháng đủ cột; bản kê: văn bản có câu "không phải hoá đơn giá trị gia tăng", khoảng ngày, số tổng, dòng dự án + dòng Cộng, bỏ dòng "đã nạp" khi lọc một dự án, tên file; **PDF sinh ra không rỗng, bắt đầu bằng `%PDF-`, dựng được tên dự án tiếng Việt rất dài và dựng lần hai** (phông đăng ký một lần; chữ trong PDF trích ra đúng tiếng Việt có dấu khi mở thử). Gateway: `Phan_loai_duong_xuat_ban_ke_chi_tieu`. Phần upsert SQL, tra chủ ký quỹ, đối chiếu `ChiTieuDoiChieu` và API cần Postgres thật nên kiểm ở E2E (`tests/e2e/e2e_hoa_don.py` kiểm hoá đơn cũ nên phải viết lại cho màn thống kê).
 
-### 3.73. Bỏ toàn bộ watermark ở server: phát file một kiểu duy nhất; chữ truy vết do frontend vẽ bằng "mã người xem" (C23, C24, 12/2026)
+### 3.73. Bỏ toàn bộ watermark: phát file một kiểu duy nhất; khung bảo vệ ở frontend chỉ che nội dung (C23, C24, 12/2026)
 
 **Bài toán.** Mục 3.13 / 3.37 gắn dấu truy vết **ở server, riêng cho từng người xem**: ảnh vẽ lại mỗi lần phát (Pillow), video cắt HLS từng đoạn câu + mã hoá lại bằng ffmpeg lúc nạp rồi mã hoá lại mảnh đầu / cuối **riêng từng người** lúc phát (PyAV + bộ đệm đĩa), âm thanh nhúng dấu chìm QIM đầu + cuối file riêng từng người (FLAC + bộ đệm đĩa). Chi phí CPU / đĩa tăng theo **số lượt xem**, và dự án video **phải chờ cắt xong mới publish được**. Đổi lại chỉ cản được người "thả file gốc ra ngoài", không cản được quay màn hình.
 
@@ -2920,39 +2920,35 @@ Khoảng xem trên màn hình tối đa 60 tháng (chặn truy vấn / biểu đ
 | Hết hạn | Danh sách phát + mảnh HLS được tải thêm `hls_grace_seconds` (6 giờ) sau khi token hết hạn | Hết hạn là 410 `link_het_han` (xin link mới từ API) — không còn thời gian gia hạn |
 | Video | Cắt HLS lúc nạp (queue `media-svc.chuan-hoa`, event `samples.ingested` → `video.prepared`), `samples.media_state` chặn publish / duyệt | **Không cắt, không event, không chặn.** Video cắt đoạn (`segmentSeconds`) giữ nguyên: mỗi câu vẫn là đoạn `[segmentStart, segmentEnd]` trong metadata, frontend phát đúng đoạn đó |
 | Bản xem trước trên chợ (`/media/xt/{token}`, mục 3.40) | Chữ dùng chung in lên ảnh / video, âm thanh nhúng dấu chìm mã dự án | **Giữ** (ảnh thu nhỏ 1080 px, clip 15 giây dùng chung cho mọi người xem — để chợ nhẹ), **bỏ hết chữ / dấu**. Đường lưu MinIO đổi `_preview/v1/…` → `_preview/v2/…` để không bao giờ phát lại bản cũ còn chữ |
-| Truy người làm lộ dữ liệu | Admin tải file nghi bị lộ lên `POST /media/admin/watermark/decode` | **Bỏ API.** Truy vết nhờ chữ nổi frontend vẽ (C24, bên dưới) |
+| Truy người làm lộ dữ liệu | Admin tải file nghi bị lộ lên `POST /media/admin/watermark/decode` | **Bỏ API.** Không còn dấu truy vết nào trên file hay trên màn hình (C24, bên dưới) |
 | Setting / khoá | `media.watermark_enabled`, `MEDIA_WATERMARK_KEY`, `MEDIA_AV_CACHE_DIR` + volume `media-cache`, font DejaVu trong image | Đã bỏ hết (catalog.json + `SettingCatalog.cs` + `TenSetting.cs`, `.env.example`, `deploy/tao_env.py`, compose) |
 | Thư viện | PyAV, Pillow, python-multipart (upload giải mã) | Bỏ. Còn OpenCV + numpy (thu nhỏ ảnh xem trước) và binary ffmpeg (clip xem trước) |
 
 **Đã xoá.** media-svc: `chu_noi.py`, `watermark.py`, `watermark_av.py`, `hls.py`, `ban_chuan.py`, `bo_dem.py`, route HLS (`index.m3u8`, `c/{so}.ts`, `p/{ten}.ts`), `POST /media/admin/watermark/decode` (kèm route gateway `/media/admin/*`), setting `media.watermark_enabled`. Hợp đồng: event `samples.ingested`, `video.prepared`, record `IngestedSample`, trường `ProjectPreviewRequested.WatermarkText`. project-svc: consumer `VideoPreparedProcessor` + queue `project-svc.video-prepared`, đếm / chặn "video đang chuẩn bị" ở publish, duyệt, kiểm tra sẵn sàng (`readiness`) và trạng thái nạp mẫu, cảnh báo `video_khong_xu_ly_duoc`, trường DTO `watermarkText`, `videoPreparingCount`, `videoFailedCount`, `preparingVideo`, `mediaState`, `mediaError`. Dùng chung: `ChuWatermark`, `CheDoXem`, `IMediaLinks.ChuDeLenTrinhPhat / ChuDungChung`, `MediaGrant.TenDanhSachPhat`. gate-svc: chữ của khách cổng link. Hàng đợi `media-svc.chuan-hoa` và `project-svc.video-prepared` (cùng DLQ) không còn nên không cần theo dõi DLQ cho chúng (`docs/tong-hop-dlq.md`).
 
-**Đổi một điều cần ghi rõ.** Video **không còn bị giới hạn ở đoạn của câu**: người làm biết cách (tự gõ link / đọc request mạng) mở được **cả file gốc**, vì link nay trỏ file gốc và frontend chỉ phát `[segmentStart, segmentEnd]`. Chấp nhận được vì đó là dữ liệu của chính dự án họ được giao (đã nhận dự án, đã đồng ý điều khoản). Cái bảo vệ còn lại: token mã hoá + hết hạn ngắn, mỗi bài chỉ cấp link của các câu trong bài, hồ sơ gian lận "làm quá nhanh" (mục 3.13 M3, 3.45), chữ truy vết ở frontend (C24).
+**Đổi một điều cần ghi rõ.** Video **không còn bị giới hạn ở đoạn của câu**: người làm biết cách (tự gõ link / đọc request mạng) mở được **cả file gốc**, vì link nay trỏ file gốc và frontend chỉ phát `[segmentStart, segmentEnd]`. Chấp nhận được vì đó là dữ liệu của chính dự án họ được giao (đã nhận dự án, đã đồng ý điều khoản). Cái bảo vệ còn lại: token mã hoá + hết hạn ngắn, mỗi bài chỉ cấp link của các câu trong bài, hồ sơ gian lận "làm quá nhanh" (mục 3.13 M3, 3.45), khung bảo vệ ở frontend (C24).
 
 **Cột `samples.media_state` / `media_error` còn trong CSDL project nhưng không ai ghi, không ai đọc** (luôn null). Xoá cột cần migration project-svc — gộp vào đợt migration sắp tới (property `Sample.MediaState` / `MediaError` đánh dấu "không còn dùng").
 
-#### C24 — mã người xem: truy vết bằng chữ nổi do frontend vẽ (phần backend)
+#### C24 — khung bảo vệ: chỉ che nội dung, chỉ nằm ở frontend
 
-Sự thật: trang web không chặn được quay / chụp màn hình. Mục tiêu là **lộ ra ngoài thì biết ai** (frontend vẽ chữ lên ảnh / video / văn bản của câu; không vẽ được lên âm thanh).
+Sự thật: trang web không chặn được quay / chụp màn hình. Mục tiêu là **khó lấy dữ liệu hàng loạt bằng thao tác thường**, không phải bảo mật tuyệt đối. Áp cho trang làm bài, bài test đầu vào, trang vượt link; màn duyệt của người thuê không áp.
 
-```
- Người làm mở bài ─► GET /me/profile → viewerCode "K7QM2XPD" (8 ký tự, cố định suốt đời tài khoản)
-        ─► frontend phủ "K7QM2XPD  14:32" mờ, lát kín, trôi vị trí, lên mọi ảnh / video / văn bản của câu
- Ảnh chụp lộ ra ngoài ─► admin đọc mã trên ảnh ─► GET /users/admin/viewer-code/K7QM2XPD ─► tài khoản (email, tên, vai trò, trạng thái)
-```
+**Một kiểu che duy nhất:** ẩn hẳn nội dung (không làm mờ), dừng âm thanh / video đang phát, hiện thông báo trong khung.
 
-| # | Quyết định | Chọn | Lý do / đánh đổi |
-|---|---|---|---|
-| V1 | Cách sinh mã | **Tất định từ id tài khoản**: `HMAC-SHA256(khoá con "crowd-identity/viewer-code" tách bằng HKDF từ IdentityData:Key, "viewer-code-v1\|id\|lần thử")` → 40 bit đầu → 8 ký tự bảng chữ cái 32 ký tự (`A–Z` và `2–9`, bỏ `O`, `I`, `0`, `1` cho khỏi đọc nhầm trên hình) | Không lộ id (không có khoá thì không tính ngược). **Dùng lại khoá `IdentityData:Key` sẵn có** (tách khoá con bằng HKDF như khoá mã hoá TOTP / băm CCCD) — không thêm biến `.env` nào, stack đang chạy không cần cấu hình lại. Lần thử đầu = 0 |
-| V2 | Lưu | Cột `users.viewer_code` (`varchar(8)`, nullable) + chỉ mục **UNIQUE** `ux_users_viewer_code` (migration identity `MaNguoiXem`) | Tra ngược `mã → tài khoản` là **một lần đọc theo chỉ mục**, không quét bảng (không thể tính ngược từ HMAC, và quét tất cả tài khoản để tính xuôi là loại bị cấm). Chấp nhận nhiều dòng NULL (tài khoản tạo trước C24) |
-| V3 | Va chạm | 8 ký tự = 2⁴⁰ ≈ 1,1 nghìn tỷ mã; **nghịch lý sinh nhật**: với ~1 triệu tài khoản xác suất có ít nhất một cặp trùng ≈ 37 %. Khi tạo tài khoản, UNIQUE chặn → **tính lại với lần thử kế tiếp** (`lần = 1, 2, …`, tối đa 8) | Mã lưu trong cột là sự thật (lần thử không cần lưu). Mỗi tài khoản vẫn có đúng một mã; hai tài khoản không bao giờ chung mã nên tra ngược không mơ hồ. Mất tính "chỉ phụ thuộc id" chỉ ở các ca va chạm hiếm — đúng yêu cầu "không lộ id, không quét bảng" |
-| V4 | Sinh lúc nào | Đăng ký (`AuthService.DangKyAsync`, cùng transaction tạo tài khoản), seed (`IdentitySeeder`), và **lấp chỗ trống lúc mở hồ sơ lần đầu** cho tài khoản cũ (một câu UPDATE theo khoá chính) | Tài khoản cũ chưa mở hồ sơ thì chưa thể là "người xem" có chữ trên ảnh nên không cần quét bảng để lấp |
-| V5 | Frontend lấy mã của chính mình bằng | Trường `viewerCode` trong **`GET /me/profile`** (hồ sơ; `GET /me` chỉ đọc token, không chạm CSDL nên không có) | Rẻ nhất: frontend đã gọi hồ sơ lúc vào ứng dụng (một lần đọc theo khoá chính). Không đưa vào claim token vì mọi request của mọi service sẽ mang thêm trường đó, token cũ đang sống không có claim, và đổi claim cần cấp lại token |
-| V6 | Admin tra mã | **`GET /users/admin/viewer-code/{code}`** (chỉ admin; nằm cạnh các API quản trị tài khoản `/users/admin/…`, đã có route gateway) → cùng dạng `AdminUserResponse` như danh sách tài khoản. Mã nhập được chữ thường / có khoảng trắng / dấu gạch (`k7qm-2xpd`); sai định dạng → 400 `ma_khong_hop_le`; không có tài khoản → 404 | Thay trang "Truy người làm lộ dữ liệu". Không ghi nhật ký mỗi lượt tra (chưa có yêu cầu) |
-| V7 | Trang vượt link (khách) | Mã = **8 ký tự cuối của `sessionId`** (bỏ dấu gạch, chữ hoa; `sessionId` là UUID v7 nên 8 ký tự đầu là thời gian — dùng đuôi ngẫu nhiên) lấy từ response phiên (`POST /g/{code}/sessions` → `sessionId`, đã có sẵn trong `GateSessionResponse`) | Khách không có tài khoản nên **không tra được bằng API trên** (phiên vượt link sống ngắn trong Redis, không lưu). Truy khách cần đối chiếu `sessionId` trong sự kiện `gate.solved` — xem phần chưa làm |
+| Khi nào | Thông báo | Hiện lại khi |
+|---|---|---|
+| Rời trang (cửa sổ mất focus, chuyển tab), bấm PrintScreen, in trang | "Quay lại để tiếp tục làm bài" — đồng hồ làm bài vẫn chạy | Quay lại trang (PrintScreen: sau 2 giây) |
+| Mở công cụ nhà phát triển | "Đóng công cụ nhà phát triển để tiếp tục" — bài làm vẫn được giữ | Đóng công cụ |
 
-**Giới hạn.** Âm thanh không có chữ (không vẽ lên âm thanh được): chỉ còn token ngắn hạn + chặn lấy hàng loạt. Người cố tình che / xoá chữ bằng chỉnh sửa ảnh vẫn qua được. Mã có thể bị đọc nhầm khi ảnh mờ — admin thử các ký tự dễ nhầm (không có O / 0 / I / 1 trong bảng nên đã giảm nhiều).
+Kèm theo: chặn chuột phải / kéo thả / chọn chữ / sao chép / in và phím tắt DevTools - xem nguồn - lưu; ảnh vẽ lên `<canvas>`, video / âm thanh nạp bằng `fetch` rồi blob URL; không đếm, không gửi số lần rời trang.
 
-**Kiểm thử.** media-svc (pytest): `test_views` (phát cả file, `Range` đầu / đuôi / một khoảng, `Range` sai → cả file, token hết hạn 410 không gia hạn, token sai / bị sửa 403, token xem trước ở link xem mẫu 403, file đã xoá 404, mọi vai trò nhận file gốc như nhau, token cũ còn `m` / `wt` / `ws` vẫn phát, không còn đường HLS / giải mã), `test_grant` (vector C# ↔ Python mới, trường thừa), `test_xem_truoc` (ảnh không chữ, khoá `v2`, clip video / âm thanh bằng ffmpeg thật). building-blocks: `MediaGrantTests` (vector mới, token không còn `m` / `wt` / `ws`, đoạn `a` / `b`, cờ `xt`). project: `LabelingProjectTests` (video publish được, không còn mã `video_dang_chuan_bi`), `SampleNapTests` (video nạp xong sẵn sàng ngay). identity: `MaNguoiXemTests` (tất định, bảng chữ cái, khác id / khoá / lần thử → khác mã, không trùng trong 1000 id, chuẩn hoá đầu vào admin).
+**Ví dụ.** Người làm đang nghe đoạn ghi âm câu 3 thì chuyển sang tab khác để chép lời bằng công cụ ngoài: đoạn ghi âm dừng, khung câu ẩn. Quay lại thì khung hiện lại, người làm tự bấm Phát để nghe tiếp.
+
+**Giới hạn.** Công cụ nhà phát triển mở ở cửa sổ riêng, tắt JavaScript, dùng trình duyệt khác hay chụp bằng điện thoại đều qua được.
+
+**Đã bỏ mã người xem (13/12/2026).** Bản đầu của C24 phủ chữ mờ "mã + giờ" lên mẫu để ảnh lộ ra ngoài truy được tài khoản; người dùng chốt chỉ giữ che nội dung. Đã gỡ: lớp chữ, trang tra mã của admin, `GET /users/admin/viewer-code/{code}`, trường `viewerCode` của `GET /me/profile`, cột `users.viewer_code` (migration identity `BoMaNguoiXem`). **Hệ quả đã chấp nhận:** ảnh chụp lộ ra ngoài không còn cách nào biết ai đã chụp.
+
 
 ### 3.74. Bỏ trang "Việc cần xử lý tay" và thẻ "Tình trạng hệ thống"; chặn qua "Danh sách labeler" cùng luật với chặn trong dự án; chốt nốt ngưỡng đồng thuận vào dự án (C27, C28, C26 phần danh sách, C8 phần còn lại, 12/2026)
 
@@ -3079,6 +3075,81 @@ Chết ở bất kỳ chỗ nào: chưa XACK → Redis giao lại; chưa commit 
 - Unit gate `GateKafkaPublisherTests` (4): đúng topic, khoá phân vùng, envelope đọc lại bằng nhau, `eventId` tất định giữa hai lần gửi, lượt không tiền chỉ gửi nhãn, lượt xem không gửi gì. Test cũ của handler ledger / project giữ nguyên.
 - E2E cần sửa / thêm (chưa chạy, giao người kiểm thử): xem báo cáo G4.
 
+### 3.76. Quan sát: số liệu Prometheus, trace OpenTelemetry, kiểm tra sống / sẵn sàng cho mọi service (giám sát 1a, 12/2026)
+
+Hợp đồng chung (tên số liệu, đường kiểm tra, biến môi trường) nằm ở `docs/giam-sat-va-k8s.md`; mục này ghi cách làm trong code.
+
+**Cách bật.** Mọi service .NET gọi `builder.AddCrowdObservability("<tên>-svc")` đầu `Program.cs` và `app.MapCrowdOps()` cuối `Program.cs` (thư viện `shared/building-blocks/Observability`). Gateway map ở `UseRouting + UseEndpoints` đặt TRƯỚC lịch sử request / CORS / giới hạn tần suất / Ocelot (Ocelot là khâu cuối, không gọi khâu sau) nên probe không bị ghi lịch sử, không tốn lượt đếm; `ocelot.json` không có route nào trùng `/health`, `/metrics` (có test). Python (quality, ml, media): `app/telemetry.py` — **cùng một file chép ở cả ba service** (có test đối chiếu).
+
+**Số liệu (`GET /metrics`, cổng HTTP của service).** OpenTelemetry SDK → bộ xuất Prometheus. Chuẩn kỹ thuật: ASP.NET Core (`http_server_request_duration_seconds`...), HttpClient, gRPC (`Grpc.AspNetCore.Server`, `Grpc.Net.Client`), Npgsql, EF Core, Kestrel, runtime, tiến trình. Số liệu nghiệp vụ `crowd_*` ở một Meter `Crowd`: `crowd_event_consumed_total{event,result}` (thư viện nhận tin: `ok` = xử lý xong / bỏ qua loại 1, `retry` = trả lại hàng đợi, `dead` = vào DLQ / `.dlt` hoặc ca kỹ thuật đã báo đội kỹ thuật), `crowd_outbox_pending`, `crowd_outbox_oldest_age_seconds`, và các số liệu riêng đặt đúng service (`crowd_attempts_submitted_total` ở project, `crowd_gate_solves_total` ở gate, `crowd_deposits_total` ở payment, `crowd_payouts_total` + `crowd_reconciliation_mismatch_days{kind=ledger}` ở ledger, `crowd_reconciliation_mismatch_days{kind=payment}` ở payment, `crowd_grading_pending` ở quality). Nhãn chỉ nhận tập hữu hạn (loại sự kiện, kết quả, kênh nạp, loại đối soát); **không** có id người dùng / dự án.
+- Gauge đọc CSDL (`CachedGaugeWorker`): một tiến trình nền đọc mỗi 15 giây rồi giữ trong RAM; callback của gauge không chạm CSDL nên Prometheus scrape bao nhiêu lần cũng không tăng tải. Chưa đọc được lần nào thì chưa có điểm đo (không báo 0 giả); đọc lỗi thì giữ số cũ + log cảnh báo.
+- Outbox: `count` và `min(occurred_at)` trên các dòng `published_at IS NULL` (chỉ mục bộ phận `ix_outbox_cho_gui`), **có trần 100000 dòng** (backlog lớn hơn thì số bão hoà ở trần), lệnh hạn 5 giây. quality (Python) dùng cùng truy vấn; `crowd_grading_pending` đếm `project_gradings WHERE graded_at IS NULL` (`ix_project_gradings_cho`) cũng có trần.
+- Đối soát: `kind=ledger` đếm ngày `lech` trong 30 kết quả gần nhất của job đối soát trên ClickHouse (bảng nhỏ, mỗi ngày một dòng); `kind=payment` đếm `gateway_reconciliations` dòng tổng (`provider='*'`) `ledger_status='lech'` trong 30 ngày (khoá chính `(day, provider)`).
+
+**Trace.** ASP.NET Core vào, HttpClient / gRPC ra, Npgsql (câu SQL), Redis, và span gửi / nhận tin RabbitMQ / Kafka (`TraceContext`). `traceparent` W3C đi trong **header tin** (RabbitMQ `BasicProperties.Headers`, Kafka `Headers`); `correlationId` giữ nguyên và gắn thêm thuộc tính span `crowd.correlation_id`. Bộ xuất OTLP chỉ bật khi có `OTEL_EXPORTER_OTLP_ENDPOINT` (gửi theo lô ở luồng nền: Collector chưa chạy thì chỉ bỏ lô, không chặn request); lấy mẫu do `OTEL_TRACES_SAMPLER` / `_ARG` (SDK tự đọc).
+- **Outbox gửi bất đồng bộ nên phải nhớ ngữ cảnh.** Cột mới `outbox.trace_parent` (`varchar(55)`, null được; migration `ThemTraceParentOutbox` ở 9 service C# và `quality/migrations/010_outbox_trace_parent.sql`): lúc ghi dòng, `OutboxMessage.From` chép `traceparent` của request đang chạy; dispatcher dùng nó làm cha của span gửi rồi ghi `traceparent` của span gửi vào header tin; consumer đọc header, mở span nhận, handler chạy BÊN TRONG span đó nên event handler phát tiếp lại nối tiếp. Không đổi envelope (hợp đồng `envelope.schema.json` giữ nguyên).
+- Gate: request nộp bài → mục stream `gate:events` mang `TraceParent` (thuộc tính mới của `MucSuKien`) → relay đặt vào header Kafka → ledger / project nối tiếp trace của khách.
+- Python: `opentelemetry-instrumentation-aio-pika` tự chép / đọc header; outbox Python lưu `trace_parent` như C#.
+- Log JSON: formatter `crowd-json` (`CrowdJsonLogFormatter`) thay formatter "json" có sẵn khi cấu hình đòi `Logging__Console__FormatterName=json` (compose / Helm không đổi), thêm `trace_id`, `span_id` vào các trường cũ (`Timestamp, LogLevel, Category, Message, Exception`); Python `app/log_json.py` thêm cùng hai trường. Filebeat giải mã vào `app.trace_id` / `app.span_id`.
+
+**Kiểm tra sống / sẵn sàng.** `GET /health/live` luôn 200 (không kiểm phụ thuộc ngoài: DB sập không được làm pod bị giết). `GET /health/ready`: 200 khi DB của service kết nối được và warm-up (gate: bộ nhớ cổng link đã nạp và chưa cũ quá `gate.catalog_max_age`; reco: bộ nhớ dự án đã nạp) xong, kèm Redis với gate / reco / gateway; 503 + JSON ngắn `{"status":"not_ready","problems":[{"check","status","reason"}]}` (chỉ tên phép kiểm + mã lý do, không bao giờ lộ nội dung lỗi hay chuỗi kết nối). Mỗi phép kiểm có hạn 2 giây; kết quả giữ 2 giây để nhiều probe liên tiếp không dồn xuống CSDL. **Broker (RabbitMQ / Kafka) sập chỉ báo `degraded` (vẫn 200)**: outbox giữ tin, gate giữ stream (kiến trúc 3.75) nên pod vẫn phục vụ được; kéo cả pod ra khỏi load balancer chỉ vì broker chớp tắt sẽ biến sự cố nhỏ thành sự cố toàn hệ thống. Đặt `Health__BrokerRequired=true` (Python `HEALTH_BROKER_REQUIRED=true`) nếu muốn broker sập cũng là 503. Phép kiểm broker chỉ là kết nối TCP (không mở phiên AMQP / Kafka mỗi lần probe). Gate / reco không còn `HealthController` — thay bằng phép kiểm `warm_up` + `redis`; đường `/health/live`, `/health/ready` giữ nguyên.
+
+**Gói đã chọn (NuGet, `Directory.Packages.props`).** `OpenTelemetry.Extensions.Hosting`, `.Exporter.OpenTelemetryProtocol`, `.Instrumentation.AspNetCore`, `.Instrumentation.Http`, `.Instrumentation.Runtime` — bản ổn định 1.21.0. Chưa có bản ổn định cho ba gói: `OpenTelemetry.Exporter.Prometheus.AspNetCore` 1.21.0-beta.1 (bộ xuất Prometheus chính thức của OpenTelemetry .NET; chọn vì tên số liệu theo đúng hợp đồng — `http_server_request_duration_seconds`, đơn vị giây, `_total` cho counter — còn `prometheus-net` đặt tên khác), `OpenTelemetry.Instrumentation.GrpcNetClient` 1.21.0-beta.1, `OpenTelemetry.Instrumentation.StackExchangeRedis` 1.21.0-beta.1, `OpenTelemetry.Instrumentation.Process` 1.21.0-rc.1. Npgsql / EF Core / gRPC server không cần gói riêng (tự phát số liệu + trace qua `AddSource("Npgsql")`, `AddMeter(...)`). Python: `opentelemetry-sdk`, `-exporter-otlp-proto-grpc`, `-exporter-prometheus`, `-instrumentation-fastapi / -sqlalchemy / -httpx / -aio-pika / -grpc`, `prometheus-client` (kiểm với 1.46.1 / 0.67b1).
+
+**Kiểm thử.** `Crowd.BuildingBlocks.Tests` (`CrowdHealthTests`, `MetricsEndpointTests`, `TraceContextTests`), `Crowd.BuildingBlocks.Persistence.Tests` (`QuanSatOutboxTests`: DB sập → ready 503 / live 200, gauge outbox trong `/metrics`, dòng outbox lưu `traceparent`, header RabbitMQ), `Crowd.BuildingBlocks.KafkaEvents.Tests` (`TraceParentKafkaTests`), `Crowd.Gate.Tests` (`GateKafkaPublisherTests`: gửi → nhận cùng trace id qua Kafka, `GateMetricsTests`), `Crowd.Gateway.Tests` (`DuongVanHanhTests`), `ProjectMetricsTests`, `PaymentMetricsTests`, `LedgerMetricsTests`; pytest `test_telemetry.py` ở quality / ml / media.
+
+### 3.77. Chạy nhiều bản (replica) an toàn: khoá tư vấn, hạn thuê, yêu cầu bền, quy tắc triển khai (phần 2a-sửa, 12/2026)
+
+Trên Kubernetes mỗi service chạy từ 2 bản trở lên (gateway, reco, gate, project có HPA 2–4 bản), và cuốn chiếu nghĩa là hai phiên bản mã cùng chạy một lúc. Báo cáo rà soát `docs/kiem-nhieu-ban.md` liệt kê 12 chỗ không an toàn; mục này ghi cách đã sửa và các quy tắc rút ra.
+
+**Quy tắc chung.**
+1. **Việc nền chạy định kỳ phải có khoá hoặc hạn thuê**, không dựa vào "chỉ một tiến trình". Khoá tư vấn Postgres cấp phiên (`pg_try_advisory_lock`) trên **kết nối riêng**; pod chết thì kết nối đóng và Postgres nhả khoá. Thư viện dùng chung `shared/persistence/Locks/KhoaTuVan.cs` (C#, `ThuLayAsync` = không lấy được thì bỏ vòng; `LayCoChoAsync` = chờ có hạn) và `db.khoa_khoi_dong()` / `db.thu_khoa()` (Python, quality và ml).
+2. **Trạng thái "đã báo / yêu cầu của admin" phải nằm trong CSDL**, không nằm trong RAM của một bản.
+3. **Không đặt lại việc của bản khác lúc khởi động** (pod mới lên không được xoá / reset dữ liệu mà pod cũ còn đang dùng).
+4. **Không xây luật phụ thuộc thứ tự giữa hai sự kiện cùng loại** (nhiều bản cùng nghe một hàng đợi thì thứ tự không còn).
+
+| Mã khoá (theo từng database) | Dùng ở |
+|---|---|
+| `3900001` | Khởi động của mọi service C# (migration + role đọc chéo + seed + khởi tạo setting) và của quality, ml |
+| `3900002` | ml: học mô hình gợi ý mỗi đêm và `POST /internal/reco/train` |
+| `3570001` | admin: tổng hợp thống kê ngày (3.57) |
+| `3570011` | admin: `DlqMonitorWorker` |
+| `3480001`, `3480002` | ledger: chép sổ cái, đối soát sổ cái (3.48) |
+| `3480011` | payment: đối soát payment ↔ sổ cái |
+| `3480012` | payment: `DepositReconcileWorker` (hỏi cổng thanh toán về lệnh nạp đang chờ) |
+
+**Đã sửa (đánh số theo mục 5 của báo cáo rà soát).**
+- **5.1 Setting của admin.** Khởi động admin **không còn xoá** khoá "không có trong danh mục của bản này": bản cũ khởi động lại (rollback, HPA) không biết khoá mới nên sẽ xoá cả khoá mới lẫn giá trị admin đã đặt, quay về mặc định. Khoá đã bỏ khỏi danh mục nằm yên trong bảng (vô hại: `DanhSachAsync` đi theo danh mục, service khác đọc view `v_settings` và bỏ qua khoá lạ). Hai bản cùng thêm khoá khởi tạo thì bản thua thử lại (khoá chính) thay vì chết.
+- **5.2 IP thật của khách.** Gateway dùng `UseForwardedHeaders` + `ProxyTinCay` (cùng cách gate / link / payment / project): chỉ tin `X-Forwarded-For` từ loopback và `ForwardedHeaders:TrustedNetworks`. Chart đặt `10.244.0.0/16` (dải pod, nơi ingress-nginx chạy); compose không khai nên giữ hành vi cũ. Khi đó giới hạn đăng nhập 20/phút và chống gian lận theo IP tính theo khách thật.
+- **5.3 Nạp mẫu (project).** Cột mới `samples.ingest_started_at` là **hạn thuê** (hạn = `jobs.lease`). Khởi động **không còn** đặt lại mọi mẫu `processing` về `queued`. Mẫu `processing` quá hạn thuê mới được nhận lại (tính một lượt thử; hết lượt thì báo lỗi, không nhận mãi). Bản chốt kết quả (hoặc ghi lỗi) phải **còn giữ quyền**: dòng mẫu còn `processing` và `ingest_started_at` đúng giá trị lúc nhận, khoá dòng trong cùng transaction; nếu không thì **bỏ kết quả của mình** và không đụng tới nhánh "mẫu trùng" — nhờ vậy không xoá nhầm mẫu gốc mà bản kia vừa chốt.
+- **5.4 Relay hành vi (reco).** `XAUTOCLAIM` mục chờ của consumer im lặng quá `reco.event_claim_idle` (60 giây) rồi xử lý + ACK + xoá; định kỳ xoá consumer chết khỏi nhóm. Stream không còn phình khi pod bị thay.
+- **5.5 Khởi động.** Migration + role đọc chéo + seed (+ khởi tạo setting ở admin) chạy **nối tiếp** dưới khoá `3900001` trên DB của service (`KhoaKhoiDong`); bản đến sau chờ rồi thấy việc đã làm. quality và ml bọc bộ chạy migration SQL tự viết bằng `khoa_khoi_dong()`; quality bọc cả seed. **Chart vẫn đặt `ASPNETCORE_ENVIRONMENT=Development`** (mọi pod seed): chọn cách ít đổi nhất vì seed đã idempotent (kiểm "đã có" rồi thêm, `ON CONFLICT DO NOTHING`) và compose đã khởi động lại nhiều lần trên cùng dữ liệu; thêm khoá làm hai pod không chạy chồng và pod sau không thấy dữ liệu dở dang. Tách seed thành Job Helm là việc của giai đoạn production thật (khi bỏ `Development`).
+- **5.6 Bộ nhớ setting của admin.** `SettingNapLaiWorker` nạp lại bảng `settings` mỗi `settings.reload_interval` (5 giây) như các service khác: mọi bản admin thấy giá trị mới.
+- **5.7 Đối soát lệnh nạp (payment).** `DepositReconcileWorker` giữ khoá `3480012` mỗi vòng: chỉ một bản hỏi cổng thanh toán (trước đây hai bản cùng gọi, gấp đôi hạn mức API của cổng). Về tiền không đổi (`xmin` + `UNIQUE`).
+- **5.8 Email (notification).** Không còn gửi cả lô trong một transaction. Bước 1 nhận lô (`FOR UPDATE SKIP LOCKED`) và đẩy `email_next_at` ra tương lai **bằng hạn thuê** `notification.email_lease` (120 giây) rồi commit ngay. Bước 2 gửi từng email và **lưu kết quả ngay sau mỗi email** (email phát chung: ghi con trỏ sau mỗi người nhận). Pod bị thay giữa lô: email đã gửi đã được đánh dấu nên không gửi lại; SIGTERM trả phần chưa gửi về hàng chờ ngay; chết đột ngột thì hết hạn thuê bản khác gửi tiếp. Còn lại ở mức giới hạn của SMTP (không có khoá chống trùng): chỉ email **đang gửi dở** lúc pod chết có thể tới người nhận hai lần.
+- **5.9 Cảnh báo DLQ (admin).** `DlqMonitorWorker` giữ khoá `3570011` mỗi vòng (chỉ một bản hỏi RabbitMQ, gửi email); trạng thái "đã báo" nằm ở bảng `dlq_alert_state` (cùng transaction với outbox) nên bản khác và pod mới sau cuốn chiếu không báo lại ngay.
+- **5.10 Học đêm (ml).** `thu_khoa(KHOA_HOC_GOI_Y)`: bản nào lấy được khoá thì học, bản kia bỏ đêm đó; `POST /internal/reco/train` trả 409 `dang_hoc` nếu có lần học khác đang chạy. Chart giữ 1 bản nhưng đã an toàn nếu tăng.
+- **5.11 "Đối soát ngay" (ledger, payment).** Yêu cầu của admin **lưu bền**: bảng `reconcile_requests` (ledger, "đối chiếu toàn bộ") và `gateway_reconcile_requests` (payment, "đối soát lại ngày X"). Bản nhận lệnh ghi yêu cầu rồi đánh thức worker của mình; bản nào lấy được khoá job đọc yêu cầu, làm, **xoá sau khi xong** (chỉ xoá bản đã đọc: admin bấm thêm lúc đang chạy thì giữ). Còn yêu cầu chờ thì worker nhìn lại sau 5 giây thay vì chờ hết chu kỳ. Chọn cách này (không trả 409): việc nền kéo dài, admin đã nhận "202 chấp nhận" và không có cách biết khi nào bản kia xong; yêu cầu cũng sống sót khi pod bị thay.
+
+**Quy tắc triển khai khi đổi hợp đồng sự kiện hoặc schema (5.12; quyết định D-12 không đổi).**
+- Payload sự kiện giữ `UnmappedMemberHandling = Disallow`: thêm **bất kỳ** trường vào payload thì bản nhận cũ ném `EventContractException` và đẩy tin vào DLQ. Cuốn chiếu luôn có khoảng hai phiên bản cùng chạy, nên: **(1)** đợt 1 chỉ lên **bên nhận** (hiểu trường mới, trường mới tuỳ chọn); chờ cuốn chiếu xong; **(2)** đợt 2 mới lên **bên phát**. Hợp đồng đổi kiểu hoặc bỏ trường: tăng `Version` của sự kiện và phát song song hai phiên bản (cách `PayloadSnapshotTests` chỉ ra) cho tới khi mọi bên nhận đã lên.
+- Migration "**mở rộng rồi thu hẹp**": bản N chỉ thêm (cột nullable hoặc có mặc định, bảng mới, chỉ mục); việc bỏ / đổi tên cột và `NOT NULL` không mặc định chỉ ở bản N+1, khi không còn pod bản N-1. Không trộn thay đổi schema phá vỡ với đổi hợp đồng sự kiện trong cùng một đợt.
+- Rollback (`helm rollback`) an toàn với hai quy tắc trên vì bản cũ không còn xoá khoá setting (5.1) và không dọn mẫu đang nạp (5.3).
+- Công cụ: `bash deploy/k8s/scripts/cai-dich-vu.sh --tuan-tu <bên nhận...>` rồi `--tuan-tu <bên phát...>` (mỗi service chờ cuốn chiếu xong mới tới service kế); không tham số + `--tuan-tu` dùng thứ tự "bên nhận trước, cổng vào (gateway) sau cùng".
+
+**Giới hạn còn lại (cần kiểm trên cụm thật).** `Ocelot {RemoteIpAddress}` lấy giá trị đã ghi đè bởi `UseForwardedHeaders` — kiểm bằng đăng nhập từ hai máy; ingress-nginx (`use-forwarded-headers: "true"`) chỉ cho IP khách thật khi Service của ingress giữ nguồn (`externalTrafficPolicy: Local` hoặc LB chuyển `X-Forwarded-For`). Hạn thuê mẫu nạp dùng `jobs.lease` (mặc định 30 phút) nên pod chết đột ngột làm mẫu chờ tối đa khoảng đó mới được nhận lại.
+
+**Kiểm thử.** Test cần Postgres / Redis thật chạy khi đặt `DATN_TEST_PG` (chuỗi kết nối tới một Postgres tạm cho phép tạo database; mỗi test tạo database riêng rồi xoá) hoặc `DATN_TEST_REDIS`, không đặt thì bỏ qua nên `dotnet test` / `pytest` vẫn xanh: `KhoaTuVanTests`, `KhoiDongNhieuBanTests` (persistence), `NhieuBanTests` (admin, payment), `SampleIngestNhieuBanTests`, `YeuCauDoiSoatNhieuBanTests`, `GuiEmailNhieuBanTests`, `RelayNhieuBanTests`, `IpKhachSauIngressTests` (không cần DB), `test_khoa_khoi_dong.py` (quality, ml).
+
+### 3.78. Sửa bốn lỗi lộ ra khi chạy nhiều bản trên K8s: tắt gọn producer Kafka, danh mục reco theo từng bản, link xem trước tất định, 429 có dấu (12/2026)
+
+Chi tiết nguyên nhân / cách kiểm: `docs/kiem-nhieu-ban.md` mục 8.
+
+- **Tắt gọn (SIGTERM).** `GhiRequestKafka` được đăng ký DI hai lần (kiểu cụ thể và `IGhiRequest`) nên bị `Dispose()` hai lần; lần hai `Flush` trên handle librdkafka đã huỷ → `ObjectDisposedException` thoát ra làm tiến trình chết bằng crash. Quy tắc cho mọi bao bọc producer Kafka: `Dispose` **idempotent** (cờ `Interlocked`), `Flush` có hạn (10 giây), bọc `ObjectDisposedException`, sau khi đóng không tạo lại producer. **Không gọi `Produce` trên producer đã huỷ**: librdkafka không ném lỗi mà làm chết tiến trình (access violation, test `Ghi_sau_khi_da_dong_khong_nem` bắt được 14/12) — `GhiRequestKafka.Ghi` giữ khoá đọc (`ReaderWriterLockSlim`) và kiểm cờ đã đóng trước `Produce`, `Dispose` bật cờ, `Flush`, rồi giữ khoá ghi khi huỷ producer; `KafkaEventProducer` chỉ có một relay gọi tuần tự và relay dừng trước khi DI huỷ nên không cần khoá. Áp dụng cho `GhiRequestKafka` (lịch sử request, 3.56) và `KafkaEventProducer` (cổng link, 3.75).
+- **Danh mục dự án của reco (3.39 / 3.40) theo từng bản.** Bộ nhớ RAM là của từng bản nên tín hiệu "danh mục vừa đổi" phải tới **mọi** bản: mỗi bản reco khai queue riêng không bền (`reco-svc.catalog-refresh.<pod>.<mã>`, exclusive, auto-delete) gắn vào `datn.events` với `project.published / paused / resumed / cancelled / collection_finished` (cùng mẫu `ThuHoiPhienListener` của gateway, 3.24). Nhận tin chỉ đánh dấu nạp lại (`CatalogGoiY.YeuCauNapLai`, gộp tin), không xử lý nghiệp vụ; năm consumer cạnh tranh `reco-svc.project-*` đã bỏ. Quy tắc chung: event nào chỉ để làm mới bộ nhớ RAM từng bản thì dùng queue riêng mỗi bản, không dùng queue cạnh tranh.
+- **Link xem trước tất định (3.40).** Token `/media/xt/…` mã hoá tất định theo (mẫu, ngày UTC): bản rõ tất định, nonce AES-GCM = `HMAC-SHA256(HKDF(khoá token, "crowd-media-grant-preview-siv-v1"), toàn bộ bản rõ)` cắt 12 byte (synthetic IV) — nonce chỉ lặp khi bản rõ giống hệt nên không bao giờ dùng lại nonce cho hai bản rõ khác nhau. Mọi bản reco ra cùng một URL trong ngày → trình duyệt / CDN dùng chung cache. Token luồng cá nhân (`/media/v/…`) giữ nonce ngẫu nhiên. media-svc đọc nonce từ token nên không đổi.
+- **Chữ hiển thị.** Thông báo 429 của gateway có dấu tiếng Việt ("Gửi quá nhiều yêu cầu — thử lại sau ít giây."); chú thích code vẫn không dấu.
+
 ## 4. Dữ liệu chéo — ba luật cứng
 
 Đây là chỗ dự án microservice hay vỡ nhất.
@@ -3125,7 +3196,7 @@ Ranh giới đọc/ghi: quyết định **tiền bạc** luôn hỏi lại chủ
 |---|---|
 | Outbox | Bảng `outbox(id, event_type, payload, occurred_at, published_at)` ghi cùng transaction nghiệp vụ; `BackgroundService` (C#) / worker (Python, Node) đẩy sang RabbitMQ. Event **đã gửi** bị xoá sau `outbox.retention` (mục 3.14, L1) |
 | Idempotency | Bảng `processed_events(event_id PK, handler, processed_at)` ở mọi consumer; dấu vết bị xoá sau `consumers.processed_retention` (mặc định 14 ngày — dài hơn mọi lần giao lại) |
-| Truy vết | `correlationId` sinh ở gateway, xuyên mọi hop và mọi event; OpenTelemetry → Jaeger |
+| Truy vết | `correlationId` sinh ở gateway, xuyên mọi hop và mọi event; OpenTelemetry (trace qua Collector → Tempo, số liệu Prometheus, `traceparent` đi trong header tin; mục 3.76). Jaeger đã bỏ |
 | AuthN | JWT access 15 phút + refresh rotation. Gateway verify chữ ký; service verify claim. JWKS lấy từ identity-svc |
 | AuthZ — chiều dọc | RBAC (FC-07), claim trong token, kiểm ở từng service |
 | AuthZ — chiều ngang | `project_members` + **một predicate dùng chung** cho kiểm-một-bản-ghi và lọc-danh-sách (mục 3.8). Chống BOLA |
@@ -3286,5 +3357,5 @@ C#       .NET 10 (LTS) · ASP.NET Core Web API (Controllers) · EF Core (Npgsql)
 Python   FastAPI · Arq (Redis) · numpy/scipy/scikit-learn · PyTorch (SAM)
 Node     TypeScript · Fastify · ws · Yjs (+ y-redis cho multi-instance)
 Store    PostgreSQL 16 · Redis 7 · RabbitMQ 3.13 · MinIO
-Vận hành Docker Compose (dev) · OpenTelemetry → Jaeger · Mailpit (SMTP dev)
+Vận hành Docker Compose (dev) · OpenTelemetry → Collector → Tempo · Prometheus + Grafana + Alertmanager · Mailpit (SMTP dev)
 ```

@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Text;
+using Confluent.Kafka;
 using Crowd.BuildingBlocks.KafkaEvents;
 using Crowd.BuildingBlocks.Messaging;
+using Crowd.BuildingBlocks.Observability;
 using Crowd.Contracts.Gate;
 using Crowd.Gate.Api.Services;
 using Crowd.Gate.Infrastructure.ClickHouse;
@@ -74,6 +77,64 @@ namespace Crowd.Gate.Tests
             Assert.Equal(ChuLink.ToString("D"), click.Khoa);
             Assert.Equal(GateSolved.EventType, solved.Header!["event-type"]);
             Assert.Equal(ClickValidated.EventType, click.Header!["event-type"]);
+        }
+
+        [Fact]
+        public void TraceParent_cua_request_nop_bai_di_theo_muc_stream_vao_header_kafka_va_noi_tiep_sang_ben_nhan()
+        {
+            using ActivitySource nguon = new ActivitySource("Crowd.Tests.Gate");
+            using ActivityListener listener = new ActivityListener
+            {
+                ShouldListenTo = n => n.Name == "Crowd.Tests.Gate" || n.Name == CrowdTelemetry.TenNguonTrace,
+                Sample = (ref ActivityCreationOptions<ActivityContext> o) => ActivitySamplingResult.AllDataAndRecorded,
+            };
+            ActivitySource.AddActivityListener(listener);
+
+            // 1. Request nop bai: muc stream mang traceparent cua request (GateService gan luc dung muc).
+            MucSuKien m = MucTinhTien();
+            ActivityTraceId traceId;
+            using (Activity? request = nguon.StartActivity("POST /g/sessions/submit"))
+            {
+                Assert.NotNull(request);
+                m.TraceParent = TraceContext.HienTai();
+                traceId = request!.TraceId;
+            }
+
+            // 2. Relay (tien trinh nen, khong con request) tao ban gui: header traceparent duoc giu.
+            Activity.Current = null;
+            BanGuiKafka solved = GateKafkaPublisher.TaoBanGui(new List<MucSuKien> { m }).Find(b => b.Topic == GateKafka.TopicGateSolved)!;
+            Assert.Equal(m.TraceParent, solved.Header![CrowdTelemetry.HeaderTraceParent]);
+
+            // 3. Producer: span gui noi tiep trace cua request, message mang traceparent cua span gui.
+            Message<string, byte[]> tin;
+            ActivitySpanId spanGui;
+            using (Activity? gui = TraceContext.BatDauGui("gate.solved publish", "kafka", solved.Topic, solved.Khoa, solved.Header[CrowdTelemetry.HeaderTraceParent], m.Row.ClickId))
+            {
+                Assert.NotNull(gui);
+                Assert.Equal(traceId, gui!.TraceId);
+                tin = KafkaEventProducer.TaoMessage(solved, TraceContext.GiaTriHeader(gui, null));
+                spanGui = gui.SpanId;
+            }
+
+            // 4. Consumer: doc header, span nhan cung trace id va noi tiep span gui.
+            byte[]? giaTri;
+            Assert.True(tin.Headers.TryGetLastBytes(CrowdTelemetry.HeaderTraceParent, out giaTri));
+            using (Activity? nhan = TraceContext.BatDauNhan("ledger-svc.gate-solved process", "kafka", solved.Topic, solved.Topic, TraceContext.DocGiaTriHeader(giaTri), m.Row.ClickId))
+            {
+                Assert.NotNull(nhan);
+                Assert.Equal(traceId, nhan!.TraceId);
+                Assert.Equal(spanGui, nhan.ParentSpanId);
+            }
+        }
+
+        [Fact]
+        public void Muc_khong_co_traceparent_thi_ban_gui_khong_co_header_traceparent()
+        {
+            MucSuKien m = MucTinhTien();
+
+            BanGuiKafka click = GateKafkaPublisher.TaoBanGui(new List<MucSuKien> { m }).Find(b => b.Topic == GateKafka.TopicClickValidated)!;
+
+            Assert.False(click.Header!.ContainsKey(CrowdTelemetry.HeaderTraceParent));
         }
 
         [Fact]

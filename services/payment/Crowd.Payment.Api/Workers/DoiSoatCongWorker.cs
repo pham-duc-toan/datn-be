@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,25 +9,15 @@ using Microsoft.Extensions.Logging;
 
 namespace Crowd.Payment.Api.Workers
 {
-    /// <summary>Admin bam "doi soat ngay": danh thuc worker thay vi cho het chu ky. Kem ngay can doi soat LAI (cong gui
-    /// file quyet toan bo sung / dieu chinh muon) — ngay da xong van chay lai duoc.</summary>
+    /// <summary>Admin bam "doi soat ngay": danh thuc worker thay vi cho het chu ky. Chi la TIN HIEU danh thuc ban nhan lenh: ngay can
+    /// doi soat LAI (cong gui file quyet toan bo sung / dieu chinh muon — ngay da xong van chay lai duoc) luu BEN o bang
+    /// gateway_reconcile_requests (nhieu ban payment: ban nhan lenh co the khong lay duoc khoa job — kiem-nhieu-ban 5.11).</summary>
     public sealed class DoiSoatCongTrigger : IDisposable
     {
         private readonly SemaphoreSlim _danhThuc = new SemaphoreSlim(0, 1);
-        private readonly ConcurrentDictionary<DateOnly, bool> _lamLai = new ConcurrentDictionary<DateOnly, bool>();
 
         public void Goi()
         {
-            Goi(null);
-        }
-
-        public void Goi(DateOnly? ngayLamLai)
-        {
-            if (ngayLamLai.HasValue)
-            {
-                _lamLai.TryAdd(ngayLamLai.Value, true);
-            }
-
             try
             {
                 _danhThuc.Release();
@@ -42,23 +31,6 @@ namespace Crowd.Payment.Api.Workers
         public Task ChoAsync(CancellationToken ct)
         {
             return _danhThuc.WaitAsync(ct);
-        }
-
-        /// <summary>Lay (va xoa) cac ngay can doi soat lai, tang dan.</summary>
-        public List<DateOnly> LayNgayLamLai()
-        {
-            List<DateOnly> ds = new List<DateOnly>();
-            foreach (DateOnly d in _lamLai.Keys)
-            {
-                bool bo;
-                if (_lamLai.TryRemove(d, out bo))
-                {
-                    ds.Add(d);
-                }
-            }
-
-            ds.Sort();
-            return ds;
         }
 
         public void Dispose()
@@ -179,6 +151,26 @@ namespace Crowd.Payment.Api.Workers
                 ChoSeedToiDa.TotalMinutes);
         }
 
+        /// <summary>Co yeu cau cua admin dang cho: nhin lai sau khoang nay (ban lay duoc khoa job se lam).</summary>
+        private static readonly TimeSpan ThuLaiYeuCau = TimeSpan.FromSeconds(5);
+
+        private async Task<bool> CoYeuCauAsync(CancellationToken ct)
+        {
+            try
+            {
+                return await _doiSoat.CoYeuCauLamLaiAsync(ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Khong doc duoc yeu cau doi soat lai — cho het chu ky");
+                return false;
+            }
+        }
+
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             try
@@ -194,7 +186,7 @@ namespace Crowd.Payment.Api.Workers
             {
                 try
                 {
-                    await _doiSoat.ChayAsync(_trigger.LayNgayLamLai(), stoppingToken);
+                    await _doiSoat.ChayAsync(stoppingToken);
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                 {
@@ -207,9 +199,13 @@ namespace Crowd.Payment.Api.Workers
 
                 try
                 {
+                    // Con yeu cau cua admin chua lam (ban khac dang giu khoa job): thu lai sau vai giay, khong cho het ca chu ky.
+                    bool conYeuCau = await CoYeuCauAsync(stoppingToken);
                     using (CancellationTokenSource ket = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken))
                     {
-                        Task cho = ChoTheoSetting.ChoAsync(_settings, SettingKeys.PaymentGatewayReconcileInterval, ket.Token);
+                        Task cho = conYeuCau
+                            ? Task.Delay(ThuLaiYeuCau, ket.Token)
+                            : ChoTheoSetting.ChoAsync(_settings, SettingKeys.PaymentGatewayReconcileInterval, ket.Token);
                         Task goi = _trigger.ChoAsync(ket.Token);
                         await Task.WhenAny(cho, goi);
                         ket.Cancel();

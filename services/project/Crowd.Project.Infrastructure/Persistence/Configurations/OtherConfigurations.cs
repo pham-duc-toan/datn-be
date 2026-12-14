@@ -154,6 +154,7 @@ namespace Crowd.Project.Infrastructure.Persistence.Configurations
             builder.Property(x => x.IngestSource).HasColumnName("ingest_source").HasMaxLength(2048);
             builder.Property(x => x.IngestAttempts).HasColumnName("ingest_attempts").IsRequired().HasDefaultValue(0);
             builder.Property(x => x.IngestNextAt).HasColumnName("ingest_next_at");
+            builder.Property(x => x.IngestStartedAt).HasColumnName("ingest_started_at");
             builder.Property(x => x.ExcludedAt).HasColumnName("excluded_at");
             builder.Property(x => x.ExcludedReason).HasColumnName("excluded_reason").HasMaxLength(20);
             builder.Property(x => x.Question).HasColumnName("question").HasMaxLength(CotDb.CauHoiMau);

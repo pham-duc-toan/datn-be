@@ -22,7 +22,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import settings_store
+from app import settings_store, telemetry
 from app.config import settings
 from app.db import session_factory
 from app.messaging import envelope as env_mod
@@ -76,6 +76,7 @@ class Consumer(Generic[P]):
             env = env_mod.doc(message.body, self.loai)
         except LoiHopDong as ex:
             log.error("Queue %s: message sai hop dong → DLQ: %s", self.ten_queue, ex)
+            telemetry.ghi_event_da_nhan(self.loai.EVENT_TYPE, telemetry.KET_QUA_DEAD)
             await message.reject(requeue=False)
             return
 
@@ -84,14 +85,17 @@ class Consumer(Generic[P]):
         except thu_lai.BoQuaEvent as ex:
             # Loai 1 (kien truc 3.29): ca binh thuong, khong phai loi.
             log.info("Queue %s: bo qua event %s (%s): %s", self.ten_queue, env.event_id, self.loai.EVENT_TYPE, ex)
+            telemetry.ghi_event_da_nhan(self.loai.EVENT_TYPE, telemetry.KET_QUA_OK)
             await message.ack()
             return
         except Exception:  # noqa: BLE001 — loai 3: loi ky thuat
             da = thu_lai.so_lan_da_that_bai(message.headers)
             if thu_lai.la_lan_cuoi(da, settings().delivery_limit):
+                telemetry.ghi_event_da_nhan(self.loai.EVENT_TYPE, telemetry.KET_QUA_DEAD)
                 log.exception("Queue %s: event %s (%s) that bai %d lan — chuyen vao DLQ, can dev xu ly",
                               self.ten_queue, env.event_id, self.loai.EVENT_TYPE, da + 1)
             else:
+                telemetry.ghi_event_da_nhan(self.loai.EVENT_TYPE, telemetry.KET_QUA_RETRY)
                 cho = thu_lai.cho_truoc_khi_thu_lai(da, settings_store.giay(settings_store.CONSUMERS_RETRY_MAX_DELAY))
                 log.warning("Queue %s: xu ly event %s that bai (lan %d), thu lai sau %.0fs",
                             self.ten_queue, env.event_id, da + 1, cho, exc_info=True)
@@ -99,6 +103,7 @@ class Consumer(Generic[P]):
             await message.nack(requeue=True)
             return
 
+        telemetry.ghi_event_da_nhan(self.loai.EVENT_TYPE, telemetry.KET_QUA_OK)
         await message.ack()
 
     async def _xu_ly_mot_lan(self, env: Envelope[P]) -> None:

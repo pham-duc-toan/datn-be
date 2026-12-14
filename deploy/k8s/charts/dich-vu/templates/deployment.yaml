@@ -1,0 +1,146 @@
+{{- $name := include "dichvu.name" . -}}
+{{- $metricsPort := default .Values.ports.http .Values.metrics.port -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "dichvu.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.hpa.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      {{- include "dichvu.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "dichvu.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- if .Values.metrics.enabled }}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ $metricsPort | quote }}
+        prometheus.io/path: {{ .Values.metrics.path | quote }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      # Khong nhet bien kieu Docker-link (GATE_PORT=tcp://...) cua moi Service vao pod: service Python doc
+      # ML_* / QUALITY_* / MEDIA_* tu moi truong nen ML_PORT, QUALITY_PORT... se de len cau hinh that.
+      enableServiceLinks: false
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .Values.spreadAcrossNodes }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "dichvu.selectorLabels" . | nindent 14 }}
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: "{{ required "image.repository bat buoc" .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - { name: http, containerPort: {{ .Values.ports.http }} }
+            {{- if .Values.ports.ops }}
+            - { name: ops, containerPort: {{ .Values.ports.ops }} }
+            {{- end }}
+            {{- if .Values.ports.grpc }}
+            - { name: grpc, containerPort: {{ .Values.ports.grpc }} }
+            {{- end }}
+          envFrom:
+            - configMapRef:
+                name: {{ $name }}-config
+          env:
+            {{- /* Bien bi mat truoc: Kubernetes chi thay $(TEN) bang bien da khai bao o TREN no. */}}
+            {{- range $ref := (include "dichvu.secretRefs" . | fromJsonArray) }}
+            {{- if not (hasKey $.Values.env $ref) }}
+            - name: {{ $ref }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.secretName }}
+                  key: {{ $ref }}
+            {{- end }}
+            {{- end }}
+            {{- range $k, $v := .Values.env }}
+            {{- if eq (toString $v) (printf "$(%s)" $k) }}
+            {{- /* Ten bien trung ten khoa trong Secret (vd MEDIA_GRANT_KEY: $(MEDIA_GRANT_KEY)): lay thang tu Secret. */}}
+            - name: {{ $k }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.secretName }}
+                  key: {{ $k }}
+            {{- else if contains "$(" (toString $v) }}
+            - name: {{ $k }}
+              value: {{ toString $v | quote }}
+            {{- end }}
+            {{- end }}
+          {{- /* Phep kiem health trong service co han 2 giay (docs/giam-sat-va-k8s.md 2.1): timeout < 3 giay → kubelet cat ngang truoc khi service kip tra loi. */ -}}
+          {{- if lt (int .Values.probes.readiness.timeoutSeconds) 3 }}
+          {{- fail "probes.readiness.timeoutSeconds phai >= 3 (phep kiem health co han 2 giay)" }}
+          {{- end }}
+          {{- if eq .Values.probes.mode "httpGet" }}
+          startupProbe:
+            httpGet: { path: {{ .Values.probes.livePath }}, port: {{ .Values.probes.port | default "http" }} }
+            {{- toYaml .Values.probes.startup | nindent 12 }}
+          livenessProbe:
+            httpGet: { path: {{ .Values.probes.livePath }}, port: {{ .Values.probes.port | default "http" }} }
+            {{- toYaml .Values.probes.liveness | nindent 12 }}
+          readinessProbe:
+            httpGet: { path: {{ .Values.probes.readyPath }}, port: {{ .Values.probes.port | default "http" }} }
+            {{- toYaml .Values.probes.readiness | nindent 12 }}
+          {{- else if eq .Values.probes.mode "tcp" }}
+          startupProbe:
+            tcpSocket: { port: {{ .Values.probes.port | default "http" }} }
+            {{- toYaml .Values.probes.startup | nindent 12 }}
+          livenessProbe:
+            tcpSocket: { port: {{ .Values.probes.port | default "http" }} }
+            {{- toYaml .Values.probes.liveness | nindent 12 }}
+          readinessProbe:
+            tcpSocket: { port: {{ .Values.probes.port | default "http" }} }
+            {{- toYaml .Values.probes.readiness | nindent 12 }}
+          {{- else }}
+          {{- fail "probes.mode phai la httpGet hoac tcp" }}
+          {{- end }}
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep {{ .Values.preStopSleepSeconds }}"]
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          {{- if .Values.secretMounts }}
+          volumeMounts:
+            {{- range .Values.secretMounts }}
+            - { name: {{ .name }}, mountPath: {{ .mountPath }}, readOnly: true }
+            {{- end }}
+          {{- end }}
+      {{- if .Values.secretMounts }}
+      volumes:
+        {{- range .Values.secretMounts }}
+        - name: {{ .name }}
+          secret:
+            secretName: {{ .secretName }}
+        {{- end }}
+      {{- end }}

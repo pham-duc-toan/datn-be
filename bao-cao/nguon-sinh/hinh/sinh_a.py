@@ -388,7 +388,6 @@ rectangle "Module Quản trị hệ thống" {
   usecase "Xem lịch sử request, thống kê" as A10
   usecase "Gửi thông báo toàn hệ thống" as A11
   usecase "Chặn tên miền,\nvô hiệu hoá link" as A12
-  usecase "Tra mã người xem\ntrên ảnh bị lộ" as A13
 }
 AD --> QT
 QT ..> DNH : <<include>>
@@ -401,7 +400,6 @@ A8 ..> QT : <<extend>>
 A10 ..> QT : <<extend>>
 A11 ..> QT : <<extend>>
 A12 ..> QT : <<extend>>
-A13 ..> QT : <<extend>>
 """
 
 HINH["h3_6_uc_cong_link"] = r"""

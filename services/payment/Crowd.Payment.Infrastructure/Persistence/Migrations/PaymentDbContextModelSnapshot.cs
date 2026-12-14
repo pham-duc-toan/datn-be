@@ -88,6 +88,11 @@ namespace Crowd.Payment.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("published_at");
 
+                    b.Property<string>("TraceParent")
+                        .HasMaxLength(55)
+                        .HasColumnType("character varying(55)")
+                        .HasColumnName("trace_parent");
+
                     b.Property<int>("Version")
                         .HasColumnType("integer")
                         .HasColumnName("version");
@@ -346,6 +351,21 @@ namespace Crowd.Payment.Infrastructure.Persistence.Migrations
                     b.HasKey("Day", "Provider");
 
                     b.ToTable("gateway_reconciliations", (string)null);
+                });
+
+            modelBuilder.Entity("Crowd.Payment.Infrastructure.Persistence.YeuCauDoiSoatCong", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.HasKey("Day");
+
+                    b.ToTable("gateway_reconcile_requests", (string)null);
                 });
 #pragma warning restore 612, 618
         }

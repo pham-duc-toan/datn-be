@@ -18,6 +18,14 @@
 # ============================================================================
 name: datn-demo
 
+# Quan sat (giam sat 1a, docs/giam-sat-va-k8s.md muc 2.3): trace OpenTelemetry gui toi Collector (phan 1b dung sau). Collector chua
+# co thi service van chay binh thuong: lo trace bi bo, khong chan / lam cham request. Lay mau o service = 100 % (demo);
+# Collector moi la noi lay mau theo duoi. OTEL_SERVICE_NAME dat rieng o tung service duoi day.
+x-otel-env: &otel-env
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+  OTEL_TRACES_SAMPLER: parentbased_traceidratio
+  OTEL_TRACES_SAMPLER_ARG: "1.0"
+
 x-dotnet-env: &dotnet-env
   ASPNETCORE_ENVIRONMENT: Development
   RabbitMq__Host: rabbitmq
@@ -34,7 +42,7 @@ x-dotnet-env: &dotnet-env
   MediaLinks__GrantKey: ${MEDIA_GRANT_KEY:?chay python deploy/tao_env.py}
   # Log: MOT dong JSON moi ban ghi ra stdout → Filebeat gom vao Elasticsearch (dev tra o Kibana).
   # Setting dong (kien truc 3.32): doc thang view v_settings cua admin_db bang role settings_reader (chi SELECT view).
-  ConnectionStrings__SettingsRead: Host=db-admin;Port=5432;Database=admin_db;Username=settings_reader;Password=${DB_READER_SETTINGS_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=3
+  ConnectionStrings__SettingsRead: Host=db-admin;Port=5432;Database=admin_db;Username=settings_reader;Password=${DB_READER_SETTINGS_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=1
   # Lich su request (kien truc 3.56): gateway (chieu vao) + service goi ben thu ba (chieu ra) day ban ghi vao Kafka.
   RequestLog__KafkaBootstrap: kafka:9092
   # Event cong link (gate → ledger / project) di bang Kafka (kien truc 3.75).
@@ -43,6 +51,7 @@ x-dotnet-env: &dotnet-env
   Logging__Console__FormatterOptions__TimestampFormat: "yyyy-MM-ddTHH:mm:ss.fffZ"
   Logging__Console__FormatterOptions__UseUtcTimestamp: "true"
   Logging__Console__FormatterOptions__JsonWriterOptions__Indented: "false"
+  <<: *otel-env
 
 # Nhan de Filebeat chi gom log cua cac service he thong (khong gom MinIO, Postgres... va chinh ELK).
 x-log-labels: &log-labels
@@ -255,6 +264,9 @@ services:
   db-project:
     <<: *postgres
     container_name: datn-demo-db-project
+    # Nhieu service / nhieu ban cung ket noi (Settings + doc cheo + pod HPA): tran 200 thay vi 100 mac dinh.
+    # Kiem bang deploy/k8s/scripts/kiem_ket_noi.py (docs/kiem-nhieu-ban.md muc 9).
+    command: ["postgres", "-c", "max_connections=200"]
     environment: { POSTGRES_USER: project_user, POSTGRES_PASSWORD: "${DB_PROJECT_PASSWORD:?chay python deploy/tao_env.py}", POSTGRES_DB: project_db }
     volumes: [pgdata-project:/var/lib/postgresql/data]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U project_user -d project_db"], interval: 5s, timeout: 3s, retries: 30 }
@@ -262,6 +274,9 @@ services:
   db-ledger:
     <<: *postgres
     container_name: datn-demo-db-ledger
+    # Nhieu service / nhieu ban cung ket noi (Settings + doc cheo + pod HPA): tran 200 thay vi 100 mac dinh.
+    # Kiem bang deploy/k8s/scripts/kiem_ket_noi.py (docs/kiem-nhieu-ban.md muc 9).
+    command: ["postgres", "-c", "max_connections=200"]
     environment: { POSTGRES_USER: ledger_user, POSTGRES_PASSWORD: "${DB_LEDGER_PASSWORD:?chay python deploy/tao_env.py}", POSTGRES_DB: ledger_db }
     volumes: [pgdata-ledger:/var/lib/postgresql/data]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U ledger_user -d ledger_db"], interval: 5s, timeout: 3s, retries: 30 }
@@ -313,6 +328,9 @@ services:
   db-admin:
     <<: *postgres
     container_name: datn-demo-db-admin
+    # Nhieu service / nhieu ban cung ket noi (Settings + doc cheo + pod HPA): tran 200 thay vi 100 mac dinh.
+    # Kiem bang deploy/k8s/scripts/kiem_ket_noi.py (docs/kiem-nhieu-ban.md muc 9).
+    command: ["postgres", "-c", "max_connections=200"]
     environment: { POSTGRES_USER: admin_user, POSTGRES_PASSWORD: "${DB_ADMIN_PASSWORD:?chay python deploy/tao_env.py}", POSTGRES_DB: admin_db }
     volumes: [pgdata-admin:/var/lib/postgresql/data]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U admin_user -d admin_db"], interval: 5s, timeout: 3s, retries: 30 }
@@ -338,6 +356,7 @@ services:
       kafka-init: { condition: service_completed_successfully }
     environment:
       <<: *dotnet-env
+      OTEL_SERVICE_NAME: admin-svc
       ASPNETCORE_URLS: http://+:8111
       AdminClickHouse__ConnectionString: Host=ch-gate;Port=8123;Username=admin_ch;Password=${CH_REQUEST_LOG_PASSWORD:?chay python deploy/tao_env.py};Database=admin
       # Thong ke ngay (3.57): job 00:00 hoi so lieu cac ngay da qua cua tung service qua gRPC, ghi vao admin.thong_ke_ngay.
@@ -366,6 +385,7 @@ services:
     volumes: [identity-keys:/app/secrets]
     environment:
       <<: *dotnet-env
+      OTEL_SERVICE_NAME: identity-svc
       # Hai cong (Kestrel:Endpoints trong appsettings.json): 8101 REST, 9101 gRPC noi bo — project-svc tra cuu
       # nguoi dung luc moi / tham gia du an / mo bai (3.24). HTTP/2 khong TLS, chi trong mang compose.
       Kestrel__Endpoints__Http__Url: http://+:8101
@@ -396,6 +416,7 @@ services:
       mailpit: { condition: service_started }
     environment:
       <<: *dotnet-env
+      OTEL_SERVICE_NAME: notification-svc
       ASPNETCORE_URLS: http://+:8110
       ConnectionStrings__NotificationDb: Host=db-notification;Port=5432;Database=notification_db;Username=notification_user;Password=${DB_NOTIFICATION_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=10
       # Dia chi lien lac: doc thang view v_contacts cua identity bang role notification_reader (kien truc 3.32).
@@ -419,6 +440,7 @@ services:
       kafka-init: { condition: service_completed_successfully }
     environment:
       <<: *dotnet-env
+      OTEL_SERVICE_NAME: project-svc
       # Hai cong (Kestrel:Endpoints trong appsettings.json): 8102 REST (HTTP/1.1, gateway goi), 9102 gRPC noi bo
       # (quality, identity, ledger goi — 3.22 / 3.24). HTTP/2 khong TLS, chi trong mang compose —
       # khong publish ra may host.
@@ -453,6 +475,7 @@ services:
       kafka-init: { condition: service_completed_successfully }
     environment:
       <<: *dotnet-env
+      OTEL_SERVICE_NAME: ledger-svc
       # Hai cong: 8105 REST, 9105 gRPC noi bo (so lieu tien cho tong quan admin — 3.56).
       Kestrel__Endpoints__Http__Url: http://+:8105
       Kestrel__Endpoints__Grpc__Url: http://+:9105
@@ -480,6 +503,7 @@ services:
       db-ledger: { condition: service_healthy }
     environment:
       <<: *dotnet-env
+      OTEL_SERVICE_NAME: payment-svc
       ASPNETCORE_URLS: http://+:8106
       ConnectionStrings__PaymentDb: Host=db-payment;Port=5432;Database=payment_db;Username=payment_user;Password=${DB_PAYMENT_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=10
       # Doi soat payment ↔ so cai (kien truc 3.48): doc view v_chuyen_cong cua ledger bang role CHI DOC payment_reader.
@@ -525,6 +549,7 @@ services:
     ports: ["127.0.0.1:18107:8107"]
     environment:
       <<: *dotnet-env
+      OTEL_SERVICE_NAME: link-svc
       ASPNETCORE_URLS: http://+:8107
       InternalApi__IdentityUrl: http://identity:8101
       ConnectionStrings__LinkDb: Host=db-link;Port=5432;Database=link_db;Username=link_user;Password=${DB_LINK_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=10
@@ -554,6 +579,7 @@ services:
     ports: ["127.0.0.1:18108:8108"]
     environment:
       <<: *dotnet-env
+      OTEL_SERVICE_NAME: gate-svc
       ASPNETCORE_URLS: http://+:8108
       ConnectionStrings__GateDb: Host=db-gate;Port=5432;Database=gate_db;Username=gate_user;Password=${DB_GATE_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=10
       Gate__Redis: redis-gate:6379
@@ -587,6 +613,7 @@ services:
       es-search-init: { condition: service_completed_successfully }
     environment:
       <<: *dotnet-env
+      OTEL_SERVICE_NAME: reco-svc
       ASPNETCORE_URLS: http://+:8112
       Search__Url: http://es-search:9200
       Search__User: reco_search
@@ -609,6 +636,8 @@ services:
       rabbitmq: { condition: service_healthy }
       db-quality: { condition: service_healthy }
     environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: quality-svc
       QUALITY_DATABASE_URL: postgresql+asyncpg://quality_user:${DB_QUALITY_PASSWORD:?chay python deploy/tao_env.py}@db-quality:5432/quality_db
       # Role chi doc view v_reputations cho identity (3.32): quality bat LOGIN + dat mat khau luc khoi dong.
       QUALITY_READ_ACCESS_READERS: '{"identity_reader": "${DB_READER_IDENTITY_PASSWORD:?chay python deploy/tao_env.py}"}'
@@ -637,6 +666,8 @@ services:
       ch-init: { condition: service_completed_successfully }
       minio-init: { condition: service_completed_successfully }
     environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: ml-svc
       ML_DATABASE_URL: postgresql+asyncpg://ml_user:${DB_ML_PASSWORD:?chay python deploy/tao_env.py}@db-ml:5432/ml_db
       ML_INTERNAL_API_KEY: ${INTERNAL_API_KEY:?chay python deploy/tao_env.py}
       # Hoc mo hinh goi y moi dem (kien truc 3.39 muc 8): doc ClickHouse database reco bang user CHI DOC, ghi file mo hinh
@@ -662,6 +693,8 @@ services:
       rabbitmq: { condition: service_healthy }
       minio-init: { condition: service_completed_successfully }
     environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: media-svc
       MEDIA_RABBIT_HOST: rabbitmq
       MEDIA_SETTINGS_DATABASE_URL: postgresql://settings_reader:${DB_READER_SETTINGS_PASSWORD:?chay python deploy/tao_env.py}@db-admin:5432/admin_db
       MEDIA_RABBIT_PASSWORD: ${RABBIT_PASSWORD:?chay python deploy/tao_env.py}
@@ -684,7 +717,11 @@ services:
     ports: ["18080:8080"]
     environment:
       <<: *dotnet-env
-      ASPNETCORE_URLS: http://+:8080
+      OTEL_SERVICE_NAME: gateway
+      # 8080: nguoi dung (mo ra may o 18080). 9464: cong quan tri — /health/*, /metrics CHI tra loi o day, KHONG mo ra may
+      # (Prometheus trong mang compose goi datn-demo-gateway:9464). Xem CrowdHealth.UseCrowdOpsPort.
+      ASPNETCORE_URLS: http://+:8080;http://+:9464
+      Ops__Port: "9464"
       # ocelot.json ghi localhost:<cong>; trong compose moi cong la mot host (xem DownstreamHosts).
       # Nap lai moc thu hoi phien luc khoi dong (VD-S-11).
       SessionRevocation__IdentityUrl: http://identity:8101

@@ -279,12 +279,65 @@ namespace Crowd.Ledger.Api.Services
                     daKhep = daKhepLanNay[daKhepLanNay.Count - 1].Ngay;
                 }
 
-                if (daKhep.HasValue && (epToanBo || await DenHanToanBoAsync(bayGio, ct)))
+                // Yeu cau "doi chieu toan bo" cua admin luu BEN (reconcile_requests): ban nhan lenh HTTP co the khong lay duoc khoa
+                // job (ban kia dang chay) — yeu cau van cho o day toi khi mot ban lay duoc khoa va lam xong (kiem-nhieu-ban 5.11).
+                DateTimeOffset? yeuCau = await DocYeuCauToanBoAsync(ct);
+                if (daKhep.HasValue && (epToanBo || yeuCau.HasValue || await DenHanToanBoAsync(bayGio, ct)))
                 {
                     await DoiChieuToanBoAsync(daKhep.Value, ct);
+                    if (yeuCau.HasValue)
+                    {
+                        await XoaYeuCauToanBoAsync(yeuCau.Value, ct);
+                    }
                 }
 
                 await QuetTienTreoAsync(bayGio, ct);
+            }
+        }
+
+        /// <summary>
+        /// Admin bam "doi chieu toan bo": ghi yeu cau BEN (upsert theo loai — bam nhieu lan chi con lan gan nhat). Job (ban nao lay
+        /// duoc khoa) doc thay va lam; xong moi xoa.
+        /// </summary>
+        public async Task GhiYeuCauToanBoAsync(CancellationToken ct)
+        {
+            DateTimeOffset bayGio = _clock.GetUtcNow();
+            using (IServiceScope scope = _scopeFactory.CreateScope())
+            {
+                LedgerDbContext db = scope.ServiceProvider.GetRequiredService<LedgerDbContext>();
+                await db.Database.ExecuteSqlInterpolatedAsync(
+                    $@"INSERT INTO reconcile_requests (kind, requested_at) VALUES ({YeuCauDoiSoat.ToanBo}, {bayGio})
+                       ON CONFLICT (kind) DO UPDATE SET requested_at = EXCLUDED.requested_at",
+                    ct);
+            }
+        }
+
+        /// <summary>Con yeu cau "doi chieu toan bo" chua lam khong (worker rut ngan thoi gian cho khi con).</summary>
+        public async Task<bool> CoYeuCauToanBoAsync(CancellationToken ct)
+        {
+            return (await DocYeuCauToanBoAsync(ct)).HasValue;
+        }
+
+        /// <summary>Lan admin bam gan nhat cua yeu cau chua lam (null = khong co).</summary>
+        public async Task<DateTimeOffset?> DocYeuCauToanBoAsync(CancellationToken ct)
+        {
+            using (IServiceScope scope = _scopeFactory.CreateScope())
+            {
+                LedgerDbContext db = scope.ServiceProvider.GetRequiredService<LedgerDbContext>();
+                return await db.YeuCauDoiSoats.AsNoTracking()
+                    .Where(x => x.Kind == YeuCauDoiSoat.ToanBo)
+                    .Select(x => (DateTimeOffset?)x.RequestedAt)
+                    .FirstOrDefaultAsync(ct);
+            }
+        }
+
+        /// <summary>Xoa yeu cau chi khi no van la ban da doc: admin bam them luc job dang chay thi yeu cau moi duoc giu.</summary>
+        public async Task XoaYeuCauToanBoAsync(DateTimeOffset daDoc, CancellationToken ct)
+        {
+            using (IServiceScope scope = _scopeFactory.CreateScope())
+            {
+                LedgerDbContext db = scope.ServiceProvider.GetRequiredService<LedgerDbContext>();
+                await db.YeuCauDoiSoats.Where(x => x.Kind == YeuCauDoiSoat.ToanBo && x.RequestedAt <= daDoc).ExecuteDeleteAsync(ct);
             }
         }
 

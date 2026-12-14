@@ -188,6 +188,11 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("published_at");
 
+                    b.Property<string>("TraceParent")
+                        .HasMaxLength(55)
+                        .HasColumnType("character varying(55)")
+                        .HasColumnName("trace_parent");
+
                     b.Property<int>("Version")
                         .HasColumnType("integer")
                         .HasColumnName("version");
@@ -567,6 +572,10 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2048)
                         .HasColumnType("character varying(2048)")
                         .HasColumnName("ingest_source");
+
+                    b.Property<DateTimeOffset?>("IngestStartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ingest_started_at");
 
                     b.Property<string>("IngestState")
                         .IsRequired()

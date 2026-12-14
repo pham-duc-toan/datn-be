@@ -1,0 +1,12 @@
+image: { repository: datn/admin }
+ports: { http: 8111 }
+env:
+  OTEL_SERVICE_NAME: admin-svc
+  ASPNETCORE_URLS: http://+:8111
+  AdminClickHouse__ConnectionString: Host=ch-gate;Port=8123;Username=admin_ch;Password=$(CH_REQUEST_LOG_PASSWORD);Database=admin
+  InternalApi__IdentityGrpcUrl: http://identity:9101
+  InternalApi__ProjectGrpcUrl: http://project:9102
+  InternalApi__LedgerGrpcUrl: http://ledger:9105
+  InternalApi__QualityGrpcUrl: http://quality:9201
+  ConnectionStrings__AdminDb: Host=db-admin;Port=5432;Database=admin_db;Username=admin_user;Password=$(DB_ADMIN_PASSWORD);Maximum Pool Size=10
+  ReadAccess__Readers__settings_reader: $(DB_READER_SETTINGS_PASSWORD)

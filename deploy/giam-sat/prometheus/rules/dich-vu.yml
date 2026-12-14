@@ -1,0 +1,58 @@
+# Canh bao muc dich vu: loi 5xx tai gateway, dich vu ngung. Cach xu ly: docs/runbook-canh-bao.md.
+groups:
+  - name: dich-vu
+    rules:
+      # Gateway la cua vao cua moi request nguoi dung: > 1 % phan hoi 5xx trong 5 phut la nguoi dung that su bi anh huong.
+      # Dieu kien "> 0.1 yeu cau / giay" de vai request le khong lam bao dong luc it nguoi dung.
+      - alert: GatewayLoi5xxCao
+        expr: |
+          (
+            sum by (runtime) (rate(http_server_request_duration_seconds_count{service="gateway", http_response_status_code=~"5.."}[5m]))
+            /
+            sum by (runtime) (rate(http_server_request_duration_seconds_count{service="gateway"}[5m]))
+          ) > 0.01
+          and
+          sum by (runtime) (rate(http_server_request_duration_seconds_count{service="gateway"}[5m])) > 0.1
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Cổng vào đang trả lỗi hệ thống cho hơn 1% yêu cầu"
+          description: "Trong 5 phút qua {{ $value | humanizePercentage }} yêu cầu qua cổng vào ({{ $labels.runtime }}) bị lỗi 5xx."
+          runbook_url: "docs/runbook-canh-bao.md#gatewayloi5xxcao"
+
+      # Mot dich vu khong con tra so lieu: hoac chet, hoac Prometheus khong toi duoc.
+      - alert: DichVuNgung
+        expr: up{job=~"dich-vu-compose|dich-vu-cum"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Dịch vụ {{ $labels.service }} không phản hồi"
+          description: "Dịch vụ {{ $labels.service }} ({{ $labels.runtime }}, {{ $labels.instance }}) không trả số liệu quá 2 phút."
+          runbook_url: "docs/runbook-canh-bao.md#dichvungung"
+
+      # Trong cum, Prometheus tim pod tu dong: dich vu ve 0 ban (scale 0, moi pod CrashLoop, khong dat duoc lich) thi KHONG con
+      # target nao → up == 0 o tren khong bao gio xuat hien, dich vu chet han ma im lang. Bu bang so ban san sang cua Deployment
+      # (kube-state-metrics). Cung ten DichVuNgung de dung chung mau email + huong dan xu ly.
+      - alert: DichVuNgung
+        expr: label_replace(kube_deployment_status_replicas_available{namespace="datn"}, "service", "$1", "deployment", "(.*)") < 1
+        for: 2m
+        labels:
+          severity: critical
+          runtime: kind
+        annotations:
+          summary: "Dịch vụ {{ $labels.service }} không phản hồi"
+          description: "Dịch vụ {{ $labels.service }} (kind) không còn bản nào sẵn sàng quá 2 phút — trong cụm không còn pod nào trả lời yêu cầu."
+          runbook_url: "docs/runbook-canh-bao.md#dichvungung"
+
+      # Cac thanh phan ha tang (exporter, hang doi, kho du lieu...) khong doc duoc: mat tam nhin chu khong chac dich vu hong.
+      - alert: HaTangKhongDoc
+        expr: up{job!~"dich-vu-compose|dich-vu-cum"} == 0
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Không đọc được số liệu của {{ $labels.service }}"
+          description: "Bộ giám sát không kéo được số liệu của {{ $labels.service }} ({{ $labels.job }}) quá 3 phút. Có thể thành phần này đã dừng, hoặc chỉ riêng bộ đọc bị hỏng."
+          runbook_url: "docs/runbook-canh-bao.md#hatangkhongdoc"

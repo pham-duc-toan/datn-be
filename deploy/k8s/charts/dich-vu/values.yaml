@@ -1,0 +1,88 @@
+# Mac dinh dung chung. Moi service ghi de trong deploy/k8s/values/<ten>.yaml
+# (them values/_dotnet.yaml cho 10 service C#, values/_python.yaml cho quality / ml / media).
+
+# Ten service (= ten release). De trong thi lay ten release.
+name: ""
+
+image:
+  repository: ""            # vd datn/identity — bat buoc (values rieng cua service)
+  tag: demo
+  # Image duoc nap thang vao nut kind (kind load docker-image), khong keo tu registry.
+  pullPolicy: IfNotPresent
+
+# Moi service it nhat 2 ban (chiu mat mot ban khi cap nhat / mat mot nut). Service nao dung 1 ban phai ghi ly do trong values rieng.
+replicaCount: 2
+
+ports:
+  http: 8080
+  grpc: null                # cong gRPC noi bo (HTTP/2 khong TLS) neu co
+  ops: null                 # cong quan tri rieng (/health/*, /metrics) — chi gateway; null = dung cong http
+
+service:
+  type: ClusterIP
+  nodePort: null            # chi cho NodePort (link / gate de E2E goi thang tu may)
+
+# Kiem tra song / san sang — hop dong muc 2.1 cua docs/giam-sat-va-k8s.md.
+#   mode: httpGet  -> GET livePath / readyPath tren cong http (MAC DINH, theo hop dong)
+#   mode: tcp      -> chi mo ket noi TCP toi cong http (image cu chua co /health/live: values rieng ghi de)
+probes:
+  mode: httpGet
+  livePath: /health/live
+  readyPath: /health/ready
+  port: http                # ten cong cho probe: http, hoac ops khi service co cong quan tri
+  # Khoi dong: migrate + seed + warm-up co the mat vai chuc giay -> cho toi startup.failureThreshold * periodSeconds.
+  startup: { periodSeconds: 5, timeoutSeconds: 3, failureThreshold: 72 }
+  liveness: { periodSeconds: 10, timeoutSeconds: 3, failureThreshold: 6 }
+  readiness: { periodSeconds: 5, timeoutSeconds: 3, failureThreshold: 3 }
+
+resources:
+  requests: { cpu: 100m, memory: 192Mi }
+  limits: { cpu: "1", memory: 512Mi }
+
+# Bien moi truong (tuong duong khoi "environment" cua docker-compose.demo.yml). Gia tri:
+#   - thuong            -> vao ConfigMap <ten>-config (envFrom)
+#   - chua  $(TEN_BIEN) -> bien bi mat: TEN_BIEN lay tu Secret (key trung ten, xem scripts/tao-secret.sh), Kubernetes thay vao luc tao
+#                          container; mat khau KHONG nam trong values, ConfigMap hay manifest.
+env: {}
+
+secretName: datn-secrets    # Secret chung, sinh tu .env (scripts/tao-secret.sh)
+
+# Gan them Secret thanh thu muc (vd khoa ky JWT cua identity). [{name, secretName, mountPath}]
+secretMounts: []
+
+# Prometheus (phan 1b) tim pod theo annotation prometheus.io/*. path /metrics tren cong http cua service.
+metrics:
+  enabled: true
+  path: /metrics
+  port: null                # null = cong http
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+# HPA: chi bat cho gateway, reco, gate, project. Can metrics-server (scripts/dung-cum.sh cai).
+hpa:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 4
+  cpuUtilization: 70
+  memoryUtilization: null
+
+# Dung khi cap nhat / xoa pod: bo khoi Service truoc (preStop cho vai giay) roi moi nhan SIGTERM -> khong rot request.
+terminationGracePeriodSeconds: 40
+preStopSleepSeconds: 8
+
+# Rai cac ban ra cac nut khac nhau (mem: neu khong du nut van xep).
+spreadAcrossNodes: true
+
+ingress:
+  enabled: false
+  className: nginx
+  host: ""                  # de trong = moi Host
+  path: /
+  annotations: {}
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []

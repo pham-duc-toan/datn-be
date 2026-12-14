@@ -1,0 +1,18 @@
+image: { repository: datn/project }
+ports: { http: 8102, grpc: 9102 }
+resources:
+  requests: { cpu: 200m, memory: 256Mi }
+  limits: { cpu: "2", memory: 768Mi }     # co ffprobe (do thoi luong audio / video)
+hpa: { enabled: true, minReplicas: 2, maxReplicas: 4, cpuUtilization: 70 }
+env:
+  OTEL_SERVICE_NAME: project-svc
+  Kestrel__Endpoints__Http__Url: http://+:8102
+  Kestrel__Endpoints__Grpc__Url: http://+:9102
+  ConnectionStrings__ProjectDb: Host=db-project;Port=5432;Database=project_db;Username=project_user;Password=$(DB_PROJECT_PASSWORD);Maximum Pool Size=10
+  ReadAccess__Readers__gate_reader: $(DB_READER_GATE_PASSWORD)
+  ReadAccess__Readers__reco_reader: $(DB_READER_RECO_PASSWORD)
+  DatasetImport__AllowedPrivateHosts__0: minio
+  InternalApi__IdentityGrpcUrl: http://identity:9101
+  InternalApi__QualityGrpcUrl: http://quality:9201
+  # IP that cua labeler: gateway (pod trong cum, dai 10.244.0.0/16) gui X-Forwarded-For -> tin dai pod, khong phai 10.88.0.0/24 cua compose.
+  ForwardedHeaders__TrustedNetworks__0: 10.244.0.0/16

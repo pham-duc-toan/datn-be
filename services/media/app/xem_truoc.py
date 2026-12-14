@@ -27,7 +27,7 @@ import aio_pika
 import cv2
 import numpy as np
 
-from app import settings_store
+from app import settings_store, telemetry
 from app.config import settings
 from app.contracts import ProjectPreviewRequested
 from app.messaging import envelope as env_mod
@@ -220,9 +220,11 @@ class XemTruocSan:
             p = env_mod.doc(message.body, ProjectPreviewRequested).payload
         except LoiHopDong as ex:
             log.error("Queue %s: message sai hop dong → DLQ: %s", TEN_QUEUE, ex)
+            telemetry.ghi_event_da_nhan(ProjectPreviewRequested.EVENT_TYPE, telemetry.KET_QUA_DEAD)
             await message.reject(requeue=False)
             return
         if p.modality not in TEN_FILE:
+            telemetry.ghi_event_da_nhan(ProjectPreviewRequested.EVENT_TYPE, telemetry.KET_QUA_OK)
             await message.ack()
             return
         try:
@@ -238,12 +240,15 @@ class XemTruocSan:
         except Exception:  # noqa: BLE001 — MinIO / dia: thu lai, qua x-delivery-limit thi vao DLQ
             da = thu_lai.so_lan_da_that_bai(message.headers)
             if thu_lai.la_lan_cuoi(da, settings().delivery_limit):
+                telemetry.ghi_event_da_nhan(ProjectPreviewRequested.EVENT_TYPE, telemetry.KET_QUA_DEAD)
                 log.exception("Tao ban xem truoc mau %s that bai %d lan, chuyen vao DLQ", p.sample_id, da + 1)
             else:
+                telemetry.ghi_event_da_nhan(ProjectPreviewRequested.EVENT_TYPE, telemetry.KET_QUA_RETRY)
                 cho = thu_lai.cho_truoc_khi_thu_lai(da, settings_store.giay(settings_store.CONSUMERS_RETRY_MAX_DELAY))
                 log.warning("Tao ban xem truoc mau %s loi (lan %d), thu lai sau %.0fs", p.sample_id, da + 1, cho, exc_info=True)
                 await thu_lai.ngu(cho)
             await message.nack(requeue=True)
             return
+        telemetry.ghi_event_da_nhan(ProjectPreviewRequested.EVENT_TYPE, telemetry.KET_QUA_OK)
         await message.ack()
 

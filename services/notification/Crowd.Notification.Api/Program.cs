@@ -2,7 +2,9 @@ using System;
 using System.Threading;
 using Crowd.BuildingBlocks.Auth.Jwt;
 using Crowd.BuildingBlocks.Persistence.Consumers;
+using Crowd.BuildingBlocks.Observability;
 using Crowd.BuildingBlocks.Persistence.Outbox;
+using Crowd.BuildingBlocks.Persistence.Locks;
 using Crowd.Contracts.Admin;
 using Crowd.Contracts.Quality;
 using Crowd.Contracts.Tasking;
@@ -26,6 +28,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 // notification-svc (FC-06): nghe event → thong bao trong ung dung + email (SMTP, dev: Mailpit).
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+
+// Quan sat (giam sat 1a): so lieu Prometheus, trace OpenTelemetry, log JSON co trace_id. Dong /metrics + /health/* o MapCrowdOps duoi.
+builder.AddCrowdObservability("notification-svc");
 ConfigurationManager cfg = builder.Configuration;
 
 string chuoiKetNoi = cfg.GetConnectionString("NotificationDb")
@@ -119,7 +124,14 @@ WebApplication app = builder.Build();
 using (IServiceScope scope = app.Services.CreateScope())
 {
     NotificationDbContext db = scope.ServiceProvider.GetRequiredService<NotificationDbContext>();
-    await db.Database.MigrateAsync();
+
+    // Nhieu ban len cung luc (K8s >= 2 ban, cuon chieu): migration + role doc cheo + seed chay NOI TIEP duoi mot khoa tu van
+    // tren DB cua service (kiem-nhieu-ban 5.5) — khong "already exists" / "tuple concurrently updated" / "duplicate key" lam pod chet;
+    // ban den sau cho ban truoc xong roi thay du lieu da co (seed phai idempotent).
+    await KhoaKhoiDong.ChayAsync(db, app.Logger, async () =>
+    {
+        await db.Database.MigrateAsync();
+    }, CancellationToken.None);
 }
 
 app.UseExceptionHandler();
@@ -127,5 +139,6 @@ app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSecond
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapCrowdOps();
 
 await app.RunAsync();

@@ -1,0 +1,13 @@
+image: { repository: datn/ledger }
+ports: { http: 8105, grpc: 9105 }
+env:
+  OTEL_SERVICE_NAME: ledger-svc
+  Kestrel__Endpoints__Http__Url: http://+:8105
+  Kestrel__Endpoints__Grpc__Url: http://+:9105
+  Ledger__ClickHouse: Host=ch-gate;Port=8123;Username=ledger_ch;Password=$(CH_LEDGER_PASSWORD);Database=ledger
+  InternalApi__IdentityUrl: http://identity:8101
+  InternalApi__ProjectGrpcUrl: http://project:9102
+  ConnectionStrings__LedgerDb: Host=db-ledger;Port=5432;Database=ledger_db;Username=ledger_user;Password=$(DB_LEDGER_PASSWORD);Maximum Pool Size=20
+  ConnectionStrings__LinkRead: Host=db-link;Port=5432;Database=link_db;Username=ledger_reader;Password=$(DB_READER_LEDGER_PASSWORD);Maximum Pool Size=3
+  ReadAccess__Readers__gate_reader: $(DB_READER_GATE_PASSWORD)
+  ReadAccess__Readers__payment_reader: $(DB_READER_PAYMENT_PASSWORD)

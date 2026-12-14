@@ -6,8 +6,10 @@ using Crowd.BuildingBlocks.Auth.Http;
 using Crowd.BuildingBlocks.Auth.Internal;
 using Crowd.BuildingBlocks.Auth.Jwt;
 using Crowd.BuildingBlocks.Persistence.Consumers;
+using Crowd.BuildingBlocks.Observability;
 using Crowd.BuildingBlocks.Persistence.Outbox;
 using Crowd.BuildingBlocks.Persistence.ReadAccess;
+using Crowd.BuildingBlocks.Persistence.Locks;
 using Crowd.BuildingBlocks.Security;
 using Crowd.Link.Api.Exceptions;
 using Crowd.Link.Api.Helpers;
@@ -24,6 +26,9 @@ using Microsoft.Extensions.Options;
 using Crowd.BuildingBlocks.RequestLog;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+
+// Quan sat (giam sat 1a): so lieu Prometheus, trace OpenTelemetry, log JSON co trace_id. Dong /metrics + /health/* o MapCrowdOps duoi.
+builder.AddCrowdObservability("link-svc");
 ConfigurationManager cfg = builder.Configuration;
 
 string chuoiKetNoi = cfg.GetConnectionString("LinkDb")
@@ -94,11 +99,18 @@ if (string.IsNullOrWhiteSpace(muoi))
 using (IServiceScope scope = app.Services.CreateScope())
 {
     LinkDbContext db = scope.ServiceProvider.GetRequiredService<LinkDbContext>();
-    await db.Database.MigrateAsync();
 
-    // Role chi doc view cho service khac (gate_reader — kien truc 3.32): bat dang nhap + mat khau tu cau hinh.
-    await ReaderRoles.DamBaoDangNhapAsync(
-        db, app.Configuration, app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("ReadAccess"), CancellationToken.None);
+    // Nhieu ban len cung luc (K8s >= 2 ban, cuon chieu): migration + role doc cheo + seed chay NOI TIEP duoi mot khoa tu van
+    // tren DB cua service (kiem-nhieu-ban 5.5) — khong "already exists" / "tuple concurrently updated" / "duplicate key" lam pod chet;
+    // ban den sau cho ban truoc xong roi thay du lieu da co (seed phai idempotent).
+    await KhoaKhoiDong.ChayAsync(db, app.Logger, async () =>
+    {
+        await db.Database.MigrateAsync();
+
+        // Role chi doc view cho service khac (gate_reader — kien truc 3.32): bat dang nhap + mat khau tu cau hinh.
+        await ReaderRoles.DamBaoDangNhapAsync(
+            db, app.Configuration, app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("ReadAccess"), CancellationToken.None);
+    }, CancellationToken.None);
 }
 
 app.UseForwardedHeaders();
@@ -106,5 +118,6 @@ app.UseExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapCrowdOps();
 
 await app.RunAsync();

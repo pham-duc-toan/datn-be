@@ -1,4 +1,4 @@
-# Tiếp tục công việc — file bàn giao (cập nhật 12/12/2026)
+# Tiếp tục công việc — file bàn giao (cập nhật 14/12/2026)
 
 > **Phiên mới bắt đầu ở đây.** Đọc hết file này (khoảng 10 phút) rồi làm **mục 3** từ bước đang dở.
 > Không cần đọc lại lịch sử chat, git log hay toàn bộ `kien-truc-backend.md` — chỉ tra đúng mục khi cần (bảng ở mục 6).
@@ -37,7 +37,7 @@
 | Lời lẽ admin | Ngôn ngữ nghiệp vụ, không tên queue / worker / service / JSON; chi tiết kỹ thuật gập trong "dành cho đội kỹ thuật" |
 | Người thuê | Cá nhân, chỉ xác minh CCCD, không KYB / MST, không thuế |
 | Thành phần mới | Trình phương án + đánh đổi + đề xuất trước, người dùng chọn rồi mới làm |
-| Giải thích cho người dùng | Theo luồng nghiệp vụ: bình thường → chỗ hỏng → hệ quả, có số ví dụ; không nói tên queue / class |
+| Giải thích cho người dùng | Theo luồng nghiệp vụ từng bước; mỗi bước = nghĩa dễ hiểu + chỗ cụ thể trong dự án (file:dòng, class, metric, setting) |
 | Không hỏi lại | Việc đã chốt (mục 5) thì không hỏi lại; "làm hết" = cứ làm tiếp tới hết |
 | EOL | Sửa file bằng script Python trên Windows dễ đổi LF ↔ CRLF → kiểm `git diff --stat` sau khi sửa |
 | E2E | Chạy **một mình** trên stack demo; gọi `127.0.0.1`, không dùng `localhost` (treo qua IPv6) |
@@ -55,8 +55,19 @@ chung `.claude/quy-uoc-chung.md`). Phiên chính rà code, build, chạy test, c
 | 2 | Rà chữ mô tả ở frontend, xoá phần thừa | **4 đợt xong 12/12** (A 26, B 71, C 40, D ~70 chỗ — bảng ở `docs/ra-soat-chu-fe.md`; tsc + eslint qua). Còn: xem bố cục trên `npm run dev` (nhất là tab Cấu hình / Dữ liệu / Kết quả của `du-an/[id]`, `du-an/moi`, vài trang admin) | Bước 1, 3 |
 | 3 | G5: đo lại dung lượng + ước tính tăng trưởng | **Xong** (12/12): `do_byte.py` đo lại trên seed mới + mô hình chạy lại — MinIO chạm trần trước ~291 nghìn người, Postgres project ~928 nghìn | Bước 2 |
 | 4 | G6: thẻ thiết kế 13 dịch vụ + mục 3.5 báo cáo | **Xong** (12/12, báo cáo 3.3.7 + 3.5 + kết luận); số G5 tự cập nhật khi sinh lại báo cáo ở bước 5 | Bước 2 |
-| 5 | Chụp lại ảnh giao diện + sinh lại báo cáo | **Xong** (12/12 tối): seed sạch → `bao-cao/nguon-sinh/chup_tat_ca.py` (22 ảnh ss01, ss03–ss23, không dữ liệu E2E, lớp chữ mờ trang làm bài bình thường) → báo cáo **132 trang**, không `??` / `Error!`, ảnh Hình 3.35–3.56 ở trang 107–120, mục 3.5.4 số G5 mới (MinIO ~291 nghìn, PostgreSQL project ~928 nghìn người dùng). Đã sửa lỗi FE vòng lặp MutationObserver trong `components/protect/khung-bao-ve.tsx` | — |
+| 5 | Chụp lại ảnh giao diện + sinh lại báo cáo | **Xong** (12/12 tối): seed sạch → `bao-cao/nguon-sinh/chup_tat_ca.py` (22 ảnh ss01, ss03–ss23, không dữ liệu E2E; 13/12 chụp lại ss12–ss16, ss21 sau khi bỏ chữ mờ và thẻ tra mã) → báo cáo **132 trang**, không `??` / `Error!`, ảnh Hình 3.35–3.56 ở trang 107–120, mục 3.5.4 số G5 mới (MinIO ~291 nghìn, PostgreSQL project ~928 nghìn người dùng). Đã sửa lỗi FE vòng lặp MutationObserver trong `components/protect/khung-bao-ve.tsx` | — |
+| 7 | Giám sát + Kubernetes (14/12) | **Xong 14/12**: Prometheus + Grafana (4 bảng) + Alertmanager (30 luật, email vào Mailpit) + Tempo qua OTel Collector; 13 service chạy trên cụm kind 3 nút bằng một chart Helm (`deploy/k8s`), kho dữ liệu vẫn ở compose; 12 chỗ chạy nền sửa cho nhiều bản + 4 lỗi tìm ra khi chạy cụm. Hồi quy compose 48/48 bộ (2.164 kiểm, `tests/e2e/ket-qua/hoi_quy_14_12.log`); cụm: mọi bộ E2E qua, `e2e_k8s` 120/122 — còn **1 lỗi 502 / ~14.300 request khi rollout project** (nghi kết nối keep-alive gateway → pod cũ; preStop 8 s đã có; chưa sửa). Unit .NET 1.108/1.108 (14/12 sửa crash test host: `GhiRequestKafka.Ghi` sau `Dispose` gọi `Produce` trên handle đã huỷ → access violation; giờ khoá đọc + cờ), Python 292 + 1 bỏ qua, TLC đạt. Báo cáo: mục 3.4.6 + bảng kết quả cụm ở 3.4.7, ảnh ss24–ss29, sinh lại **140 trang** (không `??` / `Error!`). Image 10 service C# đã build lại + container tạo lại | — |
 | 6 | Đóng gói (G10) + đề xuất commit | **Xong 12/12**: UI script 0 dấu hiệu mới; hồi quy cuối 47/47 (2.117 kiểm tra); báo cáo sinh lại với số kiểm thử mới (132 trang); `_deploy.txt` + seed lại sạch; đã đề xuất commit cho hai repo — chờ người dùng commit | — |
+
+### Lỗi còn mở (14/12) — KHÔNG ghi vào báo cáo, chỉ sửa
+
+| # | Lỗi | Kế hoạch |
+|---|---|---|
+| L1 | Rollout project trên cụm: mỗi lượt chạy ~1 request hỏng / 14.300 (lần 4: 1 đứt kết nối ở project, lần 5: 1 ở ledger, lần cuối: 1 lỗi 502 ở `PATCH /projects/{id}`) | (1) Cho `e2e_k8s` ghi route + mã + giờ mỗi 5xx, bật log lỗi downstream của gateway; chạy lại để có bằng chứng. (2) Nghi kết nối giữ sẵn gateway → ClusterIP vẫn dính pod đang tắt: đặt `PooledConnectionLifetime` cho HttpClient downstream của gateway ngắn hơn `preStopSleepSeconds`, hoặc pod tự trả `Connection: close` khi đã nhận lệnh tắt. (3) Không thử lại PATCH / POST ở gateway (không idempotent). (4) Chạy lại `e2e_k8s` [3] ít nhất 3 lần liên tiếp 0 lỗi |
+| L2 | ml-svc API nội bộ trả 409 câu không dấu | Sửa chuỗi trong ml-svc, chạy pytest ml |
+| L3 | `bat-lai-compose.sh` chỉ `start` container cũ → sau khi build image mới vẫn chạy code cũ | Thêm tuỳ chọn `--tao-lai` gọi `docker compose up -d --no-deps <13 service>` |
+| L4 | `ChoTheoSettingTests` chập chờn khi chạy song song (`-m:1` thì qua) | Tìm phần dùng chung (setting tĩnh / đồng hồ); tách hoặc `[Collection]` không song song |
+| L5 (rủi ro) | Kết nối Postgres khi mọi dịch vụ ở số bản tối đa: project 30/100 ở 4 bản | Tính `pool size × maxReplicas` cho từng DB; vượt 80 % thì giảm `Maximum Pool Size` hoặc thêm PgBouncer |
 
 ### Bước 1 — Hồi quy E2E đầy đủ
 
@@ -71,7 +82,7 @@ Ngày 12/12 đã: sửa 29 bộ cũ cho khớp tính năng mới, viết 5 bộ 
 |---|---|
 | `e2e_chan_labeler` | Chặn labeler → huỷ cả bài đã nộp; đang chấm → 409; chặn qua danh sách trên nhiều dự án, một thông báo gộp (C25, C26) |
 | `e2e_gui_duyet_lai` | Admin từ chối / người thuê huỷ gửi duyệt → về Nháp, gửi lại lần 2, ký quỹ theo lần (C15, C16) |
-| `e2e_chi_rut_va_han_link` | Màn chi rút có trạng thái khoá tài khoản; tra mã người xem; hạn link media trong bài test / cổng link |
+| `e2e_chi_rut_va_han_link` | Màn chi rút có trạng thái khoá tài khoản; hạn link media trong bài test / cổng link |
 | `e2e_kafka_cong_link` | Cổng link qua Kafka: khoá phân vùng, chống trùng (trả tiền một lần), `.dlt` + một email, khởi tạo lại bộ đếm (G4) |
 | `e2e_kafka_pha_hoai` | Tắt Kafka / CSDL ledger / project giữa chừng rồi bật lại → không mất lượt click. **Phá hoại, đứng cuối hồi quy** |
 
@@ -102,7 +113,7 @@ Hồi quy đầy đủ 12/12: **38/47 bộ qua** ở lần chạy đầu (chạy
 | `kafka_cong_link` | Turnstile 403 do mạng mất; sau đó khoá `gate:issued:{id}` trong test dùng id có gạch, gate dùng dạng `N` (`RedisGateStore.cs:461`) | Có — `pid.replace('-', '')` |
 | `kafka_pha_hoai` | Turnstile do mạng + dự án chạy sót của bộ chết giữa chừng làm `dang_chay()` khác 1; sau đó DB chỉ tắt ~9 giây trong khi gate đẩy click sang Kafka chậm hơn → consumer không kịp gặp lỗi, không có log `dung doc` | Có — `don_cong_link_khac` dùng admin (huỷ được dự án của mọi chủ); test giữ DB tắt tới khi log `dung doc` xuất hiện |
 | `chi_rut_va_han_link` | Test truyền `status=completed`, enum thật là `succeeded` (400); phiên cổng link lấy phải dự án chạy sót của bộ khác | Có — đổi `succeeded` + dọn dự án bằng admin |
-| `gop_the` | INSERT 200.000 labeler chép nguyên `viewer_code` (UNIQUE, C24) | Có — cột `viewer_code` sinh `lpad(to_hex(g), 8, '0')` |
+| `gop_the` | INSERT 200.000 labeler chép nguyên `viewer_code` (UNIQUE, C24 — cột đã bỏ 13/12, nhánh sinh mã trong e2e đã gỡ) | Có — mỗi cột chép từ labeler mẫu (không còn cột `viewer_code`) |
 | `xuat_mo_rong` | Ngưỡng ghép chốt vào dự án lúc đăng (3.70, `AnnotationService.cs:257` dùng `ThongSoChamDaChot`) nên đổi setting sau đăng không đổi dấu vân tay | Có — bước viết lại: đổi ngưỡng sau đăng vẫn `hits=1; misses=0` |
 | `grpc_phu_thuoc` | Cùng lý do (F1 gộp chốt): đổi `quality.consensus_min_f1` không buộc tính lại nên không 503 | Có — gây tính lại bằng xoá `sample_results` của dự án khi quality tắt |
 | `settings` [3] | **Lỗi sản phẩm**: `GET /projects/{id}` của dự án Nháp trả cột tạm `PassThresholdPercent` (80, lúc tạo) thay vì ngưỡng setting hiện hành (70); comment `LabelingProject.cs:86` nói dịch vụ phải dùng `ThongSoChamDangDung`. Nghi: `ProjectService.cs:1230`, `:1282` (đọc thẳng `p.PassThresholdPercent`; chỉ `XemTruocService.cs:201` dùng `ThongSoChamCua`) | Chưa — chờ datn-backend |
@@ -260,8 +271,10 @@ Consolas 10pt). `runs()` hiểu `*` / `**` là nghiêng / đậm → dấu sao t
 - **Chặn labeler:** chặn trong dự án hay qua "Danh sách labeler" cùng luật — dự án đang chạy / tạm dừng: huỷ mọi bài kể cả đã nộp;
   đang chấm: chặn trong dự án → 409, chặn qua danh sách → vẫn chặn nhưng bài đã nộp vẫn được tính; hoàn thành / đã huỷ: chỉ chặn.
 - **Màn chi tiền khi tài khoản bị khoá:** chỉ thêm cột trạng thái.
-- **Chống chụp / quay màn hình (C24):** không DRM; mục tiêu "khó lấy hàng loạt + lộ thì biết ai" (frontend vẽ mã người xem); không đếm / gửi
+- **Chống chụp / quay màn hình (C24):** không DRM; mục tiêu "khó lấy hàng loạt" (chỉ che nội dung, mã người xem đã bỏ 13/12); không đếm / gửi
   số lần rời trang; màn duyệt của người thuê không áp; âm thanh chỉ có lớp "không có file để tải" + chống lấy hàng loạt.
+- **Bỏ CI GitHub Actions (13/12):** đã xoá `.github/workflows/ci.yml`. Báo cáo: "Hướng phát triển" = triển khai môi trường thật (CI/CD) + watermark + chợ dữ liệu + máy ảo huấn luyện mô hình (+ thuế). **Giám sát + Kubernetes: xong 14/12** (bước 7) — kế hoạch, quyết định và hợp đồng ở `docs/giam-sat-va-k8s.md`; log giữ ELK, lịch sử request giữ ClickHouse (không thêm mục "dành cho đội kỹ thuật" vào chi tiết request), Jaeger bỏ. Phạm vi lõi: không canary, không NetworkPolicy. Gateway mở `/metrics`, `/health/*` ở cổng vận hành 9464 (`Ops:Port`), cổng công khai trả 404.
+- **Bỏ mã người xem (13/12, thay một phần C24):** khung bảo vệ còn **một kiểu che** — ẩn nội dung + thông báo yêu cầu quay lại / đóng công cụ, dừng âm thanh / video. Đã gỡ cả chữ mờ ở FE, API tra mã và cột `users.viewer_code` (migration identity `BoMaNguoiXem`), e2e, báo cáo + ảnh. **Chưa chạy lại trên stack:** cần build lại image + `down -v` + seed, rồi người dùng tự thử kiểu che mới.
 - **Thống kê chi tiêu (C30):** PDF ghi "Bảng kê phí dịch vụ — không phải hoá đơn giá trị gia tăng"; tạo khi bấm; tối đa 12 tháng / lần;
   giới hạn số lần xuất / phút.
 - **Gợi ý / tìm kiếm:** hồ sơ sở thích một dòng mỗi labeler; tìm kiếm nằm trong reco + Elasticsearch riêng + bộ phân tích sẵn có (không plugin).
@@ -290,7 +303,7 @@ Consolas 10pt). `runs()` hiểu `*` / `**` là nghiêng / đậm → dấu sao t
 | C8, C10 | Cách chấm là setting admin chốt vào dự án; bỏ công cụ "Quan hệ giữa đoạn" (còn 14 công cụ) | 3.70 |
 | C15, C16 | Từ chối / huỷ gửi duyệt → Nháp; ký quỹ theo từng lần gửi duyệt | 3.71 |
 | C30 | Thống kê chi tiêu thay trang Hoá đơn; xuất PDF khi bấm | 3.72 |
-| C23, C24 | Bỏ watermark ở server; frontend vẽ mã người xem + chế độ phòng thi | 3.73 |
+| C23, C24 | Bỏ watermark ở server; chế độ phòng thi ở frontend (mã người xem đã bỏ 13/12) | 3.73 |
 | C27, C28 (đổi) | Bỏ việc tay + thẻ tình trạng hệ thống; chặn qua danh sách; chốt ngưỡng đồng thuận vào dự án | 3.74 |
 | Sửa thêm | Hạn link xem media sống tới hết phiên bài test / cổng link (tối đa 1 giờ) — `shared/storage/MediaLinks.cs` | — |
 

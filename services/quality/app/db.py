@@ -4,8 +4,11 @@ Khong dung ORM cho nghiep vu: cac cau truy van cua quality chu yeu la gom nhom /
 thong ke, viet SQL ro rang hon. SQLAlchemy chi lo pool ket noi va transaction.
 """
 
+import asyncio
 import logging
 import re
+import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from sqlalchemy import text
@@ -33,6 +36,47 @@ def session_factory() -> async_sessionmaker[AsyncSession]:
     if _session_factory is None:
         _session_factory = async_sessionmaker(engine(), expire_on_commit=False)
     return _session_factory
+
+
+# Khoa tu van Postgres (pg_advisory_lock) — nhieu ban cung chay (K8s >= 2 ban, cuon chieu; kiem-nhieu-ban 5.5, 5.10).
+# Ma khoa theo TUNG database; bang tra o docs/kien-truc-backend.md muc 3.77. KHOI_DONG trung ma voi KhoaKhoiDong.Ma cua C#.
+KHOA_KHOI_DONG = 3_900_001
+CHO_KHOA_TOI_DA_GIAY = 600.0
+NHIP_THU_KHOA_GIAY = 0.5
+
+
+async def _thu_khoa(conn, khoa: int) -> bool:
+    return bool((await conn.execute(text("SELECT pg_try_advisory_lock(:k)"), {"k": khoa})).scalar_one())
+
+
+async def _nha_khoa(conn, khoa: int) -> None:
+    """Nha khoa TRUOC khi tra ket noi ve pool: khoa cap phien nam tren ket noi, tra ve pool ma chua nha thi khoa o lai."""
+    try:
+        await conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": khoa})
+    except Exception:  # noqa: BLE001 — ket noi hong: dong han de Postgres tu nha khoa phien
+        log.warning("Khong nha duoc khoa tu van %s — dong ket noi", khoa, exc_info=True)
+        await conn.invalidate()
+
+
+@asynccontextmanager
+async def khoa_khoi_dong(cho_toi_da: float = CHO_KHOA_TOI_DA_GIAY, nhip: float = NHIP_THU_KHOA_GIAY):
+    """Bao quanh cac buoc khoi dong (migration, role doc cheo, seed) bang MOT khoa tu van: nhieu ban len cung luc thi chay
+    NOI TIEP — ban den sau CHO ban truoc xong roi thay viec da lam. Qua cho_toi_da giay thi TimeoutError (pod khoi dong lai)."""
+    async with engine().connect() as conn:
+        han = time.monotonic() + cho_toi_da
+        da_bao = False
+        while not await _thu_khoa(conn, KHOA_KHOI_DONG):
+            await conn.rollback()
+            if time.monotonic() >= han:
+                raise TimeoutError(f"Cho khoa khoi dong qua {cho_toi_da:.0f} giay")
+            if not da_bao:
+                da_bao = True
+                log.info("Khoa khoi dong: ban khac dang chay migration / seed — cho")
+            await asyncio.sleep(nhip)
+        try:
+            yield
+        finally:
+            await _nha_khoa(conn, KHOA_KHOI_DONG)
 
 
 _TEN_ROLE = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")

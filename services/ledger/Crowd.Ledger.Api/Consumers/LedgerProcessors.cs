@@ -141,6 +141,20 @@ namespace Crowd.Ledger.Api.Consumers
             _flow = flow;
         }
 
+        /// <summary>Tra thuong; that bai (loi nghiep vu hay ky thuat) thi dem crowd_payouts_total{result=error} roi nem tiep.</summary>
+        private async Task DemLoiTraThuongAsync(ProjectGraded p, Caller nguon, CancellationToken ct)
+        {
+            try
+            {
+                await _flow.ChiThuongDuAnAsync(p, nguon, ct);
+            }
+            catch (Exception)
+            {
+                LedgerMetrics.GhiTraThuong(LedgerMetrics.KetQuaError, 1);
+                throw;
+            }
+        }
+
         public Task XuLyAsync(EventEnvelope<ProjectGraded> envelope, CancellationToken ct)
         {
             if (envelope == null)
@@ -150,7 +164,7 @@ namespace Crowd.Ledger.Api.Consumers
 
             ProjectGraded p = envelope.Payload;
             return ViecTien.BocAsync(
-                () => _flow.ChiThuongDuAnAsync(p, Nguon.Tu(envelope), ct),
+                () => DemLoiTraThuongAsync(p, Nguon.Tu(envelope), ct),
                 ex =>
                 {
                     string? lyDo = ViecTien.LyDoKhongTraThuong(ex.Code);

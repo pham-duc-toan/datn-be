@@ -15,7 +15,7 @@ import aio_pika
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import settings_store
+from app import settings_store, telemetry
 from app.config import settings
 from app.db import session_factory
 from app.messaging import envelope as env_mod
@@ -32,8 +32,8 @@ async def ghi(session: AsyncSession, payload: Payload, correlation_id: uuid.UUID
     env = env_mod.tao(payload, settings().service_name, correlation_id, causation_id)
     await session.execute(
         text(
-            "INSERT INTO outbox (id, event_type, version, correlation_id, occurred_at, envelope_json, attempt_count, next_attempt_at) "
-            "VALUES (:id, :event_type, :version, :correlation_id, :occurred_at, CAST(:envelope AS jsonb), 0, :next_attempt_at)"
+            "INSERT INTO outbox (id, event_type, version, correlation_id, occurred_at, envelope_json, attempt_count, next_attempt_at, trace_parent) "
+            "VALUES (:id, :event_type, :version, :correlation_id, :occurred_at, CAST(:envelope AS jsonb), 0, :next_attempt_at, :trace_parent)"
         ),
         {
             "id": env.event_id,
@@ -43,6 +43,8 @@ async def ghi(session: AsyncSession, payload: Payload, correlation_id: uuid.UUID
             "occurred_at": env.occurred_at,
             "envelope": env.to_json(),
             "next_attempt_at": env.occurred_at,
+            # traceparent cua request / tin dang xu ly (giam sat 1a): span gui noi tiep trace goc.
+            "trace_parent": telemetry.traceparent_hien_tai(),
         },
     )
     return env.event_id
@@ -93,7 +95,7 @@ class Dispatcher:
         async with session_factory()() as session, session.begin():
             dong = (await session.execute(
                 text(
-                    "SELECT id, event_type, correlation_id, envelope_json, attempt_count FROM outbox "
+                    "SELECT id, event_type, correlation_id, envelope_json, attempt_count, trace_parent FROM outbox "
                     "WHERE published_at IS NULL AND next_attempt_at <= now() "
                     "ORDER BY occurred_at, id LIMIT :n FOR UPDATE SKIP LOCKED"
                 ),
@@ -108,6 +110,8 @@ class Dispatcher:
 
             for d in dong:
                 envelope_json = d.envelope_json if isinstance(d.envelope_json, str) else json.dumps(d.envelope_json)
+                # Dat ngu canh = trace cua request da ghi event: span gui cua aio-pika noi tiep no va tu ghi header traceparent.
+                token = telemetry.gan_traceparent(d.trace_parent)
                 try:
                     message = aio_pika.Message(
                         body=envelope_json.encode("utf-8"),
@@ -116,6 +120,9 @@ class Dispatcher:
                         message_id=str(d.id),
                         correlation_id=str(d.correlation_id),
                         type=d.event_type,
+                        # Du phong khi instrumentation aio-pika khong chay: van chuyen tiep traceparent da luu
+                        # (instrumentation, neu co, ghi de bang traceparent cua span gui).
+                        headers={"traceparent": d.trace_parent} if d.trace_parent else None,
                     )
                     await asyncio.wait_for(
                         exchange.publish(message, routing_key=d.event_type),
@@ -131,5 +138,7 @@ class Dispatcher:
                     log.warning("Gui %s %s that bai lan %s, thu lai sau %ss: %s", d.event_type, d.id, lan, cho, ex)
                     # Mat ket noi thi noi lai o lo sau.
                     self._exchange = None
+                finally:
+                    telemetry.go_traceparent(token)
 
             return len(dong)

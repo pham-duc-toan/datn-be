@@ -16,8 +16,9 @@ namespace Crowd.Project.Api.Workers
     /// Chay nen: lay lan luot cac mau "queued" (file da upload / link nguon ngoai) va xu ly (SampleIngestor).
     /// Con mau thi lam tiep ngay; het mau thi nghi vai giay roi xem lai.
     ///
-    /// Khoi dong lai giua chung (service bi tat khi dang doc file): mau bi bo do o trang thai processing —
-    /// luc khoi dong dua het ve queued de lam lai tu dau (mau chi chot ready o buoc cuoi, nen lam lai khong bi trung).
+    /// Nhieu ban worker (K8s, kiem-nhieu-ban 5.3): KHONG dat lai mau processing luc khoi dong — pod moi len (cuon chieu, HPA) se
+    /// cuop mau pod khac dang lam, hai pod cung xu ly mot mau. Moi mau co han thue (ingest_started_at + jobs.lease); mau
+    /// processing qua han (ban truoc chet giua chung) duoc SampleIngestor.NhanViecAsync nhan lai nhu viec thuong.
     /// </summary>
     public sealed class SampleIngestWorker : BackgroundService
     {
@@ -50,8 +51,6 @@ namespace Crowd.Project.Api.Workers
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            await DuaMauDoDangVeHangDoiAsync(stoppingToken);
-
             while (!stoppingToken.IsCancellationRequested)
             {
                 bool coViec = false;
@@ -84,29 +83,6 @@ namespace Crowd.Project.Api.Workers
                         break;
                     }
                 }
-            }
-        }
-
-        private async Task DuaMauDoDangVeHangDoiAsync(CancellationToken ct)
-        {
-            try
-            {
-                using (IServiceScope scope = _scopeFactory.CreateScope())
-                {
-                    ProjectDbContext db = scope.ServiceProvider.GetRequiredService<ProjectDbContext>();
-                    int so = await db.Samples.IgnoreQueryFilters()
-                        .Where(s => s.IngestState == TrangThaiNap.DangXuLy)
-                        .ExecuteUpdateAsync(u => u.SetProperty(s => s.IngestState, TrangThaiNap.ChoXuLy), ct);
-
-                    if (so > 0)
-                    {
-                        _logger.LogWarning("Dua {So} mau dang xu ly do (service tat giua chung) ve hang doi", so);
-                    }
-                }
-            }
-            catch (Exception ex) when (!(ex is OperationCanceledException))
-            {
-                _logger.LogError(ex, "Khong dua duoc mau do dang ve hang doi");
             }
         }
     }

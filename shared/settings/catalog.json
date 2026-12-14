@@ -1810,6 +1810,18 @@
     "description": "Gửi email lỗi bao nhiêu lần thì bỏ (thông báo trong ứng dụng vẫn còn)."
   },
   {
+    "key": "notification.email_lease",
+    "name": "Thời gian nhận lại lô email gửi dở",
+    "group": "Kỹ thuật",
+    "type": "durationSeconds",
+    "default": 120,
+    "min": 10,
+    "max": 3600,
+    "unit": "giây",
+    "effect": "newOperations",
+    "description": "Một lô email đang gửi dở mà bị bỏ lại (máy chủ thông báo bị thay hoặc khởi động lại giữa chừng) quá khoảng này thì máy chủ khác gửi tiếp phần chưa gửi — email đã gửi không bị gửi lại."
+  },
+  {
     "key": "notification.broadcast_email_per_minute",
     "name": "Tốc độ gửi email thông báo hệ thống",
     "group": "Thông báo",
@@ -2401,6 +2413,18 @@
     "unit": "lượt",
     "effect": "newOperations",
     "description": "Số lượt xem / bấm thẻ chợ ghi mỗi lô."
+  },
+  {
+    "key": "reco.event_claim_idle",
+    "name": "Thời gian nhận lại lượt xem thẻ chợ bị bỏ dở",
+    "group": "Kỹ thuật",
+    "type": "durationSeconds",
+    "default": 60,
+    "min": 5,
+    "max": 3600,
+    "unit": "giây",
+    "effect": "newOperations",
+    "description": "Một lô lượt xem / bấm thẻ chợ đang ghi dở mà bị bỏ lại (máy chủ gợi ý bị thay hoặc khởi động lại giữa chừng) quá khoảng này thì máy chủ khác nhận lại và ghi tiếp — không lượt nào bị bỏ sót."
   },
   {
     "key": "reco.model_check_interval",

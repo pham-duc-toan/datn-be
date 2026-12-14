@@ -89,6 +89,11 @@ namespace Crowd.Identity.Api.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("published_at");
 
+                    b.Property<string>("TraceParent")
+                        .HasMaxLength(55)
+                        .HasColumnType("character varying(55)")
+                        .HasColumnName("trace_parent");
+
                     b.Property<int>("Version")
                         .HasColumnType("integer")
                         .HasColumnName("version");
@@ -381,11 +386,6 @@ namespace Crowd.Identity.Api.Persistence.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("username");
 
-                    b.Property<string>("ViewerCode")
-                        .HasMaxLength(8)
-                        .HasColumnType("character varying(8)")
-                        .HasColumnName("viewer_code");
-
                     b.PrimitiveCollection<List<string>>("_domains")
                         .IsRequired()
                         .HasColumnType("text[]")
@@ -422,10 +422,6 @@ namespace Crowd.Identity.Api.Persistence.Migrations
                     b.HasIndex("Username")
                         .IsUnique()
                         .HasDatabaseName("ux_users_username");
-
-                    b.HasIndex("ViewerCode")
-                        .IsUnique()
-                        .HasDatabaseName("ux_users_viewer_code");
 
                     b.ToTable("users", (string)null);
                 });

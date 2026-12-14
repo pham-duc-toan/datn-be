@@ -1,32 +1,36 @@
 # Noi dung trang dau va phan MO DAU.
 
 TRANG_DAU = {
-    "ten_de_tai_dong_1": "ÁP DỤNG KIẾN TRÚC MICROSERVICE VÀO XÂY DỰNG",
-    "ten_de_tai_dong_2": "NỀN TẢNG GÁN NHÃN DỮ LIỆU CỘNG ĐỒNG",
-    "thong_tin_sv": [
-        ("NGUYỄN CẢNH HUỲNH", "[HỌ VÀ TÊN SINH VIÊN]"),
-        ("B20DCCN338", "[MÃ SINH VIÊN]"),
-        ("D20CNPM01", "[LỚP]"),
-        ("PGS.TS. NGUYỄN MẠNH HÙNG", "[HỌC HÀM, HỌC VỊ, HỌ TÊN GVHD]"),
+    # moi phan tu mot dong tren bia (dong dai hon ~34 ky tu se tu xuong dong, de lai chu mo coi)
+    "ten_de_tai": ["ÁP DỤNG KIẾN TRÚC MICROSERVICE", "VÀO XÂY DỰNG NỀN TẢNG", "GÁN NHÃN DỮ LIỆU CỘNG ĐỒNG"],
+    # Nhom 3 sinh vien: bang bia cua mau (1 sinh vien) duoc dung lai thanh: moi nguoi mot dong "HO TEN – MSV", roi Lop, GVHD.
+    "sinh_vien": [
+        ("PHẠM ĐỨC TOÀN", "B22DCCN735"),
+        ("TRƯƠNG HUY TÂM", "B22DCCN711"),
+        ("LÊ TUẤN PHONG", "B22DCCN615"),
     ],
+    "lop": "D22HTTT02",
+    "gvhd": "KIM NGỌC BÁCH",
     "loi_cam_on": [
-        "Trong suốt quá trình thực hiện đồ án tốt nghiệp, em đã nhận được rất nhiều sự giúp đỡ, chỉ bảo và động viên quý báu "
-        "từ thầy cô, gia đình và bạn bè. Đó là nguồn động lực lớn giúp em vượt qua những khó khăn để hoàn thành đồ án. "
-        "Với lòng biết ơn sâu sắc, em xin gửi lời cảm ơn chân thành đến tất cả những người đã đồng hành cùng em trong thời gian qua.",
-        "Trước tiên, em xin trân trọng cảm ơn quý thầy cô trong Khoa Công nghệ thông tin 1 – Học viện Công nghệ Bưu chính Viễn thông. "
-        "Những bài giảng, kiến thức và kinh nghiệm mà thầy cô truyền dạy trong những năm học tại trường là nền tảng vững chắc để em "
-        "thực hiện đồ án này. Đặc biệt, em xin bày tỏ lòng biết ơn sâu sắc đến [học hàm, học vị, họ tên giảng viên hướng dẫn], người đã "
-        "tận tình hướng dẫn, định hướng và góp ý cho em trong suốt quá trình thực hiện đồ án.",
-        "Em cũng xin gửi lời cảm ơn đến gia đình – chỗ dựa vững chắc luôn ủng hộ, động viên và tạo mọi điều kiện để em tập trung học tập; "
-        "cùng các bạn bè đã chia sẻ, góp ý và giúp em dùng thử hệ thống trong quá trình xây dựng.",
-        "Mặc dù đã cố gắng hết sức, đồ án chắc chắn không tránh khỏi những hạn chế và thiếu sót. Em rất mong nhận được ý kiến đóng góp "
+        "Trong suốt quá trình thực hiện đồ án tốt nghiệp, chúng em đã nhận được rất nhiều sự giúp đỡ, chỉ bảo và động viên quý báu "
+        "từ thầy cô, gia đình và bạn bè. Đó là nguồn động lực lớn giúp chúng em vượt qua những khó khăn để hoàn thành đồ án. "
+        "Với lòng biết ơn sâu sắc, chúng em xin gửi lời cảm ơn chân thành đến tất cả những người đã đồng hành cùng chúng em trong thời gian qua.",
+        "Trước tiên, chúng em xin trân trọng cảm ơn quý thầy cô trong Khoa Công nghệ thông tin 1 – Học viện Công nghệ Bưu chính Viễn thông. "
+        "Những bài giảng, kiến thức và kinh nghiệm mà thầy cô truyền dạy trong những năm học tại trường là nền tảng vững chắc để chúng em "
+        "thực hiện đồ án này. Đặc biệt, chúng em xin bày tỏ lòng biết ơn sâu sắc đến giảng viên hướng dẫn Kim Ngọc Bách, người đã "
+        "tận tình hướng dẫn, định hướng và góp ý cho chúng em trong suốt quá trình thực hiện đồ án.",
+        "Chúng em cũng xin gửi lời cảm ơn đến gia đình – chỗ dựa vững chắc luôn ủng hộ, động viên và tạo mọi điều kiện để chúng em tập trung "
+        "học tập; cùng các bạn bè đã chia sẻ, góp ý và giúp chúng em dùng thử hệ thống trong quá trình xây dựng.",
+        "Mặc dù đã cố gắng hết sức, đồ án chắc chắn không tránh khỏi những hạn chế và thiếu sót. Chúng em rất mong nhận được ý kiến đóng góp "
         "của quý thầy cô và các bạn để đồ án được hoàn thiện hơn.",
-        "Một lần nữa, em xin chân thành cảm ơn!",
+        "Một lần nữa, chúng em xin chân thành cảm ơn!",
     ],
     "chu_ky": [
         ("Hà Nội, ngày 25 tháng 12 năm 2024", "Hà Nội, ngày … tháng 12 năm 2026"),
-        ("Nguyễn Cảnh Huỳnh", "[Họ và tên sinh viên]"),
+        ("Sinh viên", "Nhóm sinh viên thực hiện"),
     ],
+    # dong ten o bang ky: moi nguoi mot doan
+    "ky_ten": ["Phạm Đức Toàn", "Trương Huy Tâm", "Lê Tuấn Phong"],
     "viet_tat": [
         ("2FA", "Two-Factor Authentication – Xác thực hai lớp"),
         ("AMQP", "Advanced Message Queuing Protocol"),
@@ -34,8 +38,9 @@ TRANG_DAU = {
         ("API", "Application Programming Interface"),
         ("AUC", "Area Under the ROC Curve – Diện tích dưới đường cong ROC"),
         ("CER", "Character Error Rate – Tỉ lệ lỗi ký tự"),
-        ("CI", "Continuous Integration – Tích hợp liên tục"),
+        ("CI/CD", "Continuous Integration / Continuous Delivery – Tích hợp và triển khai liên tục"),
         ("CPU", "Central Processing Unit – Bộ xử lý trung tâm"),
+        ("CRDT", "Conflict-free Replicated Data Type – Kiểu dữ liệu nhân bản hợp nhất không xung đột"),
         ("CSDL", "Cơ sở dữ liệu"),
         ("DAU", "Daily Active Users – Số người hoạt động mỗi ngày"),
         ("DLQ", "Dead-Letter Queue – Hàng đợi lỗi"),
@@ -44,6 +49,7 @@ TRANG_DAU = {
         ("EF Core", "Entity Framework Core"),
         ("ELK", "Elasticsearch – Logstash/Filebeat – Kibana"),
         ("gRPC", "gRPC Remote Procedure Calls"),
+        ("HPA", "Horizontal Pod Autoscaler – Bộ tự điều chỉnh số bản theo tải của Kubernetes"),
         ("HTTP", "Hypertext Transfer Protocol"),
         ("IoU", "Intersection over Union – Tỉ lệ giao trên hợp"),
         ("ISR", "In-Sync Replicas – Tập bản sao đang theo kịp của Kafka"),
@@ -60,6 +66,7 @@ TRANG_DAU = {
         ("RLHF", "Reinforcement Learning from Human Feedback"),
         ("ROC", "Receiver Operating Characteristic"),
         ("RS256", "RSA Signature with SHA-256"),
+        ("SLO", "Service Level Objective – Mục tiêu mức dịch vụ"),
         ("SOA", "Service-Oriented Architecture – Kiến trúc hướng dịch vụ"),
         ("SSR", "Server-Side Rendering"),
         ("TLA+", "Temporal Logic of Actions – Ngôn ngữ đặc tả hình thức"),

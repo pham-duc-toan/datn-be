@@ -5,7 +5,9 @@ using Crowd.BuildingBlocks.Auth.Http;
 using Crowd.BuildingBlocks.Auth.Internal;
 using Crowd.BuildingBlocks.Auth.Jwt;
 using Crowd.BuildingBlocks.KafkaEvents;
+using Crowd.BuildingBlocks.Observability;
 using Crowd.BuildingBlocks.Persistence.Outbox;
+using Crowd.BuildingBlocks.Persistence.Locks;
 using Crowd.BuildingBlocks.Security;
 using Crowd.BuildingBlocks.Storage;
 using Crowd.Gate.Api.Helpers;
@@ -28,6 +30,9 @@ using Crowd.BuildingBlocks.RequestLog;
 using StackExchange.Redis;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+
+// Quan sat (giam sat 1a): so lieu Prometheus, trace OpenTelemetry, log JSON co trace_id. Dong /metrics + /health/* o MapCrowdOps duoi.
+builder.AddCrowdObservability("gate-svc");
 ConfigurationManager cfg = builder.Configuration;
 
 string chuoiKetNoi = cfg.GetConnectionString("GateDb")
@@ -97,6 +102,29 @@ builder.Services.AddScoped<GateEventPublisher>();
 // Warm-up: hosted service chay truoc khi Kestrel mo cong — nap xong bo nho moi nhan request (xem them chot 503 duoi).
 builder.Services.AddHostedService<CatalogWarmup>();
 builder.Services.AddHostedService<CatalogRefreshWorker>();
+
+// /health/ready (giam sat 1a): bo nho cong link da nap xong (warm-up) va chua cu qua gate.catalog_max_age (3.54) — khong thi 503,
+// load balancer khong gui khach toi. Cung Redis cua gate (duong nong). DB va Kafka / RabbitMQ do AddOutbox / AddKafkaEvents them.
+builder.Services.AddCrowdReadyCheck("warm_up", (sp, ct) =>
+{
+    GateCatalog catalog = sp.GetRequiredService<GateCatalog>();
+    if (!catalog.DaNap)
+    {
+        return Task.FromResult<string?>("warming_up");
+    }
+
+    if (catalog.QuaCu(sp.GetRequiredService<TimeProvider>().GetUtcNow()))
+    {
+        return Task.FromResult<string?>("stale");
+    }
+
+    return Task.FromResult<string?>(null);
+}, true, TimeSpan.Zero);
+builder.Services.AddCrowdReadyCheck("redis", async (sp, ct) =>
+{
+    await sp.GetRequiredService<IConnectionMultiplexer>().GetDatabase().PingAsync();
+    return null;
+});
 // Relay stream gate:events (kien truc 3.54, 3.75): HAI nhom doc doc lap — nhan + tien (gui Kafka) khong bi thong ke (ClickHouse) keo theo.
 builder.Services.AddHostedService<OutboxRelayWorker>();
 builder.Services.AddHostedService<ThongKeRelayWorker>();
@@ -143,15 +171,22 @@ if (turnstile.Enabled && turnstile.LaKhoaTest)
 using (IServiceScope scope = app.Services.CreateScope())
 {
     GateDbContext db = scope.ServiceProvider.GetRequiredService<GateDbContext>();
-    await db.Database.MigrateAsync();
+
+    // Nhieu ban len cung luc (K8s >= 2 ban, cuon chieu): migration + role doc cheo + seed chay NOI TIEP duoi mot khoa tu van
+    // tren DB cua service (kiem-nhieu-ban 5.5) — khong "already exists" / "tuple concurrently updated" / "duplicate key" lam pod chet;
+    // ban den sau cho ban truoc xong roi thay du lieu da co (seed phai idempotent).
+    await KhoaKhoiDong.ChayAsync(db, app.Logger, async () =>
+    {
+        await db.Database.MigrateAsync();
+    }, CancellationToken.None);
 }
 
 // Chot thu hai cua warm-up: neu vi ly do nao do request toi khi bo nho chua nap xong thi tra 503 (Retry-After),
-// khong bao gio phuc vu tu bo nho rong. /health van tra loi de probe biet trang thai.
+// khong bao gio phuc vu tu bo nho rong. /health va /metrics van tra loi de probe biet trang thai.
 GateCatalog catalogKhoiDong = app.Services.GetRequiredService<GateCatalog>();
 app.Use(async (context, next) =>
 {
-    if (!catalogKhoiDong.DaNap && !context.Request.Path.StartsWithSegments("/health"))
+    if (!catalogKhoiDong.DaNap && !CrowdHealth.LaDuongVanHanh(context.Request.Path))
     {
         context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
         context.Response.Headers.RetryAfter = "2";
@@ -182,5 +217,6 @@ app.Use(async (context, next) =>
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapCrowdOps();
 
 await app.RunAsync();

@@ -1,0 +1,16 @@
+image: { repository: datn/identity }
+ports: { http: 8101, grpc: 9101 }
+# Khoa ky JWT dung chung cho MOI ban identity: Secret identity-keys (tao tu volume identity-keys cua compose,
+# scripts/tao-secret.sh), gan doc-chi o /app/secrets. SigningKeyProvider chi DOC file neu da co; khong co moi sinh + ghi.
+secretMounts:
+  - { name: identity-keys, secretName: identity-keys, mountPath: /app/secrets }
+env:
+  OTEL_SERVICE_NAME: identity-svc
+  Kestrel__Endpoints__Http__Url: http://+:8101
+  Kestrel__Endpoints__Grpc__Url: http://+:9101
+  InternalApi__ProjectGrpcUrl: http://project:9102
+  ConnectionStrings__IdentityDb: Host=db-identity;Port=5432;Database=identity_db;Username=identity_user;Password=$(DB_IDENTITY_PASSWORD);Maximum Pool Size=10
+  ConnectionStrings__QualityRead: Host=db-quality;Port=5432;Database=quality_db;Username=identity_reader;Password=$(DB_READER_IDENTITY_PASSWORD);Maximum Pool Size=3
+  ReadAccess__Readers__notification_reader: $(DB_READER_NOTIFICATION_PASSWORD)
+  ReadAccess__Readers__payment_reader: $(DB_READER_PAYMENT_PASSWORD)
+  IdentityData__Key: $(IDENTITY_DATA_KEY)

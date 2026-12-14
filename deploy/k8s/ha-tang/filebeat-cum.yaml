@@ -1,0 +1,141 @@
+# Filebeat DaemonSet (phan 1b): log pod namespace "datn" trong cum kind → cung Elasticsearch cua compose
+# (elasticsearch:9200, qua mang datn-demo_default noi vao cac nut kind), cung data stream "crowd-logs" nhu Filebeat cua compose
+# (deploy/elk/filebeat.yml) → Kibana / Grafana xem log compose va cum o MOT cho (data view crowd-logs*).
+# Truong "service.name" (ECS; template crowd-logs map "service" la object nen KHONG ghi "service" tran) = ten container = ten dich vu
+# (chart dich-vu dat ten container trung ten service). Cung ghi container.labels.com_docker_compose_service = ten dich vu: bo loc
+# cua log compose trong Kibana / Grafana dung duoc cho ca log cum.
+# Chinh sach vong doi ILM (crowd-logs) lay tu deploy/elk/ilm-policy.json qua ConfigMap filebeat-ilm (script cai-vao-cum.sh tao).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: filebeat
+  namespace: giam-sat
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: filebeat
+rules:
+  - apiGroups: [""]
+    resources: [namespaces, pods, nodes]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: filebeat
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: filebeat
+subjects:
+  - kind: ServiceAccount
+    name: filebeat
+    namespace: giam-sat
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: filebeat-config
+  namespace: giam-sat
+data:
+  filebeat.yml: |
+    filebeat.inputs:
+      - type: filestream
+        id: datn-pod-logs
+        # Ten tep log kubelet: <pod>_<namespace>_<container>-<id>.log — chi lay namespace datn.
+        paths:
+          - /var/log/containers/*_datn_*.log
+        prospector.scanner.symlinks: true
+        parsers:
+          - container: ~
+    processors:
+      - add_kubernetes_metadata:
+          host: ${NODE_NAME}
+          matchers:
+            - logs_path:
+                logs_path: /var/log/containers/
+      # Moi dong log cua service la mot JSON (Logging__Console__FormatterName=json / LOG_FORMAT=json): giai vao "app.*"
+      # giong Filebeat cua compose de dung chung data view va truong app.trace_id / app.LogLevel.
+      - decode_json_fields:
+          fields: ["message"]
+          target: "app"
+          overwrite_keys: false
+          add_error_key: false
+          process_array: false
+          max_depth: 3
+      # service.name = ten dich vu. Dong thoi ghi nhan Docker Compose de bo loc cu theo
+      # container.labels.com_docker_compose_service trong Kibana cung bat duoc log cua cum.
+      - copy_fields:
+          fields:
+            - { from: kubernetes.container.name, to: service.name }
+            - { from: kubernetes.container.name, to: container.labels.com_docker_compose_service }
+          fail_on_error: false
+          ignore_missing: true
+      - add_fields:
+          target: ""
+          fields:
+            labels.runtime: kind
+      - drop_fields:
+          fields: ["agent", "ecs", "input", "host", "log.offset", "log.file", "stream", "kubernetes.labels", "kubernetes.node.labels", "kubernetes.node.hostname"]
+          ignore_missing: true
+    output.elasticsearch:
+      hosts: ["http://elasticsearch:9200"]
+      index: "crowd-logs"
+    setup.ilm.enabled: true
+    setup.ilm.policy_name: "crowd-logs"
+    setup.ilm.policy_file: /usr/share/filebeat/ilm-policy.json
+    setup.ilm.overwrite: false
+    setup.template.enabled: true
+    setup.template.name: "crowd-logs"
+    setup.template.pattern: "crowd-logs*"
+    setup.template.overwrite: false
+    setup.template.append_fields:
+      - { name: app.Message, type: text }
+      - { name: app.Exception, type: text }
+      - { name: app.LogLevel, type: keyword }
+      - { name: app.Category, type: keyword }
+    logging.level: warning
+    http.enabled: false
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: filebeat
+  namespace: giam-sat
+  labels: { app.kubernetes.io/name: filebeat }
+spec:
+  selector:
+    matchLabels: { app.kubernetes.io/name: filebeat }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: filebeat }
+    spec:
+      serviceAccountName: filebeat
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: filebeat
+          image: docker.elastic.co/beats/filebeat:8.15.3
+          args: ["-c", "/etc/filebeat.yml", "-e", "--strict.perms=false"]
+          env:
+            - name: NODE_NAME
+              valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
+          securityContext:
+            runAsUser: 0
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { cpu: 300m, memory: 160Mi }
+          volumeMounts:
+            - { name: config, mountPath: /etc/filebeat.yml, subPath: filebeat.yml, readOnly: true }
+            - { name: ilm, mountPath: /usr/share/filebeat/ilm-policy.json, subPath: ilm-policy.json, readOnly: true }
+            - { name: varlog, mountPath: /var/log, readOnly: true }
+            - { name: data, mountPath: /usr/share/filebeat/data }
+      volumes:
+        - { name: config, configMap: { name: filebeat-config } }
+        - { name: ilm, configMap: { name: filebeat-ilm } }
+        - { name: varlog, hostPath: { path: /var/log } }
+        # Con tro doc log: giu qua lan khoi dong lai pod (khong gui lai tu dau).
+        - { name: data, hostPath: { path: /var/lib/filebeat-datn, type: DirectoryOrCreate } }

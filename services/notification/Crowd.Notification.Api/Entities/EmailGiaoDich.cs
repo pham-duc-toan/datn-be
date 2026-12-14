@@ -65,6 +65,24 @@ namespace Crowd.Notification.Api.Entities
             return e;
         }
 
+        /// <summary>Nhan de gui: day next_at ra tuong lai (han thue), commit ngay truoc khi goi SMTP — xem ThongBao.GiuCho.</summary>
+        public void GiuCho(DateTimeOffset den)
+        {
+            if (State == EmailState.Pending)
+            {
+                NextAt = den;
+            }
+        }
+
+        /// <summary>Pod dung giua lo: tra email chua gui ve hang cho ngay.</summary>
+        public void TraLaiCho(DateTimeOffset luc)
+        {
+            if (State == EmailState.Pending)
+            {
+                NextAt = luc;
+            }
+        }
+
         public void DaGui(DateTimeOffset luc)
         {
             State = EmailState.Sent;
