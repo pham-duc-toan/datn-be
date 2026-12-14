@@ -32,13 +32,6 @@ namespace Crowd.Project.Api.Controllers
             _service = service;
         }
 
-        /// <summary>PUT /projects/{id}/preview { enabled } — bat / tat mau xem truoc tren the cho du an (mac dinh bat).</summary>
-        [HttpPut("{id:guid}/preview")]
-        public async Task<IActionResult> DatXemTruoc(Guid id, [FromBody] SetPreviewRequest body, CancellationToken ct)
-        {
-            return Ok(await _service.DatXemTruocAsync(id, body, ChuDuAn(), ct));
-        }
-
         /// <summary>GET /projects/{id}/trial — bai xem thu nhu labeler (khong ghi gi).</summary>
         [HttpGet("{id:guid}/trial")]
         public async Task<IActionResult> BaiXemThu(Guid id, CancellationToken ct)

@@ -50,16 +50,6 @@ for k, v in don_vi.items():
     tong_hop.append([k, v[0], v[1]])
 tong_hop.append(["Kiểm thử đầu-cuối (E2E)", "%d bộ kịch bản qua API Gateway trên hệ thống Docker Compose" % len(bo),
                  "%s kiểm tra đạt, %d không đạt" % (nghin(tong_pass), tong_fail)])
-# argv[3]: log cua spec/tla/chay_tlc.py
-if len(sys.argv) > 3:
-    tlc = open(sys.argv[3], encoding="utf-8", errors="replace").read()
-    dung = re.search(r"^(DAT|SAI)\s+dung\s+(khong vi pham|vi pham \S+)\s+(\d+) trang thai / (\d+) phan biet", tlc, re.M)
-    bt = re.findall(r"^(DAT|SAI)\s+(hien_tai|loi_\w+)\s", tlc, re.M)
-    if not dung:
-        raise SystemExit("khong doc duoc ket qua bien the dung trong log TLC")
-    ket = ("Mô hình đúng: không vi phạm bất biến nào (%s trạng thái phân biệt); %d/%d biến thể lỗi bị phát hiện"
-           % (nghin(dung.group(4)), sum(1 for b in bt if b[0] == "DAT"), len(bt))) if dung.group(1) == "DAT" else "Có vi phạm (xem log)"
-    tong_hop.append(["Kiểm chứng hình thức", "Đặc tả TLA+ dòng tiền khi đóng dự án, 10 bất biến, kiểm bằng TLC", ket])
 json.dump({"e2e": e2e, "tong_hop": tong_hop, "bo": bo}, open(os.path.join(GOC, "ket_qua_kiem_thu.json"), "w", encoding="utf-8"),
           ensure_ascii=False, indent=1)
 print(len(bo), "bo,", tong_pass, "pass,", tong_fail, "fail")

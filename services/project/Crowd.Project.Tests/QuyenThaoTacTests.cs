@@ -150,7 +150,6 @@ namespace Crowd.Project.Tests
             d["EditGold"] = (p, luc) => p.KiemTraCoTheSuaCauHoiVang();
             d["Publish"] = (p, luc) => p.YeuCauPublish(100, 0, 30, false, QuyDinhMau.DuAn, null, Luc);
             d["EditTags"] = (p, luc) => p.DatNhan(null, null, luc);
-            d["EditPreview"] = (p, luc) => p.DatXemTruoc(false, luc);
             d["EditRetention"] = (p, luc) => p.DatXoaFileSauKhiDong(true, luc);
             d["Pause"] = (p, luc) => p.TamDung(luc);
             d["Resume"] = (p, luc) => p.TiepTuc(luc);
@@ -226,7 +225,6 @@ namespace Crowd.Project.Tests
             Assert.False(can.Cancel.Allowed);
             Assert.Equal("dang_gui_duyet_dung_huy_gui_duyet", can.Cancel.Code);
             Assert.True(can.EditTags.Allowed);
-            Assert.True(can.EditPreview.Allowed);
             Assert.True(can.EditRetention.Allowed);
             Assert.Contains("Chờ duyệt", can.EditPricing.Reason);
         }

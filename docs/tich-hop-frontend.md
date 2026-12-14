@@ -592,11 +592,13 @@ POST /projects/{id}/gold-items
 GET /projects/{id}/readiness
 → { "ready": false, "missing": ["chua_co_cau_hoi", "ngan_sach_khong_du"], "toolsMissingQuestion": ["khung"],
     "sampleCount": 120, "entranceGoldCount": 0,
-    "platformFeePercent": 30, "platformFeePerLabelVnd": 600, "estimatedCostVnd": 624000 }
+    "platformFeePercent": 30, "platformFeePerLabelVnd": 600, "estimatedCostVnd": 624000,
+    "gateUnitPriceVnd": 1000, "gateQuestionsPerSession": 3 }
 ```
 
 - `missing` là danh sách mã; frontend dịch thành checklist: `chua_co_tap_nhan`, `chua_co_cau_hoi` (công cụ chưa có câu hỏi — tên ở `toolsMissingQuestion`), `chua_cau_hinh_gia`, `chua_co_du_lieu`, `du_lieu_dang_xu_ly`, `deadline_da_qua`, `ngan_sach_khong_du`, `thieu_cau_hoi_vang_cho_test`.
 - `estimatedCostVnd` = số mẫu × **trần redundancy** × (đơn giá + phí) = ký quỹ tối thiểu. Phí nền tảng cộng thêm, không trừ vào thù lao labeler.
+- `gateQuestionsPerSession` = số câu khách vãng lai phải giải mỗi lượt vượt link = setting `gate.gold_per_session` + `gate.real_per_session` (đọc từ bộ nhớ, admin đổi thì đổi theo sau một chu kỳ nạp lại setting). Frontend hiển thị số này, không ghi cứng "1–3 câu".
 
 ```http
 POST /projects/{id}/publish
@@ -1013,7 +1015,7 @@ POST /reco/events  { events: [{ eventId, at, kind: "impression"|"open"|"not_inte
 - Bố cục F3 kiểu TikTok, CẢ HAI tab: mỗi dự án một màn (scroll-snap dọc, phím ↑ ↓ / J K). Khung sáng chứa 1 mẫu + toàn bộ câu hỏi, công cụ; khung hẹp thêm hàng nút dọc (Bỏ qua, Chi tiết) và thông tin gọn, khung rộng hiện toàn bộ thông tin bên phải.
 - "Dành cho bạn" lỗi (5xx / 503 khi reco đang nạp) → mời chuyển tab "Mới nhất"; "Mới nhất" lỗi → dự phòng `GET /projects/market` (project-svc) hiện cùng kiểu thẻ nhưng không có mẫu / câu hỏi.
 
-**Xem như labeler (người thuê, 3.39).** Mẫu xem trước: hệ thống tự lấy 1 mẫu, người thuê chỉ gạt công tắc trong thẻ "Bảo vệ nội dung & NDA" → `PUT /projects/{id}/preview` `{ enabled }` → `{ enabled, blockedReason, showing }` (lưu ngay, đổi được khi đang chạy; bật khi có NDA / nhạy cảm / riêng tư → 400 `xem_truoc_khi_co_nda` / `xem_truoc_noi_dung_nhay_cam` / `xem_truoc_du_an_rieng_tu`). `Project` có `previewEnabled`, `previewBlockedReason`. `GET /projects/{id}/trial` → bài xem thử (mẫu thật + câu kiểm tra, định dạng như `Attempt.questions`, `previewSampleId` = mẫu hiện trên thẻ chợ), `POST /projects/{id}/trial/check` `{ answers }` → `{ goldTotal, goldCorrect, invalidAnswers, gold[{ sampleId, correct, expected }], wouldFailGold }`. Không ghi gì.
+**Xem như labeler (người thuê, 3.39).** Mẫu xem trước: hệ thống tự lấy 1 mẫu cho MỌI dự án, **không có công tắc bật / tắt** (đã bỏ `PUT /projects/{id}/preview`, trường `previewEnabled` và quyền `editPreview`). Dự án có NDA / nội dung nhạy cảm / riêng tư thì không hiện mẫu: `Project.previewBlockedReason` = `xem_truoc_khi_co_nda` / `xem_truoc_noi_dung_nhay_cam` / `xem_truoc_du_an_rieng_tu`, còn lại `null`. `GET /projects/{id}/trial` → bài xem thử (mẫu thật + câu kiểm tra, định dạng như `Attempt.questions`, `previewSampleId` = mẫu hiện trên thẻ chợ), `POST /projects/{id}/trial/check` `{ answers }` → `{ goldTotal, goldCorrect, invalidAnswers, gold[{ sampleId, correct, expected }], wouldFailGold }`. Không ghi gì.
 
 **Danh sách và chi tiết.**
 

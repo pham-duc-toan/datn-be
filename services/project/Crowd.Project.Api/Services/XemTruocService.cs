@@ -88,35 +88,8 @@ namespace Crowd.Project.Api.Services
         }
 
         // =====================================================================
-        // MAU XEM TRUOC (P1) — he thong tu lay MOT mau, nguoi thue chi bat / tat
+        // MAU XEM TRUOC (P1) — he thong tu lay MOT mau cho MOI du an, khong co cong tac bat / tat
         // =====================================================================
-
-        /// <summary>PUT /projects/{id}/preview { enabled } — bat / tat mau xem truoc tren the cho du an.</summary>
-        public async Task<PreviewSettingResponse> DatXemTruocAsync(Guid projectId, SetPreviewRequest body, Caller caller, CancellationToken ct)
-        {
-            if (body == null)
-            {
-                throw new ArgumentNullException(nameof(body));
-            }
-
-            LabelingProject duAn = await _access.LayDeQuanLyAsync(projectId, caller, ct);
-            LabelingProject theoDoi = await _db.Projects.FirstAsync(p => p.Id == duAn.Id, ct);
-            bool truoc = theoDoi.HienMauXemTruoc();
-            theoDoi.DatXemTruoc(body.Enabled, _clock.GetUtcNow());
-            if (!truoc && theoDoi.HienMauXemTruoc() && theoDoi.Status == ProjectStatus.Running)
-            {
-                // Bat lai luc dang chay: tao san ban xem truoc dung chung (3.40).
-                await _xemTruoc.PhatAsync(theoDoi, caller, ct);
-            }
-
-            await _db.SaveChangesAsync(ct);
-            return new PreviewSettingResponse
-            {
-                Enabled = theoDoi.PreviewEnabled,
-                BlockedReason = theoDoi.LyDoKhongChoXemTruoc(),
-                Showing = theoDoi.HienMauXemTruoc(),
-            };
-        }
 
         /// <summary>Mau that da nap xong, chua bi loai, khong phai cau vang (cung luat voi view v_reco_preview_samples).</summary>
         private IQueryable<Sample> MauHopLe(Guid projectId)

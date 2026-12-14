@@ -69,7 +69,6 @@ TRANG_DAU = {
         ("SLO", "Service Level Objective – Mục tiêu mức dịch vụ"),
         ("SOA", "Service-Oriented Architecture – Kiến trúc hướng dịch vụ"),
         ("SSR", "Server-Side Rendering"),
-        ("TLA+", "Temporal Logic of Actions – Ngôn ngữ đặc tả hình thức"),
         ("TOTP", "Time-based One-Time Password"),
         ("TTL", "Time To Live – Hạn giữ dữ liệu"),
         ("UCB", "Upper Confidence Bound – Cận trên khoảng tin cậy"),

@@ -373,8 +373,7 @@ KHOI = [
     ("img", "h3_29_tt_cham_diem.png", 6.4, "tt_cham_diem", "Biểu đồ tuần tự chức năng Chấm điểm và trả thưởng"),
     ("p", "Ghi xong kết quả chấm, project-svc phát project.completed kèm số bài được thưởng cuối cùng; "
           "ledger-svc đối chiếu số bài đã trả với số này rồi hoàn phần ký quỹ còn dư cho người thuê. Nếu sự kiện trả thưởng tới sau sự "
-          "kiện kết thúc (do đi qua hai hàng đợi khác nhau), ký quỹ ở trạng thái \"đang đóng\" và chỉ hoàn tiền khi đã trả đủ – kịch bản "
-          "này được phát hiện nhờ đặc tả TLA+ của đồ án."),
+          "kiện kết thúc (do đi qua hai hàng đợi khác nhau), ký quỹ ở trạng thái \"đang đóng\" và chỉ hoàn tiền khi đã trả đủ."),
 
     ("h3", "3.3.5. Thiết kế thuật toán gợi ý dự án"),
     ("p", "Thuật toán gợi ý chạy trong reco-svc, áp dụng các cơ sở lý thuyết ở mục 2.8. Mục tiêu: mỗi lần người gán nhãn mở chợ, trả "
@@ -570,8 +569,7 @@ KHOI = [
           "đã trả đủ suất mà còn bài đạt – không phải lỗi kỹ thuật, thử lại vô ích, nên hệ thống ghi nhận đúng một lần và báo đội kỹ "
           "thuật kiểm tra thay vì quay vòng trong hàng lỗi; (3) két không đủ tiền trả một bài – chỉ xảy ra khi sổ đã lệch vì lỗi "
           "phần mềm, hệ thống chọn dừng (vào hàng lỗi) thay vì để két âm. Thứ tự sự kiện \"trả thưởng\" và \"dự án kết thúc\" có thể "
-          "đảo do đi qua hai hàng đợi; két ở trạng thái \"đang đóng\" và chỉ hoàn phần dư khi đã trả đủ – kịch bản này được phát hiện "
-          "và kiểm chứng bằng TLA+."),
+          "đảo do đi qua hai hàng đợi; két ở trạng thái \"đang đóng\" và chỉ hoàn phần dư khi đã trả đủ."),
 
     ("lb", "c) Cổng link"),
     ("p", "Luồng bình thường: khách mở link rút gọn, trả lời một câu → gate-svc chấm ngay, ghi lượt hợp lệ vào Redis Stream bằng một "

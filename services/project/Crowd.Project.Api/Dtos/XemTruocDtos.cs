@@ -4,26 +4,6 @@ using Crowd.Labeling;
 
 namespace Crowd.Project.Api.Dtos
 {
-    // ---- Mau xem truoc tren cho du an (P1, kien truc 3.39) ----
-
-    /// <summary>PUT /projects/{id}/preview — bat / tat mau xem truoc (he thong tu lay MOT mau, khong chon tay).</summary>
-    public sealed class SetPreviewRequest
-    {
-        public bool Enabled { get; init; }
-    }
-
-    public sealed class PreviewSettingResponse
-    {
-        /// <summary>Nguoi thue bat xem truoc.</summary>
-        public required bool Enabled { get; init; }
-
-        /// <summary>Ma ly do du an KHONG duoc hien mau (NDA / nhay cam / rieng tu); null = duoc.</summary>
-        public string? BlockedReason { get; init; }
-
-        /// <summary>Mau THAT SU hien tren the cho (Enabled va khong bi chan).</summary>
-        public required bool Showing { get; init; }
-    }
-
     // ---- "Xem nhu labeler" bang du lieu that (Q2, kien truc 3.39) ----
 
     /// <summary>

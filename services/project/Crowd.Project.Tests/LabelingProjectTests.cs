@@ -249,25 +249,19 @@ namespace Crowd.Project.Tests
         }
 
         [Fact]
-        public void Xem_truoc_mac_dinh_bat_va_khong_hien_khi_nda_hoac_rieng_tu()
+        public void Xem_truoc_luon_hien_tru_khi_nda_nhay_cam_hoac_rieng_tu()
         {
-            // P1 (kien truc 3.39): mac dinh bat; he thong tu lay mau. NDA / nhay cam / rieng tu thi khong hien du co bat.
+            // P1 (kien truc 3.39): moi du an luon hien mau xem truoc, khong co cong tac. Chi NDA / nhay cam / rieng tu thi khong hien.
             LabelingProject p = DuAnSanSang();
-            Assert.True(p.PreviewEnabled);
             Assert.True(p.HienMauXemTruoc());
+            Assert.Null(p.LyDoKhongChoXemTruoc());
 
-            p.DatXemTruoc(false, Luc);
-            Assert.False(p.HienMauXemTruoc());
-            p.DatXemTruoc(true, Luc);
-            Assert.True(p.HienMauXemTruoc());
-
-            // Bat NDA → khong hien nua (co van giu), bat lai khi con NDA → loi; tat thi luon duoc.
+            // Bat NDA → khong hien nua; go NDA di → hien lai (khong con trang thai "da tat" de nho).
             p.DatBaoVe(false, null, true, "Khong tiet lo du lieu.", false, Luc);
-            Assert.True(p.PreviewEnabled);
             Assert.False(p.HienMauXemTruoc());
-            Assert.Equal("xem_truoc_khi_co_nda", Assert.Throws<InvalidValueException>(() => p.DatXemTruoc(true, Luc)).Code);
-            p.DatXemTruoc(false, Luc);
-            Assert.False(p.PreviewEnabled);
+            Assert.Equal("xem_truoc_khi_co_nda", p.LyDoKhongChoXemTruoc());
+            p.DatBaoVe(false, null, false, null, false, Luc);
+            Assert.True(p.HienMauXemTruoc());
 
             LabelingProject rieng = DuAnSanSang();
             rieng.CapNhatThongTin("Rieng", "mo ta", ProjectVisibility.Private, Luc, QuyDinhMau.DuAn);

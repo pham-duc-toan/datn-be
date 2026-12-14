@@ -95,22 +95,17 @@
   [
    "Kiểm thử đơn vị .NET (xUnit)",
    "17 project kiểm thử: quy tắc miền của các dịch vụ C#, thư viện dùng chung (cả số liệu, dấu vết, kiểm tra sống), hợp đồng sự kiện, dữ liệu mẫu, ghi lịch sử request",
-   "1.108/1.108 ca đạt"
+   "1.109/1.109 ca đạt"
   ],
   [
    "Kiểm thử đơn vị Python (pytest)",
    "quality-svc, ml-svc, media-svc",
-   "292 ca đạt, 1 ca bỏ qua (cần tải mô hình nhúng thật)"
+   "293 ca đạt, 1 ca bỏ qua (cần tải mô hình nhúng thật)"
   ],
   [
    "Kiểm thử đầu-cuối (E2E)",
    "48 bộ kịch bản qua API Gateway trên hệ thống Docker Compose",
    "2.164 kiểm tra đạt, 0 không đạt"
-  ],
-  [
-   "Kiểm chứng hình thức",
-   "Đặc tả TLA+ dòng tiền khi đóng dự án, 10 bất biến, kiểm bằng TLC",
-   "Mô hình đúng: không vi phạm bất biến nào (250.543 trạng thái phân biệt); 5/5 biến thể lỗi bị phát hiện"
   ]
  ],
  "bo": [

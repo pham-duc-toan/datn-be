@@ -32,8 +32,8 @@ Java 11+ và `plantuml.jar` (đã dùng bản 1.2025.4) nếu vẽ lại hình, 
 python hinh/sinh_a.py; python hinh/sinh_b.py; python hinh/sinh_c.py; python hinh/ghi_de.py
 cd ..\hinh; java "-Djava.awt.headless=true" -jar plantuml.jar -tpng -charset UTF-8 -o ..\png puml\h*.puml; cd ..\nguon-sinh
 
-# 2. (khi chạy lại kiểm thử) tổng hợp số liệu: log hồi quy E2E, JSON kiểm thử đơn vị, log TLC
-python tong_hop_kiem_thu.py <hoi_quy.log> "<json kiểm thử đơn vị>" <tlc.log>
+# 2. (khi chạy lại kiểm thử) tổng hợp số liệu: log hồi quy E2E, JSON kiểm thử đơn vị
+python tong_hop_kiem_thu.py <hoi_quy.log> "<json kiểm thử đơn vị>"
 
 # 3. dựng docx, rồi để Word cập nhật mục lục và xuất PDF (đường dẫn tuyệt đối)
 python tao_bao_cao.py ..\bao-cao-moi.docx

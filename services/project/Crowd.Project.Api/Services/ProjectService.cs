@@ -520,7 +520,6 @@ namespace Crowd.Project.Api.Services
                 Publish = ThaoTac(p.ChanSuaCauHinh("publish")),
                 WithdrawSubmission = ThaoTac(p.ChanRutGuiDuyet()),
                 EditTags = ThaoTac(p.ChanDoiNhan()),
-                EditPreview = ThaoTac(p.ChanDatXemTruoc()),
                 EditRetention = ThaoTac(p.ChanDatXoaFile()),
                 Pause = ThaoTac(p.ChanTamDung()),
                 Resume = ThaoTac(p.ChanTiepTuc(luc)),
@@ -624,6 +623,7 @@ namespace Crowd.Project.Api.Services
                 EntranceGoldCount = soVangTest,
                 PlatformFeePercent = phi,
                 GateUnitPriceVnd = _settings.SoLon(SettingKeys.GateUnitPriceVnd),
+                GateQuestionsPerSession = _settings.SoNguyen(SettingKeys.GateGoldPerSession) + _settings.SoNguyen(SettingKeys.GateRealPerSession),
                 PlatformFeePerPassVnd = LabelingProject.TinhPhiVnd(duAn.RewardVnd, phi),
                 EstimatedCostVnd = duAn.ChiPhiUocTinhVnd(phi),
                 Limits = new ProjectLimits
@@ -1325,7 +1325,6 @@ namespace Crowd.Project.Api.Services
                 NdaVersion = p.NdaVersion,
                 RequireVerifiedIdentity = p.RequireVerifiedIdentity,
                 ConsentRequired = p.CanDongYCaNhan(),
-                PreviewEnabled = p.PreviewEnabled,
                 PreviewBlockedReason = p.LyDoKhongChoXemTruoc(),
                 Domains = p.Domains,
                 Languages = p.Languages,

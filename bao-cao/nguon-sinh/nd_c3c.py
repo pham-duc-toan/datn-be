@@ -25,7 +25,7 @@ KHOI = [
           "dụng cùng các thành phần hạ tầng, và chạy được trên cụm Kubernetes ba nút (mục 3.4.6); giao diện Next.js chạy ở cổng 5173 và gọi API qua gateway. Dữ liệu mẫu của hệ thống là "
           "dữ liệu thật lấy từ các bộ dữ liệu công khai: ảnh rác thải sinh hoạt TrashNet, ảnh lá đậu Beans, ảnh giống chó mèo Oxford-IIIT Pet, tiêu đề báo điện tử tiếng "
           "Việt có nhãn cảm xúc, bình luận khách mua điện thoại trên Thế Giới Di Động, ghi âm tiếng Việt từ kho VLSP 2020 và cặp câu "
-          "trả lời tiếng Anh của mô hình ngôn ngữ trong bộ Orca DPO [33]. Dữ liệu được giữ nguyên ngôn ngữ của bộ gốc; mỗi dự án gắn thẻ "
+          "trả lời tiếng Anh của mô hình ngôn ngữ trong bộ Orca DPO [32]. Dữ liệu được giữ nguyên ngôn ngữ của bộ gốc; mỗi dự án gắn thẻ "
           "ngôn ngữ tương ứng (tiếng Việt hoặc tiếng Anh) để người gán nhãn lọc dự án phù hợp. Phần dưới trình bày giao diện của các "
           "chức năng đã phân tích, thiết kế ở các mục trên."),
 
@@ -134,10 +134,9 @@ KHOI = [
           "trên bốn cặp cửa sổ thời gian. Mỗi cảnh báo có tài liệu hướng dẫn: nghĩa nghiệp vụ, kiểm tra gì trước, xử lý thế nào."),
 
     ("h3", "3.4.7. Kiểm thử hệ thống"),
-    ("p", "Hệ thống được kiểm thử ở ba mức. Kiểm thử đơn vị kiểm tra các quy tắc nghiệp vụ không cần cơ sở dữ liệu (máy trạng thái dự án, "
+    ("p", "Hệ thống được kiểm thử ở hai mức. Kiểm thử đơn vị kiểm tra các quy tắc nghiệp vụ không cần cơ sở dữ liệu (máy trạng thái dự án, "
           "công thức ký quỹ, ghi kép, kiểm tra nhãn theo tập nhãn, thuật toán chấm và gộp nhãn). Kiểm thử đầu-cuối gọi API thật qua gateway "
-          "trên hệ thống chạy bằng Docker Compose với cơ sở dữ liệu, RabbitMQ, Kafka, MinIO thật. Ngoài ra, dòng tiền khi đóng dự án được kiểm "
-          "chứng hình thức bằng TLA+."),
+          "trên hệ thống chạy bằng Docker Compose với cơ sở dữ liệu, RabbitMQ, Kafka, MinIO thật."),
     ("tbl", "bang_kiem_thu", "Tổng hợp kết quả kiểm thử tự động", ["Loại kiểm thử", "Phạm vi", "Kết quả"], KQ.get("tong_hop", [
         ["Kiểm thử đơn vị .NET", "Các project *.Tests", "(chưa cập nhật)"],
     ]), [2700, 4300, 2600]),
@@ -195,7 +194,7 @@ KHOI = [
           "về ngân hàng, thống kê chi tiêu kèm bảng kê PDF; tích hợp cổng thanh toán VNPay, MoMo, ZaloPay ở môi trường thử nghiệm."),
     ("b", "Mở thêm kênh thu thập nhãn qua cổng vượt link với kho dữ liệu riêng (Redis, ClickHouse); bảo vệ dữ liệu bằng chế độ làm bài "
           "ẩn nội dung khi rời trang hoặc mở công cụ nhà phát triển; bảo mật tài khoản bằng JWT RS256, xác thực hai lớp, thu hồi phiên tức thì và giới hạn tần suất."),
-    ("b", "Xây dựng quy trình kiểm thử và vận hành: kiểm thử đơn vị, kiểm thử đầu-cuối trên hệ thống thật, kiểm chứng hình thức bằng TLA+, "
+    ("b", "Xây dựng quy trình kiểm thử và vận hành: kiểm thử đơn vị, kiểm thử đầu-cuối trên hệ thống thật, "
           "log tập trung bằng ELK; giám sát bằng Prometheus, Grafana, OpenTelemetry và Tempo với cảnh báo qua email theo mục tiêu mức dịch "
           "vụ; chạy trên cụm Kubernetes bằng Helm, nhiều bản mỗi dịch vụ, tự tăng số bản theo tải; dữ liệu mẫu là dữ liệu thật từ các bộ dữ liệu công khai."),
     ("b", "Đo hiệu năng sáu đường nóng bằng k6 trên một máy (số đo dùng để tìm điểm nghẽn và thứ tự mở rộng), kèm mô hình ước tính dung lượng dữ liệu "
@@ -213,7 +212,7 @@ KHOI = [
     ("p", "Hệ thống hiện tại có thể tiếp tục phát triển theo năm hướng chính:"),
     ("b", "*Triển khai lên môi trường thật*: đưa hệ thống lên hạ tầng đám mây với tên miền và chứng chỉ riêng, cụm Kubernetes nhiều máy và "
           "kho dữ liệu dạng dịch vụ có quản lý; dựng quy trình tích hợp và triển khai liên tục (CI/CD) bằng GitHub Actions [28]: mỗi lần "
-          "đẩy mã tự build, chạy kiểm thử đơn vị, kiểm chứng mô hình TLA+ và kiểm thử đầu-cuối trên một hệ thống dựng mới, đạt mới được "
+          "đẩy mã tự build, chạy kiểm thử đơn vị và kiểm thử đầu-cuối trên một hệ thống dựng mới, đạt mới được "
           "đưa lên cụm; chuyển cổng thanh toán sang môi trường thật."),
     ("b", "*Watermark truy vết dữ liệu*: nhúng dấu riêng của từng người xem vào ảnh, âm thanh, video (dấu hiện mờ và dấu chìm chịu được "
           "nén lại, cắt xén), để khi dữ liệu của người thuê bị lộ ra ngoài thì tra ngược được tài khoản đã làm lộ; xử lý dấu ở phía máy "
@@ -263,7 +262,6 @@ KHOI = [
         "Docker Documentation. https://docs.docker.com/",
         "GitHub Actions Documentation. https://docs.github.com/actions",
         "Elastic Stack Documentation. https://www.elastic.co/guide/",
-        "L. Lamport, The TLA+ Home Page. https://lamport.azurewebsites.net/tla/tla.html",
         "A. P. Dawid, A. M. Skene (1979), Maximum Likelihood Estimation of Observer Error-Rates Using the EM Algorithm, "
         "Journal of the Royal Statistical Society, Series C (Applied Statistics), 28(1), 20–28.",
         "K. Krippendorff (2011), Computing Krippendorff's Alpha-Reliability. https://repository.upenn.edu/asc_papers/43/",

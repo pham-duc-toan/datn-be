@@ -81,7 +81,7 @@ KHOI = [
           "(n = 5 còn 99,5 %, tức gần 44 giờ gián đoạn mỗi năm thay vì 9 giờ). Giao tiếp **bất đồng bộ** tách hai bên qua một kênh trung "
           "gian: bên gửi ghi thông điệp vào broker rồi làm tiếp; bên nhận xử lý khi sẵn sàng. Bên nhận tắt thì thông điệp nằm chờ, và "
           "mỗi bên được mở rộng theo tải của riêng nó. Đổi lại, kết quả đến sau (nhất quán sau một khoảng thời gian – eventual "
-          "consistency) và hệ thống phải xử lý thông điệp trùng, đến lệch thứ tự hoặc xử lý mãi không được [35]."),
+          "consistency) và hệ thống phải xử lý thông điệp trùng, đến lệch thứ tự hoặc xử lý mãi không được [34]."),
     ("p", "Khi truyền thông điệp qua mạng, bên gửi không thể phân biệt \"thông điệp bị mất\" với \"thông điệp đã tới nhưng xác nhận bị "
           "mất\". Vì vậy có ba mức đảm bảo giao nhận:"),
     ("b", "**Nhiều nhất một lần** (at-most-once): gửi một lần, không gửi lại. Không trùng nhưng có thể mất – chỉ hợp với dữ liệu mất vài "
@@ -158,7 +158,7 @@ KHOI = [
     ("img", "h2_4_rabbitmq.png", 6.3, "rabbitmq", "Định tuyến sự kiện qua exchange datn.events của RabbitMQ"),
 
     ("h3", "2.2.5. Apache Kafka"),
-    ("p", "Apache Kafka [34] là nền tảng lưu và truyền dòng sự kiện phân tán, xây dựng quanh khái niệm **log**: một dãy bản ghi chỉ nối "
+    ("p", "Apache Kafka [33] là nền tảng lưu và truyền dòng sự kiện phân tán, xây dựng quanh khái niệm **log**: một dãy bản ghi chỉ nối "
           "thêm vào cuối, mỗi bản ghi có số thứ tự tăng dần gọi là **offset**. Một topic được chia thành nhiều **phân vùng** "
           "(partition), mỗi phân vùng là một log riêng; producer chọn phân vùng theo băm của khoá bản ghi, nên mọi bản ghi cùng khoá "
           "nằm cùng phân vùng và giữ đúng thứ tự. Khác RabbitMQ, đọc không xoá bản ghi: bản ghi được giữ theo thời hạn hoặc dung lượng "
@@ -350,7 +350,7 @@ KHOI = [
           "trực quan hoá. Mọi dịch vụ ghi log dạng JSON có kèm correlation ID, nhờ đó có thể lần theo một yêu cầu hoặc một sự kiện lỗi "
           "đi qua nhiều dịch vụ; thông điệp rơi vào hàng đợi lỗi cũng được ghi log mức Error để đội kỹ thuật tra cứu."),
     ("h3", "2.6.3. Kubernetes và Helm"),
-    ("p", "Kubernetes [41] là nền tảng điều phối container. Người vận hành khai báo trạng thái mong muốn – mỗi dịch vụ chạy mấy bản, "
+    ("p", "Kubernetes [40] là nền tảng điều phối container. Người vận hành khai báo trạng thái mong muốn – mỗi dịch vụ chạy mấy bản, "
           "được dùng bao nhiêu CPU và bộ nhớ, kiểm tra sống bằng cách nào – và Kubernetes liên tục đưa hệ thống về trạng thái đó: khởi động lại "
           "container hỏng, dựng lại bản trên nút khác khi một nút chết, cập nhật phiên bản mới cuốn chiếu từng bản. Các khái niệm đồ án sử dụng:"),
     ("b", "*Pod* là đơn vị chạy nhỏ nhất (một container của dịch vụ); *Deployment* giữ đúng số pod của một dịch vụ và thực hiện cập nhật cuốn "
@@ -359,27 +359,22 @@ KHOI = [
           "lời thì khởi động lại pod, *readiness* hỏi \"đã sẵn sàng nhận yêu cầu chưa\" – chưa thì pod bị rút khỏi danh sách nhận yêu cầu."),
     ("b", "*HorizontalPodAutoscaler (HPA)* tự tăng, giảm số bản theo mức dùng CPU; *PodDisruptionBudget* giữ tối thiểu một số bản luôn chạy "
           "khi nút được bảo trì."),
-    ("p", "Helm [42] đóng gói các bản khai báo Kubernetes thành *chart* có tham số. Đồ án dùng một chart chung cho mười ba dịch vụ, mỗi dịch vụ "
+    ("p", "Helm [41] đóng gói các bản khai báo Kubernetes thành *chart* có tham số. Đồ án dùng một chart chung cho mười ba dịch vụ, mỗi dịch vụ "
           "một file giá trị riêng (cổng, số bản, giới hạn tài nguyên, biến môi trường). Cụm chạy trên máy cá nhân bằng kind (Kubernetes in Docker), "
           "mỗi nút của cụm là một container."),
     ("h3", "2.6.4. Prometheus, Grafana và OpenTelemetry"),
     ("p", "Giám sát một hệ thống phân tán dựa trên ba loại tín hiệu: *số liệu* (metrics) cho biết hệ thống có khoẻ không, *dấu vết* (traces) cho biết "
           "một yêu cầu đã đi qua những dịch vụ nào và chậm hay hỏng ở bước nào, *log* cho biết bên trong mỗi bước đã xảy ra chuyện gì."),
-    ("p", "Prometheus [43] là cơ sở dữ liệu chuỗi thời gian theo mô hình *kéo*: mỗi dịch vụ mở một địa chỉ /metrics chứa giá trị hiện tại của các bộ "
+    ("p", "Prometheus [42] là cơ sở dữ liệu chuỗi thời gian theo mô hình *kéo*: mỗi dịch vụ mở một địa chỉ /metrics chứa giá trị hiện tại của các bộ "
           "đếm và đồng hồ đo; Prometheus định kỳ đọc, lưu mỗi giá trị kèm thời điểm và các nhãn (tên dịch vụ, kết quả…), đồng thời tính các luật "
-          "cảnh báo; Alertmanager gom nhóm cảnh báo, chống gửi trùng và gửi thông báo. Grafana [45] dựng bảng theo dõi từ nhiều nguồn dữ liệu."),
-    ("p", "OpenTelemetry [44] là chuẩn mở để sinh số liệu và dấu vết, không phụ thuộc nơi lưu. Một dấu vết gồm nhiều *span* có chung mã vết; mã này "
+          "cảnh báo; Alertmanager gom nhóm cảnh báo, chống gửi trùng và gửi thông báo. Grafana [44] dựng bảng theo dõi từ nhiều nguồn dữ liệu."),
+    ("p", "OpenTelemetry [43] là chuẩn mở để sinh số liệu và dấu vết, không phụ thuộc nơi lưu. Một dấu vết gồm nhiều *span* có chung mã vết; mã này "
           "được truyền giữa các dịch vụ qua tiêu đề traceparent theo chuẩn W3C Trace Context, cả qua lời gọi HTTP, gRPC lẫn tin nhắn RabbitMQ, Kafka. "
-          "Dấu vết được gửi về OpenTelemetry Collector để lọc, rồi lưu ở Grafana Tempo [45]."),
-    ("p", "*Mục tiêu mức dịch vụ* (Service Level Objective – SLO) [46] đặt ra tỉ lệ yêu cầu thành công phải đạt trong một khoảng thời gian, ví dụ 99,5 % "
+          "Dấu vết được gửi về OpenTelemetry Collector để lọc, rồi lưu ở Grafana Tempo [44]."),
+    ("p", "*Mục tiêu mức dịch vụ* (Service Level Objective – SLO) [45] đặt ra tỉ lệ yêu cầu thành công phải đạt trong một khoảng thời gian, ví dụ 99,5 % "
           "lượt nộp bài trong ba ngày. Phần còn lại (0,5 %) là *ngân sách lỗi*. Thay vì báo động mỗi khi tỉ lệ lỗi vượt một ngưỡng tức thời, hệ thống "
           "cảnh báo theo *tốc độ tiêu hao ngân sách* đo trên đồng thời một cửa sổ dài và một cửa sổ ngắn: lỗi kéo dài thì báo, lỗi thoáng qua thì "
           "không, nhờ đó giảm báo động giả."),
-    ("h3", "2.6.5. TLA+"),
-    ("p", "TLA+ [30] là ngôn ngữ đặc tả hình thức do Leslie Lamport phát triển, dùng để mô tả và kiểm chứng các hệ thống đồng thời, phân "
-          "tán; bộ kiểm chứng mô hình TLC duyệt mọi trạng thái có thể xảy ra để tìm vi phạm bất biến. Đồ án đặc tả dòng tiền khi đóng "
-          "dự án bằng TLA+, nhờ đó phát hiện một kịch bản sự kiện đến lệch thứ tự khiến người gán nhãn có thể không được trả tiền và "
-          "bổ sung trạng thái ký quỹ \"đang đóng\" để khắc phục."),
 
     ("h2", "2.7. Cơ sở lý thuyết về đảm bảo chất lượng nhãn"),
     ("h3", "2.7.1. Gộp nhãn theo đa số và câu hỏi vàng"),
@@ -402,8 +397,8 @@ KHOI = [
           "ánh phong độ hiện tại. Cách cập nhật này chỉ cần điểm cũ và kết quả của bài vừa chấm, không phải đọc lại toàn bộ lịch sử bài "
           "làm. Trọng số w, điểm khởi đầu, ba hệ số α và hai mốc số câu là cài đặt hệ thống quản trị viên chỉnh được."),
     ("h3", "2.7.3. Các mô hình đã cân nhắc nhưng không dùng"),
-    ("p", "Mô hình Dawid–Skene [31] ước lượng đồng thời nhãn đúng của từng mẫu và ma trận nhầm lẫn của từng người gán nhãn bằng thuật "
-          "toán Expectation–Maximization; thư viện Crowd-Kit [22] có sẵn cài đặt. Hệ số Krippendorff's alpha [32] α = 1 − Do / De đo mức "
+    ("p", "Mô hình Dawid–Skene [30] ước lượng đồng thời nhãn đúng của từng mẫu và ma trận nhầm lẫn của từng người gán nhãn bằng thuật "
+          "toán Expectation–Maximization; thư viện Crowd-Kit [22] có sẵn cài đặt. Hệ số Krippendorff's alpha [31] α = 1 − Do / De đo mức "
           "đồng thuận đã trừ phần trùng hợp ngẫu nhiên. Đồ án đã cài đặt thử cả hai cùng Fleiss' kappa và STAPLE, sau đó bỏ khỏi bản "
           "cuối vì: (1) chúng không ảnh hưởng tới việc chấm và trả thưởng, chỉ để báo cáo; (2) Dawid–Skene chỉ áp dụng cho công cụ chọn "
           "một giá trị và cần mỗi người có đủ nhãn mới ước lượng ổn định, trong khi một bài làm thường ngắn; (3) các con số này khó "
@@ -411,12 +406,12 @@ KHOI = [
 
     ("h2", "2.8. Cơ sở lý thuyết về hệ gợi ý"),
     ("p", "Chợ dự án của nền tảng có thể có hàng nghìn dự án đang mở cùng lúc, trong khi mỗi người gán nhãn chỉ lướt qua vài chục "
-          "thẻ trong một lần mở ứng dụng. Hệ gợi ý (recommender system) [36] có nhiệm vụ chọn và xếp thứ tự những dự án mà người đó "
+          "thẻ trong một lần mở ứng dụng. Hệ gợi ý (recommender system) [35] có nhiệm vụ chọn và xếp thứ tự những dự án mà người đó "
           "nhiều khả năng muốn làm và làm được nhất. Mục này trình bày các khái niệm nền mà thiết kế ở Chương 3 dựa vào."),
 
     ("h3", "2.8.1. Kiến trúc nhiều tầng của hệ gợi ý"),
     ("p", "Các hệ gợi ý lớn (video, thương mại điện tử, mạng xã hội) đều tổ chức theo nhiều tầng có chi phí tăng dần và số ứng viên "
-          "giảm dần [37]:"),
+          "giảm dần [36]:"),
     ("b", "**Lấy ứng viên** (candidate generation): từ hàng triệu mục chọn nhanh vài trăm mục có liên quan bằng các phép rẻ – lọc theo "
           "điều kiện, chỉ mục ngược, tìm láng giềng gần trên vector nhúng."),
     ("b", "**Xếp hạng** (ranking): với từng ứng viên tính một vector đặc trưng của cặp (người, mục) và cho mô hình dự đoán xác suất "
@@ -466,7 +461,7 @@ KHOI = [
           "dồn nhiều cây nhỏ, mỗi cây sửa phần sai của các cây trước; LightGBM [21] là cài đặt nhanh nhờ chia giá trị đặc trưng thành "
           "các ô (histogram) và mọc cây theo lá. Cây bắt được tương tác phi tuyến giữa đặc trưng (ví dụ thưởng cao chỉ hấp dẫn khi số "
           "câu vừa phải) nhưng cần nhiều dữ liệu hơn và dễ học thuộc khi dữ liệu ít."),
-    ("p", "Mô hình được so bằng **AUC** – diện tích dưới đường ROC [40], bằng xác suất mô hình cho một mẫu dương ngẫu nhiên điểm cao "
+    ("p", "Mô hình được so bằng **AUC** – diện tích dưới đường ROC [39], bằng xác suất mô hình cho một mẫu dương ngẫu nhiên điểm cao "
           "hơn một mẫu âm ngẫu nhiên. AUC = 0,5 là đoán ngẫu nhiên, 1,0 là xếp đúng hoàn toàn. AUC chỉ phụ thuộc thứ tự, không phụ "
           "thuộc tỉ lệ mẫu dương, nên hợp với dữ liệu lệch như \"thấy → bắt đầu\" (thường chỉ vài phần trăm). Dữ liệu kiểm tra phải "
           "chia **theo thời gian** (học trên quá khứ, kiểm trên giai đoạn sau) để không lấy thông tin tương lai."),
@@ -481,7 +476,7 @@ KHOI = [
 
     ("h3", "2.8.7. Thử nghiệm A/B và kiểm định hai tỉ lệ"),
     ("p", "Một mô hình tốt hơn trên dữ liệu cũ chưa chắc tốt hơn khi chạy thật, vì dữ liệu cũ được sinh ra bởi chính cách xếp cũ. "
-          "Thử nghiệm A/B [39] chia ngẫu nhiên người dùng thành nhóm đối chứng (cách cũ) và nhóm thử (cách mới), rồi so một chỉ số "
+          "Thử nghiệm A/B [38] chia ngẫu nhiên người dùng thành nhóm đối chứng (cách cũ) và nhóm thử (cách mới), rồi so một chỉ số "
           "mục tiêu – ở đây là tỉ lệ \"thấy thẻ → bắt đầu làm trong 24 giờ\". Với n₁, n₂ lượt thấy và tỉ lệ p₁, p₂, kiểm định z hai "
           "tỉ lệ dùng tỉ lệ gộp p̂ = (x₁ + x₂) / (n₁ + n₂):"),
     ("ct", "z = (p₂ − p₁) / √( p̂ (1 − p̂) (1/n₁ + 1/n₂) )"),
@@ -490,7 +485,7 @@ KHOI = [
 
     ("h3", "2.8.8. HyperLogLog và kho đặc trưng"),
     ("p", "Để biết một dự án đã được bao nhiêu người **khác nhau** thấy, đếm chính xác cần lưu tập mã người – bộ nhớ tăng theo số "
-          "người. **HyperLogLog** [38] ước lượng số phần tử khác nhau bằng cách băm từng phần tử và ghi nhận độ dài dãy bit 0 đầu "
+          "người. **HyperLogLog** [37] ước lượng số phần tử khác nhau bằng cách băm từng phần tử và ghi nhận độ dài dãy bit 0 đầu "
           "tiên dài nhất trong mỗi ô; với 12 KB bộ nhớ, sai số chuẩn khoảng 0,81 % bất kể có bao nhiêu phần tử. Redis có sẵn cấu "
           "trúc này (PFADD, PFCOUNT)."),
     ("p", "**Kho đặc trưng** (feature store) là tầng lưu các đặc trưng đã tính sẵn của từng thực thể để mô hình đọc khi phục vụ, theo "
@@ -506,7 +501,7 @@ KHOI = [
     ("p", "Tiếp theo, chương đã giới thiệu các công nghệ frontend (HTML, CSS, Tailwind CSS, TypeScript, React, Next.js, shadcn/ui, Konva) "
           "và backend (C#, .NET 10, ASP.NET Core, Entity Framework Core, Ocelot, JWT, Python, FastAPI cùng các thư viện học máy). So với "
           "một hệ thống thông thường, đồ án sử dụng thêm nhiều loại kho dữ liệu theo đúng đặc điểm truy cập (PostgreSQL, Redis, "
-          "ClickHouse, MinIO), các công cụ triển khai và vận hành (Docker, Kubernetes, Helm, ELK, Prometheus, Grafana, OpenTelemetry) và kiểm chứng hình thức bằng TLA+. "
+          "ClickHouse, MinIO), các công cụ triển khai và vận hành (Docker, Kubernetes, Helm, ELK, Prometheus, Grafana, OpenTelemetry). "
           "Cuối cùng là cơ sở lý thuyết về đảm bảo chất lượng nhãn (gộp đa số, câu hỏi vàng, điểm uy tín trung bình trượt, các mô "
           "hình đã cân nhắc) và về hệ gợi ý (kiến trúc nhiều tầng, lọc theo nội dung, Beta–Bernoulli và quên dần, xếp theo giá trị "
           "kỳ vọng, logistic / LightGBM / AUC, khai thác – khám phá, A/B, HyperLogLog). Đây là nền tảng để phân tích, thiết kế và cài đặt hệ thống ở chương tiếp theo."),

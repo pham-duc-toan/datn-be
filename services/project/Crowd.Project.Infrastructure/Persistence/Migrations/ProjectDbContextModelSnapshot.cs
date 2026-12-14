@@ -1271,10 +1271,6 @@ namespace Crowd.Project.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("platform_fee_percent");
 
-                    b.Property<bool>("PreviewEnabled")
-                        .HasColumnType("boolean")
-                        .HasColumnName("preview_enabled");
-
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("published_at");

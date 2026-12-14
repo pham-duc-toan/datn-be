@@ -165,10 +165,10 @@ try:
          cho(lambda: ch(f"SELECT countIf(kind = 'start') > 0 AND countIf(kind = 'submit') > 0 FROM reco_events WHERE user_id = '{lab['id']}'") == "1", 30))
 
     # =================================================================================
-    print("\n[6] Mau xem truoc (P1) — tu lay 1 mau, nguoi thue chi bat / tat; the co toan bo cau hoi + cong cu")
+    print("\n[6] Mau xem truoc (P1) — moi du an LUON hien 1 mau tu lay (khong co cong tac); the co toan bo cau hoi + cong cu")
     P = duan[1]
     ct = requests.get(G + f"/projects/{P}", headers=biz["h"]).json()
-    kiem("mac dinh bat xem truoc, du an duoc phep", ct.get("previewEnabled") is True and ct.get("previewBlockedReason") is None, ct.get("previewEnabled"))
+    kiem("du an duoc phep xem truoc (khong co truong previewEnabled nua)", "previewEnabled" not in ct and ct.get("previewBlockedReason") is None, ct.get("previewBlockedReason"))
     nap_lai_goi_y()
     tp = next((x for x in feed(lab)[0] if x["id"] == P), None)
     kiem("the feed co DUNG 1 mau xem truoc (tu lay, van ban co doan trich)",
@@ -178,22 +178,19 @@ try:
          and tp["tools"][0]["classes"] == ["a", "b"], tp and tp["tools"])
     kiem("mau xem truoc khong bao gio la cau vang",
          sql("project", f"select count(*) from gold_items g join v_reco_preview_samples v on v.sample_id = g.sample_id") == "0")
-    r = requests.put(G + f"/projects/{P}/preview", headers=biz["h"], json={"enabled": False})
-    kiem("nguoi thue tat xem truoc", r.status_code == 200 and r.json()["enabled"] is False and r.json()["showing"] is False, r.text)
+    for ai, hd in (("nguoi thue", biz["h"]), ("labeler", lab["h"])):
+        r = requests.put(G + f"/projects/{P}/preview", headers=hd, json={"enabled": False})
+        kiem(f"khong con API bat / tat xem truoc ({ai} → 404 / 405)", r.status_code in (404, 405), r.status_code)
     nap_lai_goi_y()
     tp = next((x for x in feed(lab)[0] if x["id"] == P), None)
-    kiem("tat → the khong con mau nhung van co cau hoi + cong cu", tp and tp["previews"] == [] and tp["tools"], tp and (tp["previews"], tp["tools"]))
-    r = requests.put(G + f"/projects/{P}/preview", headers=biz["h"], json={"enabled": True})
-    kiem("bat lai sau publish van duoc", r.status_code == 200 and r.json()["showing"] is True, r.text)
-    kiem("labeler khong bat / tat duoc", requests.put(G + f"/projects/{P}/preview", headers=lab["h"], json={"enabled": False}).status_code == 403)
+    kiem("sau khi thu tat khong duoc: the VAN con mau xem truoc", tp and len(tp["previews"]) == 1, tp and tp["previews"])
+    cot = sql("project", "select count(*) from information_schema.columns where table_name = 'projects' and column_name = 'preview_enabled'")
+    kiem("cot projects.preview_enabled da bo", cot == "0", cot)
     nda, _ = tao_du_an(biz, "GY-NDA", {"n1": f"nda {TAG}", "n2": f"nda2 {TAG}"})
     requests.patch(G + f"/projects/{nda}", headers=biz["h"], json={"protection": {"sensitiveContent": False, "contentWarning": None, "ndaRequired": True,
                    "ndaText": "Khong tiet lo.", "requireVerifiedIdentity": False}}).raise_for_status()
     cn = requests.get(G + f"/projects/{nda}", headers=biz["h"]).json()
-    r = requests.put(G + f"/projects/{nda}/preview", headers=biz["h"], json={"enabled": True})
-    kiem("du an NDA: bao ly do, khong bat duoc",
-         cn.get("previewBlockedReason") == "xem_truoc_khi_co_nda" and r.status_code == 400 and r.json().get("code") == "xem_truoc_khi_co_nda", r.text)
-    kiem("du an NDA: tat thi luon duoc", requests.put(G + f"/projects/{nda}/preview", headers=biz["h"], json={"enabled": False}).status_code == 200)
+    kiem("du an NDA: khong hien mau, bao ly do", cn.get("previewBlockedReason") == "xem_truoc_khi_co_nda", cn.get("previewBlockedReason"))
 
     print("\n[6b] Tab Moi nhat — cung dang the, moi publish truoc, khong lap")
     nap_lai_goi_y()

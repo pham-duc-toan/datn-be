@@ -41,7 +41,6 @@ namespace Crowd.Project.Domain.Projects
             _domains = new List<string>();
             _languages = new List<string>();
             _matchThresholds = new Dictionary<string, double>(StringComparer.Ordinal);
-            PreviewEnabled = true;
         }
 
         public Guid Id { get; private set; }
@@ -267,13 +266,11 @@ namespace Crowd.Project.Domain.Projects
         // ---- Mau xem truoc tren cho du an (P1, kien truc 3.39) ----
 
         /// <summary>
-        /// Nguoi thue CHO PHEP hien mau xem truoc tren the cho du an (mac dinh bat). He thong tu lay MOT mau that (khong
-        /// phai cau vang) — khong chon tay. Du an NDA / noi dung nhay cam / rieng tu KHONG BAO GIO hien mau du co nay bat
-        /// (view v_reco_preview_samples loc lai lan nua). Cau hoi + cong cu luon hien (trang chi tiet du an da cong khai).
+        /// Moi du an LUON hien MOT mau xem truoc that (khong phai cau vang) tren the cho — he thong tu lay, nguoi thue khong
+        /// bat / tat va khong chon tay. Chi du an NDA / noi dung nhay cam / rieng tu KHONG hien mau (view
+        /// v_reco_preview_samples loc lai lan nua). Cau hoi + cong cu luon hien (trang chi tiet du an da cong khai).
+        /// Du an co duoc phep hien mau xem truoc khong (null = duoc; khac null = ma ly do).
         /// </summary>
-        public bool PreviewEnabled { get; private set; }
-
-        /// <summary>Du an co duoc phep hien mau xem truoc khong (null = duoc; khac null = ma ly do).</summary>
         public string? LyDoKhongChoXemTruoc()
         {
             if (NdaRequired)
@@ -294,31 +291,10 @@ namespace Crowd.Project.Domain.Projects
             return null;
         }
 
-        /// <summary>Mau xem truoc THAT SU hien tren the cho: nguoi thue bat va du an duoc phep.</summary>
+        /// <summary>Mau xem truoc THAT SU hien tren the cho: du an duoc phep (khong NDA, nhay cam, rieng tu).</summary>
         public bool HienMauXemTruoc()
         {
-            return PreviewEnabled && LyDoKhongChoXemTruoc() == null;
-        }
-
-        /// <summary>
-        /// Bat / tat mau xem truoc — doi duoc bat cu luc nao truoc khi du an ket thuc (khong phai luat cua labeler nen khong
-        /// bi khoa sau publish). Bat khi du an co NDA / nhay cam / rieng tu → loi kem ly do.
-        /// </summary>
-        public void DatXemTruoc(bool bat, DateTimeOffset luc)
-        {
-            Nem(ChanDatXemTruoc());
-
-            if (bat)
-            {
-                string? lyDo = LyDoKhongChoXemTruoc();
-                if (lyDo != null)
-                {
-                    throw new InvalidValueException(lyDo, "Dự án có NDA, nội dung nhạy cảm hoặc riêng tư không cho xem trước mẫu.");
-                }
-            }
-
-            PreviewEnabled = bat;
-            UpdatedAt = luc;
+            return LyDoKhongChoXemTruoc() == null;
         }
 
         // ---- Dau vet vong doi ----
@@ -1394,13 +1370,6 @@ namespace Crowd.Project.Domain.Projects
         public RuleViolationException? ChanDoiNhan()
         {
             return DaKetThuc() ? KhongTheKhi("đổi nhãn chủ đề") : null;
-        }
-
-        public RuleViolationException? ChanDatXemTruoc()
-        {
-            return DaKetThuc()
-                ? new RuleViolationException("du_an_da_ket_thuc", "Dự án đã kết thúc, không đổi xem trước được nữa.")
-                : null;
         }
 
         public RuleViolationException? ChanDatXoaFile()

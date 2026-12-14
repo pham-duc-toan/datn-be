@@ -199,9 +199,6 @@ namespace Crowd.Project.Api.Dtos
         /// <summary>Phai tu dong y dieu khoan (POST /projects/{id}/consent) truoc khi vao.</summary>
         public bool ConsentRequired { get; init; }
 
-        /// <summary>Nguoi thue bat mau xem truoc tren the cho du an (P1, 3.39 — he thong tu lay MOT mau).</summary>
-        public bool PreviewEnabled { get; init; }
-
         /// <summary>Ma ly do du an KHONG duoc hien mau xem truoc (NDA / nhay cam / rieng tu); null = duoc.</summary>
         public string? PreviewBlockedReason { get; init; }
 
@@ -293,8 +290,6 @@ namespace Crowd.Project.Api.Dtos
         public required ThaoTacResponse WithdrawSubmission { get; init; }
 
         public required ThaoTacResponse EditTags { get; init; }
-
-        public required ThaoTacResponse EditPreview { get; init; }
 
         public required ThaoTacResponse EditRetention { get; init; }
 
@@ -397,6 +392,12 @@ namespace Crowd.Project.Api.Dtos
 
         /// <summary>Don gia moi nhan khach vang lai (cong link) do ADMIN dat — nguoi thue chi duoc thong bao.</summary>
         public required long GateUnitPriceVnd { get; init; }
+
+        /// <summary>
+        /// So cau khach vang lai phai giai MOI luot vuot link = cau vang (gate.gold_per_session) + cau that
+        /// (gate.real_per_session) — doc thang tu setting, admin doi thi frontend thay ngay.
+        /// </summary>
+        public required int GateQuestionsPerSession { get; init; }
 
         /// <summary>Tien ky quy = so suat x (thuong + phi) + ngan sach cong link.</summary>
         public required long EstimatedCostVnd { get; init; }
