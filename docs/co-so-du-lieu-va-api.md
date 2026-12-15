@@ -227,6 +227,15 @@ View của project cho reco (role `reco_reader`, chỉ SELECT): `v_reco_projects
 - **media**: không có bảng. Token xem file là chuỗi **ký bằng khoá `MEDIA_GRANT_KEY`** (đã mã hoá, tự hết hạn), nên không cần lưu. Từ C23 media-svc không còn watermark / bộ đệm đĩa / volume `media-cache`: phát một kiểu duy nhất là proxy file gốc từ MinIO (có `Range`); bản xem trước dùng chung ghi MinIO `_preview/v2/`.
 - **gateway**: Redis `redis-gateway` chỉ chứa bộ đếm rate limit; mốc thu hồi phiên nạp từ identity lúc khởi động.
 
+### 2.15 assistant (`assistant_db`) — kiến trúc 3.80
+
+| Bảng | Cột chính | Ý nghĩa |
+|---|---|---|
+| `conversations` | `id` PK; `user_id`; `role` (`business` / `labeler` / `admin`, chốt lúc tạo); `title?` (câu hỏi đầu cắt 60 ký tự); `created_at`, `last_message_at`; `last_seq`; `busy_until?` (giữ lượt); `last_client_message_id?`, `last_question_seq?`, `last_reply_seq?` (chống gửi trùng; `last_reply_seq` trống = câu đó chưa có câu trả lời) | Một cuộc trò chuyện với trợ lý. Index `(user_id, last_message_at DESC, id DESC)` cho danh sách keyset, `(last_message_at)` cho worker dọn |
+| `messages` | `id`, `created_at` (PK 2 cột); `conversation_id`; `seq`; `sender` (`user` / `assistant`); `text`; `page?` (trang FE lúc hỏi); `actions?` jsonb (thẻ `{label, href}`); `tools_used?` text[] | Tin nhắn. **Chia phân vùng RANGE theo ngày UTC** (`messages_pYYYYMMDD`), không FK, không phân vùng DEFAULT; index `(conversation_id, seq)` trên từng phân vùng. Không lưu dữ liệu công cụ trả về. Phân vùng quá `assistant.retention_days` bị bỏ nguyên (worker `PhanVungWorker`) |
+
+Kiến thức nghiệp vụ theo vai + trang không nằm trong DB: file `KienThuc/{business,labeler,admin}.json` đóng trong image, nạp RAM lúc khởi động.
+
 ---
 
 ## 3. API HTTP
@@ -255,6 +264,7 @@ Mọi API client đi qua **gateway** (`:8080`, ở demo là `:18080`). Gateway k
 | `/notifications/*` | notification | Bearer |
 | `/admin/*`, `/templates`, `/tags` | admin | Bearer |
 | `/quality/*` | quality | Bearer |
+| `/assistant/*` | assistant | Bearer (route `Timeout` 90 s) |
 
 `ml` không có route ngoài. Nó chỉ nhận gọi nội bộ từ quality.
 
@@ -286,6 +296,8 @@ Mọi API client đi qua **gateway** (`:8080`, ở demo là `:18080`). Gateway k
 
 **reco** — `GET /projects/feed?cursor=&pageSize=&order=` (`for_you` mặc định = feed cá nhân hoá, gợi ý sập thì trả danh sách không cá nhân hoá thay vì 500 — 3.59; `newest` = tab Mới nhất cùng dạng thẻ; `liked` = dự án đã thích, sắp hết hạn trước; không có số người làm), `PUT|DELETE /reco/likes/{projectId}` (thích / bỏ thích, 3.40), nội bộ `POST /reco/internal/remind-liked` (chạy ngay một vòng nhắc), `POST /reco/events` (lượt hiện / mở / không quan tâm theo lô, ≤ 100). Nội bộ (`X-Internal-Key`): `GET /reco/internal/catalog`, `POST /reco/internal/refresh`.
 
+**assistant** (3.80) — `POST /assistant/conversations` → 201; `GET /assistant/conversations?cursor=&limit=` (keyset, `nextCursor`); `GET /assistant/conversations/{id}/messages?beforeSeq=&limit=` (`hasMore`); `POST /assistant/conversations/{id}/messages {clientMessageId, text, page}` → `{question, reply}` (409 `dang_tra_loi`, 503 `tro_ly_ban`); `DELETE /assistant/conversations/{id}` → 204; `GET /assistant/suggestions?page=` (câu hỏi mẫu của trang). Cuộc trò chuyện của người khác → 404.
+
 **media** — `GET /media/xt/{token}` (bản xem trước DÙNG CHUNG trên thẻ chợ — ảnh 1080 / clip 15 giây, `Cache-Control: public`, 3.40), `GET /media/v/{token}` (xem file gốc qua proxy, có `Range`; token hết hạn → 410 `link_het_han`; từ C23 không còn watermark / HLS / API giải mã), `GET /health`. **ml** (nội bộ) — `GET /internal/model`, `POST /internal/embeddings`, `POST /internal/reco/train` (chạy ngay một lần học mô hình gợi ý; bình thường chạy mỗi đêm; 409 `dang_hoc` nếu có lần học khác đang chạy — 3.77).
 
 ---
@@ -306,6 +318,7 @@ Mọi API client đi qua **gateway** (`:8080`, ở demo là `:18080`). Gateway k
 | ledger | identity | `GET /internal/users/{id}/invoice-buyer` | Họ tên đã xác minh + email người thuê, in lên bản kê chi tiêu khi xuất (3.72) |
 | quality | project | **gRPC** `QualityData` (`project:9102`, HTTP/2, metadata `x-internal-key`): `GetProject`, `ListSubmittedAttempts`, `StreamLabels` (stream), `FindSharedSubmitters`, `GetLabelerSubmissionStats` | Đọc đề bài, bài nộp, nhãn lúc chấm / áp dụng chấm (kết quả từng bài để cập nhật uy tín) / xét gian lận — thay các bảng bản sao (3.22). Chỉ worker và lần chấm gọi, không phải đường nóng; project-svc lỗi thì việc nằm trong hàng chờ, vòng sau làm tiếp. Báo cáo chất lượng gọi lúc chủ dự án mở (lỗi → 503) |
 | gate | project, ledger, link | **đọc view** `v_gate_*` (role `gate_reader`) | Nạp bộ nhớ cổng link lúc khởi động (warm-up) và mỗi `gate.cache_refresh_interval` (3.32, thay gRPC `GateData`) |
+| assistant | identity, project, ledger, payment, link, admin, reco | **API GET công khai** (không phải `/internal`) gọi thẳng dịch vụ, chuyển nguyên `Authorization` của người dùng | Công cụ đọc của trợ lý (3.80): chỉ GET, chỉ dữ liệu người dùng được xem; không phải đường nóng nghiệp vụ. Dịch vụ chủ lỗi → công cụ báo lỗi cho model, câu trả lời vẫn ra |
 | quality | ml | `POST /internal/embeddings` | Nhúng câu trả lời mở để chấm theo nghĩa. Lỗi thì worker thử lại vòng sau, không làm hỏng việc chấm |
 | admin | identity, project, ledger, quality | **gRPC** `StatsSource.GetCoverage` + `GetDailyStats` (`identity:9101`, `project:9102`, `ledger:9105`, `quality:9201`, cùng khoá) | Job 00:00 / nút "Tổng hợp ngay" (việc nền, không trên đường request): mỗi service đếm trên chỉ mục của mình các ngày **đã chốt** (`ready_through`; hỏi quá → `FAILED_PRECONDITION`), admin ghi vào `admin.thong_ke_ngay` (3.57) |
 | gate, link | (ngoài) | Turnstile, kiểm URL | Chống bot và kiểm link đích. Mỗi lần gọi ra ngoài (cả cổng thanh toán, nhập nguồn ngoài, SMTP) là một bản ghi lịch sử request chiều "ra" (3.56) |

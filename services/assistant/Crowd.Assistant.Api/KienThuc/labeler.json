@@ -1,0 +1,271 @@
+{
+  "vai": "labeler",
+  "tongQuan": "Labeler là người làm việc gán nhãn dữ liệu để kiếm tiền. Quy trình: vào Chợ dự án, chọn dự án phù hợp (thưởng, số câu, hạn chót, điều kiện), tham gia (tuỳ dự án: vào thẳng, xin tham gia chờ người thuê duyệt, hoặc dùng mã mời), làm hết các câu rồi nộp một bài. Bài được chấm khi dự án đóng: bài đạt (giống đa số người làm từ mức quy định trở lên và không sai câu kiểm tra) và nằm trong số suất thưởng thì nhận tiền thưởng vào ví. Điểm uy tín và cấp độ tăng theo số bài đạt; cấp cao hơn mở thêm dự án. Tiền thu nhập nằm trong ví, rút về tài khoản ngân hàng khi đủ mức rút tối thiểu; lệnh rút nhỏ có thể được duyệt tự động, lệnh lớn chờ admin duyệt. Ngoài ra labeler có thể kiếm tiền thêm bằng cách rút gọn link và giới thiệu bạn bè. Các con số cụ thể (mức rút tối thiểu, điều kiện lên cấp, thưởng link...) là giá trị mặc định mà quản trị có thể điều chỉnh, nên lấy từ công cụ hoặc từ màn hình thay vì tự nhớ.",
+  "trang": [
+    {
+      "ma": "cho_du_an",
+      "duongDan": "/cho",
+      "ten": "Chợ dự án",
+      "noiDung": "Trang chính của labeler: nơi lướt và chọn dự án để làm. Có ô tìm kiếm, mở rộng sang trang Tìm kiếm với nhiều bộ lọc. Mỗi dự án hiện tên, thưởng, số câu, hạn chót; bấm vào để xem chi tiết và tham gia. Có thể bấm tim để lưu dự án vào danh sách đã thích.",
+      "tab": {
+        "goi-y": "Dành cho bạn: dự án được xếp riêng theo sở thích và lịch sử làm của bạn. Nếu bộ gợi ý đang bận thì chuyển sang Mới nhất.",
+        "moi": "Mới nhất: các dự án mới đăng, chưa lọc theo sở thích."
+      },
+      "congCuUuTien": ["tim_du_an"],
+      "cauHoiMau": [
+        "Tìm dự án gán nhãn ảnh",
+        "Dự án nào thưởng cao đang mở?",
+        "Dự án nào ít câu để làm nhanh?"
+      ]
+    },
+    {
+      "ma": "tim_kiem",
+      "duongDan": "/cho/tim-kiem",
+      "ten": "Tìm kiếm dự án",
+      "noiDung": "Tìm dự án theo từ khoá và lọc: loại dữ liệu, lĩnh vực, ngôn ngữ, công cụ gán nhãn, thưởng tối thiểu, số câu tối đa, và chỉ lấy dự án không cần bài test đầu vào. Sắp xếp được theo: Phù hợp nhất, Thưởng cao trước, Sắp hết hạn trước, Mới đăng trước. Trang cho biết có bao nhiêu dự án khớp; nếu không thấy gì thì thử bỏ bớt bộ lọc hoặc đổi từ khoá.",
+      "tab": {},
+      "congCuUuTien": ["tim_du_an"],
+      "cauHoiMau": [
+        "Tìm dự án thưởng trên 50.000 đồng",
+        "Có dự án nào không cần làm bài test đầu vào không?"
+      ]
+    },
+    {
+      "ma": "chi_tiet_cho",
+      "duongDan": "/cho/{id}",
+      "ten": "Chi tiết dự án trong chợ",
+      "noiDung": "Trang xem một dự án trước khi tham gia: bạn sẽ làm gì, dạng gán nhãn, số câu, thưởng, điều kiện đạt (giống đa số người làm từ mức quy định trở lên và không sai câu kiểm tra), số suất thưởng (các bài đạt giống đa số nhất được thưởng; thưởng trả sau khi dự án chấm xong), chủ đề, hạn chót. Điều kiện tham gia có thể gồm: cấp độ tối thiểu, uy tín tối thiểu, bài test đầu vào, xác minh danh tính và đủ tuổi, đồng ý điều khoản hoặc thoả thuận bảo mật. Có thể xin tham gia kèm lời nhắn, rút đơn, hoặc rời dự án (không bị phạt; bài làm dở bị huỷ, bài đã nộp vẫn được chấm). Dự án quá hạn thì không nhận bài.",
+      "tab": {},
+      "loaiDoiTuong": "du_an",
+      "doiTuong": {
+        "api": "GET /projects/{id}",
+        "truong": [
+          { "ten": "name", "nhan": "Tên dự án", "kieu": "chu" },
+          { "ten": "status", "nhan": "Trạng thái", "kieu": "trang_thai_du_an" },
+          { "ten": "rewardVnd", "nhan": "Thưởng mỗi suất", "kieu": "tien" },
+          { "ten": "slots", "nhan": "Số suất thưởng", "kieu": "so" },
+          { "ten": "questionCount", "nhan": "Số câu mỗi bài", "kieu": "so" },
+          { "ten": "deadline", "nhan": "Hạn chót", "kieu": "ngay" }
+        ]
+      },
+      "congCuUuTien": ["tim_du_an", "xem_yeu_cau_tham_gia"],
+      "cauHoiMau": [
+        "Dự án này thưởng bao nhiêu?",
+        "Làm sao để được thưởng ở dự án này?",
+        "Tôi đã xin tham gia dự án này chưa?"
+      ]
+    },
+    {
+      "ma": "da_thich",
+      "duongDan": "/da-thich",
+      "ten": "Dự án đã thích",
+      "noiDung": "Danh sách dự án bạn đã bấm tim. Bỏ thích thì dự án biến khỏi danh sách. Khi gần hạn chót, hệ thống nhắc qua thông báo.",
+      "tab": {},
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Dự án đã thích dùng để làm gì?",
+        "Làm sao bỏ thích một dự án?"
+      ]
+    },
+    {
+      "ma": "tham_gia_ma",
+      "duongDan": "/join",
+      "ten": "Tham gia bằng mã",
+      "noiDung": "Nhập mã mời do người thuê gửi để vào thẳng một dự án. Trước khi vào, trang cho xem tên dự án và yêu cầu bạn đồng ý điều khoản (nếu dự án có). Bấm Đồng ý và tham gia để vào dự án.",
+      "tab": {},
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Mã mời lấy ở đâu?",
+        "Vào dự án bằng mã có khác gì vào từ chợ?"
+      ]
+    },
+    {
+      "ma": "viec_cua_toi",
+      "duongDan": "/viec-cua-toi",
+      "ten": "Bài làm của tôi",
+      "noiDung": "Mọi việc của labeler: bài làm (đang làm, đã nộp, chờ chấm, đã đạt, chưa đạt) kèm số câu đã trả lời và tiền thưởng; dự án đã tham gia; đơn xin tham gia đã gửi (có thể rút đơn); lời mời vào dự án (có thể phải đồng ý điều khoản trước). Bài được chấm khi dự án đóng, thưởng cho các bài giống đa số nhất. Bấm vào một bài để xem chi tiết hoặc tiếp tục làm.",
+      "tab": {},
+      "congCuUuTien": ["xem_bai_lam", "xem_yeu_cau_tham_gia"],
+      "cauHoiMau": [
+        "Bài làm của tôi đang ở trạng thái nào?",
+        "Tôi đã được thưởng bài nào?",
+        "Đơn xin tham gia của tôi được duyệt chưa?"
+      ]
+    },
+    {
+      "ma": "chi_tiet_bai_lam",
+      "duongDan": "/bai-lam/{id}",
+      "ten": "Chi tiết bài làm",
+      "noiDung": "Chi tiết một bài làm. Bài đang làm thì có nút Tiếp tục làm bài. Bài đã chấm cho biết bài đạt hay chưa đạt, có được thưởng không (kể cả trường hợp chưa tới ngưỡng đạt nhưng dự án còn suất trống), mức giống đa số (so với điều kiện đạt), số câu kiểm tra đúng, số câu đã trả lời, thời điểm chấm và các câu trả lời của bạn. Bài chưa lọt suất thưởng thì không nhận thưởng, kết quả chấm là kết quả cuối cùng và vẫn tính vào uy tín.",
+      "tab": {},
+      "doiTuong": {
+        "api": "GET /tasks/attempts/{id}",
+        "truong": [
+          { "ten": "state", "nhan": "Trạng thái bài làm", "kieu": "trang_thai_bai_lam" },
+          { "ten": "rewardVnd", "nhan": "Tiền thưởng", "kieu": "tien" },
+          { "ten": "answeredCount", "nhan": "Số câu đã trả lời", "kieu": "so" },
+          { "ten": "questionCount", "nhan": "Tổng số câu", "kieu": "so" },
+          { "ten": "submittedAt", "nhan": "Nộp lúc", "kieu": "ngay" }
+        ]
+      },
+      "congCuUuTien": ["xem_bai_lam"],
+      "cauHoiMau": [
+        "Bài này đạt hay chưa đạt?",
+        "Vì sao bài này không được thưởng?"
+      ]
+    },
+    {
+      "ma": "vi",
+      "duongDan": "/vi",
+      "ten": "Ví và thu nhập",
+      "noiDung": "Ví của labeler: số dư rút được, thu nhập theo ngày và theo nguồn (thưởng dự án, tiền từ cổng link, tiền giới thiệu), tạo lệnh rút tiền về ngân hàng và xem lịch sử. Rút tiền: nhập số tiền (không dưới mức rút tối thiểu, mặc định 50.000 đồng) và tài khoản nhận (ngân hàng, số tài khoản, chủ tài khoản). Lệnh rút nhỏ có thể được duyệt tự động; lệnh lớn chờ admin duyệt rồi chuyển khoản.",
+      "tab": {
+        "rut-tien": "Rút tiền: tạo lệnh rút và xem các lệnh rút của tôi (thời gian, số tiền, trạng thái).",
+        "thu-nhap": "Thu nhập: biểu đồ thu nhập theo ngày và tổng theo nguồn.",
+        "giao-dich": "Giao dịch: lịch sử tiền vào, tiền ra của ví."
+      },
+      "congCuUuTien": ["xem_so_du", "xem_thu_nhap", "xem_don_rut"],
+      "cauHoiMau": [
+        "Số dư của tôi bao nhiêu?",
+        "Tuần này tôi kiếm được bao nhiêu?",
+        "Lệnh rút của tôi đến đâu rồi?"
+      ]
+    },
+    {
+      "ma": "cap_do",
+      "duongDan": "/cap-do",
+      "ten": "Cấp độ và xếp hạng",
+      "noiDung": "Cấp độ và bảng xếp hạng. Cấp độ tính từ số câu trong các bài đạt và điểm uy tín; uy tín giảm thì có thể xuống cấp. Trang cho biết số nhãn được duyệt, điểm uy tín, điều kiện lên cấp kế tiếp (mặc định cấp 2 cần 50 nhãn được duyệt và uy tín 50, cấp 3 cần 200 và 65, cấp 4 cần 1.000 và 75, cấp 5 cần 5.000 và 85 — quản trị có thể đổi), huy hiệu và bảng xếp hạng. Cấp cao mở thêm dự án yêu cầu cấp độ.",
+      "tab": {
+        "week": "Bảng xếp hạng 7 ngày gần nhất.",
+        "month": "Bảng xếp hạng 30 ngày gần nhất.",
+        "all": "Bảng xếp hạng mọi lúc."
+      },
+      "congCuUuTien": ["xem_cap_do"],
+      "cauHoiMau": [
+        "Tôi đang ở cấp mấy?",
+        "Còn thiếu gì để lên cấp tiếp theo?"
+      ]
+    },
+    {
+      "ma": "link_cua_toi",
+      "duongDan": "/link",
+      "ten": "Link của tôi",
+      "noiDung": "Kiếm tiền từ link: bạn rút gọn link đích rồi chia sẻ; mỗi lượt vượt link hợp lệ được trả tiền vào cùng ví với thu nhập. Có thể tạo một link hoặc hàng loạt (mỗi dòng một địa chỉ, tối đa 100), đặt mã riêng (3–32 ký tự), mật khẩu (4–100 ký tự), hạn dùng và gom vào chiến dịch. Link đích không sửa được sau khi tạo. Bảng bên dưới liệt kê các link, lọc được theo trạng thái và chiến dịch.",
+      "tab": {},
+      "congCuUuTien": ["xem_thu_nhap"],
+      "cauHoiMau": [
+        "Làm sao để tạo link rút gọn?",
+        "Link nào của tôi kiếm được tiền?"
+      ]
+    },
+    {
+      "ma": "chi_tiet_link",
+      "duongDan": "/link/{id}",
+      "ten": "Chi tiết link",
+      "noiDung": "Thông tin một link: link chia sẻ, link đích, tên miền, mật khẩu, thời điểm hết hạn, ngày tạo và lý do trạng thái (nếu link bị khoá). Có thể sửa mật khẩu và hạn dùng, nhưng không sửa được link đích. Xoá link thì link ngừng chạy ngay.",
+      "tab": {},
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Sao link này bị khoá?",
+        "Tôi đổi mật khẩu của link ở đâu?"
+      ]
+    },
+    {
+      "ma": "thong_ke_link",
+      "duongDan": "/link/thong-ke",
+      "ten": "Thống kê link",
+      "noiDung": "Thống kê cổng link: lượt xem, lượt nộp, lượt tính tiền, doanh thu ước tính, biểu đồ theo ngày, link nổi bật, nguồn truy cập và kết cục từng lượt vượt. Chỉ tính tiền khi người vượt link làm đạt câu kiểm tra, không phải chính chủ link, không trùng địa chỉ mạng trong 24 giờ và dự án còn ngân sách.",
+      "tab": {},
+      "congCuUuTien": ["xem_thu_nhap"],
+      "cauHoiMau": [
+        "Vì sao lượt vượt link không được tính tiền?",
+        "Tuần này link của tôi kiếm được bao nhiêu?"
+      ]
+    },
+    {
+      "ma": "api_link",
+      "duongDan": "/link/api",
+      "ten": "API rút gọn link",
+      "noiDung": "Dành cho ai muốn rút gọn link bằng chương trình: tạo mã truy cập (token), xem hướng dẫn gọi, tham số và các mã lỗi. Token chỉ hiện một lần; tạo token mới thì token cũ hết hiệu lực ngay. Lượt vượt link tạo bằng cách này vẫn tính tiền vào ví của bạn.",
+      "tab": {},
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Làm sao lấy token để rút gọn link tự động?",
+        "Quên token thì làm gì?"
+      ]
+    },
+    {
+      "ma": "gioi_thieu",
+      "duongDan": "/link/gioi-thieu",
+      "ten": "Giới thiệu bạn bè",
+      "noiDung": "Chia sẻ link mời; bạn nhận 10% doanh thu cổng link của người được mời, sau khi họ tự kiếm đủ ngưỡng. Trang liệt kê người đã giới thiệu. Người mới có thể nhập mã người giới thiệu trong 7 ngày đầu sau khi đăng ký.",
+      "tab": {},
+      "congCuUuTien": ["xem_thu_nhap"],
+      "cauHoiMau": [
+        "Giới thiệu bạn bè được bao nhiêu?",
+        "Tôi nhập mã giới thiệu ở đâu?"
+      ]
+    },
+    {
+      "ma": "ho_so",
+      "duongDan": "/tai-khoan/ho-so",
+      "ten": "Thông tin cá nhân",
+      "noiDung": "Hồ sơ tài khoản: đổi ảnh đại diện, tên hiển thị và phần giới thiệu; xem email đã xác thực hay chưa; xem số liệu tổng quan của tài khoản. Tên và ảnh hiện với người thuê và trên bảng xếp hạng, email không công khai.",
+      "tab": {},
+      "congCuUuTien": ["xem_cap_do"],
+      "cauHoiMau": [
+        "Tôi sửa tên hiển thị ở đâu?",
+        "Ai nhìn thấy thông tin của tôi?"
+      ]
+    },
+    {
+      "ma": "xac_minh_tai_khoan",
+      "duongDan": "/tai-khoan/xac-minh",
+      "ten": "Xác minh danh tính",
+      "noiDung": "Nhập họ tên, ngày sinh, số giấy tờ (CCCD hoặc hộ chiếu) và tải ảnh mặt trước, mặt sau, rồi chờ admin duyệt. Chỉ hiện 4 số cuối của giấy tờ, mỗi giấy tờ chỉ xác minh được cho một tài khoản. Một số dự án chỉ nhận người đã xác minh và đủ tuổi.",
+      "tab": {},
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Vì sao tôi cần xác minh danh tính?",
+        "Hồ sơ xác minh cần những gì?"
+      ]
+    },
+    {
+      "ma": "bao_mat",
+      "duongDan": "/tai-khoan/bao-mat",
+      "ten": "Bảo mật và xác thực hai lớp",
+      "noiDung": "Đổi mật khẩu (các thiết bị khác sẽ bị đăng xuất), bật hoặc tắt xác thực hai lớp bằng ứng dụng như Google Authenticator, tạo bộ mã dự phòng mới, và đăng xuất khỏi mọi thiết bị.",
+      "tab": {},
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Làm sao để bật xác thực hai lớp?",
+        "Tôi đổi mật khẩu ở đâu?"
+      ]
+    },
+    {
+      "ma": "cai_dat_thong_bao",
+      "duongDan": "/tai-khoan/thong-bao",
+      "ten": "Cài đặt thông báo",
+      "noiDung": "Chọn những loại thông báo muốn nhận qua email (một số loại bắt buộc nên không tắt được) và ngôn ngữ của thông báo mới.",
+      "tab": {},
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Tôi tắt bớt email thông báo ở đâu?",
+        "Thông báo bắt buộc là gì?"
+      ]
+    },
+    {
+      "ma": "thong_bao",
+      "duongDan": "/thong-bao",
+      "ten": "Thông báo",
+      "noiDung": "Danh sách thông báo gửi tới labeler: đơn tham gia được duyệt hay bị từ chối, lời mời vào dự án, bài được chấm, tiền thưởng, lệnh rút... Có thể lọc chỉ xem thông báo chưa đọc. Bấm vào thông báo để mở trang liên quan.",
+      "tab": {},
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Thông báo của tôi nói gì?",
+        "Làm sao đánh dấu đã đọc?"
+      ]
+    }
+  ]
+}

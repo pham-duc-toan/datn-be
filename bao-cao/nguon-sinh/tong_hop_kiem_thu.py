@@ -33,6 +33,8 @@ MO_TA = {
     "kafka_pha_hoai": "Tắt rồi bật cơ sở dữ liệu ledger, project và Kafka giữa lúc khách vượt link: không mất lượt, sổ cái vẫn khớp",
     "giam_sat": "Số liệu nghiệp vụ tăng đúng sau thao tác thật, dấu vết nộp bài nối qua nhiều dịch vụ và log, kiểm tra sẵn sàng khi cơ sở dữ liệu tắt, email cảnh báo dịch vụ ngừng",
     "lich_su_request":"Lịch sử request giữ nguyên nội dung hai chiều, chỉ thêm, không mất khi ClickHouse hoặc Kafka tạm dừng; thống kê ngày đã chốt khớp dịch vụ chủ",
+    "tro_ly": "Trợ lý trò chuyện: chỉ chủ cuộc đọc được, gửi trùng trả lại câu cũ, một câu một lượt, gợi ý theo trang và vai, "
+              "số dư khớp ví, nhờ rút tiền chỉ dẫn tới trang mà không ghi dữ liệu, dọn lịch sử quá hạn theo phân vùng",
 }
 e2e = []
 for ten, so, loi in bo:

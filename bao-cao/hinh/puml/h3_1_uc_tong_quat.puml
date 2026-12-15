@@ -66,12 +66,14 @@ rectangle "Nền tảng gán nhãn dữ liệu cộng đồng" {
   usecase "Vượt link (gán nhãn nhanh)" as UC15
   usecase "Duyệt dự án, xác minh,\nrút tiền" as UC16
   usecase "Quản lý người dùng\nvà cài đặt hệ thống" as UC17
+  usecase "Hỏi trợ lý" as UC18
 }
 KHACH --> UC1
 KHACH --> UC3
 TV --> UC2
 TV --> UC4
 TV --> UC5
+TV --> UC18
 DN --> UC6
 DN --> UC7
 DN --> UC8

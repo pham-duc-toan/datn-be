@@ -1,4 +1,4 @@
-# Chuong 3, muc 3.3.7: the thiet ke cua 13 dich vu (G6). Moi dich vu mot bang hai cot.
+# Chuong 3, muc 3.3.7: the thiet ke cua 14 thanh phan (G6; assistant-svc them 15/12/2026). Moi dich vu mot bang hai cot.
 # So tai lay tu nen-1-ban (muc 3.5.2); so du lieu phinh lay tu mo hinh tang truong (muc 3.5.4, UOC TINH) qua nd_so_lieu.
 import nd_so_lieu as S
 
@@ -28,7 +28,7 @@ def _tran_nong():
 
 KHOI = [
     ("h3", "3.3.7. Thẻ thiết kế của từng dịch vụ"),
-    ("p", "Mục này gom thiết kế của mười ba thành phần (API Gateway và mười hai dịch vụ) vào mỗi thành phần một thẻ: nhiệm vụ, "
+    ("p", "Mục này gom thiết kế của mười bốn thành phần (API Gateway và mười ba dịch vụ) vào mỗi thành phần một thẻ: nhiệm vụ, "
           "dữ liệu lưu ở đâu và vì sao, giao tiếp với ai bằng kênh nào, đường nóng, tải đã đo, mức phình dữ liệu và giới hạn kèm "
           "phương án mở rộng. Thẻ đặt ở cuối phần thiết kế vì tổng hợp lại các mục 3.3.1 – 3.3.6 theo chiều từng dịch vụ, để người "
           "đọc tra một dịch vụ không phải ghép từ nhiều chỗ. Cột *Tải đo được* lấy từ các kịch bản đo ở mục 3.5.2 (một bản mỗi dịch "
@@ -207,4 +207,19 @@ KHOI = [
         "File mẫu ở MinIO: " + S.minio_tong() + " (ảnh " + S.minio("datasets") + ", video " + S.minio("media") + ").",
         "Băng thông và dung lượng MinIO là giới hạn thật. Phương án: bộ đệm CDN trước media-svc, thêm máy MinIO (phân tán theo "
         "erasure coding), thêm bản media.")),
+
+    _the("assistant", "assistant-svc", _o(
+        "Trợ lý trò chuyện cho ba vai: trả lời câu hỏi nghiệp vụ theo vai và theo trang người dùng đang đứng, đọc số liệu của chính "
+        "người hỏi qua các API GET sẵn có, dẫn người dùng tới đúng trang khi họ muốn thay đổi dữ liệu. Không tự ghi gì vào hệ thống.",
+        "PostgreSQL: cuộc trò chuyện và tin nhắn; bảng tin nhắn chia phân vùng theo ngày nên xoá tin quá hạn bằng cách bỏ nguyên "
+        "phân vùng. Không lưu dữ liệu công cụ trả về. Kiến thức nghiệp vụ theo vai và theo trang là file đóng trong ảnh container, "
+        "nạp vào RAM lúc khởi động.",
+        "REST qua gateway (chờ tối đa 90 giây); gọi mô hình ngôn ngữ qua API chuẩn OpenAI (Ollama chạy ngoài cụm); gọi API GET công "
+        "khai của identity, project, ledger, payment, link, admin, reco bằng chính token của người dùng.",
+        "Không nằm trên đường nóng nghiệp vụ nào; mỗi câu hỏi mất 5 – 20 giây do mô hình, hạn tổng 75 giây.",
+        "Chưa đo tải; mỗi câu hỏi giữ một lượt mô hình. Thời gian trả lời và độ chính xác đo ở mục 3.4.8.",
+        "Chưa nằm trong mô hình ở mục 3.5.4. Ước lượng riêng: 1 triệu người dùng, 10% hỏi mỗi ngày, 5 câu mỗi người, khoảng 600 byte "
+        "mỗi tin – khoảng 0,6 GB mỗi ngày, khoảng 18 GB cho 30 ngày giữ.",
+        "Năng lực bị chặn bởi mô hình ngôn ngữ chứ không bởi dịch vụ. Phương án: chạy mô hình lớn hơn trên máy chủ GPU bằng vLLM "
+        "(chỉ đổi địa chỉ và tên mô hình), thêm bản assistant-svc (không giữ trạng thái ngoài CSDL), nhiều máy GPU sau bộ cân bằng tải.")),
 ]

@@ -228,6 +228,17 @@
       "AuthenticationOptions": { "AuthenticationProviderKeys": ["Bearer"] }
     },
     {
+      // assistant-svc: trợ lý trò chuyện cho cả ba vai (cuộc trò chuyện, tin nhắn, câu hỏi mẫu). Một câu hỏi có thể chờ model tới ~75 giây
+      // → gateway chờ tối đa 90 giây (Timeout của route tính bằng giây; QoSOptions.TimeoutValue cần đăng ký thêm bộ QoS nên không dùng).
+      "UpstreamPathTemplate": "/assistant/{everything}",
+      "UpstreamHttpMethod": ["Get", "Post", "Delete"],
+      "DownstreamPathTemplate": "/assistant/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [{ "Host": "localhost", "Port": 8113 }],
+      "AuthenticationOptions": { "AuthenticationProviderKeys": ["Bearer"] },
+      "Timeout": 90
+    },
+    {
       // quality-svc (Python): chỉ số đồng thuận, độ tin cậy labeler, uy tín.
       "UpstreamPathTemplate": "/quality/{everything}",
       "UpstreamHttpMethod": ["Get", "Post"],

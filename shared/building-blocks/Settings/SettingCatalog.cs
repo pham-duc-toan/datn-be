@@ -188,6 +188,10 @@ namespace Crowd.BuildingBlocks.Settings
         public const string NotificationRealtimeTicketTtl = "notification.realtime_ticket_ttl";
         public const string NotificationBroadcastEmailPerMinute = "notification.broadcast_email_per_minute";
 
+        // ---- Tro ly tro chuyen (assistant-svc) ----
+        public const string AssistantRetentionDays = "assistant.retention_days";
+        public const string AssistantCleanupInterval = "assistant.cleanup_interval";
+
         // ---- Cong link (P2) ----
         public const string GateEnabled = "gate.enabled";
         public const string GateAllowedTools = "gate.allowed_tools";
@@ -273,6 +277,7 @@ namespace Crowd.BuildingBlocks.Settings
         private const string NhomThongBao = "Thông báo";
         private const string NhomCongLink = "Cổng link";
         private const string NhomGoiY = "Gợi ý dự án";
+        private const string NhomTroLy = "Trợ lý";
 
 
         private static readonly string[] CheDoChiCongLink = new string[] { "perClick", "batched" };
@@ -807,6 +812,12 @@ namespace Crowd.BuildingBlocks.Settings
                 "Chỉ trả hoa hồng sau khi người được mời đã tự kiếm được tổng bấy nhiêu (chống tạo tài khoản ảo để tự mời nhau)."));
             ds.Add(Seconds(SettingKeys.LinkReferralClaimWindow, NhomCongLink, 7 * Ngay, 0, 365 * Ngay,
                 "Tài khoản mới tạo trong khoảng này mới nhập được mã giới thiệu."));
+
+            // ================= TRO LY TRO CHUYEN (assistant-svc) =================
+            ds.Add(Int(SettingKeys.AssistantRetentionDays, NhomTroLy, 30, 1, 365, "ngày",
+                "Tin nhắn trò chuyện với trợ lý được giữ bấy nhiêu ngày, quá hạn thì xoá. Cuộc trò chuyện kéo dài hơn mức này sẽ mất các tin đầu."));
+            ds.Add(Seconds(SettingKeys.AssistantCleanupInterval, NhomKyThuat, 3600, 60, 86400,
+                "Cứ sau khoảng này hệ thống dọn một lần lịch sử trò chuyện với trợ lý đã quá hạn giữ."));
 
             return ds;
         }

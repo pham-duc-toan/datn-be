@@ -60,7 +60,7 @@ quality_db   ml_db   fraud_db        ledger_db  payment_db  collab_db  admin_db
 
 ### 2.1. Bảng service
 
-**13 service** (gateway + 12 service nghiệp vụ). `api-gateway` chỉ có Redis (rate limit). 15 service nghiệp vụ mỗi cái một datastore riêng — 4 trong số đó có thêm Redis riêng, và `gate-svc` dùng ClickHouse thay Postgres. Chi tiết ở mục 3.2.
+**14 service** (gateway + 13 service nghiệp vụ; `assistant-svc` thêm 15/12/2026, mục 3.80). `api-gateway` chỉ có Redis (rate limit). 15 service nghiệp vụ mỗi cái một datastore riêng — 4 trong số đó có thêm Redis riêng, và `gate-svc` dùng ClickHouse thay Postgres. Chi tiết ở mục 3.2.
 
 | Service | Port | Database | Lang | Sở hữu (bảng gốc) | Lực đẩy tách |
 |---|---|---|---|---|---|
@@ -73,6 +73,7 @@ quality_db   ml_db   fraud_db        ledger_db  payment_db  collab_db  admin_db
 | `gate-svc` | 8108 | **ClickHouse** + redis-gate + Postgres gate_db (outbox) | C# | Redis: phiên, jti, chống trùng IP, stream; ClickHouse: click_events; Postgres: chỉ outbox, processed_events. Dự án / mẫu / câu vàng / ngân sách / link đọc thẳng view `v_gate_*` của project / ledger / link vào bộ nhớ (mục 3.32) | **Traffic ~100× phần còn lại**, sập độc lập (**đã có**, mục 3.6) |
 | `media-svc` | 8109 | **không có** | **Python** | — (chữ watermark nằm trong token / event, setting giữ trong bộ nhớ) (**đã có**, mục 3.13, 3.37) | Phát file mẫu qua token: ảnh / video chữ nổi (video HLS theo đoạn mẫu), âm thanh watermark chìm (CPU); Python vì OpenCV / numpy / PyAV |
 | `notification-svc` | 8110 | notification_db | C# | notifications, email_preferences (**đã có**, mục 3.11; người nhận từng event đi trong payload — mục 3.21; địa chỉ liên lạc đọc view `v_contacts` của identity — mục 3.32) | Fan-out chậm không được chặn ai |
+| `assistant-svc` | 8113 | assistant_db | C# | conversations, messages (chia phân vùng theo ngày) (**đã có**, mục 3.80). Không sở hữu dữ liệu nghiệp vụ nào: đọc qua API GET của chủ dữ liệu bằng token người dùng | Trợ lý trò chuyện gọi mô hình ngôn ngữ (chậm 5–20 s / câu, tài nguyên GPU riêng) — tách để không chiếm luồng / kết nối của dịch vụ nghiệp vụ, sập không ảnh hưởng ai |
 | `admin-svc` | 8111 | admin_db | C# | **settings, setting_history** (đã có); review_queues, disputes, audit_log, requests_readmodel (P6) | Chủ của setting hệ thống (mục 3.10). Quyền cao nhất — giới hạn blast radius |
 | `quality-svc` | 8201 | quality_db | Python | sample_majorities, reputations, fraud_cases; hàng chờ pending_attempts, project_gradings. Đề bài / bài nộp / nhãn / kết quả chấm từng bài đọc qua gRPC từ project-svc (mục 3.22) | Ngôn ngữ khác + tính batch nặng |
 | `ml-svc` | 8202 | ml_db (pgvector) | Python | embedding_cache (**đã có**, mục 3.19: nhúng câu trả lời mở); models, predictions, uncertainty_scores (sau) | Nặng CPU / GPU, scale độc lập, sập vẫn chạy được hệ thống |
@@ -172,6 +173,7 @@ Không mặc định Postgres cho tất cả. Mỗi service chọn store hợp v
 | media | PostgreSQL (partition theo tháng) | 5409 | Audit append-only, truy vấn theo `sample_id` |
 | notification | PostgreSQL | 5410 | CRUD |
 | admin | PostgreSQL | 5411 | Setting hệ thống, mẫu bài toán, thẻ chủ đề, thông báo toàn hệ thống (bảng `manual_actions` đã bỏ ở 3.74). Chạy từ P0 (profile `p0`) vì mọi service đọc setting. Lịch sử request + thống kê ngày ở ClickHouse database `admin` (`request_log`, `thong_ke_ngay` — chỉ thêm, mục 3.57) |
+| assistant | PostgreSQL (`messages` chia phân vùng theo ngày) | 5413 | Ghi nhỏ từng tin, đọc theo một cuộc trò chuyện, cần ghi có điều kiện (giữ lượt, chống gửi trùng); xoá cũ = bỏ nguyên phân vùng. Đã cân nhắc ClickHouse và bác (mục 3.80) |
 | api-gateway | **Redis riêng** | 6379 | Rate limit, Turnstile nonce |
 
 **Nguyên tắc:** thêm một loại database là thêm một bộ kỹ năng, một cách backup, một cách giám sát, một nguồn lỗi. Chỉ đổi khi access pattern thực sự không hợp Postgres — vốn đã cover JSONB + GIN, mảng, partition, full-text, pgvector.
@@ -2543,7 +2545,7 @@ DongBoTimKiemWorker (project-svc, mọi instance)
 
 **Giao diện** (fe-datn): ô tìm ở đầu Chợ dự án (gợi ý sau 250 ms ngừng gõ, ↑ ↓ Enter), trang `/cho/tim-kiem?q=&…` dùng lại kiểu lướt thẻ, bảng lọc có số đếm từng nhóm, 4 kiểu sắp xếp, mọi bộ lọc nằm trên URL.
 
-Kiểm thử: unit reco `TimKiemTests` (dựng truy vấn, điều kiện người tìm → bộ lọc, con trỏ, lọc hạn chót, lọc `maxQuestions`); unit project `TaiLieuTimKiemTests` (tài liệu đủ trường theo mapping và không `est_minutes`, chỉ dự án đang nhận bài có tài liệu, cắt mô tả, ChangeTracker thấy dự án / đợt Added – Modified – Deleted) và `HangDoiTimKiemTests` (Postgres thật: SaveChanges chen hàng đợi, sửa liên tiếp một dòng tăng version, xoá dự án, rollback không còn dòng, SQL thô gộp thẻ, xoá theo version, lùi dần + trần 5 phút, vòng đồng bộ ghi / xoá, dự án đổi giữa chừng thì dòng ở lại, ES lỗi và lỗi riêng một dòng, hai instance không lấy trùng, nhận 500 dòng mỗi vòng); e2e `e2e_tim_kiem.py` (có dấu / không dấu / gõ sai, lọc + đếm nhóm, sắp xếp, dự án riêng tư không lộ cả ở gợi ý, "không quan tâm" và đã nộp biến mất, tạm dừng biến mất ≤ 30 giây, tắt `es-search` → 503 còn Chợ dự án 200) — cần chạy lại sau khi dựng lại stack (project-svc giờ ghi index).
+Kiểm thử: unit reco `TimKiemTests` (dựng truy vấn, điều kiện người tìm → bộ lọc, con trỏ, lọc hạn chót, lọc `maxQuestions`); unit project `TaiLieuTimKiemTests` (tài liệu đủ trường theo mapping và không `est_minutes`, chỉ dự án đang nhận bài có tài liệu, cắt mô tả, ChangeTracker thấy dự án / đợt Added – Modified – Deleted) và `HangDoiTimKiemTests` (Postgres thật: SaveChanges chen hàng đợi, sửa liên tiếp một dòng tăng version, xoá dự án, rollback không còn dòng, SQL thô gộp thẻ, xoá theo version, lùi dần + trần 5 phút, vòng đồng bộ ghi / xoá, dự án đổi giữa chừng thì dòng ở lại, ES lỗi và lỗi riêng một dòng, hai instance không lấy trùng, nhận 500 dòng mỗi vòng); e2e `e2e_tim_kiem.py` (có dấu / không dấu / gõ sai, lọc + đếm nhóm, sắp xếp, dự án riêng tư không lộ cả ở gợi ý, "không quan tâm" và đã nộp biến mất, lọc `maxQuestions` + tham số sai → 400, tạm dừng biến mất / chạy lại hiện lại / đổi tên tìm ra theo tên mới trong ≤ 15 giây — đo thực tế 0,6–1,8 giây, tắt `es-search` → 503 còn Chợ dự án 200) — 42/42 đạt, hồi quy đầy đủ đạt (15/12/2026).
 
 ### 3.63. Bỏ khiếu nại kết quả bài: chấm xong là chốt luôn (C20, 12/2026)
 
@@ -3177,6 +3179,98 @@ Chi tiết nguyên nhân / cách kiểm: `docs/kiem-nhieu-ban.md` mục 8.
 - **Xem trước luôn bật.** Người thuê không còn bật / tắt mẫu xem trước: mỗi dự án được phép (không NDA / nhạy cảm / riêng tư) luôn có 1 mẫu thật do hệ thống tự lấy. Bỏ `PUT /projects/{id}/preview`, `LabelingProject.PreviewEnabled` / `DatXemTruoc`, quyền `EditPreview`, cột `projects.preview_enabled` (migration `BoCongTacXemTruoc`: tạo lại view `v_reco_preview_samples` không lọc `p.preview_enabled` rồi mới bỏ cột, vì view phụ thuộc cột). `HienMauXemTruoc()` chỉ còn kiểm luật NDA / nhạy cảm / riêng tư (`LyDoKhongChoXemTruoc`).
 - **Bỏ công tắc "Gán nhãn cộng tác"** khỏi màn cấu hình dự án (frontend; cột `allow_collaborative` giữ nguyên, mặc định `false`).
 - **Số câu cổng link không ghi cứng.** `GET /projects/{id}/readiness` thêm `gateQuestionsPerSession` = `gate.gold_per_session` + `gate.real_per_session` (mặc định 1 + 2 = 3). Hai setting nằm trong bộ nhớ (`SettingsStore`, nạp định kỳ), nên thêm trường này không tốn truy vấn nào.
+
+### 3.80. Trợ lý trò chuyện (assistant-svc): trả lời nghiệp vụ theo vai, chỉ đọc, dẫn người dùng tới trang để tự làm (12/2026)
+
+Kế hoạch, hợp đồng API, kết quả từng giai đoạn: `docs/ke-hoach-chatbot.md`.
+
+**Làm gì / không làm gì.**
+- Trợ lý trả lời câu hỏi về nghiệp vụ của **đúng vai** người hỏi (người thuê, labeler, admin).
+- Nó đọc số liệu của chính người hỏi qua **API GET đã có**.
+- Việc cần POST / PATCH / DELETE thì trợ lý không làm. Nó trả **thẻ hành động** (đường dẫn trang FE) để người dùng tự làm ở trang đó, với đầy đủ kiểm tra như bình thường.
+
+Lý do: model nhỏ chạy trên máy dễ gọi sai tham số, nên mọi thay đổi dữ liệu phải đi qua màn hình có xác nhận của con người.
+
+**Mô hình.**
+- Ollama + `qwen3.5:4b` chạy trên máy (miễn phí), gọi qua API chuẩn OpenAI `/v1/chat/completions` có `tools`, tắt suy nghĩ (`reasoning_effort: "none"`).
+- Container gọi `host.docker.internal:11434`; Ollama vẫn chỉ nghe `127.0.0.1`.
+- Triển khai thật: chọn model lớn hơn trên máy chủ GPU (vd vLLM), chỉ đổi `Llm:BaseUrl` / `Llm:Model`, không sửa code.
+
+**Luồng một câu hỏi** (`TroLyService`, `HoiThoaiService.GuiTinAsync`):
+1. **Kiểm chủ cuộc trò chuyện:** không phải của người gọi → 404.
+2. **Chống gửi trùng:** `conversations.last_client_message_id` / `last_question_seq` / `last_reply_seq`.
+   - Gửi lại cùng mã tin, câu đó đã có câu trả lời → trả cặp tin đã lưu.
+   - Câu đó chưa có câu trả lời (lần trước 503) → chỉ sinh lại câu trả lời.
+3. **Giữ lượt:** `UPDATE … SET busy_until = now + 90 s WHERE busy_until IS NULL OR busy_until < now`; 0 dòng → 409 `dang_tra_loi`.
+   - Không giữ transaction trong lúc chờ model.
+   - Trả lượt trong `finally`, chỉ trả đúng lượt của mình.
+4. **Ngữ cảnh trang:** FE gửi `page` (đường dẫn + query của trang đang đứng).
+   - Khớp với file kiến thức **của vai đó** (`KienThuc/{business,labeler,admin}.json`, nạp RAM lúc khởi động, sai cấu trúc thì dừng khởi động), mẫu dài nhất thắng.
+   - Trang có đối tượng (vd `/du-an/{id}`) → GET đối tượng bằng token người dùng, lấy vài trường.
+   - Labeler gửi `page=/admin/...` → không nạp kiến thức admin.
+5. **Lời dặn gửi model:** tổng quan vai + trang đang đứng (câu hỏi mơ hồ thì hiểu theo trang này) + ngày hôm nay + quy tắc trả lời + 6 tin gần nhất.
+   - Quy tắc trả lời: chỉ dùng số liệu từ công cụ; muốn làm việc gì thì dùng `mo_trang`; với admin nói bằng ngôn ngữ nghiệp vụ.
+   - Hỏi số liệu / trạng thái của chính người dùng thì bắt buộc gọi công cụ đọc (không chỉ chỉ đường bằng chữ); hỏi để hiểu ("thì sao", "trang này làm gì") thì trả lời bằng kiến thức trang, không `mo_trang`, không đọc lại số liệu. Câu hỏi số liệu ("có bao nhiêu", "mấy", "những … gì", "bao giờ", "… chưa?") không bao giờ bị coi là ý định làm việc (`TroLyService.MuonLamViec`); ngược lại, model trả lời câu hỏi số liệu bằng chữ mà chưa gọi công cụ nào thì bị nhắc đúng một lần gọi công cụ đọc (`LaCauHoiSoLieu`).
+   - Câu trả lời đi qua `VanBanThuan.ChuanHoa` (xác định, không nhờ model): gỡ `**` / `__` / `#` đầu dòng, đổi gạch đầu dòng `*`, `+`, `•` về `- ` (FE chỉ hiện dòng `- ` thành gạch đầu dòng), giữ danh sách `1.`.
+6. **Vòng công cụ:** tối đa 3 vòng, sau đó gọi lần cuối không kèm công cụ.
+   - Mỗi vai có 9 công cụ: 2 chung (`xem_huong_dan_trang`, `mo_trang`) + 7 công cụ đọc.
+   - Tham số kiểm theo lược đồ; sai thì trả lỗi cho model sửa đúng một lần.
+   - Tên công cụ ngoài vai → "không có công cụ này", không gọi API.
+   - `tim_du_an`: tham số lọc chỉ đặt khi người dùng nêu con số cụ thể (câu hỏi không chứa chữ số thì công cụ bỏ lọc thưởng / số câu do model tự bịa); lọc theo thưởng / số câu mà không có kết quả thì công cụ tự tìm lại không lọc (giữ từ khoá) và ghi `luu_y` để model nói rõ (đỡ một vòng gọi model, model không bịa lọc lần nữa).
+   - `xem_san_sang`: đọc trạng thái dự án trước; dự án không còn là bản nháp thì trả "đã được đăng / đang ở trạng thái X", không liệt kê điều kiện gửi duyệt.
+7. **Thẻ hành động:**
+   - nguồn: `mo_trang` (enum mã trang của vai, backend dựng `href`) cộng thẻ tự thêm theo công cụ đọc đã dùng;
+   - gộp trùng, tối đa 3, chỉ đường dẫn nội bộ của trang có thật.
+   - Người dùng muốn làm việc mà model chưa đưa nút → nhắc model đúng một lần.
+8. **Lưu kết quả:** lưu câu trả lời + thẻ + tên công cụ đã gọi. **Không** lưu dữ liệu công cụ trả về.
+
+**Hạn thời gian.** 75 giây là hạn **tổng** cho cả câu, gồm mọi lần gọi model và dịch vụ chủ (`HanTong`). Hạn này nhỏ hơn hạn giữ lượt 90 s và `Timeout` 90 s của route gateway `/assistant/{everything}`. Hết hạn hoặc Ollama không với tới → 503 `tro_ly_ban`.
+
+**Bảo mật.**
+- Công cụ gọi thẳng dịch vụ chủ (`InternalApi__<Ten>Url`), chuyển nguyên header `Authorization` của người dùng. Vì vậy chống BOLA (3.8) giữ nguyên: qua trợ lý không xem được gì mà giao diện không cho xem.
+- Kết quả công cụ map sang **danh sách trường được phép** (bỏ email, SĐT, số CCCD, mã nội bộ), tối đa 10 dòng, tiền / ngày định dạng sẵn.
+- Công cụ admin chỉ trả **số đếm + thời gian chờ lâu nhất + tổng tiền**, không trả danh sách người.
+- Hàng chờ admin đọc **một trang** (100 dòng) + một dòng cuối để biết dòng cũ nhất, không đọc hết hàng chờ trên đường request. Nhiều hơn một trang thì bỏ tổng tiền.
+- FE chỉ nhận `href` bắt đầu bằng `/` (bỏ `//`, `/\`), hiện chữ của model như văn bản thuần.
+
+**Luật 2 (không gọi HTTP đồng bộ trong đường nóng).** Trợ lý không nằm trên đường nóng nghiệp vụ nào: không phải mở bài, nộp bài hay ghi sổ cái. Nó gọi API công khai của **chủ dữ liệu** bằng token người dùng, đúng như FE gọi, nên không đọc bản sao nào. Cùng kiểu ngoại lệ có kiểm soát như lời gọi đóng dự án (dòng "Ngoại lệ có kiểm soát với luật 1 mục 4").
+
+**Kho lịch sử: PostgreSQL riêng, `messages` chia phân vùng theo ngày UTC.**
+- **Cấu trúc:** `PARTITION BY RANGE (created_at)`, PK `(id, created_at)`, chỉ mục `(conversation_id, seq)`.
+  - Không FK, không phân vùng DEFAULT. Bảng cha tạo bằng SQL trong migration `KhoiTao`.
+  - `seq` duy nhất trong một cuộc nhờ giữ lượt + `UPDATE conversations SET last_seq = last_seq + 1 … RETURNING`.
+- **`PhanVungWorker`** chạy dưới `pg_try_advisory_xact_lock` (nhiều bản chỉ một bản làm), mỗi lượt:
+  1. tạo trước phân vùng hôm nay → +3 ngày (cũng chạy một lần lúc khởi động, trước khi mở HTTP);
+  2. bỏ phân vùng có ngày < hôm nay − `assistant.retention_days` (mặc định 30) — chỉ đụng tên đúng mẫu `messages_pYYYYMMDD` lấy từ `pg_inherits`;
+  3. xoá `conversations` hết hạn theo lô `SKIP LOCKED`.
+
+  Chu kỳ theo `assistant.cleanup_interval`.
+- **Hệ quả:** xoá theo tuổi từng tin; cuộc kéo dài hơn 30 ngày mất các tin đầu.
+- **Đã cân nhắc ClickHouse và bác bỏ.**
+  - Ngang nhau ở xoá theo phân vùng; ClickHouse nén tốt hơn 3–5 lần.
+  - Nhưng ClickHouse không có transaction / UNIQUE / cập nhật có điều kiện, nên giữ lượt và chống trùng phải thêm một kho nữa.
+  - Nó cũng ghét nhiều lần ghi nhỏ (mỗi tin một part, phải gom lô / `async_insert`, ghi xong chưa chắc đọc lại thấy).
+  - Danh sách cuộc của tôi phải dùng `ReplacingMergeTree` + `FINAL`; xoá một cuộc là mutation.
+  - Cuối cùng, phải thêm một ClickHouse mới (không dùng chung `ch-gate`).
+- **Ước lượng:** 1 triệu người dùng, 10 % hỏi mỗi ngày, 5 câu, ~600 byte / tin → ~0,6 GB / ngày, ~18 GB cho 30 ngày trên Postgres.
+
+**Không dùng ml-svc.** Kiến thức là file JSON theo vai + trang trong assistant-svc (mỗi trang: nội dung nghiệp vụ, tab, đối tượng, công cụ ưu tiên, câu hỏi mẫu). Không nhúng vector, không lưu thêm gì ở ml-svc.
+
+**Nạp model trước (`NapModelWorker`).**
+- Lúc khởi động và mỗi 10 phút gửi `POST /api/generate {model, keep_alive: "30m"}` (không prompt → Ollama chỉ nạp model), để câu đầu không phải chờ nạp (~15 s).
+- Tắt stack thì 30 phút sau Ollama tự nhả RAM.
+- Lỗi chỉ log Warning, không chặn khởi động, không làm `/health/ready` đỏ.
+
+**API** (`/assistant/...`, chi tiết `docs/tich-hop-frontend.md`):
+- `POST/GET conversations`, `GET conversations/{id}/messages`, `POST conversations/{id}/messages`, `DELETE conversations/{id}`;
+- `GET suggestions?page=` — câu hỏi mẫu của trang đang đứng.
+
+**Số liệu.** `assistant_replies_total{role,outcome}`, `assistant_llm_seconds`, `assistant_tool_calls_total{tool,outcome}`, `assistant_page_context_total{role,matched}`, `assistant_partitions_created_total`, `assistant_partitions_dropped_total`.
+
+**Kiểm thử.**
+- Unit `Crowd.Assistant.Tests` (model giả bằng `HttpMessageHandler`; phần Postgres thật cần `DATN_TEST_PG`).
+- E2E `tests/e2e/e2e_tro_ly.py`.
+- Đánh giá chất lượng 30 câu: `experiments/tro-ly/`.
 
 ## 4. Dữ liệu chéo — ba luật cứng
 

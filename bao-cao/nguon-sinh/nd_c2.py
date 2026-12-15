@@ -268,7 +268,7 @@ KHOI = [
     ("h3", "2.4.1. Ngôn ngữ C# và nền tảng .NET 10"),
     ("p", "C# là ngôn ngữ lập trình hướng đối tượng, kiểu tĩnh do Microsoft phát triển; .NET là nền tảng mã nguồn mở, đa nền tảng để "
           "chạy ứng dụng C#. ASP.NET Core [17] là framework xây dựng ứng dụng web và API trên .NET. Đồ án dùng .NET 10 (bản hỗ trợ dài "
-          "hạn) cho API Gateway và chín dịch vụ nghiệp vụ, tổ chức API theo kiểu Controller."),
+          "hạn) cho API Gateway và mười dịch vụ nghiệp vụ, tổ chức API theo kiểu Controller."),
     ("li", "Các đặc điểm chính của ASP.NET Core:"),
     ("b", "Dependency Injection có sẵn: các service, DbContext, client gRPC được đăng ký tập trung trong Program.cs và tiêm vào controller."),
     ("b", "Pipeline middleware: xác thực, phân quyền, xử lý lỗi được ghép thành chuỗi xử lý yêu cầu."),
@@ -342,7 +342,7 @@ KHOI = [
     ("h2", "2.6. Công nghệ triển khai và vận hành"),
     ("h3", "2.6.1. Docker và Docker Compose"),
     ("p", "Docker [27] đóng gói ứng dụng cùng toàn bộ phụ thuộc thành image chạy được ở mọi môi trường; Docker Compose mô tả và khởi "
-          "động một hệ thống nhiều container bằng một file cấu hình. Toàn bộ nền tảng – mười ba dịch vụ ứng dụng cùng PostgreSQL, "
+          "động một hệ thống nhiều container bằng một file cấu hình. Toàn bộ nền tảng – mười bốn dịch vụ ứng dụng cùng PostgreSQL, "
           "Redis, ClickHouse, RabbitMQ, Kafka, MinIO, Mailpit và bộ ELK – được dựng bằng một lệnh docker compose. Một Dockerfile chung build "
           "mọi dịch vụ .NET trong một bước, các dịch vụ Python có Dockerfile riêng."),
     ("h3", "2.6.2. Bộ công cụ ELK"),
@@ -359,7 +359,7 @@ KHOI = [
           "lời thì khởi động lại pod, *readiness* hỏi \"đã sẵn sàng nhận yêu cầu chưa\" – chưa thì pod bị rút khỏi danh sách nhận yêu cầu."),
     ("b", "*HorizontalPodAutoscaler (HPA)* tự tăng, giảm số bản theo mức dùng CPU; *PodDisruptionBudget* giữ tối thiểu một số bản luôn chạy "
           "khi nút được bảo trì."),
-    ("p", "Helm [41] đóng gói các bản khai báo Kubernetes thành *chart* có tham số. Đồ án dùng một chart chung cho mười ba dịch vụ, mỗi dịch vụ "
+    ("p", "Helm [41] đóng gói các bản khai báo Kubernetes thành *chart* có tham số. Đồ án dùng một chart chung cho mười ba dịch vụ (trừ trợ lý trò chuyện, vốn cần máy có GPU), mỗi dịch vụ "
           "một file giá trị riêng (cổng, số bản, giới hạn tài nguyên, biến môi trường). Cụm chạy trên máy cá nhân bằng kind (Kubernetes in Docker), "
           "mỗi nút của cụm là một container."),
     ("h3", "2.6.4. Prometheus, Grafana và OpenTelemetry"),
@@ -492,7 +492,57 @@ KHOI = [
           "nguyên tắc đọc một khoá trả đủ dữ liệu cần thiết. Hồ sơ sở thích của mỗi người gán nhãn được lưu theo đúng nguyên tắc "
           "này: một dòng duy nhất mỗi người, các bộ đếm đóng gói nhị phân, cache trong Redis dưới dạng một chuỗi byte."),
 
-    ("h2", "2.9. Kết luận chương"),
+    ("h2", "2.9. Cơ sở lý thuyết về trợ lý dùng mô hình ngôn ngữ lớn"),
+    ("p", "Nền tảng có nhiều trang và nhiều quy tắc nghiệp vụ (ký quỹ, chấm điểm, cấp độ, rút tiền); người dùng mới thường không biết "
+          "tìm thông tin ở đâu. Trợ lý trò chuyện trả lời câu hỏi bằng ngôn ngữ tự nhiên, đọc đúng dữ liệu của người hỏi và dẫn họ tới "
+          "trang cần thao tác. Mục này trình bày các khái niệm dùng để xây dựng trợ lý ở mục 3.3."),
+
+    ("h3", "2.9.1. Mô hình ngôn ngữ lớn"),
+    ("p", "Mô hình ngôn ngữ lớn (Large Language Model – LLM) là mạng nơ-ron kiến trúc Transformer [46] được huấn luyện trên lượng văn "
+          "bản rất lớn để dự đoán **token** (mẩu từ) tiếp theo của một chuỗi. Câu trả lời được sinh lần lượt từng token, mỗi token "
+          "mới dựa trên toàn bộ các token trước đó. Khi đủ lớn, mô hình làm được nhiều việc chỉ nhờ lời dặn và vài ví dụ trong câu "
+          "hỏi mà không cần huấn luyện lại [47]. Các khái niệm đồ án sử dụng:"),
+    ("b", "*Cửa sổ ngữ cảnh* (context window): số token tối đa mô hình đọc được trong một lần gọi, gồm lời dặn, lịch sử trò chuyện, "
+          "kết quả công cụ và câu trả lời. Cửa sổ càng lớn thì càng tốn bộ nhớ và chạy càng chậm, nên chỉ đưa vào những gì cần cho câu hỏi."),
+    ("b", "*Lời dặn hệ thống* (system prompt): đoạn văn đặt ở đầu mỗi lần gọi, quy định vai trò, phạm vi và cách trả lời. Mô hình "
+          "không nhớ gì giữa các lần gọi, nên lời dặn và các tin gần nhất phải được gửi lại mỗi lần."),
+    ("b", "*Ảo giác* (hallucination): mô hình có thể viết ra số liệu hoặc chức năng không có thật mà vẫn trôi chảy. Cách hạn chế là "
+          "bắt mô hình lấy số liệu từ công cụ thay vì tự nhớ, và dặn rõ những gì không được tự suy ra (ví dụ không tự cộng trừ tiền)."),
+
+    ("h3", "2.9.2. Gọi công cụ"),
+    ("p", "**Gọi công cụ** (tool calling, function calling) cho phép mô hình yêu cầu chương trình chạy một hàm thay vì trả lời ngay. "
+          "Chương trình gửi kèm danh sách công cụ, mỗi công cụ gồm tên, mô tả và lược đồ JSON của tham số; mô hình trả về tên công "
+          "cụ cùng tham số, chương trình chạy hàm rồi gửi kết quả lại cho mô hình để viết câu trả lời. Vòng này có thể lặp vài lần "
+          "trong một câu hỏi, xen kẽ suy luận và hành động như trong ReAct [48]; Toolformer [49] cho thấy mô hình học được khi nào nên "
+          "gọi công cụ. Giao thức gọi công cụ của API chat completions theo chuẩn OpenAI [51] được nhiều máy chủ mô hình hỗ trợ, nhờ "
+          "đó đổi mô hình hoặc máy chủ mà không phải sửa mã."),
+    ("p", "Vì chính chương trình chạy công cụ, quyền truy cập dữ liệu nằm ở chương trình chứ không ở mô hình: mỗi vai chỉ được cấp "
+          "những công cụ của vai đó, công cụ gọi API bằng chính token của người hỏi, và kết quả được lọc bỏ các trường riêng tư trước "
+          "khi đưa cho mô hình. Mô hình có viết sai tham số thì cũng chỉ đọc được những gì người hỏi vốn được xem."),
+
+    ("h3", "2.9.3. Đưa tri thức vào câu trả lời"),
+    ("p", "Mô hình không biết gì về nghiệp vụ riêng của nền tảng, nên tri thức phải được đưa vào ngữ cảnh. Cách phổ biến là sinh "
+          "tăng cường truy xuất (Retrieval-Augmented Generation – RAG) [50]: chia tài liệu thành đoạn, tính vector nhúng cho từng "
+          "đoạn, khi có câu hỏi thì tìm các đoạn gần nhất theo vector rồi đưa vào ngữ cảnh. RAG hợp với kho tài liệu lớn và tự do, "
+          "nhưng cần thêm mô hình nhúng và kho vector."),
+    ("p", "Tri thức của nền tảng nhỏ và có cấu trúc sẵn theo **vai** và **trang**: mỗi trang có mục đích, các thao tác chính và quy "
+          "tắc liên quan. Vì vậy đồ án chọn cách tra cứu xác định thay cho tìm theo vector: đường dẫn trang người dùng đang đứng "
+          "được khớp với mẫu đường dẫn trong tệp tri thức của vai (mẫu dài nhất thắng), phần tri thức của trang đó được đặt vào lời "
+          "dặn, các trang khác được đọc qua một công cụ khi mô hình cần. Cách này không tốn thêm mô hình nhúng, luôn cho cùng kết quả "
+          "với cùng trang, và không thể lấy nhầm tri thức của vai khác."),
+
+    ("h3", "2.9.4. Chạy mô hình trên máy chủ riêng"),
+    ("p", "Mô hình có thể dùng qua API của nhà cung cấp hoặc chạy trên máy chủ riêng. Chạy riêng giữ dữ liệu người dùng trong hệ "
+          "thống và không tốn phí theo token, đổi lại phải có máy đủ bộ nhớ. Để mô hình vừa bộ nhớ, trọng số được **lượng tử hoá** "
+          "(quantization) từ 16 bit xuống khoảng 4 – 8 bit, chấp nhận giảm chất lượng một chút; llama.cpp [53] là thư viện suy luận "
+          "phổ biến cho mô hình lượng tử hoá, chia các lớp của mô hình giữa GPU và CPU khi GPU không đủ bộ nhớ."),
+    ("p", "**Ollama** [52] đóng gói llama.cpp thành một máy chủ có API chuẩn OpenAI, tự tải mô hình và giữ mô hình trong bộ nhớ một "
+          "khoảng thời gian (keep-alive) sau lần gọi cuối. Lần gọi đầu tiên phải nạp mô hình từ ổ đĩa nên chậm hơn hẳn các lần sau; "
+          "cách khắc phục là nạp sẵn mô hình khi khởi động và gọi nhắc định kỳ để mô hình không bị giải phóng. Khi phục vụ nhiều người "
+          "cùng lúc trên máy chủ GPU, vLLM [54] quản lý bộ nhớ đệm khoá – giá trị theo trang (PagedAttention) và gộp nhiều yêu cầu "
+          "vào một lượt tính, cho thông lượng cao hơn nhiều; vLLM cũng có API chuẩn OpenAI nên có thể thay Ollama mà không sửa mã."),
+
+    ("h2", "2.10. Kết luận chương"),
     ("p", "Chương 2 đã trình bày các cơ sở lý thuyết và công nghệ để xây dựng nền tảng gán nhãn dữ liệu cộng đồng theo kiến trúc "
           "microservice. Đầu tiên là kiến trúc microservice cùng các thành phần và mẫu thiết kế được áp dụng: API Gateway, cơ sở dữ "
           "liệu riêng cho từng dịch vụ, Transactional Outbox, Idempotent Consumer, Saga và khám phá dịch vụ. Tiếp đó là cơ sở lý thuyết "
@@ -504,5 +554,6 @@ KHOI = [
           "ClickHouse, MinIO), các công cụ triển khai và vận hành (Docker, Kubernetes, Helm, ELK, Prometheus, Grafana, OpenTelemetry). "
           "Cuối cùng là cơ sở lý thuyết về đảm bảo chất lượng nhãn (gộp đa số, câu hỏi vàng, điểm uy tín trung bình trượt, các mô "
           "hình đã cân nhắc) và về hệ gợi ý (kiến trúc nhiều tầng, lọc theo nội dung, Beta–Bernoulli và quên dần, xếp theo giá trị "
-          "kỳ vọng, logistic / LightGBM / AUC, khai thác – khám phá, A/B, HyperLogLog). Đây là nền tảng để phân tích, thiết kế và cài đặt hệ thống ở chương tiếp theo."),
+          "kỳ vọng, logistic / LightGBM / AUC, khai thác – khám phá, A/B, HyperLogLog) và về trợ lý dùng mô hình ngôn ngữ lớn (gọi "
+          "công cụ, đưa tri thức vào ngữ cảnh, chạy mô hình trên máy chủ riêng). Đây là nền tảng để phân tích, thiết kế và cài đặt hệ thống ở chương tiếp theo."),
 ]

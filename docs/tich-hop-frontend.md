@@ -3079,3 +3079,46 @@ PUT   /projects/{id}/samples/{sampleId}/question   { "question": "Có bao nhiêu
 - Câu hỏi của công cụ đi theo `labelSchema` (bài làm, bài test đầu vào, phiên cổng vượt link, mẫu bài toán). Ngữ cảnh riêng của mẫu: `questions[].question` của bài làm / bài test / phiên cổng, `sampleQuestion` của nhãn / kết quả gộp — **không** còn gộp với câu chung. Frontend hiện ngữ cảnh mẫu ở đầu câu (nếu có) và câu hỏi ngay trên từng công cụ.
 
 **Hướng dẫn kiểu game cho người tạo dự án** (tab Cấu hình): tour làm nổi từng vùng (tự mở lần đầu, nút "Xem lại hướng dẫn"), biểu tượng ⓘ cạnh mỗi thông số ("Tác dụng với dự án" / "Labeler thấy ở đâu"), nút "Xem như labeler" dựng thẻ dự án ở chợ + một câu trong bài từ cấu hình đang soạn. Labeler: tour trang làm bài (tự mở lần đầu, nút "Xem lại hướng dẫn") có điểm dừng "Câu hỏi của câu"; màn luyện tập trên câu ví dụ đã bỏ (11/2026).
+
+## 23. Trợ lý trò chuyện (kiến trúc 3.80)
+
+Khung "Trợ lý" (nút tròn góc dưới phải, mọi trang nhóm `(app)` — không có ở màn làm bài và trang công khai) cho cả ba vai.
+
+Trợ lý **chỉ đọc**:
+- trả lời về nghiệp vụ của vai người hỏi;
+- đọc số liệu của chính họ qua các API GET (bằng token của họ);
+- việc cần thay đổi dữ liệu thì trả **thẻ hành động** dẫn tới trang để người dùng tự làm.
+
+Component: `src/components/tro-ly/*`.
+
+```http
+POST   /assistant/conversations                                   → 201 { id, title: null, createdAt }
+GET    /assistant/conversations?cursor=&limit=20                  → { items: [{ id, title, lastMessageAt }], nextCursor }
+GET    /assistant/conversations/{id}/messages?beforeSeq=&limit=30 → { items: [Message], hasMore }      // cũ → mới
+POST   /assistant/conversations/{id}/messages
+       { "clientMessageId": "<uuid FE sinh>", "text": "1–1000 ký tự", "page": "/admin/cai-dat?group=..." }
+                                                                  → 200 { question: Message, reply: Message }
+DELETE /assistant/conversations/{id}                              → 204
+GET    /assistant/suggestions?page=/vi                            → { items: [string] }   // câu hỏi mẫu của trang đang đứng
+
+Message = { id, seq, sender: "user" | "assistant", text, actions: [{ label, href }], createdAt }
+```
+
+- **`page`** = `pathname + search` **lúc bấm gửi** (bắt đầu bằng `/`, ≤ 300 ký tự). Trợ lý ưu tiên hiểu câu hỏi theo trang này (vd đứng ở "Cài đặt hệ thống" hỏi "cái này để làm gì?").
+- **Gửi lại** (sau lỗi): dùng **đúng** `clientMessageId` cũ.
+  - Câu đó đã có câu trả lời → trả lại cặp tin đã lưu.
+  - Chưa có câu trả lời (lần trước 503) → backend chỉ sinh lại câu trả lời, không thêm câu hỏi.
+- **Thời gian:** mỗi câu mất 5–20 giây (hạn tổng 75 giây phía backend, gateway chờ 90 giây). FE không đặt timeout ngắn hơn; trong lúc chờ hiện "Đang trả lời…", khoá ô nhập.
+- **Thẻ hành động:** chỉ nhận `href` bắt đầu bằng `/` và không bắt đầu bằng `//` hoặc `/\`; hiện bằng `Link` của Next.
+- **Chữ của trợ lý** là văn bản thuần: giữ xuống dòng, dòng `- ` thành gạch đầu dòng; không render HTML / markdown.
+- **Lỗi:**
+
+  | HTTP | Mã | Khi nào |
+  |---|---|---|
+  | 400 | `cau_hoi_rong`, `cau_hoi_qua_dai`, `trang_khong_hop_le`, `ma_tin_khong_hop_le`, `con_tro_khong_hop_le` | Đầu vào sai |
+  | 403 | `khong_co_vai_tro` | Token không có vai nào trong ba vai |
+  | 404 | `khong_tim_thay` | Cuộc trò chuyện không tồn tại hoặc của người khác |
+  | 409 | `dang_tra_loi` | Cuộc này đang trả lời câu trước |
+  | 503 | `tro_ly_ban` | Mô hình không trả lời kịp / không chạy |
+
+- Lịch sử giữ theo setting `assistant.retention_days` (mặc định 30 ngày, tính theo tuổi từng tin).

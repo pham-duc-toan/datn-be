@@ -1,0 +1,274 @@
+{
+  "vai": "admin",
+  "tongQuan": "Quản trị viên là người vận hành nền tảng: duyệt những việc cần người quyết định, giữ tiền và người dùng an toàn, và chỉnh các quy tắc vận hành. Công việc hằng ngày gồm: duyệt dự án người thuê gửi lên (duyệt thì dự án bắt đầu chạy, từ chối thì dự án về Nháp và tiền ký quỹ hoàn về ví người thuê), duyệt hồ sơ xác minh danh tính, duyệt lệnh rút tiền lớn rồi xác nhận đã chuyển khoản, đối chiếu các lần nạp tiền bằng chuyển khoản, xử lý nghi ngờ gian lận và kiểm duyệt link. Các lệnh rút nhỏ được duyệt tự động, nên ở mục duyệt rút tiền chỉ thấy lệnh lớn hơn mức tự duyệt. Các quy tắc như phí nền tảng, mức rút tối thiểu, thời hạn chờ duyệt dự án, điều kiện lên cấp... đều chỉnh được ở Cài đặt hệ thống; luôn lấy giá trị hiện tại từ công cụ thay vì tự nhớ. Trang Tổng quan cho biết số liệu chung (tính tới hết ngày hôm qua) và danh sách việc đang chờ duyệt.",
+  "trang": [
+    {
+      "ma": "tong_quan",
+      "duongDan": "/admin",
+      "ten": "Tổng quan quản trị",
+      "noiDung": "Trang chính của quản trị viên. Số liệu được tổng hợp tới hết ngày hôm qua, có nút Tổng hợp ngay để cập nhật khi cần. Gồm: người dùng mới, dự án được đăng, bài làm đã nộp, dự án chấm xong và hoàn thành, số người được xác minh danh tính, tiền nạp, tiền trả cho người làm (thưởng bài đạt, doanh thu link, hoa hồng), tiền rút, số tài khoản bị khoá và số vụ gian lận đã xác nhận, cùng biểu đồ hoạt động theo ngày. Phần Việc cần duyệt liệt kê lối tắt tới các mục đang chờ: dự án chờ duyệt, xác minh danh tính, duyệt rút tiền, chi tiền rút, nạp chuyển khoản, kiểm duyệt link và giới thiệu nghi lạm dụng.",
+      "tab": {},
+      "congCuUuTien": ["xem_tong_quan", "xem_du_an_cho_duyet", "xem_rut_tien_cho_duyet"],
+      "cauHoiMau": [
+        "Hôm nay có những việc gì cần duyệt?",
+        "Số liệu hệ thống gần đây thế nào?",
+        "Có bao nhiêu lệnh rút đang chờ duyệt?"
+      ]
+    },
+    {
+      "ma": "du_an_cho_duyet",
+      "duongDan": "/admin/du-an",
+      "ten": "Dự án chờ duyệt",
+      "noiDung": "Danh sách dự án người thuê đã gửi duyệt (tiền ký quỹ đã được giữ). Mỗi dự án hiện thưởng mỗi suất x số suất, số câu, điều kiện đạt, ký quỹ, hạn chót, nội dung nhạy cảm hoặc thoả thuận bảo mật, công cụ gán nhãn và câu hỏi theo công cụ. Duyệt thì dự án bắt đầu chạy. Từ chối thì phải nhập lý do rõ ràng; dự án về Nháp để người thuê sửa, lý do hiện ở đầu trang dự án của họ và tiền ký quỹ hoàn về ví. Quá thời hạn mà không ai duyệt (mặc định 72 giờ) thì dự án tự về Nháp và ký quỹ tự hoàn. Bấm Xem đầy đủ để mở chi tiết dự án.",
+      "tab": {},
+      "congCuUuTien": ["xem_du_an_cho_duyet"],
+      "cauHoiMau": [
+        "Có bao nhiêu dự án đang chờ duyệt?",
+        "Dự án nào chờ lâu nhất?",
+        "Từ chối dự án thì chuyện gì xảy ra?"
+      ]
+    },
+    {
+      "ma": "chi_tiet_du_an_admin",
+      "duongDan": "/admin/du-an/{id}",
+      "ten": "Chi tiết dự án chờ duyệt",
+      "noiDung": "Trang xem đầy đủ một dự án để quyết định duyệt hay từ chối. Đầu trang tóm tắt dữ liệu đã xử lý xong chưa và dự án còn thiếu gì; nếu dữ liệu còn đang xử lý thì nên chờ xong rồi mới duyệt. Có nút Duyệt (dự án bắt đầu chạy) và Từ chối (bắt buộc ghi lý do nói rõ cần sửa gì; ký quỹ hoàn về ví người thuê).",
+      "tab": {
+        "tong-quan": "Tổng quan: thông tin dự án (loại dữ liệu, chế độ, chủ dự án, chủ đề, ngôn ngữ) và các mốc thời gian (tạo, cập nhật, được duyệt, hạn chót nộp bài).",
+        "cau-hinh": "Cấu hình và tài chính: tiền thưởng, số suất, ký quỹ, điều kiện tham gia, thoả thuận bảo mật.",
+        "nhan": "Bộ câu hỏi và hướng dẫn: các câu hỏi gán nhãn theo từng công cụ và hướng dẫn cho người làm.",
+        "du-lieu": "Dữ liệu: các file dữ liệu của dự án và trạng thái xử lý.",
+        "cau-vang": "Câu vàng: các câu kiểm tra chất lượng đã biết đáp án.",
+        "thanh-vien": "Thành viên: người đã tham gia và các yêu cầu tham gia."
+      },
+      "loaiDoiTuong": "du_an",
+      "doiTuong": {
+        "api": "GET /projects/{id}",
+        "truong": [
+          { "ten": "name", "nhan": "Tên dự án", "kieu": "chu" },
+          { "ten": "status", "nhan": "Trạng thái", "kieu": "trang_thai_du_an" },
+          { "ten": "rewardVnd", "nhan": "Tiền thưởng mỗi suất", "kieu": "tien" },
+          { "ten": "slots", "nhan": "Số suất thưởng", "kieu": "so" },
+          { "ten": "questionCount", "nhan": "Số câu mỗi bài", "kieu": "so" },
+          { "ten": "deadline", "nhan": "Hạn chót", "kieu": "ngay" }
+        ]
+      },
+      "congCuUuTien": ["xem_du_an_cho_duyet"],
+      "cauHoiMau": [
+        "Dự án này đủ điều kiện duyệt chưa?",
+        "Nên từ chối dự án này khi nào?"
+      ]
+    },
+    {
+      "ma": "xac_minh",
+      "duongDan": "/admin/xac-minh",
+      "ten": "Xác minh danh tính",
+      "noiDung": "Danh sách hồ sơ xác minh danh tính người dùng nộp lên (mặc định hiện hồ sơ đã nộp, chờ duyệt). Mỗi hồ sơ có họ tên khai, ngày sinh, số giấy tờ, tài khoản, thời điểm nộp và ảnh mặt trước, mặt sau giấy tờ. Xem ảnh rồi chọn Đã xác minh hoặc Từ chối (kèm lý do). Các dự án có yêu cầu xác minh và đủ tuổi chỉ nhận người đã được xác minh.",
+      "tab": {},
+      "congCuUuTien": ["xem_xac_minh_cho_duyet"],
+      "cauHoiMau": [
+        "Có bao nhiêu hồ sơ xác minh đang chờ?",
+        "Hồ sơ xác minh nào chờ lâu nhất?"
+      ]
+    },
+    {
+      "ma": "rut_tien",
+      "duongDan": "/admin/rut-tien",
+      "ten": "Duyệt rút tiền",
+      "noiDung": "Danh sách lệnh rút tiền của người dùng chờ admin duyệt (mặc định hiện lệnh chờ duyệt; lọc được theo trạng thái khác). Các lệnh dưới mức tự duyệt (mặc định 2.000.000 đồng, chỉnh được ở Cài đặt) được duyệt tự động nên không hiện ở đây. Mỗi lệnh có người rút, số tiền, tài khoản nhận, thời gian tạo và trạng thái. Duyệt thì lệnh sang mục Chi tiền rút để chuyển khoản thật; từ chối thì tiền trả lại ví người rút kèm lý do.",
+      "tab": {},
+      "congCuUuTien": ["xem_rut_tien_cho_duyet"],
+      "cauHoiMau": [
+        "Có bao nhiêu lệnh rút đang chờ duyệt?",
+        "Tổng tiền các lệnh rút đang chờ là bao nhiêu?",
+        "Lệnh rút nào chờ lâu nhất?"
+      ]
+    },
+    {
+      "ma": "chi_tien",
+      "duongDan": "/admin/chi-tien",
+      "ten": "Chi tiền rút",
+      "noiDung": "Danh sách lệnh rút đã được duyệt, đang chờ chuyển khoản. Mỗi lệnh có người nhận, trạng thái tài khoản người nhận (hoạt động hay đang bị khoá), số tiền chuyển, tài khoản nhận, thời điểm xin rút. Sau khi ngân hàng báo chuyển thành công, bấm Đã chuyển và nhập mã giao dịch ngân hàng; người nhận sẽ được thông báo. Nếu không chuyển được (ví dụ số tài khoản không tồn tại) thì bấm Không chuyển kèm lý do để hoàn tiền về ví người rút. Lọc được chỉ xem tài khoản bị khoá hoặc một lệnh cụ thể mở từ thông báo.",
+      "tab": {},
+      "congCuUuTien": ["xem_rut_tien_cho_duyet"],
+      "cauHoiMau": [
+        "Có lệnh rút nào đã duyệt mà chưa chuyển tiền không?",
+        "Khi nào bấm Không chuyển?"
+      ]
+    },
+    {
+      "ma": "nap_tien",
+      "duongDan": "/admin/nap-tien",
+      "ten": "Đối chiếu nạp chuyển khoản",
+      "noiDung": "Danh sách các lần người thuê nạp tiền bằng chuyển khoản và báo đã chuyển, chờ admin đối chiếu với sao kê ngân hàng (mặc định hiện lần nạp chờ xử lý). Mỗi dòng có người thuê, số tiền, nội dung chuyển khoản, thời điểm báo chuyển và trạng thái. Đối chiếu khớp thì Duyệt để tiền vào ví người thuê; không khớp thì Từ chối kèm lý do.",
+      "tab": {},
+      "congCuUuTien": ["xem_nap_tien_cho_xu_ly"],
+      "cauHoiMau": [
+        "Có bao nhiêu lần nạp tiền đang chờ đối chiếu?",
+        "Khi nào nên từ chối một lần nạp?"
+      ]
+    },
+    {
+      "ma": "nguoi_dung",
+      "duongDan": "/admin/nguoi-dung",
+      "ten": "Người dùng",
+      "noiDung": "Danh sách tài khoản, tìm theo tên hoặc email và lọc theo vai trò, trạng thái (hoạt động hay bị khoá). Mỗi dòng có tài khoản, vai trò, tình trạng xác minh danh tính, ngày tạo, trạng thái. Có thể khoá hoặc mở khoá tài khoản; khoá nên có lý do rõ ràng.",
+      "tab": {},
+      "congCuUuTien": ["xem_tong_quan"],
+      "cauHoiMau": [
+        "Khoá tài khoản thì người dùng bị ảnh hưởng gì?",
+        "Làm sao tìm một người dùng theo tên?"
+      ]
+    },
+    {
+      "ma": "gian_lan",
+      "duongDan": "/admin/gian-lan",
+      "ten": "Nghi gian lận",
+      "noiDung": "Danh sách các trường hợp hệ thống nghi ngờ gian lận, lọc theo trạng thái (đang mở, đã bỏ qua, đã xác nhận) và theo loại (làm quá nhanh, dùng chung địa chỉ mạng, dùng chung thiết bị). Mỗi vụ có bằng chứng viết bằng lời: thời gian trung bình mỗi câu so với mức quá nhanh, số câu đã trả lời, chọn cùng một đáp án liên tiếp, cùng địa chỉ mạng hoặc thiết bị, số tài khoản dùng chung. Kèm hồ sơ người liên quan: cấp độ, uy tín, số bài đã nộp, tỷ lệ câu kiểm tra đúng, mức giống đa số. Admin xem rồi bỏ qua hoặc xác nhận gian lận.",
+      "tab": {},
+      "congCuUuTien": ["xem_tong_quan"],
+      "cauHoiMau": [
+        "Các loại nghi gian lận gồm những gì?",
+        "Khi nào nên xác nhận gian lận?"
+      ]
+    },
+    {
+      "ma": "kiem_duyet_link",
+      "duongDan": "/admin/link",
+      "ten": "Kiểm duyệt link",
+      "noiDung": "Kiểm duyệt tính năng rút gọn link và giới thiệu bạn bè. Có thể vô hiệu hoá một link theo mã hoặc đường dẫn (link ngừng chạy ngay, tiền đã trả cho người tạo không thu hồi), chặn cả tên miền (chặn luôn tên miền con và vô hiệu hoá mọi link đang trỏ tới đó), và xử lý các lượt giới thiệu bị gắn cờ nghi lạm dụng như trùng địa chỉ mạng của người giới thiệu, nhiều tài khoản cùng địa chỉ mạng, tăng đột biến; hoa hồng chỉ được tính sau khi admin chấp nhận.",
+      "tab": {
+        "gioi-thieu": "Giới thiệu nghi lạm dụng: các lượt giới thiệu bị gắn cờ, chấp nhận hoặc từ chối.",
+        "ten-mien": "Tên miền bị chặn: danh sách tên miền đã chặn và thêm tên miền mới.",
+        "vo-hieu": "Vô hiệu hoá link: tìm link theo mã và vô hiệu hoá."
+      },
+      "congCuUuTien": ["xem_tong_quan"],
+      "cauHoiMau": [
+        "Chặn một tên miền thì có tác động gì?",
+        "Vô hiệu hoá link có hoàn lại tiền không?"
+      ]
+    },
+    {
+      "ma": "thong_bao_he_thong",
+      "duongDan": "/admin/thong-bao",
+      "ten": "Thông báo hệ thống",
+      "noiDung": "Soạn và gửi thông báo cho toàn bộ người dùng hoặc một nhóm: nhập tiêu đề, nội dung và chọn đối tượng nhận (mặc định mọi người). Trang hiện các thông báo đã gửi và thông báo nào có kèm email.",
+      "tab": {},
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Làm sao gửi thông báo cho mọi người dùng?",
+        "Thông báo đã gửi nằm ở đâu?"
+      ]
+    },
+    {
+      "ma": "mau_bai_toan",
+      "duongDan": "/admin/mau",
+      "ten": "Mẫu bài toán",
+      "noiDung": "Danh sách mẫu bài toán gợi ý cho người thuê khi tạo dự án: loại dữ liệu, công cụ gán nhãn, đơn giá gợi ý, số người gán gợi ý và trạng thái bật hoặc tắt. Có thể thêm mẫu mới, sửa mẫu, bật hoặc tắt. Sửa mẫu không làm đổi các dự án đã tạo.",
+      "tab": {},
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Sửa mẫu có ảnh hưởng dự án đang chạy không?",
+        "Làm sao thêm một mẫu mới?"
+      ]
+    },
+    {
+      "ma": "the_linh_vuc",
+      "duongDan": "/admin/the",
+      "ten": "Thẻ lĩnh vực và ngôn ngữ",
+      "noiDung": "Quản lý danh sách thẻ lĩnh vực và thẻ ngôn ngữ dùng để gắn chủ đề cho dự án và hồ sơ kỹ năng người làm. Thêm thẻ (mã không đổi được sau khi tạo; ngôn ngữ nên dùng mã ISO 639-1 như vi, en, ja), đổi tên, ẩn hoặc hiện lại (thẻ ẩn thì không ai chọn mới được nhưng hồ sơ và dự án đã gắn vẫn giữ), gộp thẻ vào thẻ khác (mọi hồ sơ và dự án chuyển sang thẻ đích, không hoàn tác được). Có ô lọc theo tên hoặc mã.",
+      "tab": {
+        "domain": "Thẻ lĩnh vực.",
+        "language": "Thẻ ngôn ngữ."
+      },
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Gộp hai thẻ thì có hoàn tác được không?",
+        "Ẩn thẻ khác gì xoá thẻ?"
+      ]
+    },
+    {
+      "ma": "cai_dat",
+      "duongDan": "/admin/cai-dat",
+      "ten": "Cài đặt hệ thống",
+      "noiDung": "Nơi chỉnh các quy tắc vận hành ngay trên màn hình: mỗi cài đặt có tên, mô tả, đơn vị, giới hạn nhỏ nhất và lớn nhất, giá trị hiện tại; sửa xong lưu thì áp dụng ngay và có lịch sử thay đổi (ai đổi, giá trị cũ, giá trị mới, lý do). Các cài đặt chia theo nhóm, mỗi nhóm thu gọn được, có ô tìm kiếm; nhóm Nâng cao dành cho đội kỹ thuật nên không đổi nếu chưa hiểu rõ. Tên các nhóm, tên cài đặt và giá trị hiện tại chỉ lấy bằng công cụ xem_cai_dat (không tham số thì liệt kê các nhóm), không tự nêu. Đổi giá trị ảnh hưởng toàn hệ thống nên cần cân nhắc kỹ.",
+      "tab": {},
+      "congCuUuTien": ["xem_cai_dat"],
+      "cauHoiMau": [
+        "Trang này chỉnh được gì?",
+        "Phí nền tảng hiện là bao nhiêu phần trăm?",
+        "Mức rút tiền tối thiểu hiện là bao nhiêu?"
+      ]
+    },
+    {
+      "ma": "nhat_ky_truy_cap",
+      "duongDan": "/admin/lich-su-request",
+      "ten": "Nhật ký truy cập",
+      "noiDung": "Trang dành cho đội kỹ thuật, dùng để tra lại khi có sự cố: ghi lại các lượt người dùng thao tác với hệ thống và các lượt hệ thống gọi ra bên ngoài (ví dụ gửi email, cổng thanh toán). Mỗi bản ghi giữ 30 ngày. Lọc được theo kết quả (thành công, bị từ chối, lỗi hệ thống) và theo người dùng; có thể xem chi tiết từng lượt gồm địa chỉ, thời gian xử lý, nội dung gửi đi và nhận về.",
+      "tab": {
+        "gui": "Hệ thống gọi ra bên ngoài.",
+        "nhan": "Người dùng thao tác với hệ thống."
+      },
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Nhật ký này dùng để làm gì?",
+        "Nhật ký được giữ bao lâu?"
+      ]
+    },
+    {
+      "ma": "ho_so",
+      "duongDan": "/tai-khoan/ho-so",
+      "ten": "Thông tin cá nhân",
+      "noiDung": "Hồ sơ tài khoản quản trị: đổi ảnh đại diện, tên hiển thị và phần giới thiệu; xem email đã xác thực hay chưa.",
+      "tab": {},
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Tôi sửa tên hiển thị ở đâu?"
+      ]
+    },
+    {
+      "ma": "bao_mat",
+      "duongDan": "/tai-khoan/bao-mat",
+      "ten": "Bảo mật và xác thực hai lớp",
+      "noiDung": "Đổi mật khẩu (các thiết bị khác sẽ bị đăng xuất), bật hoặc tắt xác thực hai lớp bằng ứng dụng như Google Authenticator, tạo bộ mã dự phòng mới, và đăng xuất khỏi mọi thiết bị. Tài khoản quản trị nên bật xác thực hai lớp.",
+      "tab": {},
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Làm sao để bật xác thực hai lớp?"
+      ]
+    },
+    {
+      "ma": "xac_minh_tai_khoan",
+      "duongDan": "/tai-khoan/xac-minh",
+      "ten": "Xác minh danh tính của tôi",
+      "noiDung": "Trang xác minh danh tính của chính tài khoản đang đăng nhập: nhập họ tên, ngày sinh, số giấy tờ và tải ảnh hai mặt giấy tờ. Không phải trang duyệt hồ sơ của người dùng; việc duyệt hồ sơ nằm ở mục Xác minh danh tính trong phần quản trị.",
+      "tab": {},
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Trang này khác trang duyệt xác minh thế nào?"
+      ]
+    },
+    {
+      "ma": "cai_dat_thong_bao",
+      "duongDan": "/tai-khoan/thong-bao",
+      "ten": "Cài đặt thông báo",
+      "noiDung": "Chọn những loại thông báo muốn nhận qua email (một số loại bắt buộc nên không tắt được) và ngôn ngữ của thông báo mới.",
+      "tab": {},
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Tôi tắt bớt email thông báo ở đâu?"
+      ]
+    },
+    {
+      "ma": "thong_bao",
+      "duongDan": "/thong-bao",
+      "ten": "Thông báo",
+      "noiDung": "Danh sách thông báo gửi tới tài khoản quản trị, ví dụ lệnh rút chưa được chuyển. Có thể lọc chỉ xem thông báo chưa đọc. Bấm vào thông báo để mở trang liên quan.",
+      "tab": {},
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Thông báo của tôi nói gì?"
+      ]
+    }
+  ]
+}

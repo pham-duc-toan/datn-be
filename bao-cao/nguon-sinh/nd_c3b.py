@@ -4,7 +4,7 @@ KHOI = [
     ("h2", "3.3. Thiết kế hệ thống"),
     ("h3", "3.3.1. Thiết kế kiến trúc tổng thể"),
     ("p", "Dựa trên các dịch vụ đã phân rã, kiến trúc tổng thể của nền tảng được thiết kế như {H:kien_truc}. Trình duyệt chỉ giao "
-          "tiếp với API Gateway; phía sau là mười hai dịch vụ nghiệp vụ, mỗi dịch vụ một kho dữ liệu riêng; các dịch vụ trao đổi "
+          "tiếp với API Gateway; phía sau là mười ba dịch vụ nghiệp vụ, mỗi dịch vụ một kho dữ liệu riêng; các dịch vụ trao đổi "
           "sự kiện nghiệp vụ qua RabbitMQ, riêng hai sự kiện của cổng link (click.validated, gate.solved) và lịch sử request qua Kafka, "
           "và gọi nhau qua gRPC ở một số việc chạy nền."),
     ("img", "h3_7_kien_truc.png", 6.4, "kien_truc", "Kiến trúc tổng quan hệ thống"),
@@ -57,6 +57,10 @@ KHOI = [
           "project, ledger, quality qua gRPC số liệu của các ngày đã qua còn thiếu (tiền chỉ tính ngày đã khép đối soát) rồi ghi mỗi "
           "ngày một dòng vào bảng ClickHouse chỉ thêm; trang tổng quan chỉ đọc bảng này và có nút tổng hợp ngay; reco-svc đọc view "
           "dự án của project-svc để dựng feed; media-svc phát file mẫu lấy từ MinIO."),
+    ("b", "assistant-svc là trợ lý trò chuyện cho ba vai. Nó gọi mô hình ngôn ngữ qua API chuẩn OpenAI (Ollama chạy ngoài cụm), và "
+          "lấy số liệu bằng cách gọi các API GET công khai của identity, project, ledger, payment, link, admin, reco với chính token "
+          "của người hỏi – nên người dùng không xem được qua trợ lý điều gì mà giao diện không cho xem. Trợ lý không gọi API ghi; việc "
+          "cần thay đổi dữ liệu thì trả nút dẫn tới trang tương ứng. Lời gọi đồng bộ này không nằm trên đường nóng nghiệp vụ nào."),
     ("p", "Các sự kiện chính của luồng nghiệp vụ được tổng hợp trong {B:bang_su_kien}. Mọi sự kiện đi qua RabbitMQ, trừ hai sự kiện "
           "của cổng link đi qua Kafka."),
     ("tbl", "bang_su_kien", "Các sự kiện chính trao đổi giữa các dịch vụ", ["Sự kiện", "Phát", "Nhận", "Ý nghĩa"], [
@@ -189,6 +193,12 @@ KHOI = [
           "ClickHouse giữ nhật ký hành vi (reco_events), các thẻ đã trả kèm vector đặc trưng làm dữ liệu học (feed_served) và bảng đếm theo ngày "
           "(reco_daily) phục vụ thử nghiệm A/B. ML service chỉ có một bảng embedding_cache, bộ đệm vector nhúng câu theo nguyên văn {H:csdl_reco_ml}."),
     ("img", "h3_18b_csdl_reco_ml.png", 6.2, "csdl_reco_ml", "Biểu đồ cơ sở dữ liệu cho Reco service và ML service"),
+    ("p", "Assistant service có hai bảng PostgreSQL. Bảng conversations giữ mỗi cuộc trò chuyện một dòng: chủ cuộc (user_id), vai lúc tạo, "
+          "tiêu đề, thời điểm tin cuối, số thứ tự tin cuối (last_seq), hạn giữ lượt (busy_until) và ba cột chống gửi trùng "
+          "(last_client_message_id, last_question_seq, last_reply_seq). Bảng messages giữ từng tin (người gửi, nội dung, trang đang "
+          "đứng, các thẻ hành động dạng jsonb, tên công cụ đã gọi) và được **chia phân vùng theo ngày** của created_at, khoá chính "
+          "(id, created_at), không có khoá ngoại. Nhờ đó việc xoá lịch sử quá hạn giữ (mặc định 30 ngày) chỉ là bỏ cả phân vùng cũ, "
+          "không phải xoá từng dòng; một tiến trình nền tạo trước phân vùng cho ba ngày tới và bỏ phân vùng quá hạn."),
 
     ("h3", "3.3.3. Biểu đồ lớp thiết kế của một số chức năng"),
     ("lbi", "a) Chức năng Đăng nhập"),
@@ -374,6 +384,32 @@ KHOI = [
     ("p", "Ghi xong kết quả chấm, project-svc phát project.completed kèm số bài được thưởng cuối cùng; "
           "ledger-svc đối chiếu số bài đã trả với số này rồi hoàn phần ký quỹ còn dư cho người thuê. Nếu sự kiện trả thưởng tới sau sự "
           "kiện kết thúc (do đi qua hai hàng đợi khác nhau), ký quỹ ở trạng thái \"đang đóng\" và chỉ hoàn tiền khi đã trả đủ."),
+
+    ("lbi", "e) Chức năng Hỏi trợ lý"),
+    ("li", "Kịch bản (người gán nhãn đang ở trang Ví hỏi \"số dư của tôi bao nhiêu\"):"),
+    ("n", [
+        "Client gửi câu hỏi kèm mã tin do client sinh (clientMessageId) và đường dẫn trang đang đứng.",
+        "API Gateway kiểm token rồi chuyển tiếp nguyên header Authorization tới assistant-svc.",
+        "HoiThoaiService kiểm người gọi là chủ cuộc; nếu mã tin trùng tin vừa gửi thì trả lại câu trả lời cũ, không hỏi lại mô hình.",
+        "HoiThoaiService giữ lượt bằng một câu UPDATE đặt busy_until; nếu cuộc đang trả lời câu khác thì trả lỗi 409.",
+        "Câu hỏi được ghi vào phân vùng của ngày hôm nay.",
+        "TroLyService được gọi với hạn tổng 75 giây cho cả câu.",
+        "TroLyService khớp trang /vi với kiến thức của vai người gán nhãn (mẫu dài nhất thắng) và dựng lời dặn.",
+        "Mô hình nhận lời dặn, sáu tin gần nhất và chín công cụ của vai.",
+        "Mô hình chọn gọi công cụ xem_so_du.",
+        "Công cụ gọi API GET của ledger-svc bằng chính token của người dùng, nên chỉ đọc được dữ liệu của người đó.",
+        "ledger-svc trả số dư.",
+        "Kết quả được lọc chỉ giữ các trường được phép (bỏ email, số điện thoại, mã nội bộ) và gắn thẻ dẫn tới trang Ví.",
+        "Kết quả công cụ được gửi lại cho mô hình.",
+        "Mô hình viết câu trả lời.",
+        "TroLyService trả chữ, thẻ hành động và tên công cụ đã dùng.",
+        "Câu trả lời được ghi, lượt được nhả.",
+        "assistant-svc trả cặp câu hỏi và câu trả lời.",
+        "Client hiện câu trả lời và thẻ; bấm thẻ thì chuyển tới trang Ví, khung trò chuyện vẫn mở.",
+    ]),
+    ("img", "h3_29c_tt_tro_ly.png", 6.4, "tt_tro_ly", "Biểu đồ tuần tự chức năng Hỏi trợ lý"),
+    ("p", "Nếu người dùng nhờ làm một việc thay đổi dữ liệu (rút tiền, tạo dự án, đổi cài đặt), mô hình gọi công cụ mo_trang để trả "
+          "về thẻ dẫn tới đúng trang; người dùng tự thao tác ở đó. Trợ lý không có công cụ nào ghi dữ liệu."),
 
     ("h3", "3.3.5. Thiết kế thuật toán gợi ý dự án"),
     ("p", "Thuật toán gợi ý chạy trong reco-svc, áp dụng các cơ sở lý thuyết ở mục 2.8. Mục tiêu: mỗi lần người gán nhãn mở chợ, trả "

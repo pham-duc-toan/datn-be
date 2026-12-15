@@ -116,6 +116,8 @@ ok &= chay("so_cai_chuyen_khoan", "e2e_so_cai_chuyen_khoan.py")
 ok &= chay("doi_soat", "e2e_doi_soat.py")
 # Lich su request + tong quan admin (3.56): tat / bat ClickHouse, Kafka, quality va khoi dong lai admin trong luc chay.
 ok &= chay("lich_su_request", "e2e_lich_su_request.py")
+# Tro ly tro chuyen (assistant-svc, ke hoach chatbot muc 7): cuoc / chong gui trung / 409, cau co model (can Ollama), don lich su (doi retention_days + cleanup_interval, tra lai o finally).
+ok &= chay("tro_ly", "e2e_tro_ly.py")
 
 dat("ledger.gate_batch_interval", 2)
 dat("ledger.gate_payout_mode", "batched")

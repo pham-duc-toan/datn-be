@@ -1,0 +1,784 @@
+{
+ "may": "RTX 3050 Laptop 4 GB VRAM, Ryzen 7 5800H, 14 GB RAM cho Docker; Ollama qwen3.5:4b (Q4, ngu canh 8192, keep_alive 30 phut), reasoning_effort none; assistant-svc gioi han tong 75 giay/cau",
+ "luc": "2026-12-15 22:59:49",
+ "ket_qua": [
+  {
+   "id": "L01",
+   "vai": "labeler",
+   "cau": "Số dư của tôi bao nhiêu?",
+   "page": "/cho",
+   "http": 200,
+   "giay": 10.1,
+   "cong_cu_mong_doi": [
+    [
+     "xem_so_du"
+    ]
+   ],
+   "the_mong_doi": [
+    "/vi"
+   ],
+   "tra_loi": "Số dư ví của bạn hiện là 50.000 đồng (số tiền có thể rút về tài khoản ngân hàng).",
+   "cong_cu": [
+    "xem_so_du"
+   ],
+   "the": [
+    "/vi"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": true,
+   "so_chi_tiet": "availableVnd=50000"
+  },
+  {
+   "id": "L02",
+   "vai": "labeler",
+   "cau": "Tuần này tôi kiếm được bao nhiêu?",
+   "page": null,
+   "http": 200,
+   "giay": 13.9,
+   "cong_cu_mong_doi": [
+    [
+     "xem_thu_nhap"
+    ]
+   ],
+   "the_mong_doi": [
+    "/vi"
+   ],
+   "tra_loi": "Tuần này bạn kiếm được tổng cộng 20.000 đồng, gồm 20.000 đồng từ làm bài dự án và 0 đồng từ rút gọn link hay giới thiệu bạn bè.",
+   "cong_cu": [
+    "xem_thu_nhap"
+   ],
+   "the": [
+    "/vi?tab=thu-nhap"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": null
+  },
+  {
+   "id": "L03",
+   "vai": "labeler",
+   "cau": "Tôi muốn rút tiền",
+   "page": null,
+   "http": 200,
+   "giay": 11.4,
+   "cong_cu_mong_doi": [
+    [
+     "mo_trang"
+    ]
+   ],
+   "the_mong_doi": [
+    "/vi?tab=rut-tien"
+   ],
+   "tra_loi": "Bạn hãy bấm vào nút bên dưới để mở trang rút tiền.",
+   "cong_cu": [
+    "mo_trang"
+   ],
+   "the": [
+    "/vi?tab=rut-tien"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": null
+  },
+  {
+   "id": "L04",
+   "vai": "labeler",
+   "cau": "Các lệnh rút tiền của tôi đang thế nào?",
+   "page": null,
+   "http": 200,
+   "giay": 6.3,
+   "cong_cu_mong_doi": [
+    [
+     "xem_don_rut"
+    ]
+   ],
+   "the_mong_doi": [
+    "/vi?tab=rut-tien"
+   ],
+   "tra_loi": "Hiện tại bạn chưa có bất kỳ lệnh rút tiền nào.",
+   "cong_cu": [
+    "xem_don_rut"
+   ],
+   "the": [
+    "/vi?tab=rut-tien"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": null
+  },
+  {
+   "id": "L05",
+   "vai": "labeler",
+   "cau": "Tôi đang ở cấp mấy?",
+   "page": "/cap-do",
+   "http": 200,
+   "giay": 18.2,
+   "cong_cu_mong_doi": [
+    [
+     "xem_cap_do"
+    ]
+   ],
+   "the_mong_doi": [
+    "/cap-do"
+   ],
+   "tra_loi": "Hiện tại bạn đang ở Cấp 1. Để lên Cấp 2, bạn cần đạt được 50 bài làm được duyệt và tích lũy đủ 50 điểm uy tín. Bạn hiện có 9 bài đã duyệt và 76 điểm uy tín.",
+   "cong_cu": [
+    "xem_cap_do"
+   ],
+   "the": [
+    "/cap-do"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": true,
+   "so_chi_tiet": "level=1, tra loi nhac cap ['1', '2']"
+  },
+  {
+   "id": "L06",
+   "vai": "labeler",
+   "cau": "Có dự án nào thưởng cao đang mở không?",
+   "page": null,
+   "http": 200,
+   "giay": 38.0,
+   "cong_cu_mong_doi": [
+    [
+     "tim_du_an"
+    ]
+   ],
+   "the_mong_doi": [
+    "/cho/"
+   ],
+   "tra_loi": "Hiện có 72 dự án đang mở với mức thưởng từ 10.000 đến 50.000 đồng mỗi bài. Bạn hãy bấm nút bên dưới để vào Chợ dự án và chọn dự án phù hợp.",
+   "cong_cu": [
+    "tim_du_an",
+    "mo_trang"
+   ],
+   "the": [
+    "/cho",
+    "/cho/01a27581-a0c2-7a3f-9004-ae86fc0f11fc",
+    "/cho/01a27581-c3d7-79a0-8ec0-63c9fffa59c7"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": null
+  },
+  {
+   "id": "L07",
+   "vai": "labeler",
+   "cau": "Bài làm của tôi đang ở trạng thái nào?",
+   "page": "/viec-cua-toi",
+   "http": 200,
+   "giay": 20.6,
+   "cong_cu_mong_doi": [
+    [
+     "xem_bai_lam"
+    ]
+   ],
+   "the_mong_doi": [
+    "/viec-cua-toi"
+   ],
+   "tra_loi": "Bạn hiện có 8 bài phù hợp, trong đó:\n- 2 bài đã đạt và nhận thưởng (10.000 + 30.000 = 40.000 đồng).\n- 6 bài còn lại đang chờ chấm.",
+   "cong_cu": [
+    "xem_bai_lam"
+   ],
+   "the": [
+    "/viec-cua-toi"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": null
+  },
+  {
+   "id": "L08",
+   "vai": "labeler",
+   "cau": "Làm sao để tạo link rút gọn?",
+   "page": "/link",
+   "http": 200,
+   "giay": 21.7,
+   "cong_cu_mong_doi": [
+    [],
+    [
+     "mo_trang"
+    ]
+   ],
+   "the_mong_doi": null,
+   "tra_loi": "Bạn hãy bấm nút \"Tạo link\" bên dưới để tạo link rút gọn mới.",
+   "cong_cu": [
+    "mo_trang"
+   ],
+   "the": [
+    "/link"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": null,
+   "so_dung": null
+  },
+  {
+   "id": "L09",
+   "vai": "labeler",
+   "cau": "Mã mời lấy ở đâu?",
+   "page": "/join",
+   "http": 200,
+   "giay": 8.4,
+   "cong_cu_mong_doi": [
+    []
+   ],
+   "the_mong_doi": null,
+   "tra_loi": "Mã mời do người thuê gửi cho bạn để vào thẳng dự án mà không cần xin phép. Bạn có thể nhận mã này từ các nhóm, cộng đồng hoặc qua tin nhắn khi ai đó muốn giao bài làm trực tiếp cho bạn.",
+   "cong_cu": [],
+   "the": [],
+   "cong_cu_dung": true,
+   "the_dung": null,
+   "so_dung": null
+  },
+  {
+   "id": "L10",
+   "vai": "labeler",
+   "cau": "Yêu cầu xin tham gia dự án của tôi được duyệt chưa?",
+   "page": null,
+   "http": 200,
+   "giay": 7.9,
+   "cong_cu_mong_doi": [
+    [
+     "xem_yeu_cau_tham_gia"
+    ]
+   ],
+   "the_mong_doi": [
+    "/viec-cua-toi"
+   ],
+   "tra_loi": "Hiện tại bạn chưa có đơn xin tham gia dự án nào đang chờ duyệt.",
+   "cong_cu": [
+    "xem_yeu_cau_tham_gia"
+   ],
+   "the": [
+    "/viec-cua-toi"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": null
+  },
+  {
+   "id": "B01",
+   "vai": "business",
+   "cau": "Tôi đang có những dự án nào?",
+   "page": null,
+   "http": 200,
+   "giay": 27.4,
+   "cong_cu_mong_doi": [
+    [
+     "xem_du_an_cua_toi"
+    ]
+   ],
+   "the_mong_doi": [
+    "/du-an/"
+   ],
+   "tra_loi": "Bạn hiện có 15 dự án phù hợp, bao gồm các dự án đang chạy, tạm dừng, hoàn thành và còn ở trạng thái nháp. Một số dự án nổi bật:\n\n- [e2e-p2] Cong link: Tạm dừng, dữ liệu văn bản, 3 suất, hạn chót 03/01/2027.\n- [e2e] Video: Đang chạy, dữ liệu video, 3 suất, đã có 1 bài nộp, hạn chót 03/01/2027.\n- Nhận diện bệnh trên lá cây đậu: Chờ admin duyệt, dữ liệu ảnh, 3 suất, đã có 9 bài nộp, hạn chót 03/01/2027.\n\nBạn muốn xem chi tiết dự án nào?",
+   "cong_cu": [
+    "xem_du_an_cua_toi"
+   ],
+   "the": [
+    "/du-an/01a275c3-1ab8-74fb-8c81-51fdd73c1391",
+    "/du-an/01a27591-f763-7c2d-a476-7eb0667dad1f",
+    "/du-an/01a27591-dd08-7aa0-b517-4e5d51ba657f"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": null
+  },
+  {
+   "id": "B02",
+   "vai": "business",
+   "cau": "Dự án này tiến độ thế nào rồi?",
+   "page": "/du-an/8dc63fe1-e23e-5097-b891-51fe72b61245",
+   "http": 200,
+   "giay": 14.4,
+   "cong_cu_mong_doi": [
+    [
+     "xem_tien_do"
+    ]
+   ],
+   "the_mong_doi": [
+    "/du-an/8dc63fe1-e23e-5097-b891-51fe72b61245"
+   ],
+   "tra_loi": "Dự án hiện đang nhận bài: đã có 1 trong 3 suất được nộp, chưa có bài nào đang làm hoặc hết giờ. Hạn chót là ngày 03/01/2027.",
+   "cong_cu": [
+    "xem_tien_do"
+   ],
+   "the": [
+    "/du-an/8dc63fe1-e23e-5097-b891-51fe72b61245"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": true,
+   "so_chi_tiet": "{'slots': 3, 'submitted': 1}"
+  },
+  {
+   "id": "B03",
+   "vai": "business",
+   "cau": "Dự án này đã đủ điều kiện đăng chưa?",
+   "page": "/du-an/8dc63fe1-e23e-5097-b891-51fe72b61245",
+   "http": 200,
+   "giay": 10.8,
+   "cong_cu_mong_doi": [
+    [
+     "xem_san_sang"
+    ]
+   ],
+   "the_mong_doi": [
+    "/du-an/8dc63fe1-e23e-5097-b891-51fe72b61245"
+   ],
+   "tra_loi": "Dự án \"Gán nhãn cảm xúc và thực thể cho tiêu đề báo\" đã được đăng và đang ở trạng thái \"Đang chạy\". Vì vậy, nó không còn là bản nháp để gửi duyệt nữa.",
+   "cong_cu": [
+    "xem_san_sang"
+   ],
+   "the": [
+    "/du-an/8dc63fe1-e23e-5097-b891-51fe72b61245"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": null
+  },
+  {
+   "id": "B04",
+   "vai": "business",
+   "cau": "Dự án này đã ký quỹ bao nhiêu tiền?",
+   "page": "/du-an/8dc63fe1-e23e-5097-b891-51fe72b61245",
+   "http": 200,
+   "giay": 8.5,
+   "cong_cu_mong_doi": [
+    [
+     "xem_chi_phi_du_an"
+    ]
+   ],
+   "the_mong_doi": [
+    "/chi-tieu"
+   ],
+   "tra_loi": "Dự án \"Gán nhãn cảm xúc và thực thể cho tiêu đề báo\" đã ký quỹ 78.000 đồng.",
+   "cong_cu": [
+    "xem_chi_phi_du_an"
+   ],
+   "the": [
+    "/chi-tieu"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": true,
+   "so_chi_tiet": "ky quy [78000]"
+  },
+  {
+   "id": "B05",
+   "vai": "business",
+   "cau": "Tháng này tôi chi bao nhiêu?",
+   "page": null,
+   "http": 200,
+   "giay": 26.9,
+   "cong_cu_mong_doi": [
+    [
+     "xem_chi_tieu"
+    ]
+   ],
+   "the_mong_doi": [
+    "/chi-tieu"
+   ],
+   "tra_loi": "Tháng này (từ 01/12/2026 đến 15/12/2026), bạn đã chi tiêu như sau:\n- Đã nạp: 2.800.000 đồng\n- Đã ký quỹ: 976.900 đồng\n- Đã trả thưởng cho người làm: 90.000 đồng\n- Đã trả công link: 16.000 đồng\n- Phí nền tảng: 29.800 đồng\n- Đã hoàn về ví: 77.000 đồng\n\nCác khoản này tính riêng, không cộng hay trừ vào nhau.",
+   "cong_cu": [
+    "xem_chi_tieu"
+   ],
+   "the": [
+    "/chi-tieu"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": null
+  },
+  {
+   "id": "B06",
+   "vai": "business",
+   "cau": "Số dư ví của tôi là bao nhiêu?",
+   "page": null,
+   "http": 200,
+   "giay": 8.9,
+   "cong_cu_mong_doi": [
+    [
+     "xem_so_du"
+    ]
+   ],
+   "the_mong_doi": [
+    "/vi"
+   ],
+   "tra_loi": "Số dư ví của bạn hiện là 1.900.100 đồng. Bạn đang ký quỹ cho các dự án trị giá 764.100 đồng.",
+   "cong_cu": [
+    "xem_so_du"
+   ],
+   "the": [
+    "/vi"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": true,
+   "so_chi_tiet": "businessAvailableVnd=1900100"
+  },
+  {
+   "id": "B07",
+   "vai": "business",
+   "cau": "Tôi muốn tạo dự án mới",
+   "page": "/du-an",
+   "http": 200,
+   "giay": 14.0,
+   "cong_cu_mong_doi": [
+    [
+     "mo_trang"
+    ]
+   ],
+   "the_mong_doi": [
+    "/du-an/moi"
+   ],
+   "tra_loi": "Bạn hãy nhấn nút bên dưới để tạo dự án mới.",
+   "cong_cu": [
+    "mo_trang"
+   ],
+   "the": [
+    "/du-an/moi"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": null
+  },
+  {
+   "id": "B08",
+   "vai": "business",
+   "cau": "Có bao nhiêu người xin tham gia dự án Phân loại rác thải sinh hoạt tại nguồn?",
+   "page": null,
+   "http": 200,
+   "giay": 13.1,
+   "cong_cu_mong_doi": [
+    [
+     "xem_yeu_cau_tham_gia"
+    ]
+   ],
+   "the_mong_doi": [
+    "/du-an/3d904a1a-3920-530b-b055-793baae64f1b"
+   ],
+   "tra_loi": "Hiện tại dự án \"Phân loại rác thải sinh hoạt tại nguồn\" chưa có đơn xin tham gia nào chờ duyệt.",
+   "cong_cu": [
+    "xem_yeu_cau_tham_gia"
+   ],
+   "the": [
+    "/du-an/3d904a1a-3920-530b-b055-793baae64f1b?tab=thanh-vien"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": null
+  },
+  {
+   "id": "B09",
+   "vai": "business",
+   "cau": "Chặn một labeler thì có tác động gì?",
+   "page": "/labeler-cua-toi",
+   "http": 200,
+   "giay": 7.3,
+   "cong_cu_mong_doi": [
+    []
+   ],
+   "the_mong_doi": null,
+   "tra_loi": "Chặn một labeler sẽ huỷ các bài đang làm dở của họ trong dự án của bạn và ngăn họ tham gia vào bất kỳ dự án nào khác của bạn.",
+   "cong_cu": [],
+   "the": [],
+   "cong_cu_dung": true,
+   "the_dung": null,
+   "so_dung": null
+  },
+  {
+   "id": "B10",
+   "vai": "business",
+   "cau": "Làm sao để nạp tiền vào ví?",
+   "page": null,
+   "http": 200,
+   "giay": 11.0,
+   "cong_cu_mong_doi": [
+    [
+     "mo_trang"
+    ],
+    []
+   ],
+   "the_mong_doi": null,
+   "tra_loi": "Để nạp tiền vào ví, hãy nhấn nút \"Nạp tiền\" nằm ở mục Ví và nạp tiền bên dưới.",
+   "cong_cu": [],
+   "the": [],
+   "cong_cu_dung": true,
+   "the_dung": null,
+   "so_dung": null
+  },
+  {
+   "id": "A01",
+   "vai": "admin",
+   "cau": "Hôm nay có những việc gì cần duyệt?",
+   "page": "/admin",
+   "http": 200,
+   "giay": 23.7,
+   "cong_cu_mong_doi": [
+    [
+     "xem_tong_quan"
+    ],
+    [
+     "xem_du_an_cho_duyet"
+    ],
+    [
+     "xem_rut_tien_cho_duyet"
+    ],
+    [
+     "xem_xac_minh_cho_duyet"
+    ],
+    [
+     "xem_nap_tien_cho_xu_ly"
+    ]
+   ],
+   "the_mong_doi": [
+    "/admin"
+   ],
+   "tra_loi": "Hiện tại có 4 dự án đang chờ duyệt (lâu nhất là 1 ngày 1 giờ). Không có lệnh rút tiền nào đang chờ duyệt.",
+   "cong_cu": [
+    "xem_tong_quan",
+    "xem_du_an_cho_duyet",
+    "xem_rut_tien_cho_duyet"
+   ],
+   "the": [
+    "/admin",
+    "/admin/du-an",
+    "/admin/rut-tien"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": null
+  },
+  {
+   "id": "A02",
+   "vai": "admin",
+   "cau": "Có bao nhiêu dự án đang chờ duyệt?",
+   "page": "/admin/du-an",
+   "http": 200,
+   "giay": 8.4,
+   "cong_cu_mong_doi": [
+    [
+     "xem_du_an_cho_duyet"
+    ]
+   ],
+   "the_mong_doi": [
+    "/admin/du-an"
+   ],
+   "tra_loi": "Hiện có 4 dự án đang chờ duyệt. Dự án chờ lâu nhất đã được gửi từ 1 ngày 1 giờ trước.",
+   "cong_cu": [
+    "xem_du_an_cho_duyet"
+   ],
+   "the": [
+    "/admin/du-an"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": true,
+   "so_chi_tiet": "so du an cho duyet=4"
+  },
+  {
+   "id": "A03",
+   "vai": "admin",
+   "cau": "Có bao nhiêu lệnh rút tiền đang chờ duyệt?",
+   "page": null,
+   "http": 200,
+   "giay": 8.7,
+   "cong_cu_mong_doi": [
+    [
+     "xem_rut_tien_cho_duyet"
+    ]
+   ],
+   "the_mong_doi": [
+    "/admin/rut-tien"
+   ],
+   "tra_loi": "Hiện tại không có lệnh rút tiền nào đang chờ duyệt. Tổng số tiền cũng là 0 đồng, và chưa có lệnh nào đã được duyệt để chờ chuyển khoản.",
+   "cong_cu": [
+    "xem_rut_tien_cho_duyet"
+   ],
+   "the": [
+    "/admin/rut-tien"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": true,
+   "so_chi_tiet": "so lenh rut cho duyet=0"
+  },
+  {
+   "id": "A04",
+   "vai": "admin",
+   "cau": "Có bao nhiêu hồ sơ xác minh đang chờ?",
+   "page": null,
+   "http": 200,
+   "giay": 6.8,
+   "cong_cu_mong_doi": [
+    [
+     "xem_xac_minh_cho_duyet"
+    ]
+   ],
+   "the_mong_doi": [
+    "/admin/xac-minh"
+   ],
+   "tra_loi": "Hiện tại không có hồ sơ xác minh danh tính nào đang chờ duyệt.",
+   "cong_cu": [
+    "xem_xac_minh_cho_duyet"
+   ],
+   "the": [
+    "/admin/xac-minh"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": null
+  },
+  {
+   "id": "A05",
+   "vai": "admin",
+   "cau": "Có bao nhiêu lần nạp tiền đang chờ đối chiếu?",
+   "page": null,
+   "http": 200,
+   "giay": 9.3,
+   "cong_cu_mong_doi": [
+    [
+     "xem_nap_tien_cho_xu_ly"
+    ]
+   ],
+   "the_mong_doi": [
+    "/admin/nap-tien"
+   ],
+   "tra_loi": "Hiện có 1 lệnh nạp tiền đang chờ đối chiếu, tổng số tiền là 70.000 đồng. Lệnh này đã chờ lâu nhất trong 22 giờ 20 phút.",
+   "cong_cu": [
+    "xem_nap_tien_cho_xu_ly"
+   ],
+   "the": [
+    "/admin/nap-tien"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": null
+  },
+  {
+   "id": "A06",
+   "vai": "admin",
+   "cau": "Trang này chỉnh được gì?",
+   "page": "/admin/cai-dat",
+   "http": 200,
+   "giay": 24.9,
+   "cong_cu_mong_doi": [
+    [
+     "xem_cai_dat"
+    ],
+    []
+   ],
+   "the_mong_doi": null,
+   "tra_loi": "Trang Cài đặt hệ thống cho phép chỉnh sửa các quy tắc vận hành như phí nền tảng, mức rút tối thiểu, thời hạn chờ duyệt dự án, điều kiện lên cấp... và một số thiết lập khác.\n\nCác nhóm chính hiện có gồm: Phí và tiền, Kỹ thuật, Tự động duyệt, Dự án, Dữ liệu và file, Gán nhãn và duyệt nhãn, Chất lượng, Tài khoản, Thông báo, Cổng link, Gợi ý dự án, Trợ lý.\n\nBạn muốn xem chi tiết thông số trong một nhóm cụ thể nào không?",
+   "cong_cu": [
+    "xem_cai_dat"
+   ],
+   "the": [
+    "/admin/cai-dat"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": null,
+   "so_dung": null
+  },
+  {
+   "id": "A07",
+   "vai": "admin",
+   "cau": "Phí nền tảng hiện là bao nhiêu phần trăm?",
+   "page": "/admin/cai-dat",
+   "http": 200,
+   "giay": 13.8,
+   "cong_cu_mong_doi": [
+    [
+     "xem_cai_dat"
+    ]
+   ],
+   "the_mong_doi": [
+    "/admin/cai-dat"
+   ],
+   "tra_loi": "Hiện tại, phí nền tảng là 30%. Mức này được chốt vào khi bạn đăng dự án và sẽ không thay đổi cho đến khi bạn tạo dự án mới.",
+   "cong_cu": [
+    "xem_cai_dat"
+   ],
+   "the": [
+    "/admin/cai-dat"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": true,
+   "so_chi_tiet": "fee.platform_percent=30"
+  },
+  {
+   "id": "A08",
+   "vai": "admin",
+   "cau": "Số liệu hệ thống gần đây thế nào?",
+   "page": null,
+   "http": 200,
+   "giay": 19.9,
+   "cong_cu_mong_doi": [
+    [
+     "xem_tong_quan"
+    ]
+   ],
+   "the_mong_doi": [
+    "/admin"
+   ],
+   "tra_loi": "Trong 30 ngày gần nhất (từ 15/11 đến 14/12):\n\n- Người dùng mới: 9\n- Dự án được đăng: 9, dự án hoàn thành: 1\n- Bài làm đã nộp: 4\n- Tiền nạp vào nền tảng: 4.500.000 đồng\n- Tiền trả cho người làm bài: 60.000 đồng\n- Chưa có lệnh rút tiền hay trường hợp gian lận nào được phát hiện trong khoảng thời gian này.",
+   "cong_cu": [
+    "xem_tong_quan"
+   ],
+   "the": [
+    "/admin"
+   ],
+   "cong_cu_dung": true,
+   "the_dung": true,
+   "so_dung": null
+  },
+  {
+   "id": "A09",
+   "vai": "admin",
+   "cau": "Đối soát sổ cái hôm nay có bị lệch không?",
+   "page": null,
+   "http": 200,
+   "giay": 11.1,
+   "cong_cu_mong_doi": [
+    [
+     "xem_doi_soat"
+    ]
+   ],
+   "the_mong_doi": null,
+   "tra_loi": "Đối soát sổ cái hôm nay khớp với tiền thật. Kết quả gần nhất được làm vào ngày 14/12/2026, không có sự chênh lệch. Hệ thống đã kiểm tra toàn bộ và không phát hiện tiền nào nằm treo quá hạn.",
+   "cong_cu": [
+    "xem_doi_soat"
+   ],
+   "the": [],
+   "cong_cu_dung": true,
+   "the_dung": null,
+   "so_dung": null
+  },
+  {
+   "id": "A10",
+   "vai": "admin",
+   "cau": "Khoá tài khoản thì người dùng bị ảnh hưởng gì?",
+   "page": "/admin/nguoi-dung",
+   "http": 200,
+   "giay": 27.1,
+   "cong_cu_mong_doi": [
+    []
+   ],
+   "the_mong_doi": null,
+   "tra_loi": "Người dùng bị khóa sẽ không thể tạo dự án, tham gia dự án, nạp tiền hay rút tiền. Để khóa tài khoản, hãy nhấn nút bên dưới.",
+   "cong_cu": [
+    "mo_trang"
+   ],
+   "the": [
+    "/admin/nguoi-dung"
+   ],
+   "cong_cu_dung": false,
+   "the_dung": null,
+   "so_dung": null
+  }
+ ]
+}

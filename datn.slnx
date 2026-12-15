@@ -4,6 +4,10 @@
     <Project Path="services/admin/Crowd.Admin.Api/Crowd.Admin.Api.csproj" />
     <Project Path="services/admin/Crowd.Admin.Tests/Crowd.Admin.Tests.csproj" />
   </Folder>
+  <Folder Name="/services/assistant/">
+    <Project Path="services/assistant/Crowd.Assistant.Api/Crowd.Assistant.Api.csproj" />
+    <Project Path="services/assistant/Crowd.Assistant.Tests/Crowd.Assistant.Tests.csproj" />
+  </Folder>
   <Folder Name="/services/gate/">
     <Project Path="services/gate/Crowd.Gate.Api/Crowd.Gate.Api.csproj" />
     <Project Path="services/gate/Crowd.Gate.Domain/Crowd.Gate.Domain.csproj" />

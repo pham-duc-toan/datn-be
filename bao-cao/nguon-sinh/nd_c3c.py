@@ -21,8 +21,8 @@ def _bang_e2e():
 
 KHOI = [
     ("h2", "3.4. Kết quả cài đặt"),
-    ("p", "Hệ thống được triển khai bằng Docker Compose trên máy tính cá nhân (Windows 11, Docker Desktop) gồm mười ba dịch vụ ứng "
-          "dụng cùng các thành phần hạ tầng, và chạy được trên cụm Kubernetes ba nút (mục 3.4.6); giao diện Next.js chạy ở cổng 5173 và gọi API qua gateway. Dữ liệu mẫu của hệ thống là "
+    ("p", "Hệ thống được triển khai bằng Docker Compose trên máy tính cá nhân (Windows 11, Docker Desktop) gồm mười bốn dịch vụ ứng "
+          "dụng cùng các thành phần hạ tầng, và chạy được trên cụm Kubernetes ba nút (mục 3.4.7); giao diện Next.js chạy ở cổng 5173 và gọi API qua gateway. Dữ liệu mẫu của hệ thống là "
           "dữ liệu thật lấy từ các bộ dữ liệu công khai: ảnh rác thải sinh hoạt TrashNet, ảnh lá đậu Beans, ảnh giống chó mèo Oxford-IIIT Pet, tiêu đề báo điện tử tiếng "
           "Việt có nhãn cảm xúc, bình luận khách mua điện thoại trên Thế Giới Di Động, ghi âm tiếng Việt từ kho VLSP 2020 và cặp câu "
           "trả lời tiếng Anh của mô hình ngôn ngữ trong bộ Orca DPO [32]. Dữ liệu được giữ nguyên ngôn ngữ của bộ gốc; mỗi dự án gắn thẻ "
@@ -96,8 +96,22 @@ KHOI = [
           "dữ liệu gửi đi, nhận về làm bằng chứng khi tra soát:"),
     ("img", "ss23_admin_lich_su_request.png", 6.3, "ss_admin_lich_su_request", "Giao diện Lịch sử request"),
 
-    ("h3", "3.4.6. Giám sát hệ thống và vận hành trên Kubernetes"),
-    ("p", "Ngoài cách chạy bằng Docker Compose, mười ba dịch vụ được đóng gói bằng một chart Helm dùng chung và chạy trên cụm Kubernetes ba "
+    ("h3", "3.4.6. Chức năng Trợ lý trò chuyện"),
+    ("p", "Ở mọi trang sau khi đăng nhập có nút Trợ lý mở khung trò chuyện bên phải; khung vẫn mở khi người dùng chuyển trang. Mỗi câu "
+          "hỏi được gửi kèm đường dẫn trang đang đứng, nên câu hỏi mẫu và câu trả lời bám theo trang đó. Lịch sử các cuộc trò chuyện "
+          "được giữ 30 ngày và mở lại được ở mục Cuộc cũ."),
+    ("d", "Người gán nhãn ở trang Ví hỏi số dư: trợ lý đọc số dư thật qua sổ cái và gắn nút mở trang Ví. Khi người dùng muốn rút "
+          "tiền, trợ lý không tự tạo lệnh rút mà chỉ đưa nút dẫn tới đúng thẻ Rút tiền để người dùng tự thao tác:"),
+    ("img", "ss30_tro_ly_labeler.png", 6.3, "ss_tro_ly_labeler", "Trợ lý trò chuyện của người gán nhãn"),
+    ("d", "Người thuê đứng ở trang một dự án hỏi tiến độ và chi tiêu: trợ lý gọi lần lượt công cụ đọc tiến độ và công cụ đọc chi tiêu "
+          "của đúng dự án đó, trả lời bằng số suất, số bài đã nộp, ký quỹ và tiền đã trả:"),
+    ("img", "ss31_tro_ly_nguoi_thue.png", 6.3, "ss_tro_ly_nguoi_thue", "Trợ lý trò chuyện của người thuê"),
+    ("d", "Quản trị viên ở trang Duyệt rút tiền hỏi số lệnh đang chờ và hỏi trang dùng để làm gì: trợ lý đọc hàng chờ duyệt và giải "
+          "thích chức năng của trang theo tri thức của vai quản trị, bằng ngôn ngữ nghiệp vụ:"),
+    ("img", "ss32_tro_ly_admin.png", 6.3, "ss_tro_ly_admin", "Trợ lý trò chuyện của quản trị viên"),
+
+    ("h3", "3.4.7. Giám sát hệ thống và vận hành trên Kubernetes"),
+    ("p", "Ngoài cách chạy bằng Docker Compose, mười ba dịch vụ (trừ trợ lý trò chuyện) được đóng gói bằng một chart Helm dùng chung và chạy trên cụm Kubernetes ba "
           "nút (kind) trên cùng máy. Các kho dữ liệu (PostgreSQL, RabbitMQ, Kafka, Redis, ClickHouse, MinIO, Elasticsearch) vẫn chạy bằng Docker "
           "Compose, đóng vai trò dịch vụ dữ liệu nằm ngoài cụm như ở môi trường thật. Mỗi dịch vụ chạy tối thiểu hai bản (trừ dịch vụ học máy), "
           "có kiểm tra sống và kiểm tra sẵn sàng (kết nối được cơ sở dữ liệu của mình), cập nhật cuốn chiếu không giảm số bản đang phục vụ; "
@@ -133,7 +147,7 @@ KHOI = [
           "vụ – 99,5 % lượt nộp bài, 95 % lượt nạp tiền và 99,9 % lượt vượt link thành công – được cảnh báo theo tốc độ tiêu hao ngân sách lỗi "
           "trên bốn cặp cửa sổ thời gian. Mỗi cảnh báo có tài liệu hướng dẫn: nghĩa nghiệp vụ, kiểm tra gì trước, xử lý thế nào."),
 
-    ("h3", "3.4.7. Kiểm thử hệ thống"),
+    ("h3", "3.4.8. Kiểm thử hệ thống"),
     ("p", "Hệ thống được kiểm thử ở hai mức. Kiểm thử đơn vị kiểm tra các quy tắc nghiệp vụ không cần cơ sở dữ liệu (máy trạng thái dự án, "
           "công thức ký quỹ, ghi kép, kiểm tra nhãn theo tập nhãn, thuật toán chấm và gộp nhãn). Kiểm thử đầu-cuối gọi API thật qua gateway "
           "trên hệ thống chạy bằng Docker Compose với cơ sở dữ liệu, RabbitMQ, Kafka, MinIO thật."),
@@ -160,17 +174,36 @@ KHOI = [
         ["Đổi mật khẩu khi có nhiều pod gateway", "Token cũ bị từ chối ở mọi pod, kể cả pod vừa khởi động"],
         ["Kafka và cơ sở dữ liệu tạm ngừng giữa lúc khách vượt link", "28/28 kiểm tra đạt: không mất lượt, không trả tiền hai lần"],
     ], [3600, 6000]),
+    ("p", "Trợ lý trò chuyện được đánh giá thêm bằng một bộ 30 câu hỏi (mỗi vai 10 câu, 15 câu gửi kèm trang đang đứng) chạy qua gateway "
+          "với mô hình qwen3.5:4b trên GPU 4 GB của máy cá nhân, mỗi câu một cuộc trò chuyện mới. Công cụ đúng khi trợ lý gọi đủ công cụ "
+          "mong đợi; số liệu đúng khi câu trả lời nhắc đúng con số mà script đọc trực tiếp từ API của dịch vụ chủ bằng cùng token. Lần "
+          "đánh giá đầu tìm ra sáu lỗi (nhận nhầm câu hỏi số liệu là yêu cầu làm việc, bỏ công cụ khi đã biết trang, tự đặt điều kiện lọc, "
+          "còn ký hiệu markdown, nói sai trạng thái dự án đã đăng, lặp số liệu khi được hỏi trang dùng để làm gì); sau khi sửa, kết quả ở "
+          "{B:bang_tro_ly}."),
+    ("tbl", "bang_tro_ly", "Kết quả đánh giá trợ lý trò chuyện trên 30 câu hỏi", ["Chỉ số", "Trước khi sửa", "Sau khi sửa"], [
+        ["Chọn đúng công cụ", "27/30 (90 %)", "29/30 (97 %)"],
+        ["Chọn đúng công cụ ở câu có gửi trang đang đứng", "12/15 (80 %)", "14/15 (93 %)"],
+        ["Dẫn đúng trang bằng thẻ hành động", "21/23 (91 %)", "23/23 (100 %)"],
+        ["Số liệu khớp dữ liệu thật (câu có bộ kiểm)", "8/8", "8/8"],
+        ["Câu trả lời còn ký hiệu markdown", "13/30", "0/30"],
+        ["Thời gian trả lời trung vị / p95 / lớn nhất", "7,2 / 16,2 / 32,4 giây", "12,2 / 27,4 / 38,0 giây"],
+        ["Câu lỗi (quá tải hoặc quá hạn)", "0/30", "0/30"],
+    ], [4600, 2500, 2500]),
+    ("p", "Thời gian tăng vì các câu hỏi số liệu nay thật sự đọc dữ liệu qua công cụ (có câu gọi ba, bốn công cụ). Mô hình nhỏ có độ "
+          "ngẫu nhiên: chạy lại nhiều lần thì số câu chọn đúng công cụ dao động 28 – 30/30; câu còn sai là câu hỏi \"khoá tài khoản thì ảnh "
+          "hưởng gì\" của quản trị viên, đôi khi trợ lý vẫn đưa nút mở trang kèm lời giải thích. Với mô hình lớn hơn ở môi trường thật, "
+          "các lỗi dạng này dự kiến giảm mà không phải sửa mã, vì trợ lý gọi mô hình qua API chuẩn."),
 
 ] + nd_c35.KHOI + [
     ("h2", "3.6. Kết luận chương"),
     ("p", "Chương 3 đã trình bày các bước xây dựng nền tảng gán nhãn dữ liệu cộng đồng theo kiến trúc microservice. Đầu tiên, các yêu "
           "cầu chức năng, phi chức năng và phạm vi của hệ thống được xác định rõ. Phần phân tích dùng biểu đồ use case để làm rõ chức "
-          "năng của từng tác nhân và phân rã hệ thống thành API Gateway cùng mười hai dịch vụ, mỗi dịch vụ một miền nghiệp vụ và một "
+          "năng của từng tác nhân và phân rã hệ thống thành API Gateway cùng mười ba dịch vụ, mỗi dịch vụ một miền nghiệp vụ và một "
           "kho dữ liệu riêng."),
     ("p", "Phần thiết kế đã trình bày kiến trúc tổng thể và cách các dịch vụ giao tiếp qua REST, gRPC, sự kiện RabbitMQ và Kafka (cho lịch sử request và hai sự kiện khối lượng lớn của cổng link); thiết kế lớp "
           "thực thể và cơ sở dữ liệu của từng dịch vụ; biểu đồ lớp thiết kế và biểu đồ tuần tự của bốn chức năng chính – đăng nhập, "
           "tạo và đăng dự án, làm bài gán nhãn, chấm điểm và trả thưởng – trong đó thể hiện rõ các mẫu outbox, saga và idempotent "
-          "consumer. Cuối cùng, kết quả cài đặt với dữ liệu thật và kết quả kiểm thử tự động cho thấy hệ thống đã hoạt động đúng các luồng "
+          "consumer, cùng biểu đồ tuần tự của chức năng hỏi trợ lý. Cuối cùng, kết quả cài đặt với dữ liệu thật và kết quả kiểm thử tự động cho thấy hệ thống đã hoạt động đúng các luồng "
           "nghiệp vụ đề ra; hệ thống giám sát và cụm Kubernetes cho thấy các dịch vụ chạy được nhiều bản, tự tăng số bản theo tải và "
           "phát hiện được sự cố qua số liệu, dấu vết và cảnh báo."),
     ("p", "Phần đánh giá (mục 3.5) đo sáu đường nóng trên một máy duy nhất: đường tiền và cổng link chịu tải tốt nhất (cổng link không lỗi tới "
@@ -186,7 +219,7 @@ KHOI = [
     ("p", "Qua quá trình thực hiện đồ án, đã đạt được những kết quả sau:"),
     ("b", "Nghiên cứu và áp dụng kiến trúc microservice hướng sự kiện cùng các mẫu thiết kế quan trọng của hệ thống phân tán: API Gateway, "
           "cơ sở dữ liệu riêng cho từng dịch vụ, Transactional Outbox, Idempotent Consumer, Saga, giao tiếp gRPC, RabbitMQ và Kafka."),
-    ("b", "Xây dựng thành công nền tảng gán nhãn dữ liệu cộng đồng gồm API Gateway và mười hai dịch vụ (chín dịch vụ C#, ba dịch vụ Python), "
+    ("b", "Xây dựng thành công nền tảng gán nhãn dữ liệu cộng đồng gồm API Gateway và mười ba dịch vụ (mười dịch vụ C#, ba dịch vụ Python), "
           "giao diện web Next.js cho người thuê, người gán nhãn (kể cả chức năng rút gọn link kiếm tiền) và quản trị viên, đáp ứng các mục tiêu đặt ra ban đầu."),
     ("b", "Hỗ trợ sáu loại dữ liệu và mười bốn công cụ gán nhãn; tự động chấm bài theo đa số kết hợp câu hỏi vàng, tính uy tín từ "
           "câu vàng và tỉ lệ giống đa số, chấm câu trả lời mở theo nghĩa, phát hiện gian lận."),
@@ -199,6 +232,9 @@ KHOI = [
           "vụ; chạy trên cụm Kubernetes bằng Helm, nhiều bản mỗi dịch vụ, tự tăng số bản theo tải; dữ liệu mẫu là dữ liệu thật từ các bộ dữ liệu công khai."),
     ("b", "Đo hiệu năng sáu đường nóng bằng k6 trên một máy (số đo dùng để tìm điểm nghẽn và thứ tự mở rộng), kèm mô hình ước tính dung lượng dữ liệu "
           "của từng kho theo số người dùng và thời gian."),
+    ("b", "Xây dựng trợ lý trò chuyện cho cả ba vai: hiểu trang người dùng đang đứng, đọc đúng dữ liệu của người hỏi qua các API chỉ đọc "
+          "bằng token của chính họ, dẫn tới trang cần thao tác thay vì tự thay đổi dữ liệu; mô hình ngôn ngữ chạy trên máy riêng qua Ollama, "
+          "lịch sử trò chuyện lưu trong bảng chia phân vùng theo ngày."),
     ("lb", "Các hạn chế"),
     ("b", "Cụm Kubernetes mới chạy trên một máy (ba nút là ba container); các kho dữ liệu vẫn nằm ngoài cụm bằng Docker Compose, chưa có "
           "chính sách mạng riêng cho từng kho dữ liệu, chưa có triển khai canary; ClickHouse và Elasticsearch chưa có số liệu trên bảng giám sát."),
@@ -208,6 +244,8 @@ KHOI = [
     ("b", "Số đo hiệu năng lấy trên một máy với mỗi thành phần một bản, chưa đo khi nhân bản nhiều bản hay trên cụm thật, và đo cổng link trước khi "
           "chuyển sang Kafka; dung lượng theo số người dùng mới là ước tính từ bảng giả định, chưa kiểm chứng bằng dữ liệu thật."),
     ("b", "Hợp đồng sự kiện nghiêm ngặt khiến việc thêm trường vào sự kiện đòi hỏi triển khai đồng loạt các dịch vụ liên quan."),
+    ("b", "Trợ lý trò chuyện dùng mô hình nhỏ (4 tỉ tham số) chạy trên GPU 4 GB của máy cá nhân: mỗi câu mất vài giây tới vài chục giây "
+          "và đôi khi chọn sai công cụ hoặc trả lời chưa sát ý; trợ lý chưa được đưa lên cụm Kubernetes."),
     ("lb", "Hướng phát triển trong tương lai"),
     ("p", "Hệ thống hiện tại có thể tiếp tục phát triển theo năm hướng chính:"),
     ("b", "*Triển khai lên môi trường thật*: đưa hệ thống lên hạ tầng đám mây với tên miền và chứng chỉ riêng, cụm Kubernetes nhiều máy và "
@@ -226,7 +264,9 @@ KHOI = [
           "trực tuyến: thấy con trỏ và vùng đang vẽ của nhau, nhãn vừa vẽ hiện ngay trên mọi máy, hai người sửa cùng một đối tượng vẫn "
           "hợp nhất được mà không mất thao tác (dùng cấu trúc dữ liệu hợp nhất không xung đột – CRDT, đồng bộ qua WebSocket), mất mạng "
           "vẫn làm tiếp và tự đồng bộ khi có mạng lại. Phù hợp dữ liệu nhiều đối tượng như ảnh vệ tinh, ảnh y tế."),
-    ("b", "Ngoài ra, bổ sung phần thuế – phần duy nhất hiện chưa làm theo quy mô vận hành thật: khấu trừ thuế thu nhập cá nhân khi chi trả cho "
+    ("b", "Ngoài ra, chạy trợ lý trò chuyện bằng mô hình lớn hơn trên máy chủ GPU riêng, phục vụ qua vLLM [54] để nhiều người hỏi cùng lúc; "
+          "vì trợ lý gọi mô hình qua API chuẩn OpenAI nên chỉ cần đổi địa chỉ và tên mô hình trong cấu hình."),
+    ("b", "Bổ sung phần thuế – phần duy nhất hiện chưa làm theo quy mô vận hành thật: khấu trừ thuế thu nhập cá nhân khi chi trả cho "
           "người gán nhãn kèm chứng từ khấu trừ; hoá đơn giá trị gia tăng điện tử có ký số và gửi cơ quan thuế."),
 
     # ---------------------------------------------------------------- TAI LIEU THAM KHAO
@@ -286,5 +326,14 @@ KHOI = [
         "OpenTelemetry Documentation. https://opentelemetry.io/docs/ (W3C Trace Context: https://www.w3.org/TR/trace-context/)",
         "Grafana và Grafana Tempo Documentation. https://grafana.com/docs/",
         "B. Beyer, N. R. Murphy, D. K. Rensin, K. Kawahara, S. Thorne (2018), The Site Reliability Workbook, O'Reilly Media, chương 2 và 5 (SLO, cảnh báo theo tốc độ tiêu hao ngân sách lỗi).",
+        "A. Vaswani và cộng sự (2017), Attention Is All You Need, Advances in Neural Information Processing Systems 30 (NeurIPS 2017).",
+        "T. Brown và cộng sự (2020), Language Models are Few-Shot Learners, Advances in Neural Information Processing Systems 33 (NeurIPS 2020).",
+        "S. Yao và cộng sự (2023), ReAct: Synergizing Reasoning and Acting in Language Models, International Conference on Learning Representations (ICLR 2023).",
+        "T. Schick và cộng sự (2023), Toolformer: Language Models Can Teach Themselves to Use Tools, Advances in Neural Information Processing Systems 36 (NeurIPS 2023).",
+        "P. Lewis và cộng sự (2020), Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks, Advances in Neural Information Processing Systems 33 (NeurIPS 2020).",
+        "OpenAI API Reference – Chat Completions và Function calling. https://platform.openai.com/docs/api-reference/chat",
+        "Ollama Documentation. https://docs.ollama.com/",
+        "llama.cpp – LLM inference in C/C++. https://github.com/ggml-org/llama.cpp",
+        "W. Kwon và cộng sự (2023), Efficient Memory Management for Large Language Model Serving with PagedAttention, Proceedings of the 29th Symposium on Operating Systems Principles (SOSP '23).",
     ]),
 ]

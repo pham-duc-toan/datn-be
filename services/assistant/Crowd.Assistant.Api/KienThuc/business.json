@@ -1,0 +1,181 @@
+{
+  "vai": "business",
+  "tongQuan": "Người thuê là người đăng dự án gán nhãn dữ liệu (ảnh, văn bản...) lên nền tảng và trả tiền cho những người làm (labeler) hoàn thành tốt. Quy trình chung: tạo dự án ở trạng thái Nháp, cấu hình (công cụ gán nhãn, tiền thưởng mỗi suất, số suất, hạn chót), nạp dữ liệu, tạo câu kiểm tra chất lượng (câu vàng), rồi gửi đăng. Lúc đăng, tiền thưởng và phí nền tảng được giữ (ký quỹ) từ ví của người thuê; admin duyệt dự án thì dự án mở cho labeler làm. Khi hết hạn hoặc đủ suất, các bài nộp được chấm, bài đạt được trả thưởng, phần tiền thừa hoàn về ví. Người thuê tải kết quả ở thẻ Kết quả của dự án. Người thuê có thể nạp tiền vào ví, xem chi tiêu, chọn labeler yêu thích hoặc chặn labeler không mong muốn. Các con số cụ thể (phí nền tảng, mức thưởng tối thiểu, số suất, hạn tối đa...) là giá trị mặc định mà quản trị có thể điều chỉnh, nên lấy từ công cụ hoặc từ màn hình thay vì tự nhớ.",
+  "trang": [
+    {
+      "ma": "du_an_cua_toi",
+      "duongDan": "/du-an",
+      "ten": "Dự án của tôi",
+      "noiDung": "Trang chính của người thuê: danh sách các dự án mình đã tạo, kèm trạng thái từng dự án. Các trạng thái thường gặp: Nháp (đang soạn, chưa đăng), Chờ duyệt (đã gửi, đã giữ tiền ký quỹ, chờ admin duyệt), Đang chạy (labeler đang làm), Tạm dừng, Đang chấm bài, Hoàn thành, Đã huỷ, Bị từ chối. Có thể lọc theo trạng thái. Bấm vào một dự án để xem chi tiết, hoặc bấm Tạo dự án để tạo mới.",
+      "tab": {},
+      "congCuUuTien": ["xem_du_an_cua_toi", "xem_tien_do"],
+      "cauHoiMau": [
+        "Tôi đang có những dự án nào?",
+        "Dự án nào của tôi đang chạy?",
+        "Làm sao để tạo dự án mới?"
+      ]
+    },
+    {
+      "ma": "tao_du_an",
+      "duongDan": "/du-an/moi",
+      "ten": "Tạo dự án",
+      "noiDung": "Trang tạo dự án mới. Người thuê nhập tên, mô tả, chọn dạng gán nhãn (ví dụ phân loại ảnh, khoanh vùng, văn bản) và tạo dự án; dự án mới ở trạng thái Nháp. Sau khi tạo, người thuê sang trang chi tiết dự án để cấu hình tiền thưởng, số suất, hạn chót, nạp dữ liệu và tạo câu kiểm tra, rồi mới gửi đăng. Chưa gửi đăng thì chưa mất tiền.",
+      "tab": {},
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Tạo dự án cần những bước nào?",
+        "Tôi nên chọn dạng gán nhãn nào?"
+      ]
+    },
+    {
+      "ma": "chi_tiet_du_an",
+      "duongDan": "/du-an/{id}",
+      "ten": "Chi tiết dự án",
+      "noiDung": "Trang quản lý một dự án của người thuê, chia thành nhiều thẻ (tab). Phía trên có điều kiện cần hoàn thiện trước khi đăng (checklist) và các nút điều khiển theo trạng thái: gửi duyệt, huỷ gửi duyệt, tạm dừng, chạy tiếp, kết thúc sớm, huỷ dự án, xoá dự án. Khi gửi đăng, hệ thống giữ tiền ký quỹ = tiền thưởng x số suất + phí nền tảng (+ ngân sách cổng link nếu bật) từ ví; nếu ví không đủ thì cần nạp thêm. Nếu admin không duyệt trong thời hạn quy định (mặc định 72 giờ), dự án tự về Nháp và tiền ký quỹ hoàn về ví. Dự án đã có bài nộp thì không huỷ được nữa mà dùng Kết thúc sớm: các bài đã nộp được chấm, phần suất thừa hoàn về ví.",
+      "tab": {
+        "tong-quan": "Tổng quan: thông tin chung, chi phí dự kiến, tiến độ (bài đã nộp, đang làm, đạt, chưa chấm), chi phí thực tế (đã ký quỹ, đã trả thưởng, đã hoàn về ví) và các nút điều khiển dự án.",
+        "cau-hinh": "Cấu hình: tên, chế độ tham gia, công cụ gán nhãn, tiền thưởng mỗi suất, số suất, hạn chót, cổng vượt link, kênh thu thập, điều kiện tham gia (cấp độ, uy tín, bài test đầu vào, chỉ nhận người đã xác minh), cảnh báo nội dung nhạy cảm và thoả thuận bảo mật (NDA), chủ đề, lưu trữ file. Chỉ sửa được nhiều mục khi dự án còn ở trạng thái Nháp.",
+        "du-lieu": "Dữ liệu: tải lên và quản lý các file dữ liệu cần gán nhãn; hệ thống xử lý xong thì dự án mới đủ điều kiện đăng.",
+        "cau-vang": "Câu kiểm tra chất lượng (câu vàng): các câu đã biết đáp án đúng, được trộn vào bài làm để chấm độ tin cậy của labeler và làm bài test đầu vào.",
+        "thanh-vien": "Thành viên: các yêu cầu tham gia đang chờ người thuê duyệt (với dự án chọn người tham gia), người đã tham gia, lời mời và người bị chặn.",
+        "ket-qua": "Kết quả: xem và tải kết quả gán nhãn đã chốt khi dự án có bài được chấm.",
+        "chat-luong": "Chất lượng: các chỉ số đánh giá độ tin cậy của kết quả và của labeler.",
+        "bao-loi": "Báo lỗi: các báo cáo của labeler về dữ liệu hoặc câu hỏi có vấn đề."
+      },
+      "loaiDoiTuong": "du_an",
+      "doiTuong": {
+        "api": "GET /projects/{id}",
+        "truong": [
+          { "ten": "name", "nhan": "Tên dự án", "kieu": "chu" },
+          { "ten": "status", "nhan": "Trạng thái", "kieu": "trang_thai_du_an" },
+          { "ten": "rewardVnd", "nhan": "Tiền thưởng mỗi suất", "kieu": "tien" },
+          { "ten": "slots", "nhan": "Số suất thưởng", "kieu": "so" },
+          { "ten": "questionCount", "nhan": "Số câu mỗi bài", "kieu": "so" },
+          { "ten": "deadline", "nhan": "Hạn chót", "kieu": "ngay" }
+        ]
+      },
+      "congCuUuTien": ["xem_tien_do", "xem_san_sang", "xem_chi_phi_du_an", "xem_yeu_cau_tham_gia"],
+      "cauHoiMau": [
+        "Dự án này tiến độ sao rồi?",
+        "Dự án này đã đủ điều kiện đăng chưa?",
+        "Dự án này đã tốn bao nhiêu tiền?"
+      ]
+    },
+    {
+      "ma": "labeler_cua_toi",
+      "duongDan": "/labeler-cua-toi",
+      "ten": "Danh sách labeler",
+      "noiDung": "Nơi người thuê quản lý những labeler mình đã làm việc cùng: danh sách ưu tiên (labeler yêu thích, được ưu tiên mời) và danh sách chặn (labeler bị chặn không làm được dự án của mình). Chặn một labeler sẽ huỷ các bài đang làm dở của họ trong dự án của người thuê.",
+      "tab": {
+        "preferred": "Labeler ưu tiên: những người mình muốn mời làm lại.",
+        "blocked": "Labeler bị chặn: những người không được tham gia dự án của mình."
+      },
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Chặn một labeler thì có tác động gì?",
+        "Làm sao để mời lại labeler làm tốt?"
+      ]
+    },
+    {
+      "ma": "vi",
+      "duongDan": "/vi",
+      "ten": "Ví và nạp tiền",
+      "noiDung": "Ví của người thuê: xem số dư khả dụng, số tiền đang ký quỹ trong các dự án, nạp tiền vào ví và xem lịch sử giao dịch. Nạp tiền theo hai cách tuỳ cấu hình: qua cổng thanh toán trực tuyến hoặc chuyển khoản rồi chờ admin xác nhận. Số tiền nạp tối thiểu và tối đa mỗi lần do quản trị quy định. Tiền trong ví dùng để ký quỹ khi gửi đăng dự án.",
+      "tab": {
+        "nap-tien": "Nạp tiền: chọn số tiền và cách nạp; xem các lần nạp gần đây và trạng thái của chúng.",
+        "giao-dich": "Giao dịch: lịch sử tiền vào, tiền ra của ví (nạp, ký quỹ, hoàn tiền, trả thưởng)."
+      },
+      "congCuUuTien": ["xem_so_du"],
+      "cauHoiMau": [
+        "Số dư ví của tôi là bao nhiêu?",
+        "Làm sao để nạp tiền?",
+        "Nạp tiền bao lâu thì vào ví?"
+      ]
+    },
+    {
+      "ma": "ket_qua_nap_tien",
+      "duongDan": "/nap-tien/ket-qua",
+      "ten": "Kết quả nạp tiền",
+      "noiDung": "Trang hiện sau khi quay về từ cổng thanh toán, cho biết lần nạp tiền thành công, thất bại hay đang chờ xử lý. Nếu đang chờ, số tiền sẽ vào ví khi cổng thanh toán báo xong; có thể xem lại ở trang Ví và nạp tiền.",
+      "tab": {},
+      "congCuUuTien": ["xem_so_du"],
+      "cauHoiMau": [
+        "Nạp tiền xong mà chưa thấy tiền thì sao?",
+        "Số dư ví hiện giờ là bao nhiêu?"
+      ]
+    },
+    {
+      "ma": "chi_tieu",
+      "duongDan": "/chi-tieu",
+      "ten": "Thống kê chi tiêu",
+      "noiDung": "Thống kê tiền của người thuê trong một khoảng thời gian (tháng này, tháng trước hoặc tự chọn ngày, có thể lọc theo một dự án): đã nạp, đã ký quỹ, đã trả thưởng cho người làm, đã trả cổng link, phí nền tảng, đã hoàn về ví. Có biểu đồ chi theo 12 tháng gần nhất và bảng chi theo từng dự án. Dùng để biết tháng này tốn bao nhiêu và dự án nào tốn nhiều nhất.",
+      "tab": {},
+      "congCuUuTien": ["xem_chi_tieu", "xem_chi_phi_du_an"],
+      "cauHoiMau": [
+        "Tháng này tôi chi bao nhiêu?",
+        "Dự án nào tốn nhiều tiền nhất?",
+        "Chi tiêu 12 tháng qua của tôi thế nào?"
+      ]
+    },
+    {
+      "ma": "ho_so",
+      "duongDan": "/tai-khoan/ho-so",
+      "ten": "Thông tin cá nhân",
+      "noiDung": "Hồ sơ tài khoản: đổi ảnh đại diện, tên hiển thị và phần giới thiệu; xem email đã xác thực hay chưa. Tên và ảnh hiện với người làm và trên bảng xếp hạng, email không công khai.",
+      "tab": {},
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Tôi sửa thông tin cá nhân ở đâu?",
+        "Tài khoản của tôi có những vai trò nào?"
+      ]
+    },
+    {
+      "ma": "xac_minh_tai_khoan",
+      "duongDan": "/tai-khoan/xac-minh",
+      "ten": "Xác minh danh tính",
+      "noiDung": "Người thuê là cá nhân nên xác minh bằng giấy tờ tuỳ thân (CCCD hoặc hộ chiếu): nhập họ tên, ngày sinh, số giấy tờ và tải ảnh mặt trước, mặt sau, rồi chờ admin duyệt. Hệ thống chỉ hiển thị 4 số cuối của giấy tờ, và mỗi giấy tờ chỉ xác minh được cho một tài khoản. Cần xác minh danh tính để gửi đăng dự án. Sau khi được duyệt, nên tải lại trang để làm mới phiên rồi đăng lại.",
+      "tab": {},
+      "congCuUuTien": ["xem_san_sang"],
+      "cauHoiMau": [
+        "Vì sao tôi cần xác minh danh tính?",
+        "Hồ sơ xác minh của tôi cần những gì?"
+      ]
+    },
+    {
+      "ma": "bao_mat",
+      "duongDan": "/tai-khoan/bao-mat",
+      "ten": "Bảo mật và xác thực hai lớp",
+      "noiDung": "Đổi mật khẩu (các thiết bị khác sẽ bị đăng xuất), bật hoặc tắt xác thực hai lớp bằng ứng dụng như Google Authenticator, tạo bộ mã dự phòng mới, và đăng xuất khỏi mọi thiết bị. Nên bật xác thực hai lớp để bảo vệ ví và tiền ký quỹ.",
+      "tab": {},
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Làm sao để bật xác thực hai lớp?",
+        "Tôi đổi mật khẩu ở đâu?"
+      ]
+    },
+    {
+      "ma": "cai_dat_thong_bao",
+      "duongDan": "/tai-khoan/thong-bao",
+      "ten": "Cài đặt thông báo",
+      "noiDung": "Chọn những loại thông báo muốn nhận qua email (một số loại bắt buộc nên không tắt được) và ngôn ngữ của thông báo mới.",
+      "tab": {},
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Tôi tắt bớt thông báo ở đâu?",
+        "Thông báo bắt buộc là gì?"
+      ]
+    },
+    {
+      "ma": "thong_bao",
+      "duongDan": "/thong-bao",
+      "ten": "Thông báo",
+      "noiDung": "Danh sách thông báo gửi tới người thuê: dự án được duyệt hoặc bị từ chối, có người xin tham gia, tiền được hoàn, kết quả nạp tiền... Có thể lọc chỉ xem thông báo chưa đọc. Bấm vào thông báo để mở trang liên quan.",
+      "tab": {},
+      "congCuUuTien": ["xem_huong_dan_trang"],
+      "cauHoiMau": [
+        "Thông báo của tôi nói gì?",
+        "Làm sao đánh dấu đã đọc?"
+      ]
+    }
+  ]
+}

@@ -163,6 +163,9 @@ KHOI = [
     ("d", "Bảo vệ dữ liệu và tài khoản"),
     ("b", "Xác thực JWT, xác thực hai lớp, thu hồi phiên tức thì; ở chế độ làm bài, ảnh được vẽ trên canvas, "
           "nội dung bị ẩn khi người làm rời trang hoặc mở công cụ nhà phát triển."),
+    ("d", "Hỗ trợ người dùng"),
+    ("b", "Trợ lý trò chuyện cho từng vai: hiểu trang người dùng đang đứng, trả lời bằng chính dữ liệu của người hỏi "
+          "(số dư, tiến độ dự án, hàng chờ duyệt) và dẫn tới đúng trang khi cần thao tác."),
     ("d", "Khả năng mở rộng và bảo trì"),
     ("b", "Mỗi miền nghiệp vụ là một dịch vụ độc lập, mở rộng và triển khai riêng; cấu hình nghiệp vụ thay đổi được lúc hệ thống đang chạy."),
     ("lbi", "Đề xuất kiến trúc thiết kế hệ thống:"),

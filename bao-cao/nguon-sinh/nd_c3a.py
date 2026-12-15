@@ -55,6 +55,11 @@ KHOI = [
     ("b", "Thông báo trong ứng dụng theo thời gian thực và qua email, người dùng tuỳ chọn loại thông báo nhận email và ngôn ngữ."),
     ("b", "Quản trị viên duyệt xác minh danh tính, dự án, lệnh rút tiền, nạp chuyển khoản; chặn tên miền, vô "
           "hiệu hoá link; khoá, mở tài khoản; quản lý cài đặt hệ thống, mẫu bài toán, thẻ; xem lịch sử request, thống kê; gửi thông báo toàn hệ thống."),
+    ("li", "- Trợ lý trò chuyện:"),
+    ("b", "Người thuê, người gán nhãn và quản trị viên hỏi đáp bằng tiếng Việt về nghiệp vụ của vai mình; trợ lý hiểu câu hỏi theo "
+          "trang người dùng đang mở (ví dụ đang ở trang cài đặt hệ thống thì hiểu là hỏi về cài đặt)."),
+    ("b", "Trợ lý đọc số liệu của chính người hỏi (số dư, thu nhập, bài làm, tiến độ dự án, chi tiêu, hàng việc chờ duyệt…) và chỉ "
+          "đọc; việc cần thay đổi dữ liệu thì trợ lý đưa nút dẫn tới đúng trang để người dùng tự làm. Lịch sử trò chuyện giữ 30 ngày."),
 
     ("h3", "3.1.2. Yêu cầu phi chức năng"),
     ("li", "- Hiệu năng:"),
@@ -84,6 +89,7 @@ KHOI = [
     ("d", "Thành viên của hệ thống:"),
     ("b", "Đăng ký, đăng nhập, đăng xuất, khôi phục mật khẩu."),
     ("b", "Quản lý hồ sơ, bảo mật tài khoản (đổi mật khẩu, xác thực hai lớp), xem thông báo."),
+    ("b", "Hỏi trợ lý trò chuyện về nghiệp vụ của vai mình."),
     ("d", "Người thuê:"),
     ("b", "Được thực hiện các chức năng như thành viên."),
     ("b", "Xác minh danh tính, nạp tiền, xem ví và thống kê chi tiêu."),
@@ -121,6 +127,7 @@ KHOI = [
         "Use case *Vượt link* cho phép khách giải câu gán nhãn ngắn để mở link đích.",
         "Use case *Duyệt dự án, xác minh danh tính, rút tiền* cho phép quản trị viên xử lý các loại đơn cần duyệt.",
         "Use case *Quản lý người dùng và cài đặt hệ thống* cho phép quản trị viên khoá, mở tài khoản và thay đổi tham số vận hành.",
+        "Use case *Hỏi trợ lý* cho phép người thuê, người gán nhãn và quản trị viên hỏi về nghiệp vụ của vai mình, xem số liệu của chính mình và được dẫn tới đúng trang để tự thao tác.",
     )]], RONG),
     ("lbi", "b) Biểu đồ use case chi tiết một số chức năng"),
     ("p", "Khi xây dựng nền tảng theo kiến trúc microservice, các module \"Quản lý dự án gán nhãn\", \"Làm bài gán nhãn\", \"Ví và "
@@ -217,6 +224,8 @@ KHOI = [
     ("lb", "- Các dịch vụ hỗ trợ:"),
     ("b", "notification-svc: thông báo trong ứng dụng (WebSocket) và email. admin-svc: cài đặt hệ thống, mẫu bài toán, thẻ, lịch sử request, thống kê tổng quan, theo dõi hàng lỗi."),
     ("b", "reco-svc: feed chợ dự án cá nhân hoá. ml-svc (Python): nhúng câu, học mô hình gợi ý. media-svc (Python): phát file mẫu, tạo bản xem trước dùng chung."),
+    ("b", "assistant-svc: trợ lý trò chuyện cho ba vai – gọi mô hình ngôn ngữ, đọc số liệu qua API GET của các dịch vụ khác bằng "
+          "token của người hỏi, lưu lịch sử trò chuyện."),
     ("tbl", "bang_dich_vu", "Tổng hợp các dịch vụ của hệ thống", ["Dịch vụ", "Ngôn ngữ", "Kho dữ liệu", "Vai trò chính"], [
         ["gateway", "C#", "Redis", "Cửa vào, xác thực, giới hạn tần suất"],
         ["identity-svc", "C#", "PostgreSQL", "Tài khoản, phiên, xác minh danh tính, cấp độ"],
@@ -231,5 +240,6 @@ KHOI = [
         ["quality-svc", "Python", "PostgreSQL", "Chấm bài, chất lượng, gian lận"],
         ["ml-svc", "Python", "PostgreSQL (pgvector), MinIO", "Nhúng câu, mô hình gợi ý"],
         ["media-svc", "Python", "MinIO (không có CSDL)", "Phát file mẫu, bản xem trước"],
+        ["assistant-svc", "C#", "PostgreSQL (chia phân vùng theo ngày)", "Trợ lý trò chuyện, chỉ đọc"],
     ], [1900, 1100, 2900, 3700], [1]),
 ]

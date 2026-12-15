@@ -2545,5 +2545,29 @@
     "unit": "giây",
     "effect": "newOperations",
     "description": "Tài khoản mới tạo trong khoảng này mới nhập được mã giới thiệu."
+  },
+  {
+    "key": "assistant.retention_days",
+    "name": "Giữ lịch sử trò chuyện",
+    "group": "Trợ lý",
+    "type": "int",
+    "default": 30,
+    "min": 1,
+    "max": 365,
+    "unit": "ngày",
+    "effect": "newOperations",
+    "description": "Tin nhắn trò chuyện với trợ lý được giữ bấy nhiêu ngày, quá hạn thì xoá. Cuộc trò chuyện kéo dài hơn mức này sẽ mất các tin đầu."
+  },
+  {
+    "key": "assistant.cleanup_interval",
+    "name": "Chu kỳ dọn lịch sử cũ",
+    "group": "Kỹ thuật",
+    "type": "durationSeconds",
+    "default": 3600,
+    "min": 60,
+    "max": 86400,
+    "unit": "giây",
+    "effect": "newOperations",
+    "description": "Cứ sau khoảng này hệ thống dọn một lần lịch sử trò chuyện với trợ lý đã quá hạn giữ."
   }
 ]

@@ -23,7 +23,7 @@
   [
    "modality",
    "Dữ liệu mẫu thật (ảnh, văn bản NER, ghi âm, cặp câu trả lời) và dự án mới nhiều công cụ",
-   88
+   101
   ],
   [
    "bao_ve_du_lieu",
@@ -58,7 +58,7 @@
   [
    "goi_y",
    "Feed chợ dự án cá nhân hoá, thích dự án, phạt mềm dự án đã lướt qua",
-   71
+   70
   ],
   [
    "chan_labeler",
@@ -78,12 +78,17 @@
   [
    "giam_sat",
    "Số liệu nghiệp vụ tăng đúng sau thao tác thật, dấu vết nộp bài nối qua nhiều dịch vụ và log, kiểm tra sẵn sàng khi cơ sở dữ liệu tắt, email cảnh báo dịch vụ ngừng",
-   73
+   0
   ],
   [
    "lich_su_request",
    "Lịch sử request giữ nguyên nội dung hai chiều, chỉ thêm, không mất khi ClickHouse hoặc Kafka tạm dừng; thống kê ngày đã chốt khớp dịch vụ chủ",
    71
+  ],
+  [
+   "tro_ly",
+   "Trợ lý trò chuyện: chỉ chủ cuộc đọc được, gửi trùng trả lại câu cũ, một câu một lượt, gợi ý theo trang và vai, số dư khớp ví, nhờ rút tiền chỉ dẫn tới trang mà không ghi dữ liệu, dọn lịch sử quá hạn theo phân vùng",
+   80
   ],
   [
    "kafka_pha_hoai",
@@ -94,8 +99,8 @@
  "tong_hop": [
   [
    "Kiểm thử đơn vị .NET (xUnit)",
-   "17 project kiểm thử: quy tắc miền của các dịch vụ C#, thư viện dùng chung (cả số liệu, dấu vết, kiểm tra sống), hợp đồng sự kiện, dữ liệu mẫu, ghi lịch sử request",
-   "1.109/1.109 ca đạt"
+   "18 project kiểm thử: quy tắc miền của các dịch vụ C# (gồm trợ lý trò chuyện), thư viện dùng chung (cả số liệu, dấu vết, kiểm tra sống), hợp đồng sự kiện, dữ liệu mẫu, ghi lịch sử request",
+   "1.295/1.295 ca đạt"
   ],
   [
    "Kiểm thử đơn vị Python (pytest)",
@@ -104,8 +109,8 @@
   ],
   [
    "Kiểm thử đầu-cuối (E2E)",
-   "48 bộ kịch bản qua API Gateway trên hệ thống Docker Compose",
-   "2.164 kiểm tra đạt, 0 không đạt"
+   "49 bộ kịch bản qua API Gateway trên hệ thống Docker Compose",
+   "2.200 kiểm tra đạt, 0 không đạt"
   ]
  ],
  "bo": [
@@ -146,7 +151,7 @@
   ],
   [
    "modality",
-   88,
+   101,
    0
   ],
   [
@@ -281,7 +286,7 @@
   ],
   [
    "goi_y",
-   71,
+   70,
    0
   ],
   [
@@ -296,7 +301,7 @@
   ],
   [
    "tim_kiem",
-   25,
+   42,
    0
   ],
   [
@@ -321,7 +326,7 @@
   ],
   [
    "giam_sat",
-   73,
+   0,
    0
   ],
   [
@@ -337,6 +342,11 @@
   [
    "lich_su_request",
    71,
+   0
+  ],
+  [
+   "tro_ly",
+   80,
    0
   ],
   [

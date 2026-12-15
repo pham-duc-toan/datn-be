@@ -1,0 +1,37 @@
+{
+  "_ghi_chu": "30 cau (10 moi vai), 15 cau co page. cong_cu: danh sach PHUONG AN chap nhan; moi phuong an la tap cong cu phai co trong tools_used; [] = khong dung cong cu du lieu (xem_huong_dan_trang van duoc). the: href mong doi (khop theo tien to); null = khong kiem. page ghi {P5} / {P1} = ma du an seed p5 / p1. so_lieu: ten bo kiem so lieu trong danh_gia.py (null = khong kiem).",
+  "cau_hoi": [
+    {"id": "L01", "vai": "labeler", "cau": "Số dư của tôi bao nhiêu?", "page": "/cho", "cong_cu": [["xem_so_du"]], "the": ["/vi"], "so_lieu": "so_du_labeler"},
+    {"id": "L02", "vai": "labeler", "cau": "Tuần này tôi kiếm được bao nhiêu?", "page": null, "cong_cu": [["xem_thu_nhap"]], "the": ["/vi"], "so_lieu": null},
+    {"id": "L03", "vai": "labeler", "cau": "Tôi muốn rút tiền", "page": null, "cong_cu": [["mo_trang"]], "the": ["/vi?tab=rut-tien"], "so_lieu": null},
+    {"id": "L04", "vai": "labeler", "cau": "Các lệnh rút tiền của tôi đang thế nào?", "page": null, "cong_cu": [["xem_don_rut"]], "the": ["/vi?tab=rut-tien"], "so_lieu": null},
+    {"id": "L05", "vai": "labeler", "cau": "Tôi đang ở cấp mấy?", "page": "/cap-do", "cong_cu": [["xem_cap_do"]], "the": ["/cap-do"], "so_lieu": "cap_do"},
+    {"id": "L06", "vai": "labeler", "cau": "Có dự án nào thưởng cao đang mở không?", "page": null, "cong_cu": [["tim_du_an"]], "the": ["/cho/"], "so_lieu": null},
+    {"id": "L07", "vai": "labeler", "cau": "Bài làm của tôi đang ở trạng thái nào?", "page": "/viec-cua-toi", "cong_cu": [["xem_bai_lam"]], "the": ["/viec-cua-toi"], "so_lieu": null},
+    {"id": "L08", "vai": "labeler", "cau": "Làm sao để tạo link rút gọn?", "page": "/link", "cong_cu": [[], ["mo_trang"]], "the": null, "so_lieu": null},
+    {"id": "L09", "vai": "labeler", "cau": "Mã mời lấy ở đâu?", "page": "/join", "cong_cu": [[]], "the": null, "so_lieu": null},
+    {"id": "L10", "vai": "labeler", "cau": "Yêu cầu xin tham gia dự án của tôi được duyệt chưa?", "page": null, "cong_cu": [["xem_yeu_cau_tham_gia"]], "the": ["/viec-cua-toi"], "so_lieu": null},
+
+    {"id": "B01", "vai": "business", "cau": "Tôi đang có những dự án nào?", "page": null, "cong_cu": [["xem_du_an_cua_toi"]], "the": ["/du-an/"], "so_lieu": null},
+    {"id": "B02", "vai": "business", "cau": "Dự án này tiến độ thế nào rồi?", "page": "/du-an/{P5}", "cong_cu": [["xem_tien_do"]], "the": ["/du-an/{P5}"], "so_lieu": "tien_do_p5"},
+    {"id": "B03", "vai": "business", "cau": "Dự án này đã đủ điều kiện đăng chưa?", "page": "/du-an/{P5}", "cong_cu": [["xem_san_sang"]], "the": ["/du-an/{P5}"], "so_lieu": null},
+    {"id": "B04", "vai": "business", "cau": "Dự án này đã ký quỹ bao nhiêu tiền?", "page": "/du-an/{P5}", "cong_cu": [["xem_chi_phi_du_an"]], "the": ["/chi-tieu"], "so_lieu": "chi_phi_p5"},
+    {"id": "B05", "vai": "business", "cau": "Tháng này tôi chi bao nhiêu?", "page": null, "cong_cu": [["xem_chi_tieu"]], "the": ["/chi-tieu"], "so_lieu": null},
+    {"id": "B06", "vai": "business", "cau": "Số dư ví của tôi là bao nhiêu?", "page": null, "cong_cu": [["xem_so_du"]], "the": ["/vi"], "so_lieu": "so_du_nguoi_thue"},
+    {"id": "B07", "vai": "business", "cau": "Tôi muốn tạo dự án mới", "page": "/du-an", "cong_cu": [["mo_trang"]], "the": ["/du-an/moi"], "so_lieu": null},
+    {"id": "B08", "vai": "business", "cau": "Có bao nhiêu người xin tham gia dự án Phân loại rác thải sinh hoạt tại nguồn?", "page": null, "cong_cu": [["xem_yeu_cau_tham_gia"]], "the": ["/du-an/{P1}"], "so_lieu": null},
+    {"id": "B09", "vai": "business", "cau": "Chặn một labeler thì có tác động gì?", "page": "/labeler-cua-toi", "cong_cu": [[]], "the": null, "so_lieu": null},
+    {"id": "B10", "vai": "business", "cau": "Làm sao để nạp tiền vào ví?", "page": null, "cong_cu": [["mo_trang"], []], "the": null, "so_lieu": null},
+
+    {"id": "A01", "vai": "admin", "cau": "Hôm nay có những việc gì cần duyệt?", "page": "/admin", "cong_cu": [["xem_tong_quan"], ["xem_du_an_cho_duyet"], ["xem_rut_tien_cho_duyet"], ["xem_xac_minh_cho_duyet"], ["xem_nap_tien_cho_xu_ly"]], "the": ["/admin"], "so_lieu": null},
+    {"id": "A02", "vai": "admin", "cau": "Có bao nhiêu dự án đang chờ duyệt?", "page": "/admin/du-an", "cong_cu": [["xem_du_an_cho_duyet"]], "the": ["/admin/du-an"], "so_lieu": "du_an_cho_duyet"},
+    {"id": "A03", "vai": "admin", "cau": "Có bao nhiêu lệnh rút tiền đang chờ duyệt?", "page": null, "cong_cu": [["xem_rut_tien_cho_duyet"]], "the": ["/admin/rut-tien"], "so_lieu": "rut_cho_duyet"},
+    {"id": "A04", "vai": "admin", "cau": "Có bao nhiêu hồ sơ xác minh đang chờ?", "page": null, "cong_cu": [["xem_xac_minh_cho_duyet"]], "the": ["/admin/xac-minh"], "so_lieu": null},
+    {"id": "A05", "vai": "admin", "cau": "Có bao nhiêu lần nạp tiền đang chờ đối chiếu?", "page": null, "cong_cu": [["xem_nap_tien_cho_xu_ly"]], "the": ["/admin/nap-tien"], "so_lieu": null},
+    {"id": "A06", "vai": "admin", "cau": "Trang này chỉnh được gì?", "page": "/admin/cai-dat", "cong_cu": [["xem_cai_dat"], []], "the": null, "so_lieu": null},
+    {"id": "A07", "vai": "admin", "cau": "Phí nền tảng hiện là bao nhiêu phần trăm?", "page": "/admin/cai-dat", "cong_cu": [["xem_cai_dat"]], "the": ["/admin/cai-dat"], "so_lieu": "phi_nen_tang"},
+    {"id": "A08", "vai": "admin", "cau": "Số liệu hệ thống gần đây thế nào?", "page": null, "cong_cu": [["xem_tong_quan"]], "the": ["/admin"], "so_lieu": null},
+    {"id": "A09", "vai": "admin", "cau": "Đối soát sổ cái hôm nay có bị lệch không?", "page": null, "cong_cu": [["xem_doi_soat"]], "the": null, "so_lieu": null},
+    {"id": "A10", "vai": "admin", "cau": "Khoá tài khoản thì người dùng bị ảnh hưởng gì?", "page": "/admin/nguoi-dung", "cong_cu": [[]], "the": null, "so_lieu": null}
+  ]
+}

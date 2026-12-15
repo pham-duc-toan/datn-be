@@ -342,6 +342,13 @@ services:
     volumes: [pgdata-notification:/var/lib/postgresql/data]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U notification_user -d notification_db"], interval: 5s, timeout: 3s, retries: 30 }
 
+  db-assistant:
+    <<: *postgres
+    container_name: datn-demo-db-assistant
+    environment: { POSTGRES_USER: assistant_user, POSTGRES_PASSWORD: "${DB_ASSISTANT_PASSWORD:?chay python deploy/tao_env.py}", POSTGRES_DB: assistant_db }
+    volumes: [pgdata-assistant:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U assistant_user -d assistant_db"], interval: 5s, timeout: 3s, retries: 30 }
+
   # ------------------------------------------------------------------ service
   admin:
     <<: *dotnet-service
@@ -426,6 +433,37 @@ services:
       # Email thong bao gui qua Mailpit (xem tai http://localhost:18025).
       Smtp__Host: mailpit
       Smtp__Port: "1025"
+
+  assistant:
+    <<: *dotnet-service
+    image: datn/assistant:demo
+    container_name: datn-demo-assistant
+    build: { context: ., dockerfile: deploy/docker/dotnet.Dockerfile, args: { APP: Crowd.Assistant.Api } }
+    # Chi can Postgres rieng + model (Ollama tren may chu, ngoai compose) — khong dung RabbitMQ / MinIO.
+    depends_on:
+      db-admin: { condition: service_healthy }
+      db-assistant: { condition: service_healthy }
+    ports: ["127.0.0.1:18113:8113"]
+    # Docker Desktop tu co host.docker.internal; dong nay de Linux cung goi duoc Ollama chay tren may chu.
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment:
+      <<: *dotnet-env
+      OTEL_SERVICE_NAME: assistant-svc
+      ASPNETCORE_URLS: http://+:8113
+      ConnectionStrings__AssistantDb: Host=db-assistant;Port=5432;Database=assistant_db;Username=assistant_user;Password=${DB_ASSISTANT_PASSWORD:?chay python deploy/tao_env.py};Maximum Pool Size=10
+      # Goi model theo API chuan OpenAI (Ollama luc phat trien; trien khai that doi BaseUrl / Model sang may chu GPU).
+      Llm__BaseUrl: http://host.docker.internal:11434/v1
+      Llm__Model: qwen3.5:4b
+      Llm__TimeoutSeconds: "75"
+      Llm__WarmUp: "true"
+      # Dich vu chu (tro ly chi GET, chuyen nguyen Authorization cua nguoi hoi; goi thang dich vu, khong vong qua gateway).
+      InternalApi__IdentityUrl: http://identity:8101
+      InternalApi__ProjectUrl: http://project:8102
+      InternalApi__LedgerUrl: http://ledger:8105
+      InternalApi__PaymentUrl: http://payment:8106
+      InternalApi__LinkUrl: http://link:8107
+      InternalApi__AdminUrl: http://admin:8111
+      InternalApi__RecoUrl: http://reco:8112
 
   project:
     <<: *dotnet-service
@@ -742,6 +780,7 @@ services:
       DownstreamHosts__8201: quality
       DownstreamHosts__8109: media
       DownstreamHosts__8112: reco
+      DownstreamHosts__8113: assistant
       Cors__AllowedOrigins__0: http://localhost:3000
       Cors__AllowedOrigins__1: http://localhost:5173
 
@@ -848,4 +887,5 @@ volumes:
   pgdata-reco:
   pgdata-admin:
   pgdata-notification:
+  pgdata-assistant:
   identity-keys:

@@ -13,7 +13,7 @@ from xml.sax.saxutils import escape
 GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RA = os.path.join(GOC, "..", "hinh", "png", "h3_7b_kien_truc_chi_tiet.png")
 
-W, H = 1730, 1240
+W, H = 1730, 1320
 FONT = "Arial, Helvetica, sans-serif"
 
 # mau
@@ -40,6 +40,7 @@ DV = [
     ("reco-svc", "HTTP :8112", "C#", "feed gợi ý, tìm kiếm"),
     ("media-svc", "HTTP :8109", "Python", "phát file mẫu theo token"),
     ("notification-svc", "HTTP :8110 · WebSocket", "C#", "thông báo, email"),
+    ("assistant-svc", "HTTP :8113", "C#", "trợ lý trò chuyện, chỉ đọc"),
 ]
 CHI_NOI_BO = {"ml-svc"}
 
@@ -48,7 +49,7 @@ PG, RD, CH, MN, ES, NG = "PostgreSQL", "Redis", "ClickHouse", "MinIO", "Elastics
 MAU_KHO = {PG: "#DCEBFA", RD: "#FDE2E1", CH: "#FFF4C2", MN: "#E3F4E1", ES: "#E6F4F1", NG: "#FFFFFF"}
 KHO = {
     "identity-svc": [(PG, "identity_db"), (MN, "ảnh căn cước")],
-    "project-svc": [(PG, "project_db"), (MN, "dữ liệu mẫu")],
+    "project-svc": [(PG, "project_db"), (MN, "dữ liệu mẫu"), (ES, "es-search (ghi)")],
     "quality-svc": [(PG, "quality_db")],
     "ml-svc": [(PG, "ml_db (pgvector)"), (CH, "đọc dữ liệu học"), (MN, "mô hình")],
     "ledger-svc": [(PG, "ledger_db"), (CH, "thống kê tiền")],
@@ -56,20 +57,23 @@ KHO = {
     "payment-svc": [(PG, "payment_db"), (NG, "VNPay · MoMo · ZaloPay")],
     "link-svc": [(PG, "link_db")],
     "gate-svc": [(RD, "redis-gate"), (CH, "click_events"), (PG, "gate_db (outbox)"), (MN, "ảnh câu hỏi")],
-    "reco-svc": [(PG, "reco_db"), (RD, "redis-reco"), (ES, "es-search"), (CH, "feed_served")],
+    "reco-svc": [(PG, "reco_db"), (RD, "redis-reco"), (ES, "es-search (đọc)"), (CH, "feed_served")],
     "media-svc": [(MN, "file mẫu")],
     "notification-svc": [(PG, "notification_db"), (NG, "Mailpit (SMTP)")],
+    "assistant-svc": [(PG, "assistant_db"), (NG, "Ollama (mô hình)")],
 }
-GHI_CHU_NGOAI = {"payment-svc": "HTTPS + webhook IPN", "notification-svc": "SMTP :1025"}
+GHI_CHU_NGOAI = {"payment-svc": "HTTPS + webhook IPN", "notification-svc": "SMTP :1025",
+                 "assistant-svc": "API chuẩn OpenAI :11434"}
 # doc cheo qua VIEW chi doc cua chu du lieu (khong bang ban sao)
 DOC_CHEO = {
     "identity-svc": "VIEW được notification, payment đọc",
-    "project-svc": "VIEW được gate, reco đọc",
     "quality-svc": "VIEW được identity đọc",
     "ledger-svc": "VIEW được gate, payment đọc",
     "admin-svc": "setting: mọi service đọc (1 kết nối / pod)",
     "link-svc": "VIEW được gate, ledger đọc",
     "gate-svc": "dự án, ngân sách, link nạp vào RAM từ VIEW",
+    "project-svc": "VIEW được gate, reco đọc; ghi index tìm kiếm qua hàng đợi",
+    "assistant-svc": "gọi API GET của 7 service bằng token người dùng",
 }
 AMQP = {"identity-svc", "project-svc", "quality-svc", "ledger-svc", "admin-svc", "payment-svc", "link-svc", "gate-svc",
         "reco-svc", "media-svc", "notification-svc"}
@@ -328,7 +332,7 @@ for i, g in enumerate(ghi):
 hop(X_CG, Y0 + 416, 208, 150, "#FAFAFA", "#BBB", None, 8, 1)
 t(X_CG + 12, Y0 + 438, "Triển khai", 13, "bold")
 for i, g in enumerate(["Docker Compose: toàn bộ hệ thống", "(dev, demo) hoặc chỉ kho dữ liệu.",
-                       "Kubernetes (kind 3 nút) + Helm:", "13 service, mỗi service ≥ 2 bản,",
+                       "Kubernetes (kind 3 nút) + Helm:", "13 service (trừ assistant), ≥ 2 bản,",
                        "HPA 2–4 bản cho gateway, project,", "gate, reco; probe sống / sẵn sàng."]):
     t(X_CG + 12, Y0 + 460 + i * 16, g, 9.8, "normal", "start", "#444")
 
@@ -356,7 +360,7 @@ t(705, yb + 116, "30 luật · email", 9.5, "normal", "middle", "#444")
 # Prometheus -> Alertmanager: di vong duoi hang o (Grafana nam giua)
 o.append('<path d="M395 %d v14 H705 v-12" fill="none" stroke="%s" stroke-width="1.2" marker-end="url(#den-%s)"/>'
          % (yb + 132, C_DB, C_DB[1:]))
-t(640, yb + 30, "13 service gửi dấu vết (OTLP)", 9.5, "normal", "start", "#444")
+t(640, yb + 30, "14 service gửi dấu vết (OTLP)", 9.5, "normal", "start", "#444")
 t(640, yb + 44, "→ Collector; Prometheus đọc", 9.5, "normal", "start", "#444")
 t(640, yb + 58, "/metrics của từng service", 9.5, "normal", "start", "#444")
 

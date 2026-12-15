@@ -630,6 +630,34 @@ else thiếu tiền
 end
 """
 
+HINH["h3_29c_tt_tro_ly"] = TT + r"""
+actor "Người\ngán nhãn" as LB
+participant "API\nGateway" as GW
+participant "assistant-svc\nHoiThoaiService" as HT
+database "assistant_db" as DB
+participant "TroLyService" as TL
+participant "Ollama\n(qwen3.5:4b)" as LLM
+participant "ledger-svc" as LE
+LB -> GW : POST /assistant/conversations/{id}/messages\n{clientMessageId, text, page: "/vi"}
+GW -> HT : chuyển tiếp (Bearer)
+HT -> DB : kiểm chủ cuộc,\nchống gửi trùng
+HT -> DB : giữ lượt (busy_until)
+HT -> DB : ghi câu hỏi\n(phân vùng ngày hôm nay)
+HT -> TL : TraLoiAsync()
+TL -> TL : khớp trang /vi với kiến thức\ncủa vai labeler, dựng lời dặn
+TL -> LLM : chat/completions\n(lời dặn, 6 tin gần nhất, 9 công cụ)
+LLM --> TL : gọi công cụ xem_so_du
+TL -> LE : GET /ledger/me/balance\n(token của người dùng)
+LE --> TL : số dư
+TL -> TL : lọc trường được phép,\nthêm thẻ "/vi"
+TL -> LLM : kết quả công cụ
+LLM --> TL : câu trả lời
+TL --> HT : chữ + thẻ + công cụ đã dùng
+HT -> DB : ghi câu trả lời, nhả lượt
+HT --> GW : {question, reply}
+GW --> LB : hiện câu trả lời và thẻ
+"""
+
 for ten, noi_dung in HINH.items():
     with open(os.path.join(OUT, ten + ".puml"), "w", encoding="utf-8") as f:
         f.write("@startuml\n" + noi_dung + "@enduml\n")

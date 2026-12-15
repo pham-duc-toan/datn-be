@@ -59,6 +59,7 @@ scrape_configs:
       - { targets: ["datn-demo-notification:8110"], labels: { service: notification, runtime: compose } }
       - { targets: ["datn-demo-admin:8111"], labels: { service: admin, runtime: compose } }
       - { targets: ["datn-demo-reco:8112"], labels: { service: reco, runtime: compose } }
+      - { targets: ["datn-demo-assistant:8113"], labels: { service: assistant, runtime: compose } }
       - { targets: ["datn-demo-quality:8201"], labels: { service: quality, runtime: compose } }
       - { targets: ["datn-demo-ml:8202"], labels: { service: ml, runtime: compose } }
 
@@ -226,6 +227,7 @@ scrape_configs:
       - { targets: ["datn-demo-db-reco:5432/reco_db"], labels: { service: db-reco, runtime: compose } }
       - { targets: ["datn-demo-db-admin:5432/admin_db"], labels: { service: db-admin, runtime: compose } }
       - { targets: ["datn-demo-db-notification:5432/notification_db"], labels: { service: db-notification, runtime: compose } }
+      - { targets: ["datn-demo-db-assistant:5432/assistant_db"], labels: { service: db-assistant, runtime: compose } }
     relabel_configs:
       - { source_labels: [__address__], target_label: __param_target }
       - { source_labels: [__param_target], target_label: instance }

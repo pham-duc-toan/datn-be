@@ -65,6 +65,7 @@ docker compose -f docker-compose.demo.yml down -v             # tắt và XOÁ d
 | http://localhost:19001 | MinIO console (`datn` / `MINIO_PASSWORD` trong `.env`) |
 | http://localhost:25672 | RabbitMQ management (`datn` / `RABBIT_PASSWORD` trong `.env`) |
 | 18107 / 18108 | link / gate gọi thẳng (cho E2E) |
+| 18113 | assistant-svc gọi thẳng (kiểm tra phân vùng, E2E trợ lý) |
 
 Chỉ gateway (18080) mở ra mạng; mọi cổng còn lại chỉ bind `127.0.0.1` (VD-S-06) — mở từ máy khác trong mạng LAN sẽ không vào được.
 
@@ -258,6 +259,7 @@ Ví dụ mở psql: `docker exec -it datn-db-ledger psql -U ledger_user -d ledge
 | link-svc | 8107 | `dotnet run --project services/link/Crowd.Link.Api` |
 | gate-svc | 8108 | `dotnet run --project services/gate/Crowd.Gate.Api` |
 | notification-svc | 8110 | `dotnet run --project services/notification/Crowd.Notification.Api` |
+| assistant-svc (trợ lý trò chuyện; cần Postgres `db-assistant` + Ollama khi có model) | 8113 | `dotnet run --project services/assistant/Crowd.Assistant.Api` |
 | quality-svc (Python) | 8201 | `cd services/quality && .venv/Scripts/python -m app.main` |
 | media-svc (Python) | 8109 | `cd services/media && .venv/Scripts/python -m app.main` |
 

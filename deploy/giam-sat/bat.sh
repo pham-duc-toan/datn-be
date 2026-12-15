@@ -23,10 +23,10 @@ if [ ! -s "$S/grafana.env" ]; then
   echo "Da sinh mat khau admin Grafana → $S/grafana.env"
 fi
 
-# ---- 2. Role chi doc giam_sat (nhom pg_monitor) tren 11 DB + cau hinh postgres-exporter ----
+# ---- 2. Role chi doc giam_sat (nhom pg_monitor) tren 12 DB + cau hinh postgres-exporter ----
 if [ ! -s "$S/postgres.pw" ]; then sinh_mat_khau | tr -d '\n' > "$S/postgres.pw"; fi
 PW="$(cat "$S/postgres.pw")"
-for ten in identity project ledger payment link gate quality ml reco admin notification; do
+for ten in identity project ledger payment link gate quality ml reco admin notification assistant; do
   c="datn-demo-db-$ten"
   if ! docker ps --format '{{.Names}}' | grep -qx "$c"; then echo "  (bo qua $c: khong chay)"; continue; fi
   # pg_monitor: doc pg_stat_* / pg_settings, KHONG doc du lieu bang. Mat khau di qua stdin, khong nam tren dong lenh.

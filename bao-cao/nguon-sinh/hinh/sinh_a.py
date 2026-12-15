@@ -252,12 +252,14 @@ rectangle "Nền tảng gán nhãn dữ liệu cộng đồng" {
   usecase "Vượt link (gán nhãn nhanh)" as UC15
   usecase "Duyệt dự án, xác minh,\nrút tiền" as UC16
   usecase "Quản lý người dùng\nvà cài đặt hệ thống" as UC17
+  usecase "Hỏi trợ lý" as UC18
 }
 KHACH --> UC1
 KHACH --> UC3
 TV --> UC2
 TV --> UC4
 TV --> UC5
+TV --> UC18
 DN --> UC6
 DN --> UC7
 DN --> UC8
@@ -446,6 +448,8 @@ rectangle "Dịch vụ nghiệp vụ (mỗi dịch vụ một CSDL riêng)" as S
   rectangle "quality\n(Python)" as QU
   rectangle "ml\n(Python)" as ML
   rectangle "media\n(Python)" as ME
+  rectangle "assistant\n(C#)" as AS
+  ME -[hidden]right- AS
   ID -[hidden]right- PR
   PR -[hidden]right- LE
   LE -[hidden]right- PA
@@ -471,6 +475,7 @@ rectangle "Lưu trữ" as ST {
 }
 rectangle "Cổng thanh toán\nVNPay · MoMo · ZaloPay" as CTT
 rectangle "ELK\nFilebeat → Elasticsearch\n→ Kibana" as ELK
+rectangle "Mô hình ngôn ngữ\n(Ollama, API chuẩn OpenAI)" as LLM
 CL -down-> GW
 GW .right.> RGW
 GW -down-> SVC
@@ -483,6 +488,7 @@ KF .down.> CH
 SVC -down-> ST
 SVC <-right-> CTT
 SVC .left.> ELK : log JSON
+AS .right.> LLM
 """
 
 for ten, noi_dung in HINH.items():

@@ -14,7 +14,7 @@ import secrets
 import sys
 
 GOC = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-DB = ["identity", "project", "ledger", "payment", "link", "gate", "quality", "admin", "notification", "ml", "reco"]
+DB = ["identity", "project", "ledger", "payment", "link", "gate", "quality", "admin", "notification", "ml", "reco", "assistant"]
 # Role CHI DOC VIEW cua service khac (kien truc 3.32): <ten>_reader. Service chu dat mat khau luc khoi dong.
 READER = ["gate", "settings", "identity", "notification", "ledger", "reco", "payment"]
 
