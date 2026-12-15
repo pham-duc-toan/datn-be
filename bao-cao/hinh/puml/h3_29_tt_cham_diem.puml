@@ -43,7 +43,7 @@ autonumber "0."
 skinparam maxMessageSize 150
 skinparam ParticipantPadding 4
 
-actor "Doanh\nnghiệp" as DN
+actor "Người\nthuê" as DN
 participant "project-svc\nThuBaiService" as TB
 queue "RabbitMQ" as MQ
 participant "quality-svc\nprocessors" as QP

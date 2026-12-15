@@ -324,7 +324,7 @@ LedgerEventPublisher ..> EscrowReservedProcessor : escrow.reserved\n(RabbitMQ)
 """
 
 HINH["h3_24_tt_du_an"] = TT + r"""
-actor "Doanh\nnghiệp" as DN
+actor "Người\nthuê" as DN
 participant "Client\n(Publish\nChecklist)" as FE
 participant "API\nGateway" as GW
 participant "Projects\nController" as PC
@@ -574,7 +574,7 @@ processors ..> ProjectGradedProcessor : project.graded
 """
 
 HINH["h3_29_tt_cham_diem"] = TT + r"""
-actor "Doanh\nnghiệp" as DN
+actor "Người\nthuê" as DN
 participant "project-svc\nThuBaiService" as TB
 queue "RabbitMQ" as MQ
 participant "quality-svc\nprocessors" as QP
