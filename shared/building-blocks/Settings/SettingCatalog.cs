@@ -536,7 +536,7 @@ namespace Crowd.BuildingBlocks.Settings
 
             // ================= GAN NHAN VA DUYET =================
             ds.Add(Seconds(SettingKeys.TaskAttemptDuration, NhomGanNhan, 48 * 3600, 600, 30 * Ngay,
-                "Tính từ lúc labeler bấm Bắt đầu, không quá hạn chót của dự án. Hết giờ mà chưa nộp thì bài bị huỷ và suất đó mở lại cho người khác."));
+                "Tính từ lúc labeler bấm Bắt đầu, không quá hạn chót của dự án. Hết giờ mà chưa nộp thì bài bị huỷ, labeler phải bắt đầu lại từ đầu với bộ câu mới."));
             ds.Add(Long(SettingKeys.TaskAttemptMaxBytes, NhomKyThuat, 8 * 1024 * 1024, 64 * 1024, 64 * 1024 * 1024, "byte",
                 "Kích thước tối đa toàn bộ câu trả lời của một bài làm (mỗi câu vẫn giới hạn 256 KB)."));
             ds.Add(Seconds(SettingKeys.TaskReaperInterval, NhomKyThuat, 30, 1, 3600,

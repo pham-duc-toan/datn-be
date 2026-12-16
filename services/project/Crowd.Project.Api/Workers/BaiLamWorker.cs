@@ -20,7 +20,7 @@ namespace Crowd.Project.Api.Workers
 {
     /// <summary>
     /// Worker cua vong doi bai lam (docs 3.18), moi task.reaper_interval:
-    ///   1. bai qua han giu (task.attempt_duration / han chot) ma chua nop → het han, mat suat;
+    ///   1. bai qua han giu (task.attempt_duration / han chot) ma chua nop → het han (labeler bat dau lai duoc);
     ///   2. du an QUA HAN CHOT chua dong thu bai → dong thu bai ("het_han"): Dang cham, phat
     ///      project.collection_finished.
     ///

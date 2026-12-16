@@ -13,10 +13,10 @@ namespace Crowd.Project.Domain.Attempts
         /// <summary>Da nop CA BAI — khong sua duoc nua; cho du an ket thuc de cham.</summary>
         Submitted,
 
-        /// <summary>Het thoi gian giu bai (hoac du an dong thu bai) ma chua nop — mat suat.</summary>
+        /// <summary>Het thoi gian giu bai (hoac du an dong thu bai) ma chua nop — bai bi huy, khong tinh vao thu bai.</summary>
         Expired,
 
-        /// <summary>Labeler tu bo bai, roi / bi go khoi du an, tai khoan bi khoa, hoac du an bi huy — mat suat. (Bi chan: xem VoidedByOwner.)</summary>
+        /// <summary>Labeler tu bo bai, roi / bi go khoi du an, tai khoan bi khoa, hoac du an bi huy — bai bi huy, khong tinh vao thu bai. (Bi chan: xem VoidedByOwner.)</summary>
         Cancelled,
 
         /// <summary>

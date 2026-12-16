@@ -991,7 +991,7 @@
     "max": 2592000,
     "unit": "giây",
     "effect": "newOperations",
-    "description": "Tính từ lúc labeler bấm Bắt đầu, không quá hạn chót của dự án. Hết giờ mà chưa nộp thì bài bị huỷ và suất đó mở lại cho người khác."
+    "description": "Tính từ lúc labeler bấm Bắt đầu, không quá hạn chót của dự án. Hết giờ mà chưa nộp thì bài bị huỷ, labeler phải bắt đầu lại từ đầu với bộ câu mới."
   },
   {
     "key": "task.attempt_max_bytes",
