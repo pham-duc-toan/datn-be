@@ -161,8 +161,12 @@ KHOI = [
     ("d", "Mở thêm kênh thu thập nhãn"),
     ("b", "Cổng vượt link rút gọn: khách giải câu gán nhãn ngắn để mở link, người tạo link được trả theo lượt hợp lệ."),
     ("d", "Bảo vệ dữ liệu và tài khoản"),
-    ("b", "Xác thực JWT, xác thực hai lớp, thu hồi phiên tức thì; ở chế độ làm bài, ảnh được vẽ trên canvas, "
-          "nội dung bị ẩn khi người làm rời trang hoặc mở công cụ nhà phát triển."),
+    ("b", "Xác thực JWT, xác thực hai lớp, thu hồi phiên tức thì; ở chế độ làm bài, ảnh được vẽ trên canvas, nội dung chỉ hiện "
+          "khi bật toàn màn hình và bị ẩn khi người làm rời trang hoặc mở công cụ nhà phát triển; trên ứng dụng di động, màn hình "
+          "làm bài không cho phép chụp và quay màn hình."),
+    ("d", "Làm việc trên nhiều thiết bị"),
+    ("b", "Ngoài giao diện web, nền tảng có ứng dụng Android để người gán nhãn tìm dự án, làm bài, nhận thông báo và rút tiền trên "
+          "điện thoại; người thuê và quản trị viên có thể theo dõi, xử lý công việc khi không dùng máy tính."),
     ("d", "Hỗ trợ người dùng"),
     ("b", "Trợ lý trò chuyện cho từng vai: hiểu trang người dùng đang đứng, trả lời bằng chính dữ liệu của người hỏi "
           "(số dư, tiến độ dự án, hàng chờ duyệt) và dẫn tới đúng trang khi cần thao tác."),
@@ -179,6 +183,8 @@ KHOI = [
           "hệ sinh thái Python (NumPy, scikit-learn, LightGBM, OpenCV); phần nghiệp vụ dùng C# và .NET."),
     ("b", "*Cô lập sự cố*: dịch vụ phụ như gợi ý, học máy hay thông báo gặp lỗi thì luồng chính (làm bài, chấm, trả thưởng) vẫn chạy."),
     ("b", "*Phát triển và triển khai độc lập*: mỗi dịch vụ có cơ sở dữ liệu, migration và kiểm thử riêng, dễ mở rộng chức năng mới."),
+    ("b", "*Nhiều ứng dụng khách dùng chung một điểm truy cập*: giao diện web và ứng dụng Android cùng gọi API Gateway qua REST/JSON, "
+          "nên khi bổ sung một ứng dụng khách mới không cần sửa các dịch vụ phía sau."),
     ("h2", "1.4. Kết luận chương"),
     ("p", "Chương này đã giới thiệu tổng quan về bài toán gán nhãn dữ liệu và nền tảng gán nhãn dữ liệu cộng đồng, khảo sát bốn nền "
           "tảng phổ biến là Amazon Mechanical Turk, Toloka, Label Studio và CVAT cùng ưu, nhược điểm của từng nền tảng. Qua đó thấy "

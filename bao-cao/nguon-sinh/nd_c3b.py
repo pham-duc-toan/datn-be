@@ -3,80 +3,67 @@
 KHOI = [
     ("h2", "3.3. Thiết kế hệ thống"),
     ("h3", "3.3.1. Thiết kế kiến trúc tổng thể"),
-    ("p", "Dựa trên các dịch vụ đã phân rã, kiến trúc tổng thể của nền tảng được thiết kế như {H:kien_truc}. Trình duyệt chỉ giao "
-          "tiếp với API Gateway; phía sau là mười ba dịch vụ nghiệp vụ, mỗi dịch vụ một kho dữ liệu riêng; các dịch vụ trao đổi "
-          "sự kiện nghiệp vụ qua RabbitMQ, riêng hai sự kiện của cổng link (click.validated, gate.solved) và lịch sử request qua Kafka, "
-          "và gọi nhau qua gRPC ở một số việc chạy nền."),
+    ("p", "Kiến trúc tổng thể của nền tảng được thể hiện ở {H:kien_truc}. Trình duyệt và ứng dụng Android chỉ giao tiếp với hệ "
+          "thống qua API Gateway; phía sau là các dịch vụ nghiệp vụ, mỗi dịch vụ có kho dữ liệu riêng và trao đổi với nhau chủ yếu "
+          "bằng sự kiện qua hàng đợi thông điệp."),
     ("img", "h3_7_kien_truc.png", 6.4, "kien_truc", "Kiến trúc tổng quan hệ thống"),
-    ("p", "Chi tiết từng dịch vụ được thể hiện ở {H:kien_truc_chi_tiet} (trang sau): cổng HTTP và gRPC của mỗi dịch vụ, kho dữ liệu "
-          "riêng của nó, các dịch vụ khác đọc chéo qua VIEW nào, dịch vụ nào phát hoặc nhận sự kiện qua RabbitMQ và Kafka, các lời gọi "
-          "đồng bộ nội bộ (gRPC, HTTP) kèm chiều gọi, cùng các thành phần giám sát và log tập trung."),
+    ("p", "{H:kien_truc_chi_tiet} (trang sau) thể hiện chi tiết hơn: kho dữ liệu của từng dịch vụ, chiều trao đổi giữa các dịch vụ "
+          "và các thành phần giám sát, log tập trung."),
     ("img_ngang", "h3_7b_kien_truc_chi_tiet.png", 8.9, "kien_truc_chi_tiet",
      "Sơ đồ chi tiết các dịch vụ, kho dữ liệu và giao thức giao tiếp"),
     ("lbi", "Các phương thức giao tiếp giữa các thành phần:"),
-    ("lbi", "- API Gateway:"),
-    ("b", "Mọi yêu cầu từ client gửi tới API Gateway bằng REST/JSON kèm access token; gateway kiểm tra chữ ký JWT bằng khoá công khai "
-          "lấy từ identity-svc, giới hạn tần suất bằng bộ đếm trong Redis, chặn token phát trước mốc thu hồi phiên rồi chuyển tiếp."),
-    ("b", "Thông báo thời gian thực đi qua WebSocket; trình duyệt xin một vé có chữ ký (sống 30 giây, máy chủ không phải lưu) rồi mở "
-          "kết nối tới notification-svc qua gateway. Thông báo toàn hệ thống được lưu một lần cho cả nhóm người nhận và đẩy tới mọi kết "
-          "nối có vai trò phù hợp; email của nó gửi dần theo giới hạn số email mỗi phút."),
+    ("lbi", "- Ứng dụng khách và API Gateway:"),
+    ("b", "Trình duyệt và ứng dụng Android gửi mọi yêu cầu tới API Gateway bằng REST/JSON. Gateway kiểm tra đăng nhập, giới hạn tần "
+          "suất (dùng Redis) rồi chuyển yêu cầu tới dịch vụ phụ trách."),
+    ("b", "Thông báo thời gian thực đi qua kết nối WebSocket từ trình duyệt hoặc ứng dụng Android, qua gateway tới Notification service."),
     ("lbi", "- Identity Service:"),
-    ("b", "Kết nối PostgreSQL riêng; công bố JWKS; phát các sự kiện người dùng (đăng ký, xác thực email, khoá, thu hồi phiên, xác minh danh tính)."),
-    ("b", "Cung cấp gRPC IdentityData để project-svc tra cứu hồ sơ người gán nhãn khi mời, khi vào dự án và khi bắt đầu bài làm."),
+    ("b", "Lưu tài khoản trong PostgreSQL riêng; báo các thay đổi của người dùng (đăng ký, khoá tài khoản, thu hồi phiên, xác minh "
+          "danh tính) cho các dịch vụ khác qua RabbitMQ."),
+    ("b", "Trả lời Project service qua gRPC khi cần tra cứu thông tin người gán nhãn."),
     ("lbi", "- Project Service:"),
-    ("b", "Kết nối PostgreSQL riêng và MinIO; mở REST cho client và gRPC nội bộ (QualityData, LabelerStatsData, LedgerData)."),
-    ("b", "Phát sự kiện project.publish_requested, project.published, attempt.submitted, project.collection_finished, project.completed; "
-          "lắng nghe escrow.reserved, escrow.rejected, project.graded và gate.solved (đọc từ Kafka, commit offset sau khi ghi xong)."),
+    ("b", "Lưu dự án, dữ liệu mẫu và bài làm trong PostgreSQL riêng, tệp mẫu trong MinIO."),
+    ("b", "Trao đổi với Ledger service qua RabbitMQ để giữ ký quỹ khi đăng dự án; gửi bài nộp và yêu cầu chấm sang Quality service "
+          "qua RabbitMQ rồi nhận lại kết quả chấm; nhận nhãn của khách vượt link từ Gate service qua Kafka."),
+    ("b", "Cung cấp dữ liệu chấm và số liệu thống kê cho Quality service, Ledger service, Admin service qua gRPC."),
     ("lbi", "- Ledger Service:"),
-    ("b", "Kết nối PostgreSQL riêng; là nơi duy nhất ghi số dư. Lắng nghe sự kiện từ project, quality, payment, gate để giữ ký quỹ, trả "
-          "thưởng, hoàn tiền, chi trả cổng link (click.validated của gate đọc từ Kafka); phát escrow.reserved, escrow.rejected, payout.requested."),
+    ("b", "Lưu sổ cái trong PostgreSQL riêng và là nơi duy nhất ghi số dư. Nhận sự kiện từ Project, Quality, Payment qua RabbitMQ để "
+          "giữ ký quỹ, trả thưởng, hoàn tiền; nhận lượt vượt link hợp lệ từ Gate service qua Kafka để trả tiền người tạo link; gửi "
+          "lệnh rút tiền sang Payment service qua RabbitMQ."),
     ("lbi", "- Payment Service:"),
-    ("b", "Giao tiếp với cổng thanh toán bên ngoài qua HTTP và webhook có chữ ký; phát deposit.confirmed, payout.completed, payout.failed."),
+    ("b", "Giao tiếp với cổng thanh toán bên ngoài qua HTTP; báo kết quả nạp tiền, chi tiền rút cho Ledger service và Notification "
+          "service qua RabbitMQ."),
     ("lbi", "- Quality Service:"),
-    ("b", "Kết nối PostgreSQL riêng; lắng nghe attempt.submitted, project.collection_finished; đọc dữ liệu chấm từ project-svc qua gRPC; "
-          "gọi ml-svc lấy vector nhúng câu; phát project.graded, reputation.changed, reputation.penalized, fraud.case_confirmed."),
+    ("b", "Nhận bài nộp và yêu cầu chấm từ Project service qua RabbitMQ; đọc dữ liệu cần chấm từ Project service qua gRPC; gọi ML "
+          "service để so nghĩa các câu trả lời mở; gửi kết quả chấm và thay đổi uy tín cho Project, Ledger, Notification qua RabbitMQ."),
     ("lbi", "- Gate Service:"),
-    ("b", "Đường nóng chỉ dùng Redis và bộ nhớ: dự án, mẫu, câu vàng, trần ngân sách, link được đọc từ view của project, ledger, link "
-          "vào bộ nhớ lúc khởi động và đọc lại mỗi 5 giây; dữ liệu cũ quá 15 giây (cơ sở dữ liệu nguồn không đọc được) thì cổng tạm "
-          "ngừng thay vì phục vụ dữ liệu sai."),
-    ("b", "Trạng thái thay đổi theo từng lượt (tổng tiền đã phát của dự án, số nhãn của mỗi mẫu, chống trùng IP, phiên, token) nằm "
-          "trong Redis dùng chung cho mọi instance. Mỗi lần nộp bài là một script Lua chạy nguyên tử: xoá phiên, chốt trần nhãn mỗi "
-          "mẫu, giữ lượt IP, trừ ngân sách và ghi sự kiện vào Redis Stream cùng lúc, nên Redis sập ở bất kỳ đâu thì hoặc có đủ, hoặc "
-          "không có gì."),
-    ("b", "Hai nhóm đọc độc lập trên stream: một nhóm gửi thẳng gate.solved và click.validated sang Kafka (producer idempotent, "
-          "acks=all; khoá phân vùng là mã dự án với gate.solved, mã người tạo link với click.validated) và chỉ xác nhận mục stream "
-          "sau khi Kafka đã xác nhận cả lô, không qua bảng outbox của cơ sở dữ liệu; một nhóm ghi lượt click vào ClickHouse; ClickHouse "
-          "sập không làm chậm phần nhãn và tiền. Mục bị bỏ dở khi instance chết được nhóm nhận lại sau 60 giây; mục lỗi mãi được để "
-          "riêng và báo đội kỹ thuật bằng email. Ledger và project đọc hai topic theo nhóm, mỗi bản ghi chỉ commit offset sau khi đã ghi "
-          "xong cơ sở dữ liệu; bản ghi hỏng đi sang topic lỗi (DLT, tên có đuôi .dlt) kèm một email."),
+    ("b", "Phục vụ khách vượt link chỉ bằng Redis và dữ liệu nạp sẵn trong bộ nhớ (đọc định kỳ dữ liệu của Project, Ledger, Link), "
+          "nên chịu được lượng truy cập lớn mà không truy vấn cơ sở dữ liệu ở mỗi lượt."),
+    ("b", "Mỗi lượt giải thành công được ghi vào Redis rồi chuyển sang Kafka: phần nhãn đi tới Project service, phần tiền đi tới "
+          "Ledger service; lượt click được ghi vào ClickHouse để thống kê. ClickHouse gặp sự cố không ảnh hưởng tới phần nhãn và tiền."),
     ("lbi", "- Các dịch vụ còn lại:"),
-    ("b", "notification-svc lắng nghe hầu hết sự kiện nghiệp vụ để tạo thông báo và email; admin-svc giữ lịch sử request (gateway "
-          "và các lời gọi ra dịch vụ bên ngoài ghi vào Kafka, admin-svc đọc theo lô rồi ghi vào một bảng ClickHouse gồm các cột để "
-          "lọc và hai cột JSON request, response giữ nguyên văn; nội dung dạng file chỉ lưu mã băm SHA-256 và kích thước; giữ 30 "
-          "ngày), quản lý cài đặt mà các dịch vụ khác đọc qua view, và tổng hợp số liệu thống kê: mỗi 00:00 một job hỏi identity, "
-          "project, ledger, quality qua gRPC số liệu của các ngày đã qua còn thiếu (tiền chỉ tính ngày đã khép đối soát) rồi ghi mỗi "
-          "ngày một dòng vào bảng ClickHouse chỉ thêm; trang tổng quan chỉ đọc bảng này và có nút tổng hợp ngay; reco-svc đọc view "
-          "dự án của project-svc để dựng feed; media-svc phát file mẫu lấy từ MinIO."),
-    ("b", "assistant-svc là trợ lý trò chuyện cho ba vai. Nó gọi mô hình ngôn ngữ qua API chuẩn OpenAI (Ollama chạy ngoài cụm), và "
-          "lấy số liệu bằng cách gọi các API GET công khai của identity, project, ledger, payment, link, admin, reco với chính token "
-          "của người hỏi – nên người dùng không xem được qua trợ lý điều gì mà giao diện không cho xem. Trợ lý không gọi API ghi; việc "
-          "cần thay đổi dữ liệu thì trả nút dẫn tới trang tương ứng. Lời gọi đồng bộ này không nằm trên đường nóng nghiệp vụ nào."),
-    ("p", "Các sự kiện chính của luồng nghiệp vụ được tổng hợp trong {B:bang_su_kien}. Mọi sự kiện đi qua RabbitMQ, trừ hai sự kiện "
-          "của cổng link đi qua Kafka."),
-    ("tbl", "bang_su_kien", "Các sự kiện chính trao đổi giữa các dịch vụ", ["Sự kiện", "Phát", "Nhận", "Ý nghĩa"], [
-        ["project.publish_requested", "project", "ledger", "Xin giữ ký quỹ khi người thuê đăng dự án"],
-        ["escrow.reserved / escrow.rejected", "ledger", "project", "Đủ tiền → chờ duyệt; thiếu tiền → về nháp"],
-        ["project.published", "project", "ledger, notification", "Dự án chạy, chốt điều khoản thưởng"],
-        ["attempt.submitted", "project", "quality", "Có bài nộp mới (xét gian lận, nhúng câu trả lời mở)"],
-        ["project.collection_finished", "project", "quality", "Đóng thu bài, yêu cầu chấm"],
-        ["project.graded", "quality", "project, ledger, notification", "Kết quả chấm từng bài; trả thưởng bài đạt"],
-        ["project.returned_to_draft", "project", "ledger, notification", "Từ chối / huỷ gửi duyệt: dự án về Nháp, hoàn ký quỹ lần gửi đó"],
-        ["project.completed / cancelled", "project", "quality, ledger, notification", "Kết thúc dự án, hoàn ký quỹ còn dư"],
-        ["deposit.confirmed", "payment", "ledger, notification", "Nạp tiền thành công"],
-        ["payout.requested / completed / failed", "ledger / payment", "payment / ledger", "Chi tiền rút ra ngân hàng"],
-        ["gate.solved / click.validated (Kafka)", "gate", "project / ledger", "Khách vượt link gán nhãn; trả tiền người tạo link"],
-        ["user.sessions_revoked", "identity", "gateway", "Thu hồi mọi phiên của người dùng"],
-    ], [2900, 1300, 2100, 3300]),
+    ("b", "Notification service nhận hầu hết sự kiện nghiệp vụ qua RabbitMQ để tạo thông báo và gửi email."),
+    ("b", "Admin service nhận lịch sử request từ gateway và các dịch vụ qua Kafka rồi lưu vào ClickHouse; giữ cài đặt hệ thống cho các "
+          "dịch vụ khác đọc; mỗi ngày hỏi Identity, Project, Ledger, Quality qua gRPC để tổng hợp số liệu thống kê."),
+    ("b", "Reco service dựng chợ dự án và tìm kiếm từ dữ liệu dự án của Project service; Media service phát tệp mẫu từ MinIO; Link "
+          "service quản lý link rút gọn và chiến dịch."),
+    ("b", "Assistant service (trợ lý trò chuyện) gọi mô hình ngôn ngữ chạy riêng và lấy số liệu qua các API chỉ đọc của các dịch vụ "
+          "khác bằng chính quyền của người hỏi, nên người dùng không xem được qua trợ lý điều gì mà giao diện không cho xem."),
+    ("p", "Các luồng sự kiện chính giữa các dịch vụ được tổng hợp trong {B:bang_su_kien}."),
+    ("tbl", "bang_su_kien", "Các luồng sự kiện chính giữa các dịch vụ", ["Sự kiện nghiệp vụ", "Dịch vụ gửi", "Dịch vụ nhận", "Kênh"], [
+        ["Người thuê đăng dự án, xin giữ ký quỹ", "Project", "Ledger", "RabbitMQ"],
+        ["Kết quả giữ ký quỹ (đủ tiền thì chờ duyệt, thiếu tiền thì về nháp)", "Ledger", "Project", "RabbitMQ"],
+        ["Dự án được duyệt và bắt đầu chạy", "Project", "Ledger, Notification", "RabbitMQ"],
+        ["Có bài nộp mới", "Project", "Quality", "RabbitMQ"],
+        ["Dự án đóng thu bài, yêu cầu chấm", "Project", "Quality", "RabbitMQ"],
+        ["Kết quả chấm từng bài, trả thưởng bài đạt", "Quality", "Project, Ledger, Notification", "RabbitMQ"],
+        ["Dự án bị từ chối hoặc huỷ gửi duyệt, hoàn ký quỹ", "Project", "Ledger, Notification", "RabbitMQ"],
+        ["Dự án kết thúc hoặc bị huỷ, hoàn ký quỹ còn dư", "Project", "Quality, Ledger, Notification", "RabbitMQ"],
+        ["Nạp tiền thành công", "Payment", "Ledger, Notification", "RabbitMQ"],
+        ["Yêu cầu rút tiền và kết quả chi tiền", "Ledger, Payment", "Payment, Ledger", "RabbitMQ"],
+        ["Thu hồi mọi phiên đăng nhập của người dùng", "Identity", "API Gateway", "RabbitMQ"],
+        ["Khách vượt link gán nhãn thành công (nhãn và tiền cho người tạo link)", "Gate", "Project, Ledger", "Kafka"],
+        ["Lịch sử request", "API Gateway và các dịch vụ", "Admin", "Kafka"],
+    ], [3900, 1900, 2500, 1300]),
 
     ("h3", "3.3.2. Thiết kế lớp thực thể và cơ sở dữ liệu cho từng dịch vụ"),
     ("p", "Mọi dịch vụ phát sự kiện đều có thêm hai bảng hạ tầng: outbox (sự kiện chờ gửi, ghi cùng giao dịch nghiệp vụ) và "
@@ -208,6 +195,10 @@ KHOI = [
           "localStorage và đồng bộ giữa các tab qua BroadcastChannel."),
     ("b", "Khối API Gateway gồm chuỗi middleware CorrelationIdMiddleware, GioiHanTanSuat, ThuHoiPhienMiddleware (tra ThuHoiPhienStore) và bộ định tuyến Ocelot."),
     ("img", "h3_19_tk_dang_nhap_client.png", 4.4, "tk_dang_nhap_client", "Biểu đồ lớp thiết kế của client và API Gateway chức năng Đăng nhập"),
+    ("p", "Trên ứng dụng Android, các lớp tương ứng gồm: LogInFragment (màn hình đăng nhập) và LogInViewModel (trạng thái của màn "
+          "hình); AuthRepository gọi API qua AuthApi (khai báo bằng Retrofit); TokenStore lưu cặp token đã được mã hoá bằng khoá trong "
+          "Android Keystore; TokenAuthenticator của OkHttp tự làm mới token khi nhận lỗi 401. Phía API Gateway và Identity service giữ "
+          "nguyên như với giao diện web."),
     ("d", "Biểu đồ lớp thiết kế của khối Identity service {H:tk_dang_nhap_identity}:"),
     ("b", "Tầng controller gồm lớp AuthController; tầng helper gồm AuthRequestValidator kiểm tra hình dạng dữ liệu vào."),
     ("b", "Tầng service gồm AuthService (nghiệp vụ đăng nhập, làm mới, đăng xuất), MatKhauService (băm và so khớp mật khẩu), TokenIssuer "
@@ -239,6 +230,11 @@ KHOI = [
           "ClassificationPanel, TextSpanView (bôi đen thực thể), MediaView (phát âm thanh, video), PairwisePanel (so sánh cặp)."),
     ("b", "Lớp AttemptDraft (lib/attempt-draft.ts) lưu nháp từng câu trong localStorage; ApiClient gửi yêu cầu bắt đầu và nộp bài."),
     ("img", "h3_25_tk_lam_bai_client.png", 4.4, "tk_lam_bai_client", "Biểu đồ lớp thiết kế của client chức năng Làm bài gán nhãn"),
+    ("p", "Trên ứng dụng Android, mỗi loại dữ liệu có một màn hình gán nhãn riêng (ảnh, văn bản, âm thanh và video, so sánh cặp câu "
+          "trả lời, danh sách), cùng kế thừa một lớp ViewModel cơ sở giữ câu đang làm. AttemptRepository gọi API bắt đầu và nộp bài; "
+          "AnswerDraftStore lưu nháp từng câu thành tệp trong bộ nhớ riêng của ứng dụng (thay cho localStorage trên trình duyệt); khi "
+          "nộp bài lúc mất mạng, bài làm được đưa vào hàng đợi và SubmitOutboxWorker (WorkManager) gửi lại khi có mạng. Trình tự gọi "
+          "API giống như trên giao diện web."),
     ("d", "Biểu đồ lớp thiết kế của khối Project service {H:tk_lam_bai_server}:"),
     ("b", "Tầng controller gồm TasksController; tầng service gồm LamBaiService (bắt đầu, lấy, nộp, bỏ bài) và LamBaiQueries (các câu khoá "
           "dòng FOR UPDATE theo thứ tự cố định đợt thu bài → bài làm)."),

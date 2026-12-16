@@ -56,6 +56,7 @@ TRANG_DAU = {
         ("JSON", "JavaScript Object Notation"),
         ("JWKS", "JSON Web Key Set"),
         ("JWT", "JSON Web Token"),
+        ("MVVM", "Model–View–ViewModel – Mẫu kiến trúc giao diện"),
         ("NDA", "Non-Disclosure Agreement – Cam kết bảo mật"),
         ("NER", "Named Entity Recognition – Nhận dạng thực thể có tên"),
         ("ORM", "Object-Relational Mapping"),
@@ -66,6 +67,7 @@ TRANG_DAU = {
         ("RLHF", "Reinforcement Learning from Human Feedback"),
         ("ROC", "Receiver Operating Characteristic"),
         ("RS256", "RSA Signature with SHA-256"),
+        ("SDK", "Software Development Kit – Bộ công cụ phát triển phần mềm"),
         ("SLO", "Service Level Objective – Mục tiêu mức dịch vụ"),
         ("SOA", "Service-Oriented Architecture – Kiến trúc hướng dịch vụ"),
         ("SSR", "Server-Side Rendering"),
@@ -99,7 +101,8 @@ MO_DAU = [
           "được lựa chọn. Đề tài thiết kế và xây dựng một nền tảng trung gian, trong đó người thuê nạp tiền, đăng dự án gán nhãn và "
           "ký quỹ tiền thưởng; người gán nhãn làm bài trên giao diện gán nhãn chuyên dụng và được trả thưởng khi bài đạt chuẩn chất "
           "lượng; hệ thống tự chấm bài bằng đồng thuận đa số kết hợp câu hỏi vàng, quản lý tiền bằng sổ cái ghi kép và mở thêm kênh "
-          "thu thập nhãn qua cổng vượt link rút gọn."),
+          "thu thập nhãn qua cổng vượt link rút gọn. Người dùng truy cập nền tảng qua giao diện web hoặc ứng dụng di động Android; "
+          "hai giao diện dùng chung một hệ thống backend qua API Gateway."),
     ("lb", "Bố cục của đồ án:"),
     ("d", "Chương 1: Giới thiệu nền tảng gán nhãn dữ liệu cộng đồng"),
     ("b", "Chương này giới thiệu tổng quan về bài toán gán nhãn dữ liệu và nền tảng gán nhãn dữ liệu cộng đồng, khảo sát một số nền "
@@ -108,7 +111,7 @@ MO_DAU = [
     ("d", "Chương 2: Một số cơ sở để xây dựng nền tảng gán nhãn dữ liệu cộng đồng"),
     ("b", "Chương này trình bày kiến trúc microservice cùng các thành phần và mẫu thiết kế được dùng trong hệ thống (API Gateway, "
           "database per service, outbox, saga), các phương thức giao tiếp đồng bộ và bất đồng bộ; các ngôn ngữ, framework xây dựng "
-          "frontend và backend; các hệ quản trị cơ sở dữ liệu và lưu trữ; công nghệ triển khai, vận hành; cuối cùng là cơ sở lý "
+          "frontend, ứng dụng di động Android và backend; các hệ quản trị cơ sở dữ liệu và lưu trữ; công nghệ triển khai, vận hành; cuối cùng là cơ sở lý "
           "thuyết về đảm bảo chất lượng nhãn."),
     ("d", "Chương 3: Áp dụng kiến trúc microservice vào xây dựng nền tảng gán nhãn dữ liệu cộng đồng"),
     ("b", "Chương này trình bày yêu cầu của hệ thống, phân tích bằng biểu đồ use case, phân rã các dịch vụ, thiết kế kiến trúc tổng "

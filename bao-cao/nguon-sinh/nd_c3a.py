@@ -36,7 +36,7 @@ KHOI = [
     ("b", "Lướt chợ dự án được gợi ý cá nhân hoá theo khả năng kiếm tiền, xem mẫu xem trước, thích dự án để được nhắc khi sắp hết hạn."),
     ("b", "Tham gia dự án (công khai, bằng mã mời hoặc xin duyệt), ký NDA khi được yêu cầu, làm bài kiểm tra đầu vào."),
     ("b", "Bắt đầu bài làm gồm toàn bộ câu hỏi của dự án (câu vàng trộn lẫn), gán nhãn trên khung làm việc chuyên dụng cho từng loại "
-          "dữ liệu, lưu nháp trên trình duyệt, bỏ qua câu khó, báo lỗi mẫu, nộp cả bài một lần."),
+          "dữ liệu, lưu nháp trên trình duyệt hoặc trên điện thoại, bỏ qua câu khó, báo lỗi mẫu, nộp cả bài một lần."),
     ("b", "Xem kết quả bài và xem lại từng câu sau khi chấm (giống hay khác đa số, đáp án đa số; câu vàng chỉ báo đúng hay sai), "
           "kết quả chấm là cuối cùng; xem cấp độ, uy tín, huy hiệu, bảng xếp hạng."),
     ("li", "- Chấm điểm và đảm bảo chất lượng:"),
@@ -62,30 +62,48 @@ KHOI = [
           "đọc; việc cần thay đổi dữ liệu thì trợ lý đưa nút dẫn tới đúng trang để người dùng tự làm. Lịch sử trò chuyện giữ 30 ngày."),
 
     ("h3", "3.1.2. Yêu cầu phi chức năng"),
-    ("li", "- Hiệu năng:"),
-    ("b", "Các tác vụ nặng (giải nén ZIP ảnh, xuất kết quả, chấm bài, nhúng câu) chạy nền, không giữ yêu cầu HTTP của người dùng."),
-    ("b", "Trên một máy 16 luồng chạy đủ mười ba thành phần, mỗi thành phần một bản, các đường nóng chịu được với độ trễ p95 không quá 2 giây: "
-          "mở feed 120 lượt mỗi giây, tìm kiếm 300, mở thông báo 160, vượt link ít nhất 150 lượt (290 request) và nộp bài 8 bài mỗi giây; "
-          "đăng nhập đạt khoảng 30 lượt mỗi giây nhưng p95 5,4 giây vì băm mật khẩu tốn CPU (số đo và cách mở rộng ở mục 3.5)."),
+    ("li", "- Hiệu suất:"),
+    ("b", "Hệ thống phải phục vụ đồng thời các thao tác thường dùng với thời gian phản hồi (p95) dưới 2 giây: tối thiểu 120 lượt mở "
+          "chợ dự án, 300 lượt tìm kiếm, 160 lượt mở thông báo, 150 lượt vượt link và 8 bài nộp mỗi giây trên một máy chủ 16 luồng."),
+    ("b", "Đăng nhập phải đạt tối thiểu 30 lượt mỗi giây; thời gian phản hồi được phép dài hơn (dưới 6 giây) vì việc băm mật khẩu "
+          "cố ý tốn tài nguyên để chống dò mật khẩu."),
+    ("b", "Các tác vụ tốn thời gian (giải nén tệp ảnh, xuất kết quả, chấm bài) phải chạy nền, người dùng không phải chờ trên màn hình."),
     ("li", "- Bảo mật:"),
-    ("b", "Mật khẩu băm bằng PBKDF2; access token JWT ký RS256 sống 15 phút, refresh token xoay vòng; xác thực hai lớp; thu hồi phiên tức thì "
-          "khi đổi mật khẩu hoặc bị khoá; giới hạn 20 yêu cầu xác thực mỗi phút cho mỗi địa chỉ IP."),
-    ("b", "Phân quyền theo vai trò và theo thành viên dự án; API nội bộ yêu cầu khoá riêng; chỉ API Gateway được mở ra mạng."),
-    ("b", "File mẫu chỉ xem qua đường dẫn mã hoá hết hạn sau 5 phút, chế độ làm bài ẩn nội dung khi rời trang hoặc mở công cụ nhà phát triển; số giấy tờ tuỳ thân chỉ lưu dạng băm và bốn số cuối."),
+    ("b", "Đảm bảo an toàn thông tin cá nhân của người dùng; mật khẩu và số giấy tờ tuỳ thân không được lưu nguyên văn."),
+    ("b", "Có cơ chế xác thực (kèm xác thực hai lớp) và phân quyền theo vai trò, theo thành viên dự án; phiên đăng nhập phải bị thu "
+          "hồi ngay khi đổi mật khẩu hoặc tài khoản bị khoá; giới hạn số lần thử đăng nhập để chống dò mật khẩu."),
+    ("b", "Chỉ một điểm truy cập được mở ra ngoài; các thành phần bên trong không nhận yêu cầu trực tiếp từ người dùng."),
+    ("b", "Dữ liệu của người thuê phải được bảo vệ khỏi sao chép: tệp mẫu chỉ xem được qua đường dẫn có hạn ngắn; khi làm bài, nội dung "
+          "chỉ hiện ở chế độ toàn màn hình và bị che khi rời trang hoặc mở công cụ nhà phát triển (trên ứng dụng Android, màn hình làm "
+          "bài không cho phép chụp, quay màn hình và được ẩn trong danh sách ứng dụng gần đây)."),
     ("li", "- Toàn vẹn dữ liệu tiền:"),
-    ("b", "Sổ cái ghi kép bất biến: mỗi lần chuyển tiền đi từ một tài khoản sang một tài khoản với số tiền dương, chỉ được thêm, không sửa, "
-          "không xoá; đối soát kiểm tra số dư từng tài khoản khớp lịch sử và tổng toàn hệ thống bằng 0."),
-    ("b", "Mọi API liên quan tới tiền nhận khoá chống lặp (Idempotency-Key); webhook cổng thanh toán được xác thực chữ ký HMAC."),
-    ("li", "- Tính khả dụng và chịu lỗi:"),
-    ("b", "Không mất sự kiện khi message broker tạm lỗi (outbox); xử lý sự kiện trùng lặp không làm sai dữ liệu (idempotent consumer)."),
-    ("b", "Dịch vụ phụ (gợi ý, học máy, thông báo) gặp sự cố thì luồng làm bài, chấm điểm, trả thưởng vẫn hoạt động."),
-    ("li", "- Khả năng mở rộng và bảo trì:"),
-    ("b", "Mỗi dịch vụ mở rộng, triển khai và thay đổi lược đồ độc lập; tham số nghiệp vụ (phí, ngưỡng, thời hạn, chu kỳ) đổi được lúc "
-          "đang chạy mà không phải triển khai lại."),
-    ("b", "Log tập trung có mã truy vết xuyên dịch vụ; mỗi lần thay đổi mã đều chạy lại toàn bộ kiểm thử tự động."),
+    ("b", "Mọi biến động số dư phải được ghi lại và không được sửa, xoá; số dư của từng tài khoản luôn khớp với lịch sử giao dịch và "
+          "được đối soát tự động theo từng ngày."),
+    ("b", "Một thao tác tiền bị gửi lặp lại (bấm hai lần, mạng chập chờn) không được làm cộng hoặc trừ tiền hai lần; thông báo từ "
+          "cổng thanh toán phải được xác thực trước khi ghi nhận."),
+    ("li", "- Khả năng mở rộng:"),
+    ("b", "Hệ thống cần được thiết kế để mở rộng từng phần độc lập: phần nào chịu tải lớn (chợ dự án, vượt link, nộp bài) thì tăng số "
+          "bản chạy của riêng phần đó mà không kéo theo các phần khác."),
+    ("b", "Bổ sung một ứng dụng khách mới (như ứng dụng di động) không phải sửa các dịch vụ phía sau."),
+    ("li", "- Tính khả dụng:"),
+    ("b", "Hệ thống không được mất dữ liệu nghiệp vụ khi một thành phần tạm thời gặp sự cố; khi thành phần đó hoạt động trở lại, các "
+          "việc còn dở được xử lý tiếp."),
+    ("b", "Các chức năng phụ (gợi ý dự án, học máy, thông báo, trợ lý trò chuyện) gặp sự cố thì luồng làm bài, chấm điểm và trả thưởng "
+          "vẫn hoạt động."),
+    ("b", "Khi một thành phần ngừng hoạt động quá 2 phút, đội kỹ thuật phải nhận được cảnh báo qua email."),
+    ("li", "- Khả năng bảo trì:"),
+    ("b", "Mỗi phần của hệ thống được cập nhật, triển khai riêng mà không làm gián đoạn các phần khác."),
+    ("b", "Các tham số nghiệp vụ (phí, ngưỡng, thời hạn) thay đổi được lúc hệ thống đang chạy, không phải triển khai lại."),
+    ("b", "Log được lưu tập trung và truy vết được một yêu cầu qua nhiều dịch vụ; mỗi lần thay đổi mã đều chạy lại kiểm thử tự động."),
+    ("li", "- Đa nền tảng:"),
+    ("b", "Hệ thống sử dụng được qua trình duyệt web và ứng dụng Android (Android 10 trở lên) với cùng tài khoản, cùng dữ liệu; giao "
+          "diện hai bên khác nhau nhưng mọi quy tắc nghiệp vụ đều do backend kiểm tra."),
+    ("b", "Trên ứng dụng di động, câu trả lời được lưu nháp ngay trên thiết bị; bài nộp khi mất mạng được giữ lại và tự động gửi khi "
+          "có mạng trở lại."),
 
     ("h3", "3.1.3. Phạm vi của hệ thống"),
-    ("p", "Những người được vào hệ thống và chức năng mỗi người được thực hiện được quy định như sau:"),
+    ("p", "Những người được vào hệ thống và chức năng mỗi người được thực hiện được quy định như sau (các chức năng chính có trên "
+          "cả giao diện web và ứng dụng Android; trang vượt link dành cho khách chỉ có trên web):"),
     ("d", "Thành viên của hệ thống:"),
     ("b", "Đăng ký, đăng nhập, đăng xuất, khôi phục mật khẩu."),
     ("b", "Quản lý hồ sơ, bảo mật tài khoản (đổi mật khẩu, xác thực hai lớp), xem thông báo."),
@@ -162,7 +180,7 @@ KHOI = [
         "Use case *Tham gia dự án* cho phép vào dự án công khai, vào bằng mã mời hoặc gửi đơn xin tham gia; bao gồm *Ký cam kết NDA* khi dự án yêu cầu.",
         "Use case *Làm bài kiểm tra đầu vào* mở rộng việc tham gia đối với dự án yêu cầu kiểm tra trình độ.",
         "Use case *Bắt đầu bài làm* tạo một bài gồm toàn bộ câu hỏi của dự án với hạn làm bài; bao gồm *Gán nhãn từng câu* và *Nộp bài*.",
-        "Use case *Lưu nháp, bỏ qua câu* cho phép lưu câu trả lời trên trình duyệt và quay lại sau.",
+        "Use case *Lưu nháp, bỏ qua câu* cho phép lưu câu trả lời trên trình duyệt hoặc trên điện thoại và quay lại sau.",
         "Use case *Báo lỗi mẫu* cho phép báo mẫu hỏng hoặc không phù hợp để chủ dự án loại khỏi chấm điểm.",
         "Use case *Xem kết quả bài* cho phép xem tỉ lệ giống đa số, kết quả đạt hay trượt, tiền thưởng và xem lại từng câu: câu nào giống, khác đa số hay bỏ trống kèm đáp án đa số; câu vàng chỉ báo đúng hay sai, không lộ đáp án chuẩn.",
     )]], RONG),

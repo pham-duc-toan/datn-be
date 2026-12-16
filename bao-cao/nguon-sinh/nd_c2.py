@@ -263,6 +263,25 @@ KHOI = [
           "đa giác, đường gấp khúc, điểm mốc, mặt nạ; hỗ trợ phóng to, kéo thả và chọn đối tượng."),
     ("b", "*TanStack Query*: quản lý dữ liệu lấy từ server (cache, tải lại, đồng bộ trạng thái) cho các trang danh sách và chi tiết."),
     ("b", "*Recharts*: vẽ biểu đồ tiến độ, chất lượng, doanh thu; *dnd-kit*: kéo thả cho công cụ xếp hạng."),
+    ("h3", "2.3.7. Ngôn ngữ và thư viện xây dựng ứng dụng Android"),
+    ("p", "Bên cạnh giao diện web, nền tảng có ứng dụng Android phục vụ cả ba vai trò: người thuê, người gán nhãn và quản trị viên. "
+          "Ứng dụng gọi cùng các API qua API Gateway như giao diện web, chỉ khác ở cách hiển thị và cách lưu dữ liệu trên thiết bị. "
+          "Các công nghệ chính gồm:"),
+    ("b", "*Kotlin và Android SDK* [55], [56]: Kotlin là ngôn ngữ được Google khuyến nghị để phát triển ứng dụng Android, có kiểu tĩnh, "
+          "kiểm soát giá trị null ngay khi biên dịch và hỗ trợ coroutine giúp viết mã bất đồng bộ dễ đọc như mã tuần tự. Ứng dụng hỗ "
+          "trợ từ Android 10 (API 29) trở lên."),
+    ("b", "*Mô hình MVVM và thư viện Android Jetpack*: mỗi màn hình gồm Fragment đảm nhận phần hiển thị và ViewModel giữ trạng thái "
+          "của màn hình; ViewModel lấy dữ liệu thông qua lớp Repository. Trạng thái được phát qua StateFlow nên giao diện tự cập nhật "
+          "khi dữ liệu thay đổi và không mất dữ liệu khi xoay màn hình."),
+    ("b", "*Retrofit, OkHttp và Gson*: Retrofit khai báo các API REST dưới dạng interface Kotlin; OkHttp thực hiện kết nối HTTP, tự gắn "
+          "access token vào mỗi yêu cầu, tự làm mới token khi nhận lỗi 401 và duy trì kết nối WebSocket để nhận thông báo thời gian "
+          "thực; Gson chuyển đổi giữa dữ liệu JSON và đối tượng Kotlin."),
+    ("b", "*Media3 ExoPlayer* [57]: thư viện phát âm thanh, video của Android, dùng cho các công cụ chép lời, đánh dấu đoạn thời gian "
+          "và theo dõi đối tượng trong video; khi mẫu là một đoạn cắt từ tệp gốc, ứng dụng chỉ phát đúng đoạn đó. Công cụ gán nhãn "
+          "ảnh được vẽ trực tiếp trên Canvas của Android."),
+    ("b", "*WorkManager và Android Keystore*: WorkManager chạy các tác vụ nền như gửi lại bài đã nộp khi thiết bị mất mạng và nhắc hạn "
+          "làm bài; cặp token đăng nhập được mã hoá bằng khoá lưu trong Android Keystore. Màn hình làm bài bật cờ FLAG_SECURE để hệ "
+          "điều hành chặn chụp và quay màn hình."),
 
     ("h2", "2.4. Ngôn ngữ và framework sử dụng xây dựng Backend"),
     ("h3", "2.4.1. Ngôn ngữ C# và nền tảng .NET 10"),
@@ -548,8 +567,8 @@ KHOI = [
           "liệu riêng cho từng dịch vụ, Transactional Outbox, Idempotent Consumer, Saga và khám phá dịch vụ. Tiếp đó là cơ sở lý thuyết "
           "về giao tiếp giữa các dịch vụ: đồng bộ và bất đồng bộ, ba mức đảm bảo giao nhận, các kênh REST, gRPC, RabbitMQ, Kafka, Redis "
           "Stream cùng bảng so sánh và bốn câu hỏi dùng để chọn kênh cho từng cặp dịch vụ."),
-    ("p", "Tiếp theo, chương đã giới thiệu các công nghệ frontend (HTML, CSS, Tailwind CSS, TypeScript, React, Next.js, shadcn/ui, Konva) "
-          "và backend (C#, .NET 10, ASP.NET Core, Entity Framework Core, Ocelot, JWT, Python, FastAPI cùng các thư viện học máy). So với "
+    ("p", "Tiếp theo, chương đã giới thiệu các công nghệ frontend (HTML, CSS, Tailwind CSS, TypeScript, React, Next.js, shadcn/ui, Konva), "
+          "ứng dụng Android (Kotlin, MVVM, Retrofit, OkHttp, Media3) và backend (C#, .NET 10, ASP.NET Core, Entity Framework Core, Ocelot, JWT, Python, FastAPI cùng các thư viện học máy). So với "
           "một hệ thống thông thường, đồ án sử dụng thêm nhiều loại kho dữ liệu theo đúng đặc điểm truy cập (PostgreSQL, Redis, "
           "ClickHouse, MinIO), các công cụ triển khai và vận hành (Docker, Kubernetes, Helm, ELK, Prometheus, Grafana, OpenTelemetry). "
           "Cuối cùng là cơ sở lý thuyết về đảm bảo chất lượng nhãn (gộp đa số, câu hỏi vàng, điểm uy tín trung bình trượt, các mô "

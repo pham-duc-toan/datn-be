@@ -22,7 +22,7 @@ def _bang_e2e():
 KHOI = [
     ("h2", "3.4. Kết quả cài đặt"),
     ("p", "Hệ thống được triển khai bằng Docker Compose trên máy tính cá nhân (Windows 11, Docker Desktop) gồm mười bốn dịch vụ ứng "
-          "dụng cùng các thành phần hạ tầng, và chạy được trên cụm Kubernetes ba nút (mục 3.4.7); giao diện Next.js chạy ở cổng 5173 và gọi API qua gateway. Dữ liệu mẫu của hệ thống là "
+          "dụng cùng các thành phần hạ tầng, và chạy được trên cụm Kubernetes ba nút (mục 3.4.8); giao diện Next.js chạy ở cổng 5173 và ứng dụng Android (mục 3.4.7) cùng gọi API qua gateway. Dữ liệu mẫu của hệ thống là "
           "dữ liệu thật lấy từ các bộ dữ liệu công khai: ảnh rác thải sinh hoạt TrashNet, ảnh lá đậu Beans, ảnh giống chó mèo Oxford-IIIT Pet, tiêu đề báo điện tử tiếng "
           "Việt có nhãn cảm xúc, bình luận khách mua điện thoại trên Thế Giới Di Động, ghi âm tiếng Việt từ kho VLSP 2020 và cặp câu "
           "trả lời tiếng Anh của mô hình ngôn ngữ trong bộ Orca DPO [32]. Dữ liệu được giữ nguyên ngôn ngữ của bộ gốc; mỗi dự án gắn thẻ "
@@ -110,7 +110,22 @@ KHOI = [
           "thích chức năng của trang theo tri thức của vai quản trị, bằng ngôn ngữ nghiệp vụ:"),
     ("img", "ss32_tro_ly_admin.png", 6.3, "ss_tro_ly_admin", "Trợ lý trò chuyện của quản trị viên"),
 
-    ("h3", "3.4.7. Giám sát hệ thống và vận hành trên Kubernetes"),
+    ("h3", "3.4.7. Ứng dụng di động Android"),
+    ("p", "Ứng dụng Android hỗ trợ đủ ba vai trò như giao diện web và dùng chung tài khoản, dữ liệu. Sau khi đăng nhập, ứng dụng mở "
+          "khu vực làm việc theo vai trò của tài khoản; người dùng chuyển giữa các chức năng bằng menu bên. Ứng dụng được chạy trên "
+          "điện thoại Android, kết nối tới hệ thống triển khai bằng Docker Compose và dùng chung dữ liệu mẫu với giao diện web; trợ lý "
+          "trò chuyện (mục 3.4.6) cũng sử dụng được trên ứng dụng."),
+    ("d", "Người gán nhãn đăng nhập và xem chợ dự án dưới dạng các thẻ dự án được gợi ý theo sở thích; có thể tìm kiếm không cần gõ "
+          "dấu, nhận gợi ý khi gõ và lọc theo loại dữ liệu, lĩnh vực, ngôn ngữ, mức thưởng:"),
+    ("img", "ss33_android_dang_nhap_cho.jpg", 6.0, "ss_android_cho", "Giao diện Đăng nhập và Chợ dự án trên ứng dụng Android"),
+    ("d", "Màn hình làm bài giữ cách thao tác như trên web: vẽ khung, đa giác trên ảnh bằng ngón tay, phóng to, thu nhỏ; với âm thanh "
+          "và video, người làm đánh dấu đoạn thời gian theo vị trí phát trên dòng thời gian. Câu trả lời được lưu nháp ngay trên thiết bị:"),
+    ("img", "ss34_android_lam_bai.jpg", 4.2, "ss_android_lam_bai", "Giao diện Làm bài gán nhãn ảnh và âm thanh trên ứng dụng Android"),
+    ("d", "Người gán nhãn xem ví, thu nhập và rút tiền; người thuê theo dõi tiến độ, chi phí của dự án; quản trị viên xem số việc trong "
+          "các hàng đợi duyệt và thống kê chung ngay trên điện thoại:"),
+    ("img", "ss35_android_vi_du_an_admin.jpg", 6.0, "ss_android_vi", "Giao diện Ví, Chi tiết dự án của người thuê và Tổng quan của quản trị viên trên ứng dụng Android"),
+
+    ("h3", "3.4.8. Giám sát hệ thống và vận hành trên Kubernetes"),
     ("p", "Ngoài cách chạy bằng Docker Compose, mười ba dịch vụ (trừ trợ lý trò chuyện) được đóng gói bằng một chart Helm dùng chung và chạy trên cụm Kubernetes ba "
           "nút (kind) trên cùng máy. Các kho dữ liệu (PostgreSQL, RabbitMQ, Kafka, Redis, ClickHouse, MinIO, Elasticsearch) vẫn chạy bằng Docker "
           "Compose, đóng vai trò dịch vụ dữ liệu nằm ngoài cụm như ở môi trường thật. Mỗi dịch vụ chạy tối thiểu hai bản (trừ dịch vụ học máy), "
@@ -147,7 +162,7 @@ KHOI = [
           "vụ – 99,5 % lượt nộp bài, 95 % lượt nạp tiền và 99,9 % lượt vượt link thành công – được cảnh báo theo tốc độ tiêu hao ngân sách lỗi "
           "trên bốn cặp cửa sổ thời gian. Mỗi cảnh báo có tài liệu hướng dẫn: nghĩa nghiệp vụ, kiểm tra gì trước, xử lý thế nào."),
 
-    ("h3", "3.4.8. Kiểm thử hệ thống"),
+    ("h3", "3.4.9. Kiểm thử hệ thống"),
     ("p", "Hệ thống được kiểm thử ở hai mức. Kiểm thử đơn vị kiểm tra các quy tắc nghiệp vụ không cần cơ sở dữ liệu (máy trạng thái dự án, "
           "công thức ký quỹ, ghi kép, kiểm tra nhãn theo tập nhãn, thuật toán chấm và gộp nhãn). Kiểm thử đầu-cuối gọi API thật qua gateway "
           "trên hệ thống chạy bằng Docker Compose với cơ sở dữ liệu, RabbitMQ, Kafka, MinIO thật."),
@@ -174,6 +189,9 @@ KHOI = [
         ["Đổi mật khẩu khi có nhiều pod gateway", "Token cũ bị từ chối ở mọi pod, kể cả pod vừa khởi động"],
         ["Kafka và cơ sở dữ liệu tạm ngừng giữa lúc khách vượt link", "28/28 kiểm tra đạt: không mất lượt, không trả tiền hai lần"],
     ], [3600, 6000]),
+    ("p", "Với ứng dụng Android, mỗi lần thay đổi mã nguồn đều được biên dịch và kiểm tra tĩnh bằng Android Lint (mọi cảnh báo đều phải "
+          "được xử lý) và ktlint; các luồng chính của ba vai trò (đăng nhập, tìm và xem dự án, làm bài, nộp bài, ví, quản lý dự án, duyệt "
+          "hồ sơ) được kiểm thử thủ công trên ứng dụng kết nối với hệ thống thật."),
     ("p", "Trợ lý trò chuyện được đánh giá thêm bằng một bộ 30 câu hỏi (mỗi vai 10 câu, 15 câu gửi kèm trang đang đứng) chạy qua gateway "
           "với mô hình qwen3.5:4b trên GPU 4 GB của máy cá nhân, mỗi câu một cuộc trò chuyện mới. Công cụ đúng khi trợ lý gọi đủ công cụ "
           "mong đợi; số liệu đúng khi câu trả lời nhắc đúng con số mà script đọc trực tiếp từ API của dịch vụ chủ bằng cùng token. Lần "
@@ -203,7 +221,7 @@ KHOI = [
     ("p", "Phần thiết kế đã trình bày kiến trúc tổng thể và cách các dịch vụ giao tiếp qua REST, gRPC, sự kiện RabbitMQ và Kafka (cho lịch sử request và hai sự kiện khối lượng lớn của cổng link); thiết kế lớp "
           "thực thể và cơ sở dữ liệu của từng dịch vụ; biểu đồ lớp thiết kế và biểu đồ tuần tự của bốn chức năng chính – đăng nhập, "
           "tạo và đăng dự án, làm bài gán nhãn, chấm điểm và trả thưởng – trong đó thể hiện rõ các mẫu outbox, saga và idempotent "
-          "consumer, cùng biểu đồ tuần tự của chức năng hỏi trợ lý. Cuối cùng, kết quả cài đặt với dữ liệu thật và kết quả kiểm thử tự động cho thấy hệ thống đã hoạt động đúng các luồng "
+          "consumer, cùng biểu đồ tuần tự của chức năng hỏi trợ lý. Cuối cùng, kết quả cài đặt với dữ liệu thật trên cả giao diện web và ứng dụng Android, cùng kết quả kiểm thử tự động cho thấy hệ thống đã hoạt động đúng các luồng "
           "nghiệp vụ đề ra; hệ thống giám sát và cụm Kubernetes cho thấy các dịch vụ chạy được nhiều bản, tự tăng số bản theo tải và "
           "phát hiện được sự cố qua số liệu, dấu vết và cảnh báo."),
     ("p", "Phần đánh giá (mục 3.5) đo sáu đường nóng trên một máy duy nhất: đường tiền và cổng link chịu tải tốt nhất (cổng link không lỗi tới "
@@ -221,12 +239,15 @@ KHOI = [
           "cơ sở dữ liệu riêng cho từng dịch vụ, Transactional Outbox, Idempotent Consumer, Saga, giao tiếp gRPC, RabbitMQ và Kafka."),
     ("b", "Xây dựng thành công nền tảng gán nhãn dữ liệu cộng đồng gồm API Gateway và mười ba dịch vụ (mười dịch vụ C#, ba dịch vụ Python), "
           "giao diện web Next.js cho người thuê, người gán nhãn (kể cả chức năng rút gọn link kiếm tiền) và quản trị viên, đáp ứng các mục tiêu đặt ra ban đầu."),
+    ("b", "Xây dựng ứng dụng di động Android bằng Kotlin cho cả ba vai trò, dùng chung backend qua API Gateway mà không phải sửa dịch vụ "
+          "nào; người gán nhãn làm bài được trên điện thoại với các công cụ gán nhãn ảnh, văn bản, âm thanh, video, câu trả lời được lưu "
+          "nháp trên thiết bị và bài nộp được tự động gửi lại khi có mạng."),
     ("b", "Hỗ trợ sáu loại dữ liệu và mười bốn công cụ gán nhãn; tự động chấm bài theo đa số kết hợp câu hỏi vàng, tính uy tín từ "
           "câu vàng và tỉ lệ giống đa số, chấm câu trả lời mở theo nghĩa, phát hiện gian lận."),
     ("b", "Quản lý tiền bằng sổ cái ghi kép bất biến và đối soát; ký quỹ theo dự án, trả thưởng tự động, hoàn tiền, rút tiền "
           "về ngân hàng, thống kê chi tiêu kèm bảng kê PDF; tích hợp cổng thanh toán VNPay, MoMo, ZaloPay ở môi trường thử nghiệm."),
     ("b", "Mở thêm kênh thu thập nhãn qua cổng vượt link với kho dữ liệu riêng (Redis, ClickHouse); bảo vệ dữ liệu bằng chế độ làm bài "
-          "ẩn nội dung khi rời trang hoặc mở công cụ nhà phát triển; bảo mật tài khoản bằng JWT RS256, xác thực hai lớp, thu hồi phiên tức thì và giới hạn tần suất."),
+          "chỉ hiện nội dung khi bật toàn màn hình, ẩn nội dung khi rời trang hoặc mở công cụ nhà phát triển, chặn chụp và quay màn hình trên ứng dụng di động; bảo mật tài khoản bằng JWT RS256, xác thực hai lớp, thu hồi phiên tức thì và giới hạn tần suất."),
     ("b", "Xây dựng quy trình kiểm thử và vận hành: kiểm thử đơn vị, kiểm thử đầu-cuối trên hệ thống thật, "
           "log tập trung bằng ELK; giám sát bằng Prometheus, Grafana, OpenTelemetry và Tempo với cảnh báo qua email theo mục tiêu mức dịch "
           "vụ; chạy trên cụm Kubernetes bằng Helm, nhiều bản mỗi dịch vụ, tự tăng số bản theo tải; dữ liệu mẫu là dữ liệu thật từ các bộ dữ liệu công khai."),
@@ -241,13 +262,15 @@ KHOI = [
     ("b", "Chế độ gán nhãn cộng tác thời gian thực và các chức năng học máy hỗ trợ gán nhãn (gán nhãn trước, học chủ động, phân vùng "
           "tương tác) chưa được xây dựng."),
     ("b", "Cổng thanh toán mới chạy ở môi trường thử nghiệm; hệ thống chưa được thử với người dùng thật ở quy mô lớn."),
+    ("b", "Ứng dụng di động mới có bản Android, chưa có bản iOS, chưa phát hành trên Google Play và chưa có kiểm thử giao diện tự động; "
+          "thông báo trên điện thoại chỉ nhận được khi ứng dụng đang mở (qua WebSocket), chưa có thông báo đẩy khi ứng dụng đã tắt."),
     ("b", "Số đo hiệu năng lấy trên một máy với mỗi thành phần một bản, chưa đo khi nhân bản nhiều bản hay trên cụm thật, và đo cổng link trước khi "
           "chuyển sang Kafka; dung lượng theo số người dùng mới là ước tính từ bảng giả định, chưa kiểm chứng bằng dữ liệu thật."),
     ("b", "Hợp đồng sự kiện nghiêm ngặt khiến việc thêm trường vào sự kiện đòi hỏi triển khai đồng loạt các dịch vụ liên quan."),
     ("b", "Trợ lý trò chuyện dùng mô hình nhỏ (4 tỉ tham số) chạy trên GPU 4 GB của máy cá nhân: mỗi câu mất vài giây tới vài chục giây "
           "và đôi khi chọn sai công cụ hoặc trả lời chưa sát ý; trợ lý chưa được đưa lên cụm Kubernetes."),
     ("lb", "Hướng phát triển trong tương lai"),
-    ("p", "Hệ thống hiện tại có thể tiếp tục phát triển theo năm hướng chính:"),
+    ("p", "Hệ thống hiện tại có thể tiếp tục phát triển theo sáu hướng chính:"),
     ("b", "*Triển khai lên môi trường thật*: đưa hệ thống lên hạ tầng đám mây với tên miền và chứng chỉ riêng, cụm Kubernetes nhiều máy và "
           "kho dữ liệu dạng dịch vụ có quản lý; dựng quy trình tích hợp và triển khai liên tục (CI/CD) bằng GitHub Actions [28]: mỗi lần "
           "đẩy mã tự build, chạy kiểm thử đơn vị và kiểm thử đầu-cuối trên một hệ thống dựng mới, đạt mới được "
@@ -264,6 +287,8 @@ KHOI = [
           "trực tuyến: thấy con trỏ và vùng đang vẽ của nhau, nhãn vừa vẽ hiện ngay trên mọi máy, hai người sửa cùng một đối tượng vẫn "
           "hợp nhất được mà không mất thao tác (dùng cấu trúc dữ liệu hợp nhất không xung đột – CRDT, đồng bộ qua WebSocket), mất mạng "
           "vẫn làm tiếp và tự đồng bộ khi có mạng lại. Phù hợp dữ liệu nhiều đối tượng như ảnh vệ tinh, ảnh y tế."),
+    ("b", "*Hoàn thiện ứng dụng di động*: phát hành bản Android trên Google Play, xây dựng bản iOS và bổ sung thông báo đẩy qua "
+          "Firebase Cloud Messaging để báo dự án mới, kết quả chấm và trạng thái lệnh rút tiền ngay cả khi ứng dụng đã tắt."),
     ("b", "Ngoài ra, chạy trợ lý trò chuyện bằng mô hình lớn hơn trên máy chủ GPU riêng, phục vụ qua vLLM [54] để nhiều người hỏi cùng lúc; "
           "vì trợ lý gọi mô hình qua API chuẩn OpenAI nên chỉ cần đổi địa chỉ và tên mô hình trong cấu hình."),
     ("b", "Bổ sung phần thuế – phần duy nhất hiện chưa làm theo quy mô vận hành thật: khấu trừ thuế thu nhập cá nhân khi chi trả cho "
@@ -335,5 +360,8 @@ KHOI = [
         "Ollama Documentation. https://docs.ollama.com/",
         "llama.cpp – LLM inference in C/C++. https://github.com/ggml-org/llama.cpp",
         "W. Kwon và cộng sự (2023), Efficient Memory Management for Large Language Model Serving with PagedAttention, Proceedings of the 29th Symposium on Operating Systems Principles (SOSP '23).",
+        "Android Developers Documentation. https://developer.android.com/docs",
+        "Kotlin Documentation. https://kotlinlang.org/docs/home.html",
+        "AndroidX Media3 – ExoPlayer. https://developer.android.com/media/media3",
     ]),
 ]

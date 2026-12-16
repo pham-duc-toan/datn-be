@@ -79,13 +79,13 @@ AMQP = {"identity-svc", "project-svc", "quality-svc", "ledger-svc", "admin-svc",
         "reco-svc", "media-svc", "notification-svc"}
 # Kafka: (phat, nhan, nhan chu)
 KAFKA = {
-    "project-svc": (True, True, "nhận gate.solved · phát request-log"),
-    "ledger-svc": (False, True, "nhận gate.click-validated"),
-    "admin-svc": (False, True, "nhận request-log → ClickHouse"),
-    "payment-svc": (True, False, "phát request-log"),
-    "link-svc": (True, False, "phát request-log"),
-    "gate-svc": (True, False, "phát gate.click-validated, gate.solved"),
-    "notification-svc": (True, False, "phát request-log"),
+    "project-svc": (True, True, "nhận nhãn từ cổng link · gửi lịch sử request"),
+    "ledger-svc": (False, True, "nhận lượt vượt link hợp lệ (trả tiền)"),
+    "admin-svc": (False, True, "nhận lịch sử request → ClickHouse"),
+    "payment-svc": (True, False, "gửi lịch sử request"),
+    "link-svc": (True, False, "gửi lịch sử request"),
+    "gate-svc": (True, False, "gửi lượt vượt link (nhãn, tiền)"),
+    "notification-svc": (True, False, "gửi lịch sử request"),
 }
 # goi dong bo noi bo: (ben goi, ben nhan, giao thuc, hai chieu)
 GOI = [
@@ -184,7 +184,7 @@ o.append('<line x1="200" y1="6" x2="200" y2="%d" stroke="#999" stroke-dasharray=
 o.append('<line x1="200" y1="%d" x2="%d" y2="%d" stroke="#999" stroke-dasharray="6 4"/>' % (Y_DAY, W - 6, Y_DAY))
 
 # ---------------------------------------------------------------- nguoi dung
-t(103, 36, "Người dùng (trình duyệt)", 13, "bold", "middle")
+t(103, 36, "Người dùng", 13, "bold", "middle")
 hop(22, 300, 160, 92)
 t(102, 324, "Web app (Next.js)", 13, "bold", "middle")
 t(102, 342, ":5173", 11.5, "normal", "middle")
@@ -197,10 +197,17 @@ mui(182, 330, X_GW, 330, C_REST)
 t(185, 323, "HTTPS", 9, "bold", "start", C_REST)
 mui(182, 370, X_GW, 370, C_REST, "5 3", "hai")
 t(185, 363, "WS", 9, "bold", "start", C_REST)
+hop(22, 420, 160, 72)
+t(102, 444, "Ứng dụng Android", 13, "bold", "middle")
+t(102, 462, "Kotlin · ba vai trò", 10.5, "normal", "middle", "#444")
+mui(182, 440, X_GW, 440, C_REST)
+t(185, 433, "HTTPS", 9, "bold", "start", C_REST)
+mui(182, 478, X_GW, 478, C_REST, "5 3", "hai")
+t(185, 471, "WS", 9, "bold", "start", C_REST)
 mui(182, 555, X_GW, 555, C_REST)
 t(185, 548, "HTTPS", 9, "bold", "start", C_REST)
 # cong nghe
-for i, (a, b) in enumerate([(".NET 10", "C# · ASP.NET Core"), ("Python 3.12", "FastAPI"), ("Next.js", "React · TypeScript")]):
+for i, (a, b) in enumerate([(".NET 10", "C# · ASP.NET Core"), ("Python 3.12", "FastAPI"), ("Next.js", "React · TypeScript"), ("Android", "Kotlin · MVVM")]):
     hop(30, 760 + i * 56, 144, 44, "#F5F5F5", "#BBB", None, 10, 1)
     t(102, 778 + i * 56, a, 11.5, "bold", "middle")
     t(102, 795 + i * 56, b, 10, "normal", "middle", "#555")
@@ -280,10 +287,10 @@ for ten, cong_, nn, vt in DV:
         mui(X_DV + W_DV, ya, X_RB, ya, C_AMQP, None, "hai", 1.2)
 
 for x, w, nen, chu1, chu2, mau_chu in [
-        (X_RB, W_RB, "#FFB26B", "RabbitMQ — exchange datn.events (AMQP)",
-         "sự kiện nghiệp vụ · transactional outbox · consumer idempotent · hàng lỗi (DLQ)", "#4A2300"),
-        (X_KF, W_KF, "#3B3B3B", "Kafka — request-log · gate.click-validated · gate.solved",
-         "luồng khối lượng lớn · khoá phân vùng · ghi xong mới commit offset", "#FFFFFF")]:
+        (X_RB, W_RB, "#FFB26B", "RabbitMQ (AMQP) — sự kiện nghiệp vụ",
+         "gửi qua outbox · nhận không xử lý trùng · tin lỗi để riêng", "#4A2300"),
+        (X_KF, W_KF, "#3B3B3B", "Kafka — lịch sử request · lượt vượt link",
+         "luồng khối lượng lớn · ghi xong mới xác nhận đã đọc", "#FFFFFF")]:
     y1, y2 = Y0, Y0 + HANG * len(DV) - 6
     o.append('<rect x="%d" y="%d" width="%d" height="%d" rx="%d" fill="%s" stroke="%s" stroke-width="1.3"/>'
              % (x, y1, w, y2 - y1, w // 2, nen, C_VIEN))
@@ -303,7 +310,7 @@ dong = [
     (C_GRPC, None, "den", "gRPC (HTTP/2, protobuf)"),
     (C_HTTP, "5 3", "den", "HTTP nội bộ (khoá nội bộ)"),
     (C_AMQP, None, "hai", "AMQP: phát / nhận sự kiện"),
-    (C_KAFKA, None, "den", "Kafka: phát / nhận topic"),
+    (C_KAFKA, None, "den", "Kafka: gửi / nhận luồng lớn"),
     (C_DB, None, "khong", "kết nối kho riêng của service"),
 ]
 for i, (m, net, dau, chu) in enumerate(dong):
@@ -373,7 +380,7 @@ for i, (a, b) in enumerate([("Filebeat", "log JSON stdout"), ("Elasticsearch", "
     t(x + 59, yb + 50, b, 9.5, "normal", "middle", "#444")
     if i:
         mui(x - 22, yb + 40, x, yb + 40, C_DB)
-t(X_ELK, yb + 88, "Lịch sử request (nội dung hai chiều) lưu ở ClickHouse qua Kafka request-log; log", 9.8, "normal", "start", "#444")
+t(X_ELK, yb + 88, "Lịch sử request (nội dung hai chiều) đi qua Kafka rồi lưu ở ClickHouse; log", 9.8, "normal", "start", "#444")
 t(X_ELK, yb + 103, "kỹ thuật đi ELK; mỗi dòng log mang mã vết để chuyển qua lại log ↔ dấu vết (Tempo).", 9.8, "normal", "start", "#444")
 
 may(1290, yb + 14, 170, 52, "Mailpit (SMTP)", "email người dùng + cảnh báo")

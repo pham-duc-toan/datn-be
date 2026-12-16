@@ -217,7 +217,7 @@ KHOI = [
         "REST qua gateway (chờ tối đa 90 giây); gọi mô hình ngôn ngữ qua API chuẩn OpenAI (Ollama chạy ngoài cụm); gọi API GET công "
         "khai của identity, project, ledger, payment, link, admin, reco bằng chính token của người dùng.",
         "Không nằm trên đường nóng nghiệp vụ nào; mỗi câu hỏi mất 5 – 20 giây do mô hình, hạn tổng 75 giây.",
-        "Chưa đo tải; mỗi câu hỏi giữ một lượt mô hình. Thời gian trả lời và độ chính xác đo ở mục 3.4.8.",
+        "Chưa đo tải; mỗi câu hỏi giữ một lượt mô hình. Thời gian trả lời và độ chính xác đo ở mục 3.4.9.",
         "Chưa nằm trong mô hình ở mục 3.5.4. Ước lượng riêng: 1 triệu người dùng, 10% hỏi mỗi ngày, 5 câu mỗi người, khoảng 600 byte "
         "mỗi tin – khoảng 0,6 GB mỗi ngày, khoảng 18 GB cho 30 ngày giữ.",
         "Năng lực bị chặn bởi mô hình ngôn ngữ chứ không bởi dịch vụ. Phương án: chạy mô hình lớn hơn trên máy chủ GPU bằng vLLM "

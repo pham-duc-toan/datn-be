@@ -43,6 +43,10 @@ rectangle "Trình duyệt" as CL {
   rectangle "Web app (Next.js)" as FE
   rectangle "Trang vượt link (khách)" as KH
 }
+rectangle "Điện thoại Android" as DT {
+  rectangle "Ứng dụng Android (Kotlin)" as AN
+}
+CL -[hidden]right- DT
 rectangle "API Gateway (Ocelot)\nJWT · giới hạn tần suất · thu hồi phiên" as GW
 database "redis-gateway" as RGW
 rectangle "Dịch vụ nghiệp vụ (mỗi dịch vụ một CSDL riêng)" as SVC {
@@ -72,8 +76,8 @@ rectangle "Dịch vụ nghiệp vụ (mỗi dịch vụ một CSDL riêng)" as S
   ID -[hidden]down- LI
   LI -[hidden]down- RE
 }
-queue "RabbitMQ — exchange datn.events\n(sự kiện nghiệp vụ)" as MQ
-queue "Kafka\nrequest-log (lịch sử request)\ngate.click-validated · gate.solved (cổng link)" as KF
+queue "RabbitMQ\n(sự kiện nghiệp vụ)" as MQ
+queue "Kafka\n(lịch sử request,\nlượt vượt link)" as KF
 rectangle "Lưu trữ" as ST {
   database "PostgreSQL" as PG
   database "Redis" as RD
@@ -87,6 +91,7 @@ rectangle "Cổng thanh toán\nVNPay · MoMo · ZaloPay" as CTT
 rectangle "ELK\nFilebeat → Elasticsearch\n→ Kibana" as ELK
 rectangle "Mô hình ngôn ngữ\n(Ollama, API chuẩn OpenAI)" as LLM
 CL -down-> GW
+DT -down-> GW
 GW .right.> RGW
 GW -down-> SVC
 SVC <-down-> MQ
