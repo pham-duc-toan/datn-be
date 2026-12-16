@@ -983,7 +983,7 @@
   },
   {
     "key": "task.attempt_duration",
-    "name": "Thời gian giữ một bài làm",
+    "name": "Thời gian làm một bài",
     "group": "Gán nhãn và duyệt nhãn",
     "type": "durationSeconds",
     "default": 172800,
@@ -991,7 +991,7 @@
     "max": 2592000,
     "unit": "giây",
     "effect": "newOperations",
-    "description": "Labeler giữ một lượt làm bài bao lâu kể từ lúc bắt đầu (không quá hạn chót dự án). Hết hạn chưa nộp thì mất lượt, người khác vào làm."
+    "description": "Tính từ lúc labeler bấm Bắt đầu, không quá hạn chót của dự án. Hết giờ mà chưa nộp thì bài bị huỷ và suất đó mở lại cho người khác."
   },
   {
     "key": "task.attempt_max_bytes",
@@ -1111,7 +1111,7 @@
     "max": 1000,
     "unit": "tài khoản",
     "effect": "newOperations",
-    "description": "Bấy nhiêu tài khoản khác nhau nộp từ cùng IP / thiết bị trong khoảng thời gian dưới thì mở hồ sơ."
+    "description": "Khi có từ bấy nhiêu tài khoản khác nhau trở lên cùng nộp bài từ một địa chỉ IP hoặc một thiết bị, hệ thống mở hồ sơ nghi gian lận cho các tài khoản đó."
   },
   {
     "key": "quality.fraud_shared_window",
@@ -1123,7 +1123,7 @@
     "max": 2592000,
     "unit": "giây",
     "effect": "newOperations",
-    "description": "Khoảng thời gian xét chung IP / thiết bị."
+    "description": "Chỉ đếm các tài khoản nộp bài trong bấy nhiêu thời gian gần nhất (dùng cho mục Số tài khoản chung IP / thiết bị)."
   },
   {
     "key": "quality.fraud_ignore_private_ips",
@@ -2172,7 +2172,7 @@
     "max": 100,
     "unit": "lần",
     "effect": "newOperations",
-    "description": "Khách vãng lai trượt câu kiểm tra đủ bấy nhiêu lần (tính theo địa chỉ IP, trong khoảng “Thời gian chặn IP trượt cổng”) thì bị chặn IP."
+    "description": "Khách vãng lai trượt câu kiểm tra liên tiếp đủ bấy nhiêu lần (tính theo địa chỉ IP, trong khoảng “Thời gian chặn IP trượt cổng”) thì bị chặn IP. Trả lời đúng một lần thì đếm lại từ đầu."
   },
   {
     "key": "gate.block_duration",

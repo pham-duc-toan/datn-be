@@ -401,6 +401,11 @@ return {'ok', kq, dsNhan}";
             return n;
         }
 
+        public async Task XoaLanTruotAsync(string ipHash)
+        {
+            await Db.KeyDeleteAsync("gate:fail:" + ipHash);
+        }
+
         public async Task<long> DocLanTruotAsync(string ipHash)
         {
             RedisValue v = await Db.StringGetAsync("gate:fail:" + ipHash);

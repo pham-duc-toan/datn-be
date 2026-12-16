@@ -91,7 +91,7 @@ namespace Crowd.BuildingBlocks.Settings
             { "upload.link_ttl", "Hạn link upload" },
             { "storage.view_link_ttl", "Hạn link xem file" },
             { "media.ffprobe_timeout", "Thời gian đo file media" },
-            { "task.attempt_duration", "Thời gian giữ một bài làm" },
+            { "task.attempt_duration", "Thời gian làm một bài" },
             { "task.attempt_max_bytes", "Dung lượng tối đa một bài làm" },
             { "task.reaper_interval", "Chu kỳ quét bài hết hạn" },
             { "task.reaper_batch_size", "Số lượt hết hạn mỗi lô" },

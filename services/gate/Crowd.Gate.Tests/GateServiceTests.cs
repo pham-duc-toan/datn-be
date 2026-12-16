@@ -115,6 +115,30 @@ namespace Crowd.Gate.Tests
         }
 
         [Fact]
+        public async Task Tra_loi_dung_thi_dem_truot_lai_tu_dau()
+        {
+            // Gioi han 3: truot 2 lan, lan 3 dung, roi truot 1 lan → moi la lan truot thu 1, chua bi chan.
+            Moi m = Moi.Tao(soVang: 4, soThat: 10);
+            Assert.Equal(3, m.Setting.SoNguyen(SettingKeys.GateMaxFailsBeforeBlock));
+
+            for (int i = 0; i < 2; i++)
+            {
+                GateSessionResponse t = await m.Gate.TaoPhienAsync("linkA", null, Khach, CancellationToken.None);
+                await m.Gate.NopAsync(t.SessionId, m.TraLoi(t, dung: false), Khach, CancellationToken.None);
+            }
+
+            GateSessionResponse pd = await m.Gate.TaoPhienAsync("linkA", null, Khach, CancellationToken.None);
+            SubmitResponse dat = await m.Gate.NopAsync(pd.SessionId, m.TraLoi(pd, dung: true), Khach, CancellationToken.None);
+            Assert.True(dat.Passed);
+
+            GateSessionResponse ps = await m.Gate.TaoPhienAsync("linkA", null, Khach, CancellationToken.None);
+            SubmitResponse sau = await m.Gate.NopAsync(ps.SessionId, m.TraLoi(ps, dung: false), Khach, CancellationToken.None);
+            Assert.False(sau.Blocked);
+            Assert.Equal(1, sau.FailCount);
+            Assert.Equal(2, sau.AttemptsLeft);
+        }
+
+        [Fact]
         public async Task Phien_sau_khong_phat_lai_cau_cua_phien_truot_khi_du_cau()
         {
             // Nhieu lan truot lien tiep (nang gioi han de khong bi chan): moi phien moi khong trung cau phien vua truot.
@@ -542,6 +566,12 @@ namespace Crowd.Gate.Tests
                 n = n + 1;
                 _dem[ipHash] = n;
                 return Task.FromResult(n);
+            }
+
+            public Task XoaLanTruotAsync(string ipHash)
+            {
+                _dem.Remove(ipHash);
+                return Task.CompletedTask;
             }
 
             public Task ChanIpAsync(string ipHash, TimeSpan thoiGian)

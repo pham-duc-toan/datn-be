@@ -473,6 +473,12 @@ namespace Crowd.Payment.Api.Services
 
         // =====================================================================
 
+        /// <summary>Han muc nap hien tai (doc setting) — frontend hien canh o nhap so tien.</summary>
+        public QuyDinhNap HanMucNap()
+        {
+            return QuyDinhNap();
+        }
+
         private QuyDinhNap QuyDinhNap()
         {
             return new QuyDinhNap

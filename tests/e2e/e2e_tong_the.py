@@ -129,6 +129,10 @@ try:
     kiem("chua tham gia → mo bai 403", requests.post(G + f"/tasks/projects/{B}/attempt", headers=l3["h"]).status_code == 403)
     at = requests.post(G + f"/projects/{B}/entrance-test/attempts", headers=l3["h"]).json()
     kiem("bai test co 2 cau, khong lo dap an", len(at["questions"]) == 2 and "expectedPayload" not in json.dumps(at), at)
+    at_lai = requests.post(G + f"/projects/{B}/entrance-test/attempts", headers=l3["h"]).json()
+    kiem("bat dau lai khi bai test dang lam do → tra lai DUNG lan do (cung attemptId, cung cau, khong tinh them luot)",
+         at_lai.get("attemptId") == at["attemptId"] and sorted(q["sampleId"] for q in at_lai.get("questions", [])) == sorted(q["sampleId"] for q in at["questions"])
+         and len(requests.get(G + f"/projects/{B}/entrance-test/attempts", headers=l3["h"]).json()) == 1, at_lai)
     dung_b = {mau_b["b1"]: "a", mau_b["b2"]: "b"}
     r = requests.post(G + f"/projects/{B}/entrance-test/attempts/{at['attemptId']}/submit", headers=l3["h"],
                       json={"answers": [{"sampleId": q["sampleId"], "payload": {"labelIds": ["a"]}} for q in at["questions"]]})

@@ -17,6 +17,12 @@ namespace Crowd.Payment.Api.Dtos
     {
         /// <summary>Cong nap dang mo (co cau hinh + bat trong setting), kem manual_transfer neu bat.</summary>
         public required IReadOnlyList<string> Providers { get; init; }
+
+        /// <summary>Han muc mot lan nap — setting payment.deposit_min_vnd.</summary>
+        public long MinVnd { get; init; }
+
+        /// <summary>Han muc mot lan nap — setting payment.deposit_max_vnd.</summary>
+        public long MaxVnd { get; init; }
     }
 
     public sealed class DepositResponse

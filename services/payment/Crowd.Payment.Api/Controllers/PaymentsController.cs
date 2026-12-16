@@ -45,7 +45,13 @@ namespace Crowd.Payment.Api.Controllers
         [HttpGet("providers")]
         public IActionResult CacCong()
         {
-            return Ok(new PaymentProvidersResponse { Providers = _service.CacCongDangMo() });
+            QuyDinhNap hanMuc = _service.HanMucNap();
+            return Ok(new PaymentProvidersResponse
+            {
+                Providers = _service.CacCongDangMo(),
+                MinVnd = hanMuc.ToiThieuVnd,
+                MaxVnd = hanMuc.ToiDaVnd,
+            });
         }
 
         /// <summary>POST /payments/deposits { amountVnd, provider: vnpay|momo|zalopay } — header Idempotency-Key bat buoc.</summary>

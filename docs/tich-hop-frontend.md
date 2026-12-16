@@ -1057,7 +1057,7 @@ POST /projects/{id}/entrance-test/attempts
     "questions": [ { "sampleId", "fileUrl", "content", "metadata" } ] }
 ```
 
-Mỗi câu hiển thị giống một task (mục 6). Nộp:
+Đang có lần chưa nộp, còn giờ → gọi lại trả về **đúng lần đó** (cùng `attemptId`, cùng câu, cùng `expiresAt`, không tính thêm lượt) — nút "Làm tiếp" dùng chính API này. Mỗi câu hiển thị giống một task (mục 6). Nộp:
 
 ```http
 POST /projects/{id}/entrance-test/attempts/{attemptId}/submit
@@ -2712,7 +2712,7 @@ Sau khi được duyệt, **làm mới token** (`/auth/refresh`) để token man
 ### 17.3 Nạp tiền qua VNPay / MoMo (FB-03) — **(đổi)** mục 4.1
 
 ```http
-GET  /payments/deposits/providers                         → { "providers": [ "vnpay", "momo", "zalopay", "manual_transfer" ] }  (cổng có khoá trong .env ∩ setting payment.enabled_providers; manual_transfer khi bật chuyển khoản)
+GET  /payments/deposits/providers                         → { "providers": [ "vnpay", "momo", "zalopay", "manual_transfer" ], "minVnd": 10000, "maxVnd": 500000000 }  (cổng có khoá trong .env ∩ setting payment.enabled_providers; manual_transfer khi bật chuyển khoản; minVnd / maxVnd = hạn mức một lần nạp từ setting payment.deposit_min_vnd / deposit_max_vnd)
 POST /payments/deposits   { amountVnd, provider: "vnpay" }  (header Idempotency-Key)  → { intentId, checkoutUrl, … }
 ```
 

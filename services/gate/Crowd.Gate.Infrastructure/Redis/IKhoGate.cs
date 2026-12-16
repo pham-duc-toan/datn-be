@@ -23,6 +23,9 @@ namespace Crowd.Gate.Infrastructure.Redis
         /// <summary>Tang so lan IP truot; lan dau dat TTL = cua so. Tra so lan truot hien tai.</summary>
         Task<long> TangLanTruotAsync(string ipHash, TimeSpan cuaSo);
 
+        /// <summary>Vuot cong thanh cong: dem lan truot cua IP ve 0 (gate.max_fails_before_block tinh lan truot LIEN TIEP).</summary>
+        Task XoaLanTruotAsync(string ipHash);
+
         Task ChanIpAsync(string ipHash, TimeSpan thoiGian);
 
         /// <summary>Con bi chan bao lau (null = khong bi chan).</summary>

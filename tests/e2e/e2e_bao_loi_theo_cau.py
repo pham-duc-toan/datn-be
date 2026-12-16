@@ -4,7 +4,7 @@
 #   [1] Labeler bao loi cau: 2 nguoi bao CUNG cau (ly do khac nhau) + 1 nguoi bao cau khac → man bao loi cua nguoi thue
 #       gop THEO CAU (2 dong, reportCount / reasons dung, total = 2 cau, totalReports = 3, khong co id nguoi bao);
 #       KHONG tu loai du co nhieu nguoi bao (task.report_auto_exclude da bo).
-#   [2] Nguoi thue xu ly theo cau: dismiss cau 2 → dismissed; exclude cau 1 → excluded; goi lai khong doi gi; hanh dong la
+#   [2] Nguoi thue xu ly theo cau: dismiss cau 2 → dismissed (bao lai sau do van dismissed); exclude cau 1 → excluded; goi lai khong doi gi; hanh dong la
 #       → 400; labeler / nguoi thue khac → bi chan; API xu ly tung luot (/tasks/reports/{id}/resolve) da bo.
 #   [3] Du an co cau bi loai chay toi Hoan thanh: ket qua (API ket qua + file xuat JSON / CSV) KHONG co cau do.
 #   [4] Nap hai file anh GIONG HET nhau → chi con 1 cau, skippedDuplicates = 1; ?state=ready chi tra cau san sang,
@@ -146,6 +146,12 @@ try:
     kiem("luot bao moi tren cau da loai ghi thang excluded (bat bien: cau da loai thi moi luot bao la excluded)",
          sql("project", f"select string_agg(distinct state::text, ',') from sample_reports where sample_id='{ids['s1']}'").lower() == "excluded"
          and ds_bao_loi(biz, P, "open").json()["total"] == 0, ds_bao_loi(biz, P, "all").text[:300])
+    r = bao(lab[0], bai[0]["attemptId"], ids["s2"], "broken", "bao lai cau da bo qua")
+    kiem("labeler khac bao cau DA BO QUA → 200, luot moi dong theo quyet dinh 'khong sao' (dismissed)",
+         r.status_code == 200 and r.json()["state"] == "dismissed", r.text)
+    kiem("cau da bo qua KHONG quay lai danh sach can xu ly; loc dismissed van thay cau 2 (2 luot bao)",
+         ds_bao_loi(biz, P, "open").json()["total"] == 0
+         and [x["reportCount"] for x in ds_bao_loi(biz, P, "dismissed").json()["items"]] == [2], ds_bao_loi(biz, P, "all").text[:300])
 
     # =================================================================================
     print("\n[3] Du an co cau bi loai chay toi Hoan thanh: ket qua + file xuat KHONG co cau do")

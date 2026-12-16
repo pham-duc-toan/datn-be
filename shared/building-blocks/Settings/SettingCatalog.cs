@@ -536,7 +536,7 @@ namespace Crowd.BuildingBlocks.Settings
 
             // ================= GAN NHAN VA DUYET =================
             ds.Add(Seconds(SettingKeys.TaskAttemptDuration, NhomGanNhan, 48 * 3600, 600, 30 * Ngay,
-                "Labeler giữ một lượt làm bài bao lâu kể từ lúc bắt đầu (không quá hạn chót dự án). Hết hạn chưa nộp thì mất lượt, người khác vào làm."));
+                "Tính từ lúc labeler bấm Bắt đầu, không quá hạn chót của dự án. Hết giờ mà chưa nộp thì bài bị huỷ và suất đó mở lại cho người khác."));
             ds.Add(Long(SettingKeys.TaskAttemptMaxBytes, NhomKyThuat, 8 * 1024 * 1024, 64 * 1024, 64 * 1024 * 1024, "byte",
                 "Kích thước tối đa toàn bộ câu trả lời của một bài làm (mỗi câu vẫn giới hạn 256 KB)."));
             ds.Add(Seconds(SettingKeys.TaskReaperInterval, NhomKyThuat, 30, 1, 3600,
@@ -560,9 +560,9 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Int(SettingKeys.QualityFraudFastWindow, NhomChatLuong, 20, 3, 1000, "câu",
                 "Bài nộp có ít nhất bấy nhiêu câu đã trả lời mới xét làm quá nhanh (ít câu quá thì số giây không đáng tin)."));
             ds.Add(Int(SettingKeys.QualityFraudSharedAccounts, NhomChatLuong, 3, 2, 1000, "tài khoản",
-                "Bấy nhiêu tài khoản khác nhau nộp từ cùng IP / thiết bị trong khoảng thời gian dưới thì mở hồ sơ."));
+                "Khi có từ bấy nhiêu tài khoản khác nhau trở lên cùng nộp bài từ một địa chỉ IP hoặc một thiết bị, hệ thống mở hồ sơ nghi gian lận cho các tài khoản đó."));
             ds.Add(Seconds(SettingKeys.QualityFraudSharedWindow, NhomChatLuong, Ngay, 60, 30 * Ngay,
-                "Khoảng thời gian xét chung IP / thiết bị."));
+                "Chỉ đếm các tài khoản nộp bài trong bấy nhiêu thời gian gần nhất (dùng cho mục Số tài khoản chung IP / thiết bị)."));
             ds.Add(Bool(SettingKeys.QualityFraudIgnorePrivateIps, NhomKyThuat, true,
                 "Bỏ qua IP nội bộ / loopback khi xét chung IP (môi trường dev, mạng công ty dùng chung NAT)."));
             ds.Add(Seconds(SettingKeys.QualityFraudReopenCooldown, NhomChatLuong, 7 * Ngay, 0, 365 * Ngay,
@@ -749,7 +749,7 @@ namespace Crowd.BuildingBlocks.Settings
             ds.Add(Long(SettingKeys.GateUnitPriceVnd, NhomCongLink, 1000, 1, 10000000, "đ/nhãn",
                 "Đơn giá MỖI nhãn khách vãng lai gán ở cổng link (chốt vào dự án lúc đăng). Chỉ admin đặt; người thuê chỉ được thông báo mức này và tự đặt ngân sách cổng."));
             ds.Add(Int(SettingKeys.GateMaxFailsBeforeBlock, NhomCongLink, 3, 1, 100, "lần",
-                "Khách vãng lai trượt câu kiểm tra đủ bấy nhiêu lần (tính theo địa chỉ IP, trong khoảng “Thời gian chặn IP trượt cổng”) thì bị chặn IP."));
+                "Khách vãng lai trượt câu kiểm tra liên tiếp đủ bấy nhiêu lần (tính theo địa chỉ IP, trong khoảng “Thời gian chặn IP trượt cổng”) thì bị chặn IP. Trả lời đúng một lần thì đếm lại từ đầu."));
             ds.Add(Seconds(SettingKeys.GateBlockDuration, NhomCongLink, Ngay, 60, 30 * Ngay,
                 "Chặn IP bao lâu khi trượt quá số lần cho phép. Cũng là khoảng đếm số lần trượt và khoảng nhớ các câu vừa trượt (để lần làm bài khác không gặp lại đúng các câu đó)."));
             ds.Add(Seconds(SettingKeys.GateCacheRefreshInterval, NhomKyThuat, 5, 1, 3600,

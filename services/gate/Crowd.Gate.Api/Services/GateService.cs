@@ -538,6 +538,12 @@ namespace Crowd.Gate.Api.Services
                     .Voi("retryAfterSeconds", 30);
             }
 
+            // Da tra loi dung cau vang: dem lan truot cua IP lai tu dau — chi chan IP khi truot LIEN TIEP du so lan.
+            if (d != null)
+            {
+                await _redis.XoaLanTruotAsync(khach.IpHash);
+            }
+
             string token = _token.Tao(jti, l.LinkId, hetHan);
 
             return new SubmitResponse

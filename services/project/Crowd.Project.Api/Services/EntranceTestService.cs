@@ -129,7 +129,13 @@ namespace Crowd.Project.Api.Services
                 .Where(a => a.ProjectId == projectId && a.UserId == userId)
                 .ToListAsync(ct);
 
-            bool dangMo = cacLan.Any(a => a.DangMo(bayGio));
+            // Lan chua nop, con gio (labeler roi trang giua chung): tra lai DUNG lan do — cung bo cau, cung gio het han,
+            // khong tinh them luot.
+            EntranceAttempt? dangLam = cacLan.FirstOrDefault(a => a.DangMo(bayGio));
+            if (dangLam != null)
+            {
+                return await TaoBaiAsync(duAn, dangLam, userId, ct);
+            }
 
             List<Guid> kho = await _db.GoldItems
                 .Where(g => g.ProjectId == projectId && g.Purpose == GoldPurpose.EntranceTest)
@@ -138,10 +144,17 @@ namespace Crowd.Project.Api.Services
 
             List<Guid> cauHoi = RutNgauNhien(kho, duAn.EntranceQuestionCount);
 
-            EntranceAttempt lanMoi = EntranceAttempt.BatDau(projectId, userId, cauHoi, cacLan.Count, dangMo, bayGio, QuyDinhTuSetting.BaiTest(_settings));
+            EntranceAttempt lanMoi = EntranceAttempt.BatDau(projectId, userId, cauHoi, cacLan.Count, false, bayGio, QuyDinhTuSetting.BaiTest(_settings));
             _db.EntranceAttempts.Add(lanMoi);
             await _db.SaveChangesAsync(ct);
 
+            return await TaoBaiAsync(duAn, lanMoi, userId, ct);
+        }
+
+        /// <summary>Bo cau hoi cua mot lan lam bai test (lan moi hoac lan dang lam do).</summary>
+        private async Task<EntranceTestStartResponse> TaoBaiAsync(LabelingProject duAn, EntranceAttempt lanMoi, Guid userId, CancellationToken ct)
+        {
+            List<Guid> cauHoi = new List<Guid>(lanMoi.QuestionSampleIds);
             Dictionary<Guid, Sample> mau = await _db.Samples
                 .AsNoTracking()
                 .Where(s => cauHoi.Contains(s.Id))
@@ -154,7 +167,13 @@ namespace Crowd.Project.Api.Services
             List<EntranceQuestion> ds = new List<EntranceQuestion>();
             foreach (Guid id in lanMoi.QuestionSampleIds)
             {
-                Sample s = mau[id];
+                Sample? s;
+                if (!mau.TryGetValue(id, out s))
+                {
+                    // Cau khong con doc duoc (bi go giua luc lam do): khong hien, thay vi lam hong ca bai.
+                    continue;
+                }
+
                 MauCanXem? xem = s.StorageKey == null ? null : MauService.MauXem(s);
                 ds.Add(new EntranceQuestion
                 {

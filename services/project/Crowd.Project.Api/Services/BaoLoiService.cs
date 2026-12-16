@@ -119,6 +119,13 @@ namespace Crowd.Project.Api.Services
                 {
                     r.XuLy(ReportState.Excluded, null, bayGio);
                 }
+                else if (await _db.SampleReports.AnyAsync(
+                    x => x.ProjectId == a.ProjectId && x.SampleId == sampleId && x.State == ReportState.Dismissed, ct))
+                {
+                    // Chu du an da xem cau nay va chon "khong sao": luot bao sau cung dong theo quyet dinh do,
+                    // cau khong quay lai danh sach can xu ly (van cong vao so luot bao cua cau).
+                    r.XuLy(ReportState.Dismissed, null, bayGio);
+                }
 
                 await _db.SaveChangesAsync(ct);
                 await tx.CommitAsync(ct);
