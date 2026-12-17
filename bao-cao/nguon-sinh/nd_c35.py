@@ -72,11 +72,11 @@ def _cau_tran():
         if r["mo_rong"].startswith("khó"):
             kho = r
             break
-    s = ("Với bảng giả định trên, kho dùng nhiều nhất so với trần giả định là %s (%s), chạm trần ở khoảng %s người dùng đăng ký sau một "
-         "năm; kho này mở rộng bằng cách thêm máy nên không phải việc khó." % (_ten_kho(dau["kho"]), dau["kieu"], S.so(dau["nmax"])))
+    s = ("Theo các giả định trên, kho đạt giới hạn sớm nhất là %s (%s), ở khoảng %s người dùng đăng ký sau một năm; kho này mở "
+         "rộng được bằng cách thêm máy." % (_ten_kho(dau["kho"]), dau["kieu"], S.so(dau["nmax"])))
     if kho is not None:
-        s += (" Kho khó mở rộng nhất chạm trần trước là %s (%s), ở khoảng %s người dùng; đây là kho cần chuẩn bị sớm nhất vì mở rộng "
-              "nó phải đổi cách lưu và truy vấn." % (_ten_kho(kho["kho"]), kho["kieu"], S.so(kho["nmax"])))
+        s += (" Trong các kho khó mở rộng, kho đạt giới hạn sớm nhất là %s (%s), ở khoảng %s người dùng; đây là kho cần chuẩn bị "
+              "sớm nhất vì muốn mở rộng phải thay đổi cách lưu trữ và truy vấn." % (_ten_kho(kho["kho"]), kho["kieu"], S.so(kho["nmax"])))
     return s
 
 
@@ -91,10 +91,11 @@ def _cau_noi_tai():
         return ""
     bai = _giay("bai")
     feed = S.gia_dinh("feed_ngay") * S.tan_suat("dau") / 86400.0
-    return ("Nối với số đo ở mục 3.5.2: ở 1 triệu người dùng đăng ký, mô hình cho khoảng %s bài nộp mỗi giây trung bình, khoảng %s bài mỗi "
-            "giây ở giờ cao điểm (gấp 10 lần); ngưỡng đo được của một bản project là 8 bài mỗi giây không lỗi và 16 bài mỗi giây "
-            "với độ trễ p95 2,2 giây, nên cần ít nhất hai bản project và cơ sở dữ liệu project khoẻ hơn máy thử. Mở feed khoảng "
-            "%s lượt mỗi giây trung bình, %s lượt ở cao điểm, dưới ngưỡng 120 lượt mỗi giây của một bản reco."
+    return ("So với kết quả đo ở mục 3.5.2: với 1 triệu người dùng đăng ký, ước tính có khoảng %s bài nộp mỗi giây trung bình và "
+            "khoảng %s bài mỗi giây vào giờ cao điểm (gấp 10 lần). Một bản dịch vụ Project xử lý được 8 bài mỗi giây không lỗi và 16 "
+            "bài mỗi giây với độ trễ p95 2,2 giây, nên cần ít nhất hai bản dịch vụ Project và máy chủ cơ sở dữ liệu mạnh hơn máy thử. "
+            "Lượt mở chợ dự án khoảng %s lượt mỗi giây trung bình và %s lượt vào giờ cao điểm, thấp hơn ngưỡng 120 lượt mỗi giây "
+            "của một bản dịch vụ Reco."
             % (_vi("%.1f" % bai), _vi("%.0f" % (bai * 10)), _vi("%.1f" % feed), _vi("%.0f" % (feed * 10))))
 
 
@@ -123,27 +124,27 @@ def _bang_gia_dinh():
 
 KHOI = [
     ("h2", "3.5. Đánh giá hiệu năng và khả năng mở rộng"),
-    ("p", "Mục này trả lời hai câu hỏi: đường nóng của hệ thống chịu được bao nhiêu lượt mỗi giây và nghẽn ở đâu (số đo ở 3.5.1 – 3.5.2); "
-          "khi số người dùng và thời gian tăng thì kho dữ liệu nào đầy trước và xử lý theo thứ tự nào (ước tính ở 3.5.4). Giữa hai phần là "
-          "phân tích lý thuyết về việc chọn Kafka cho hai luồng sự kiện của cổng link (3.5.3)."),
+    ("p", "Mục này đánh giá hệ thống theo hai nội dung: khả năng chịu tải của các thao tác chính và điểm nghẽn khi tải tăng (mục "
+          "3.5.1 – 3.5.2); dung lượng dữ liệu của từng kho khi số người dùng và thời gian tăng, cùng thứ tự xử lý khi kho đầy (mục "
+          "3.5.3)."),
 
     ("h3", "3.5.1. Điều kiện đo"),
     ("b", "Toàn bộ hệ thống chạy trên **một máy** (16 luồng xử lý, 28 GB RAM) bằng Docker: bộ sinh tải k6, mười ba thành phần, mỗi thành "
           "phần một bản, cùng PostgreSQL của từng dịch vụ, RabbitMQ, Kafka, Redis, ClickHouse, Elasticsearch, MinIO và ELK. Máy vừa phát tải "
           "vừa chạy hệ thống nên **số tuyệt đối thấp hơn máy chủ thật**; giá trị của phép đo là so sánh giữa các kịch bản, tìm điểm nghẽn "
           "và biết nên mở rộng cái gì trước."),
-    ("b", "Dữ liệu là dữ liệu seed (1.500 người gán nhãn đăng nhập sẵn, 36 dự án mở cổng link, 4 dự án nhận bài cho kịch bản nộp bài)."),
-    ("b", "Mô hình tải mở: k6 tăng dần năm bậc, mỗi bậc giữ 30 giây (bỏ 5 giây chuyển bậc khi tính), gửi đúng số lượt mỗi giây đã định kể cả "
-          "khi hệ thống chưa trả lời kịp – giống người dùng thật đến theo lịch của họ. *Đặt* là số lượt mỗi giây đã định; *Đạt* là số request "
-          "HTTP hoàn thành mỗi giây (một lượt vượt link gồm 2 request, một lượt nộp bài gồm 3); *Bỏ* là số lượt k6 không gửi được vì thiếu "
-          "luồng; CPU lấy từ Docker, 100% tương ứng một nhân."),
+    ("b", "Dữ liệu đo là dữ liệu mẫu của hệ thống (1.500 người gán nhãn đăng nhập sẵn, 36 dự án mở cổng link, 4 dự án nhận bài cho kịch bản nộp bài)."),
+    ("b", "Tải được sinh bằng k6 theo năm bậc tăng dần, mỗi bậc giữ 30 giây (bỏ 5 giây chuyển bậc khi tính). k6 gửi đúng số lượt "
+          "mỗi giây đã định kể cả khi hệ thống chưa kịp trả lời, giống người dùng thật truy cập không phụ thuộc tốc độ của hệ thống."),
+    ("b", "Các cột trong bảng kết quả: *Đặt* là số lượt mỗi giây đã định; *Đạt* là số request HTTP hoàn thành mỗi giây (một lượt vượt "
+          "link gồm 2 request, một lượt nộp bài gồm 3); *Bỏ* là số lượt k6 không gửi được; CPU lấy từ Docker, 100 % tương ứng một nhân."),
     ("b", "**Ngưỡng chịu được** là bậc cao nhất không có lỗi, k6 không bỏ lượt và độ trễ p95 (phân vị 95) không quá 2 giây; **điểm bão hoà** "
           "là bậc đầu tiên có lượt bị bỏ, lỗi, hoặc số đạt thấp hơn rõ so với số đặt."),
-    ("b", "Cổng link được đo **trước khi** chuyển hai sự kiện của nó sang Kafka (khi đó đi qua outbox PostgreSQL và RabbitMQ); đường "
-          "mới ngắn hơn một vòng ghi cơ sở dữ liệu nhưng chưa đo lại."),
+    ("b", "Kịch bản cổng link được đo **trước khi** hai sự kiện của cổng link chuyển sang Kafka (khi đó đi qua PostgreSQL và "
+          "RabbitMQ); cách xử lý mới bỏ bớt một lần ghi cơ sở dữ liệu nhưng chưa được đo lại."),
 
     ("h3", "3.5.2. Kết quả sáu kịch bản"),
-    ("p", "Sáu kịch bản đại diện cho các đường nóng: đăng nhập, mở feed chợ dự án, nộp bài, vượt link kiếm tiền (đến lúc ghi nhận và chi "
+    ("p", "Sáu kịch bản đại diện cho các thao tác chịu tải chính: đăng nhập, mở feed chợ dự án, nộp bài, vượt link kiếm tiền (đến lúc ghi nhận và chi "
           "tiền), mở danh sách thông báo và tìm kiếm dự án. Ngưỡng, điểm nghẽn và cách mở rộng được tóm tắt trong {B:bang_tai_tom_tat}; số đo "
           "theo từng bậc nằm trong {B:bang_tai_bac}."),
     ("tbl", "bang_tai_tom_tat", "Tóm tắt kết quả đo sáu kịch bản (một bản mỗi dịch vụ)",
@@ -170,52 +171,28 @@ KHOI = [
     ("tbl", "bang_tai_bac", "Kết quả đo theo từng bậc tải (đặt và đạt tính bằng lượt/s và request/s)",
      ["Kịch bản", "Bậc", "Đặt", "Đạt", "p95", "Lỗi %", "Bỏ", "CPU nóng nhất"], _hang_bac() or [["(thiếu bang.md)", "", "", "", "", "", "", ""]],
      [1100, 600, 800, 900, 1000, 900, 900, 3400], [1, 2, 3, 4, 5, 6]),
-    ("p", "Ba nhận xét chung rút ra từ sáu kịch bản. Thứ nhất, đường tiền và cổng link – phần cần chắc chắn nhất – chịu tải tốt nhất: "
-          "cổng link không lỗi tới 290 request mỗi giây và ledger chỉ dùng nửa nhân, vì đường nóng của cổng chỉ chạm Redis và bộ nhớ, "
-          "việc ghi tiền chạy nền sau đó. Thứ hai, những đường đọc ghép dữ liệu cho từng người (feed, thông báo, tìm kiếm) và đường "
-          "băm mật khẩu bão hoà trước; cả bốn đều không giữ trạng thái nên tăng thêm bản là hướng đầu tiên. Thứ ba, nộp bài là đường duy "
-          "nhất có dấu hiệu tranh khoá trong cơ sở dữ liệu, nên đây là chỗ cần tối ưu bằng thiết kế (không chỉ thêm bản) khi lượng "
-          "bài nộp tăng. RabbitMQ và Kafka dùng 70 – 255% CPU ở mọi kịch bản, kể cả khi kịch bản không dùng tới, nên đó là mức nền của "
-          "máy thử chứ chưa phải dấu hiệu nghẽn."),
+    ("p", "Từ sáu kịch bản rút ra các nhận xét sau:"),
+    ("b", "Luồng tiền và cổng link, là phần cần ổn định nhất, chịu tải tốt nhất: cổng link không lỗi tới 290 request mỗi giây và "
+          "dịch vụ Ledger chỉ dùng nửa nhân CPU, vì khách vượt link chỉ chạm Redis và bộ nhớ, việc ghi tiền chạy nền sau đó."),
+    ("b", "Các thao tác đọc dữ liệu riêng cho từng người (chợ dự án, thông báo, tìm kiếm) và đăng nhập (băm mật khẩu) bão hoà trước. "
+          "Các dịch vụ này không giữ trạng thái nên hướng mở rộng đầu tiên là tăng số bản chạy."),
+    ("b", "Nộp bài là thao tác duy nhất có dấu hiệu tranh khoá trong cơ sở dữ liệu, nên cần tối ưu bằng thiết kế (không chỉ tăng số "
+          "bản) khi lượng bài nộp tăng."),
+    ("b", "RabbitMQ và Kafka dùng 70 – 255 % CPU ở mọi kịch bản, kể cả kịch bản không dùng tới, nên đây là mức nền của máy thử chứ "
+          "chưa phải dấu hiệu nghẽn."),
 
-    ("h3", "3.5.3. Kafka hay RabbitMQ cho hai luồng sự kiện của cổng link"),
-    ("p", "Phần này là phân tích theo cơ chế, không có số đo so sánh. Hai sự kiện click.validated và gate.solved phát sinh theo từng "
-          "lượt khách vượt link nên số lượng gắn với người ngoài hệ thống chứ không với số người dùng đăng ký; mỗi sự kiện phải được xử "
-          "lý đúng một lần về tác dụng (trả tiền một lần, ghi nhãn một lần), ví của mỗi người tạo link được cộng theo đúng thứ tự, và "
-          "bên nhận phải đuổi kịp khi tăng thêm bản chạy. Việc so sánh hai kênh theo các tiêu chí đó nằm trong {B:bang_kafka_rabbit}."),
-    ("tbl", "bang_kafka_rabbit", "So sánh RabbitMQ và Kafka cho hai luồng sự kiện của cổng link",
-     ["Tiêu chí", "RabbitMQ", "Kafka"], [
-         ["Thứ tự theo khoá", "Một hàng đợi đọc tuần tự bởi một bên nhận thì giữ thứ tự; thêm bên nhận song song thì mất thứ tự trừ khi dùng thêm cơ chế phân khoá hoặc chỉ một bên nhận hoạt động.",
-          "Khoá phân vùng (mã người tạo link, mã dự án) đưa mọi sự kiện cùng khoá vào cùng phân vùng, mỗi phân vùng chỉ một bên nhận trong nhóm: thứ tự theo khoá được giữ khi tăng bên nhận tới số phân vùng."],
-         ["Mở rộng bên nhận", "Thêm bên nhận cùng một hàng đợi chia việc cho nhau nhưng không còn thứ tự.",
-          "Tối đa bằng số phân vùng (6); muốn nhiều hơn phải thêm phân vùng, và đổi ánh xạ khoá làm xáo thứ tự trong khoảnh khắc chuyển."],
-         ["Lưu trữ và phát lại", "Tin bị xoá khi đã xác nhận; phát lại phải giữ bản ở nơi khác (outbox trong cơ sở dữ liệu).",
-          "Nhật ký giữ theo thời gian (7 ngày); phát lại bằng đặt lại vị trí đọc, thêm nhóm nhận mới không ảnh hưởng nhóm cũ."],
-         ["Độ trễ bên nhận", "Đo bằng độ dài hàng đợi; hàng đợi dài tốn bộ nhớ hoặc đĩa của broker và làm broker chậm.",
-          "Đo bằng độ chênh vị trí đọc (consumer lag); nhật ký nối thêm tuần tự trên đĩa nên chịu được tồn đọng dài mà không đổi cách làm việc."],
-         ["Xác nhận và lỗi", "Xác nhận và thử lại từng tin, hàng đợi lỗi riêng cho từng hàng đợi, giãn cách thử lại dễ cấu hình.",
-          "Xác nhận bằng vị trí đọc theo lô nên xử lý có thể lặp lại và bên nhận phải idempotent; thử lại từng bản ghi và topic lỗi (.dlt) phải tự cài."],
-         ["Vận hành", "Đơn giản, một nút là đủ cho hầu hết việc.",
-          "Nặng hơn: cụm nhiều nút, nhân bản phân vùng, số bản đồng bộ tối thiểu."],
-     ], [1700, 3900, 4000]),
-    ("p", "Kết luận của phân tích: hai luồng này cần thứ tự theo khoá khi có nhiều bên nhận, khả năng phát lại sau sự cố và tồn đọng dài mà "
-          "không hại broker – đúng thế mạnh của Kafka; còn phần sự kiện nghiệp vụ còn lại thưa hơn nhiều, cần xác nhận và thử lại giãn cách "
-          "từng tin cùng định tuyến linh hoạt nên giữ ở RabbitMQ. Quyết định này còn bỏ được một vòng ghi – cập nhật – xoá trong "
-          "PostgreSQL của gate cho mỗi lượt (outbox). Chưa có số đo cho thấy RabbitMQ không đủ ở mức tải đã đo (cổng link không lỗi tới "
-          "290 request mỗi giây qua đường cũ), nên lý do chọn là thiết kế cho quy mô lớn hơn, không phải khắc phục lỗi đã thấy."),
-
-    ("h3", "3.5.4. Dung lượng dữ liệu theo số người dùng (ước tính)"),
-    ("p", "Phần này là **ước tính bằng số học**, không phải đo, và không sinh người dùng ảo. Với mỗi bảng: số dòng = tần suất hành vi × "
-          "số ngày (không vượt hạn giữ của bảng) và dung lượng = số dòng × byte mỗi dòng. Byte mỗi dòng đo thật trên dữ liệu seed khi bảng "
-          "đủ dòng, ngược lại dùng giá trị dự phòng theo kiểu cột. Hạn giữ lấy theo thiết kế: bản ghi outbox đã gửi 7 ngày, dấu chống trùng "
-          "14 ngày, lịch sử request 30 ngày, lượt click 13 tháng, hành vi gợi ý 90 ngày, thông báo 180 ngày, topic Kafka 7 ngày, log "
-          "Elasticsearch 7 ngày; dữ liệu nghiệp vụ (người dùng, dự án, nhãn, bút toán) giữ mãi. Các giả định chính được liệt kê trong {B:bang_gia_dinh} (danh sách đầy đủ "
-          "nằm trong tệp kết quả của mô hình); đổi một giả định và chạy lại mô hình thì số trong mục này đổi theo."),
+    ("h3", "3.5.3. Dung lượng dữ liệu theo số người dùng (ước tính)"),
+    ("p", "Phần này là **ước tính bằng tính toán**, không phải số đo. Với mỗi bảng dữ liệu, số dòng bằng tần suất hành vi nhân số "
+          "ngày (không vượt quá thời hạn lưu giữ của bảng), dung lượng bằng số dòng nhân kích thước một dòng. Kích thước một dòng được "
+          "đo trên dữ liệu mẫu khi bảng có đủ dòng, nếu không thì dùng giá trị ước lượng theo kiểu cột. Thời hạn lưu giữ theo thiết kế: "
+          "sự kiện đã gửi 7 ngày, dấu chống trùng 14 ngày, lịch sử request 30 ngày, lượt vượt link 13 tháng, hành vi gợi ý 90 ngày, "
+          "thông báo 180 ngày, dữ liệu Kafka 7 ngày, log 7 ngày; dữ liệu nghiệp vụ (người dùng, dự án, nhãn, bút toán) được giữ lâu dài. "
+          "Các giả định chính được liệt kê trong {B:bang_gia_dinh}; khi thay đổi giả định, kết quả được tính lại theo."),
     ("tbl", "bang_gia_dinh", "Một số giả định hành vi của mô hình tăng trưởng", ["Giả định", "Giá trị"], [
         [h[0], h[1]] for h in _bang_gia_dinh()
     ], [7200, 2400], [1]),
-    ("p", "Dung lượng từng kho sau một năm ở ba quy mô, thêm cột một triệu người sau một tháng và trần giả định của một nút phổ "
-          "thông, nằm trong {B:bang_dung_luong}."),
+    ("p", "{B:bang_dung_luong} trình bày dung lượng ước tính của từng kho sau một năm ở ba quy mô người dùng, dung lượng với một "
+          "triệu người dùng sau một tháng và giới hạn giả định của một máy chủ phổ thông."),
     ("tbl", "bang_dung_luong", "Dung lượng ước tính sau một năm theo số người dùng đăng ký",
      ["Kho", "10 nghìn", "100 nghìn", "1 triệu", "1 triệu, 1 tháng", "Trần giả định"],
      S.bang_kho(365) or [["(chưa chạy mô hình)", "", "", "", "", ""]], [2900, 1100, 1200, 1200, 1700, 1500], [1, 2, 3, 4, 5]),
@@ -232,7 +209,8 @@ KHOI = [
     ("b", "Tách đọc khỏi ghi: bản đọc PostgreSQL cho báo cáo, xuất kết quả, đối soát và danh sách thông báo."),
     ("b", "Mở rộng ngang: thêm phân vùng Kafka, shard ClickHouse, nút Elasticsearch, máy MinIO, cụm Redis; cuối cùng mới chia cụm "
           "PostgreSQL theo mã dự án hoặc người dùng – phương án đắt nhất vì phải đổi truy vấn chéo."),
-    ("p", "Giới hạn của mô hình: sai số lớn nhất nằm ở kích thước thật của một dòng lịch sử request (phụ thuộc thân request) và ở tần "
-          "suất hành vi; chưa tính bản sao lưu, WAL, bản sao nhân bản và phình bảng giữa hai lần dọn. Vì vậy kết quả cho biết kho nào "
-          "cần chú ý trước và theo thứ tự nào, chứ không phải con số cần mua phần cứng."),
+    ("li", "- Giới hạn của phương pháp ước tính:"),
+    ("p", "Sai số lớn nhất nằm ở kích thước thực tế của một dòng lịch sử request (phụ thuộc nội dung request) và ở tần suất hành vi "
+          "giả định. Phương pháp chưa tính bản sao lưu, nhật ký ghi trước (WAL), bản sao nhân bản và phần dữ liệu tăng thêm giữa hai lần "
+          "dọn dẹp. Vì vậy kết quả chỉ cho biết kho nào cần chú ý trước và theo thứ tự nào, không dùng để tính lượng phần cứng cần mua."),
 ]

@@ -2,7 +2,7 @@
 
 TRANG_DAU = {
     # moi phan tu mot dong tren bia (dong dai hon ~34 ky tu se tu xuong dong, de lai chu mo coi)
-    "ten_de_tai": ["ÁP DỤNG KIẾN TRÚC MICROSERVICE", "VÀO XÂY DỰNG NỀN TẢNG", "GÁN NHÃN DỮ LIỆU CỘNG ĐỒNG"],
+    "ten_de_tai": ["XÂY DỰNG NỀN TẢNG QUẢN LÝ", "VÀ GÁN NHÃN DỮ LIỆU PHÂN TÁN", "CHO CỘNG ĐỒNG NGƯỜI DÙNG"],
     # Nhom 3 sinh vien: bang bia cua mau (1 sinh vien) duoc dung lai thanh: moi nguoi mot dong "HO TEN – MSV", roi Lop, GVHD.
     "sinh_vien": [
         ("PHẠM ĐỨC TOÀN", "B22DCCN735"),
@@ -26,7 +26,7 @@ TRANG_DAU = {
         "Một lần nữa, chúng em xin chân thành cảm ơn!",
     ],
     "chu_ky": [
-        ("Hà Nội, ngày 25 tháng 12 năm 2024", "Hà Nội, ngày … tháng 12 năm 2026"),
+        ("Hà Nội, ngày 25 tháng 12 năm 2024", "Hà Nội, ngày 16 tháng 12 năm 2026"),
         ("Sinh viên", "Nhóm sinh viên thực hiện"),
     ],
     # dong ten o bang ky: moi nguoi mot doan
@@ -97,7 +97,7 @@ MO_DAU = [
           "thuê khỏi bị sao chép. Các yêu cầu này có tính chất rất khác nhau, nên một kiến trúc nguyên khối khó đáp ứng tốt cùng lúc. "
           "Kiến trúc microservice, với việc chia hệ thống thành các dịch vụ độc lập, mỗi dịch vụ một cơ sở dữ liệu và một ngôn ngữ "
           "phù hợp, giao tiếp với nhau qua sự kiện, là hướng tiếp cận phù hợp cho bài toán này."),
-    ("p", "Xuất phát từ những lý do trên, đề tài \"Áp dụng kiến trúc microservice vào xây dựng nền tảng gán nhãn dữ liệu cộng đồng\" "
+    ("p", "Xuất phát từ những lý do trên, đề tài \"Xây dựng nền tảng quản lý và gán nhãn dữ liệu phân tán cho cộng đồng người dùng\" "
           "được lựa chọn. Đề tài thiết kế và xây dựng một nền tảng trung gian, trong đó người thuê nạp tiền, đăng dự án gán nhãn và "
           "ký quỹ tiền thưởng; người gán nhãn làm bài trên giao diện gán nhãn chuyên dụng và được trả thưởng khi bài đạt chuẩn chất "
           "lượng; hệ thống tự chấm bài bằng đồng thuận đa số kết hợp câu hỏi vàng, quản lý tiền bằng sổ cái ghi kép và mở thêm kênh "
@@ -116,6 +116,6 @@ MO_DAU = [
     ("d", "Chương 3: Áp dụng kiến trúc microservice vào xây dựng nền tảng gán nhãn dữ liệu cộng đồng"),
     ("b", "Chương này trình bày yêu cầu của hệ thống, phân tích bằng biểu đồ use case, phân rã các dịch vụ, thiết kế kiến trúc tổng "
           "thể, thiết kế lớp thực thể và cơ sở dữ liệu cho từng dịch vụ, biểu đồ lớp thiết kế và biểu đồ tuần tự của một số chức "
-          "năng chính. Sau đó trình bày kết quả cài đặt và kiểm thử hệ thống."),
+          "năng chính. Sau đó trình bày kết quả cài đặt và đánh giá hiệu năng của hệ thống."),
     ("d", "Kết luận: Những kết quả đạt được, những hạn chế và hướng phát triển tiếp theo của đồ án."),
 ]

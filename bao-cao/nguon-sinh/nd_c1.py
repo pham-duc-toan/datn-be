@@ -58,7 +58,7 @@ KHOI = [
     ("li", "Một số chức năng chính của Toloka:"),
     ("b", "Tạo dự án theo mẫu giao diện, chia dữ liệu thành các pool nhiệm vụ."),
     ("b", "Cấu hình gán trùng (overlap), câu hỏi kiểm soát (control tasks), kỹ năng và luật tự động chặn người làm kém."),
-    ("b", "Gộp kết quả của nhiều người theo đa số hoặc theo mô hình Dawid–Skene (thư viện mã nguồn mở Crowd-Kit)."),
+    ("b", "Gộp kết quả của nhiều người theo đa số hoặc theo mô hình Dawid–Skene [30] (thư viện mã nguồn mở Crowd-Kit [22])."),
     ("b", "Bộ công cụ lập trình (Toloka-Kit) để tự động hoá toàn bộ quy trình."),
     ("li", "Ưu điểm:"),
     ("b", "Công cụ kiểm soát chất lượng và gộp kết quả phong phú, có cơ sở lý thuyết rõ ràng."),

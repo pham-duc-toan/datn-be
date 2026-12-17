@@ -408,43 +408,56 @@ KHOI = [
           "về thẻ dẫn tới đúng trang; người dùng tự thao tác ở đó. Trợ lý không có công cụ nào ghi dữ liệu."),
 
     ("h3", "3.3.5. Thiết kế thuật toán gợi ý dự án"),
-    ("p", "Thuật toán gợi ý chạy trong reco-svc, áp dụng các cơ sở lý thuyết ở mục 2.8. Mục tiêu: mỗi lần người gán nhãn mở chợ, trả "
-          "về danh sách dự án xếp theo **khả năng kiếm tiền của chính người đó** trong vài chục mili giây, không truy vấn cơ sở dữ "
-          "liệu theo từng người trên đường xử lý, và tải lên cơ sở dữ liệu của project-svc không tăng theo số người đang lướt."),
+    ("p", "Thuật toán gợi ý được cài đặt trong dịch vụ Reco, áp dụng các cơ sở lý thuyết ở mục 2.8. Thuật toán cần đáp ứng ba yêu "
+          "cầu sau:"),
+    ("b", "Xếp các dự án theo thu nhập kỳ vọng của từng người gán nhãn, kết hợp với mức phù hợp sở thích của người đó."),
+    ("b", "Trả kết quả trong vài chục mili giây, không truy vấn cơ sở dữ liệu theo từng người dùng khi xử lý yêu cầu."),
+    ("b", "Tải lên cơ sở dữ liệu của dịch vụ Project không tăng theo số người đang xem chợ dự án."),
 
-    ("lb", "a) Luồng xử lý một trang chợ"),
-    ("p", "Mỗi instance reco-svc giữ trong bộ nhớ toàn bộ dự án đang mở, nạp từ view chỉ đọc của project-svc mỗi 30 giây và ngay khi có "
-          "sự kiện mở / đóng dự án – một truy vấn cho mỗi instance mỗi 30 giây, bất kể bao nhiêu người đang lướt. Khi nhận yêu cầu "
-          "trang đầu, reco-svc chạy bốn bước:"),
-    ("b", "**Lọc** (tầng lấy ứng viên): bỏ dự án người đó không làm được hoặc không nên thấy – chưa đủ cấp độ / uy tín (đọc từ claim của "
-          "access token), chưa xác minh danh tính khi dự án yêu cầu, đã nộp bài, bị người thuê chặn, đã bấm \"không quan tâm\". Tập loại "
-          "trừ nằm trong Redis, cập nhật bằng sự kiện."),
-    ("b", "**Chấm điểm** (tầng xếp hạng): tính vector 21 đặc trưng cho từng cặp (người, dự án) rồi tính điểm theo công thức ở mục b."),
-    ("b", "**Xếp lại**: áp luật đa dạng và chèn thẻ khám phá (mục d)."),
-    ("b", "**Lưu phiên lướt**: 200 mã dự án đầu tiên kèm điểm được lưu nhị phân vào Redis 15 phút. Các trang sau chỉ đọc tiếp danh "
-          "sách này bằng con trỏ, không chấm lại; danh sách không bao giờ bị sửa nên không lặp và không mất thẻ. Dự án mở sau lúc tạo "
-          "danh sách được chèn tối đa vài thẻ lên đầu trang kế tiếp."),
+    ("lb", "a) Luồng xử lý một trang chợ dự án"),
+    ("p", "Mỗi bản chạy của dịch vụ Reco giữ danh sách các dự án đang mở trong bộ nhớ. Danh sách được nạp lại từ dữ liệu của dịch vụ "
+          "Project mỗi 30 giây và ngay khi có dự án mở hoặc đóng. Nhờ đó, số truy vấn tới dịch vụ Project chỉ phụ thuộc số bản chạy "
+          "của Reco, không phụ thuộc số người dùng. Khi người gán nhãn mở chợ dự án, yêu cầu được xử lý qua bốn bước:"),
+    ("b", "**Bước 1 – Lọc ứng viên:** loại các dự án người dùng không được làm hoặc không cần hiển thị, gồm dự án yêu cầu cấp độ hoặc "
+          "điểm uy tín cao hơn, dự án yêu cầu xác minh danh tính khi người dùng chưa xác minh, dự án đã nộp bài, dự án của người thuê "
+          "đã chặn người dùng và dự án người dùng đã chọn \"Không quan tâm\"."),
+    ("b", "**Bước 2 – Chấm điểm:** với mỗi dự án còn lại, tính 21 đặc trưng của cặp (người dùng, dự án) và tính điểm theo công thức ở "
+          "mục b."),
+    ("b", "**Bước 3 – Xếp lại:** sắp xếp theo điểm giảm dần, sau đó áp dụng các luật đa dạng và chèn thẻ khám phá (mục d)."),
+    ("b", "**Bước 4 – Lưu phiên xem:** lưu 200 dự án đầu tiên cùng điểm vào Redis trong 15 phút. Các trang tiếp theo đọc tiếp từ danh "
+          "sách đã lưu, không chấm điểm lại, nên dự án không bị lặp hoặc bị mất giữa các trang. Dự án mở sau thời điểm tạo danh sách "
+          "được chèn vào đầu trang kế tiếp."),
 
-    ("lb", "b) Công thức điểm"),
-    ("p", "Điểm của dự án p với người u là thu nhập kỳ vọng trên mỗi phút công sức, nhân với xác suất người đó bắt đầu làm:"),
+    ("lb", "b) Công thức tính điểm"),
+    ("p", "Điểm của dự án p đối với người gán nhãn u bằng thu nhập kỳ vọng trên một phút làm việc, nhân với xác suất người đó bắt đầu "
+          "làm dự án:"),
     ("ct", "điểm(u, p) = P(bắt đầu) × [ R × P(đạt) × P(lọt suất) / m ] × h × phạt"),
-    ("b", "R – tiền thưởng một bài đạt. m – **số phút công sức ước tính** = số câu × trung vị số giây mỗi câu của dự án (chưa có dữ liệu "
-          "thì lấy trung vị theo loại công cụ trên toàn chợ, rồi 20 giây). m không phải giới hạn thời gian làm bài; nó chỉ dùng để quy "
-          "tiền thưởng về \"đồng mỗi phút\", để dự án 5.000 đ làm 5 phút đứng trên dự án 10.000 đ làm 30 phút."),
-    ("b", "P(lọt suất) = min(1, số suất còn lại / (1 + số đối thủ × 0,6)) – số đối thủ là số bài đã nộp và đang làm, 0,6 là tỉ lệ đạt "
-          "trung bình ước tính. Dự án sắp hết suất bị kéo xuống trước khi người làm phí công."),
-    ("b", "P(bắt đầu), P(đạt) – lấy từ mô hình (mục c). Khi chưa có mô hình học máy: P(bắt đầu) ≈ mức hợp sở thích trung bình của bốn "
-          "loại thẻ; P(đạt) ≈ bộ đếm đạt / trượt theo loại công cụ với tiên nghiệm Beta(1 + 2u, 1 + 2(1 − u)), u là uy tín quy về 0–1 "
-          "(người uy tín cao xuất phát từ mức đạt cao hơn)."),
-    ("b", "h – hệ số dự án mới: 1,5 khi dự án chưa đủ 200 người khác nhau thật sự thấy (đếm bằng HyperLogLog); sau đó "
-          "h = 0,5 + 0,5 × (tỉ lệ thấy → bắt đầu của dự án / tỉ lệ trung bình của chợ), chặn trong [0,6; 1,4]."),
-    ("b", "phạt – dự án người đó đã lướt qua mà không mở: lướt qua 1 lần nhân 0,5, từ 2 lần nhân 0,25, hồi phục tuyến tính về 1 sau 3 "
-          "ngày; mở, thích, bắt đầu hay nộp bài xoá phạt. Dự án không bị ẩn – hết dự án khác thì vẫn hiện."),
+    ("p", "Trong đó:"),
+    ("b", "*R* là tiền thưởng cho một bài đạt."),
+    ("b", "*m* là số phút làm bài ước tính, bằng số câu nhân với trung vị số giây làm một câu của dự án. Khi dự án chưa có dữ liệu, "
+          "hệ thống dùng trung vị theo loại công cụ trên toàn chợ; nếu vẫn chưa có thì lấy 20 giây một câu. Đại lượng m chỉ dùng để "
+          "quy đổi tiền thưởng về thu nhập trên một phút, không phải giới hạn thời gian làm bài. Ví dụ, dự án thưởng 5.000 đ làm trong "
+          "5 phút được xếp trên dự án thưởng 10.000 đ làm trong 30 phút."),
+    ("b", "*P(lọt suất)* là xác suất bài làm còn suất thưởng: P(lọt suất) = min(1, số suất còn lại / (1 + số người cạnh tranh × 0,6)). "
+          "Số người cạnh tranh gồm số bài đã nộp và số người đang làm; 0,6 là tỉ lệ đạt trung bình ước tính. Đại lượng này làm giảm "
+          "điểm của dự án sắp hết suất."),
+    ("b", "*P(bắt đầu)* và *P(đạt)* là xác suất người dùng bắt đầu làm dự án và xác suất bài làm đạt, do mô hình ở mục c dự đoán. "
+          "Khi chưa có mô hình học máy, P(bắt đầu) lấy bằng mức phù hợp sở thích trung bình của bốn loại thẻ dự án; P(đạt) được ước "
+          "lượng từ số bài đạt và trượt của người dùng theo loại công cụ, với phân phối tiên nghiệm Beta(1 + 2u, 1 + 2(1 − u)), trong "
+          "đó u là điểm uy tín quy về khoảng 0–1."),
+    ("b", "*h* là hệ số ưu tiên dự án mới. h = 1,5 khi dự án có dưới 200 người khác nhau đã thấy (đếm bằng HyperLogLog); sau ngưỡng "
+          "này, h = 0,5 + 0,5 × (tỉ lệ thấy → bắt đầu của dự án / tỉ lệ trung bình của chợ), giới hạn trong khoảng [0,6; 1,4]."),
+    ("b", "*phạt* là hệ số giảm điểm cho dự án người dùng đã lướt qua mà không mở: lướt qua một lần nhân 0,5, từ hai lần trở lên "
+          "nhân 0,25; hệ số tăng dần về 1 trong 3 ngày. Khi người dùng mở, thích, bắt đầu làm hoặc nộp bài, hệ số phạt được xoá. "
+          "Dự án bị phạt vẫn được hiển thị nhưng ở vị trí thấp hơn."),
 
-    ("lb", "c) Hồ sơ sở thích, bảng hành vi và học máy"),
-    ("p", "Mỗi người có các bộ đếm Beta (a, b) cho từng thẻ đã chạm thuộc bốn loại – lĩnh vực, ngôn ngữ, loại dữ liệu, loại công cụ – "
-          "cùng bộ đếm đạt / trượt theo loại công cụ. Mức hợp của thẻ = (a + 1) / (a + b + 2). Mỗi hành vi cộng vào **mọi thẻ của dự án** "
-          "theo {B:bang_hanh_vi}; trước khi cộng, mọi bộ đếm được quên dần với chu kỳ bán rã 90 ngày (quản trị viên chỉnh được)."),
+    ("lb", "c) Hồ sơ sở thích và mô hình học máy"),
+    ("li", "- Hồ sơ sở thích:"),
+    ("p", "Mỗi dự án được gắn thẻ thuộc bốn loại: lĩnh vực, ngôn ngữ, loại dữ liệu và loại công cụ. Với mỗi thẻ người dùng đã tiếp "
+          "xúc, hệ thống lưu một cặp bộ đếm Beta (a, b), trong đó a tích luỹ tín hiệu tích cực, b tích luỹ tín hiệu tiêu cực. Mức phù "
+          "hợp của thẻ được tính bằng (a + 1) / (a + b + 2). Mỗi hành vi của người dùng được cộng vào bộ đếm của tất cả các thẻ của "
+          "dự án theo {B:bang_hanh_vi}. Trước mỗi lần cộng, các bộ đếm được giảm dần theo thời gian với chu kỳ bán rã 90 ngày (quản "
+          "trị viên có thể thay đổi), để sở thích gần đây có trọng số lớn hơn sở thích cũ."),
     ("tbl", "bang_hanh_vi", "Hành vi của người gán nhãn và lượng cộng vào bộ đếm sở thích", ["Hành vi", "Cộng vào", "Ý nghĩa"], [
         ["Chọn sở thích lúc đăng ký", "a + 2", "Tiên nghiệm ban đầu, mức hợp 0,75"],
         ["Thẻ hiện trên màn hình ≥ 60 %", "b + 0,05", "Thấy mà không làm gì – tín hiệu rất yếu"],
@@ -457,34 +470,43 @@ KHOI = [
         ["Bài đạt", "a + 1; đạt theo công cụ a + 1", "Làm được loại việc này"],
         ["Bài trượt", "b + 1; đạt theo công cụ b + 1", "Chưa làm tốt loại việc này"],
     ], [2900, 2600, 4100]),
-    ("p", "Hồ sơ lưu theo kiểu kho đặc trưng: **một dòng mỗi người** trong bảng labeler_profile, các bộ đếm đóng gói nhị phân (mỗi thẻ "
-          "10 byte: chỉ số thẻ 2 byte + a 4 byte + b 4 byte) kèm một mốc cập nhật chung. Với một triệu người, mỗi người khoảng 30 thẻ, "
-          "bảng chỉ có một triệu dòng (~0,4–0,5 GB) thay vì 30 triệu dòng (~4–6 GB) nếu lưu mỗi (người, thẻ) một dòng. Hành vi từ "
-          "giao diện đi qua Redis Stream, tiến trình nền gom theo người rồi cộng theo lô (khoá dòng theo thứ tự mã người để không "
-          "deadlock); hành vi phía backend (bắt đầu, nộp, đạt, trượt) cộng trong giao dịch của consumer sự kiện tương ứng."),
-    ("p", "**\"Học\" ở đây là học cách cân 21 dấu hiệu** để đoán hai xác suất P(bắt đầu | thấy thẻ) và P(đạt | đã bắt đầu); mức hợp "
-          "sở thích chỉ là một trong các dấu hiệu. Vector 21 đặc trưng được ghi vào ClickHouse đúng lúc trả thẻ (nên mô hình học trên "
-          "thông tin có trước khi người đó quyết định): thưởng (log), số suất, số đối thủ, P(lọt suất), số phút ước tính, số câu, mức "
-          "hợp trung bình và bốn mức hợp từng loại thẻ, P(đạt) tiên nghiệm, uy tín, cấp độ, cờ dự án mới, số giờ tới hạn chót, giờ "
-          "trong ngày, vị trí thẻ, cờ cần bài kiểm tra đầu vào, tỉ lệ thấy → bắt đầu của dự án, cờ đã từng làm loại việc này. Vị trí thẻ "
-          "là đặc trưng khi học (người ta hay bấm thẻ đầu) nhưng đặt bằng 0 khi xếp, để mô hình không tự củng cố thứ tự cũ."),
-    ("p", "ml-svc học lại mỗi đêm và **chọn mô hình theo lượng dữ liệu**: dưới 200.000 lượt hiện hoặc 5.000 lượt bắt đầu chỉ học hồi "
-          "quy logistic; trên ngưỡng học thêm LightGBM và lấy bản có AUC cao hơn trên 20 % dữ liệu mới nhất. File mô hình là JSON (trọng "
-          "số hoặc các cây), reco-svc tự tính trong C#. Bản mới phải hơn bản đang chạy ít nhất 0,005 AUC mới được thử A/B trên một nửa "
-          "người dùng; sau tối thiểu 14 ngày, thắng có ý nghĩa thống kê về tỉ lệ thấy → bắt đầu trong 24 giờ thì thành bản chính thức, "
-          "thua có ý nghĩa thì bỏ ngay, quá 28 ngày chưa phân thắng thua cũng bỏ."),
+    ("p", "Hồ sơ của mỗi người dùng được lưu thành một dòng duy nhất, các bộ đếm được đóng gói dạng nhị phân. Với một triệu người "
+          "dùng, mỗi người khoảng 30 thẻ, bảng chỉ có một triệu dòng (khoảng 0,5 GB) thay vì 30 triệu dòng (khoảng 4–6 GB) nếu lưu mỗi "
+          "cặp (người dùng, thẻ) thành một dòng. Hành vi trên giao diện được gửi qua Redis Stream và được cộng vào hồ sơ theo lô ở "
+          "tiến trình nền; hành vi phát sinh ở backend (bắt đầu, nộp bài, đạt, trượt) được cộng khi dịch vụ Reco nhận sự kiện tương ứng."),
+    ("li", "- Mô hình học máy:"),
+    ("p", "Mô hình học máy dự đoán hai xác suất P(bắt đầu | thấy thẻ) và P(đạt | đã bắt đầu) từ 21 đặc trưng của cặp (người dùng, dự "
+          "án). Mức phù hợp sở thích là một trong các đặc trưng này. Các đặc trưng gồm ba nhóm:"),
+    ("b", "*Về dự án:* tiền thưởng, số suất, số người cạnh tranh, P(lọt suất), số phút ước tính, số câu, số giờ còn lại tới hạn chót, "
+          "có yêu cầu bài kiểm tra đầu vào hay không, có phải dự án mới hay không, tỉ lệ thấy → bắt đầu của dự án."),
+    ("b", "*Về người dùng:* mức phù hợp trung bình và mức phù hợp của từng loại thẻ, P(đạt) ước lượng ban đầu, điểm uy tín, cấp độ, "
+          "đã từng làm loại việc này hay chưa."),
+    ("b", "*Về ngữ cảnh:* giờ trong ngày và vị trí của thẻ trên trang."),
+    ("p", "Vector đặc trưng được ghi vào ClickHouse tại thời điểm trả thẻ cho người dùng, nên mô hình chỉ học trên thông tin có trước "
+          "khi người dùng ra quyết định. Vị trí thẻ được dùng khi huấn luyện vì người dùng có xu hướng chọn thẻ ở đầu trang, nhưng được "
+          "đặt bằng 0 khi xếp hạng để mô hình không tự củng cố thứ tự cũ."),
+    ("p", "Dịch vụ ML huấn luyện lại mô hình hằng đêm và chọn loại mô hình theo lượng dữ liệu: khi có dưới 200.000 lượt hiển thị hoặc "
+          "dưới 5.000 lượt bắt đầu, chỉ huấn luyện hồi quy logistic; khi vượt ngưỡng, huấn luyện thêm LightGBM và chọn mô hình có AUC "
+          "cao hơn trên 20 % dữ liệu mới nhất. Mô hình được lưu dạng JSON để dịch vụ Reco tự tính điểm. Mô hình mới được đưa vào thử "
+          "nghiệm A/B trên một nửa số người dùng nếu AUC cao hơn mô hình hiện tại ít nhất 0,005. Sau tối thiểu 14 ngày, mô hình mới "
+          "được dùng chính thức nếu tỉ lệ thấy → bắt đầu trong 24 giờ cao hơn có ý nghĩa thống kê; mô hình bị loại nếu thấp hơn có ý "
+          "nghĩa thống kê hoặc sau 28 ngày vẫn chưa có kết luận."),
 
     ("lb", "d) Luật xếp lại"),
-    ("b", "Trong mỗi khung 10 thẻ, tối đa 2 dự án của cùng một người thuê – một người thuê đăng nhiều dự án không chiếm hết màn hình."),
-    ("b", "Không để 3 thẻ liền nhau cùng loại dữ liệu."),
-    ("b", "Cứ 10 thẻ có 1 **thẻ khám phá**: dự án còn trong giai đoạn mới hoặc loại việc người đó chưa từng làm, chọn ngẫu nhiên có "
-          "trọng số theo điểm với hạt ngẫu nhiên cố định theo phiên (tải lại trang không đổi thẻ)."),
+    ("b", "Trong mỗi nhóm 10 thẻ liên tiếp có tối đa 2 dự án của cùng một người thuê, để một người thuê đăng nhiều dự án không chiếm "
+          "hết danh sách."),
+    ("b", "Không có 3 thẻ liền nhau cùng loại dữ liệu."),
+    ("b", "Cứ 10 thẻ có 1 **thẻ khám phá**, là dự án mới hoặc loại việc người dùng chưa từng làm. Thẻ khám phá được chọn ngẫu nhiên "
+          "có trọng số theo điểm, với giá trị khởi tạo ngẫu nhiên cố định theo phiên xem để tải lại trang không làm đổi thẻ."),
 
-    ("lb", "e) Ví dụ số"),
-    ("p", "Người gán nhãn U có uy tín 80; lúc đăng ký chọn lĩnh vực y tế, ngôn ngữ tiếng Việt, loại dữ liệu ảnh; đã nộp một bài ảnh y "
-          "tế và đạt. Bộ đếm (đã quên dần): y tế a = 3,5, b = 0,3 → mức hợp (3,5 + 1) / (3,8 + 2) = 0,776; tiếng Việt a = 2, b = 0 → "
-          "0,75; ảnh a = 3,5, b = 0,3 → 0,776; công cụ khung chữ nhật chưa có → 0,5. Bộ đếm đạt theo công cụ khung chữ nhật: a = 2, "
-          "b = 1. So hai dự án đang mở:"),
+    ("lb", "e) Ví dụ tính điểm"),
+    ("p", "Xét người gán nhãn U có điểm uy tín 80. Khi đăng ký, U chọn lĩnh vực y tế, ngôn ngữ tiếng Việt và loại dữ liệu ảnh; sau "
+          "đó U đã nộp một bài gán nhãn ảnh y tế và bài đạt. Các bộ đếm của U sau khi giảm theo thời gian:"),
+    ("b", "Thẻ y tế: a = 3,5, b = 0,3, mức phù hợp (3,5 + 1) / (3,8 + 2) = 0,776."),
+    ("b", "Thẻ tiếng Việt: a = 2, b = 0, mức phù hợp 0,75."),
+    ("b", "Thẻ ảnh: a = 3,5, b = 0,3, mức phù hợp 0,776."),
+    ("b", "Thẻ công cụ khung chữ nhật: chưa có dữ liệu, mức phù hợp 0,5; bộ đếm đạt / trượt với công cụ này là a = 2, b = 1."),
+    ("p", "{B:bang_vi_du_goi_y} tính điểm của hai dự án đang mở đối với U."),
     ("tbl", "bang_vi_du_goi_y", "Ví dụ tính điểm gợi ý cho hai dự án", ["Đại lượng", "Dự án P (ảnh y tế, khung chữ nhật)", "Dự án Q (văn bản, phân loại)"], [
         ["Thưởng R", "5.000 đ", "20.000 đ"],
         ["Số câu × giây mỗi câu → m", "20 × 15 s → 5 phút", "100 × 20 s → 33,3 phút"],
@@ -495,9 +517,10 @@ KHOI = [
         ["Hệ số h", "1,5 (mới có 120 người thấy)", "1,0 (tỉ lệ bắt đầu bằng trung bình chợ)"],
         ["Điểm", "0,70 × 346 × 1,5 = 363", "0,5625 × 390 × 1,0 = 219"],
     ], [3000, 3300, 3300]),
-    ("p", "Dù Q thưởng gấp bốn lần và tiền mỗi phút cao hơn một chút, P vẫn xếp trên vì hợp sở thích của U hơn và đang trong giai đoạn "
-          "dự án mới. Nếu U lướt qua P một lần mà không mở, điểm P còn 363 × 0,5 = 181 và Q lên trước ở lần làm mới kế tiếp. Nếu bộ đếm "
-          "y tế a = 3,5 không được cập nhật thêm trong 45 ngày, lần đọc sau nó còn 3,5 × 0,5^(45/90) = 2,47."),
+    ("p", "Dự án Q có tiền thưởng gấp bốn lần và thu nhập mỗi phút cao hơn một chút, nhưng dự án P được xếp trên vì phù hợp với sở "
+          "thích của U hơn và đang được ưu tiên dự án mới. Nếu U lướt qua P một lần mà không mở, điểm của P giảm còn 363 × 0,5 = 181 "
+          "và Q được xếp trên P ở lần tải tiếp theo. Nếu bộ đếm thẻ y tế (a = 3,5) không được cộng thêm trong 45 ngày, giá trị của "
+          "bộ đếm giảm còn 3,5 × 0,5^(45/90) = 2,47."),
 
     ("lb", "f) Mã giả"),
     ("ma", [
@@ -516,21 +539,26 @@ KHOI = [
         '    trả trang đầu, con trỏ = vị trí sau thẻ cuối đã trả',
     ]),
 
-    ("lb", "g) Kết quả mô phỏng"),
-    ("p", "Hệ thống chưa có người dùng thật nên hiệu quả của thuật toán được đo bằng **mô phỏng** (thư mục experiments/goi-y của đồ án), "
-          "không phải bằng dữ liệu vận hành. Thế giới ảo có 2.000 người gán nhãn, mỗi người có sở thích, kỹ năng, độ nhạy với tiền và "
-          "tốc độ làm **ẩn** – không chính sách nào nhìn thấy, chỉ thấy qua hành vi; mỗi ngày có khoảng 100 dự án mới, luôn khoảng 300–500 dự án "
-          "đang mở; mô phỏng 30 ngày, mỗi người trung bình hai lần mở chợ mỗi ngày. Xác suất một người bắt đầu làm một thẻ do ta đặt: "
-          "tăng theo mức hợp ẩn và theo tiền mỗi phút, giảm theo vị trí thẻ, cộng một nhiễu riêng từng cặp (người, dự án). Mô phỏng "
-          "chạy đúng mã miền của reco-svc (chấm điểm, bộ đếm Beta, xếp lại, mô hình học máy) và mã học của ml-svc. Ba chính sách chạy trên "
-          "cùng một thế giới (cùng hạt ngẫu nhiên), lặp với 3 hạt khác nhau và lấy trung bình:"),
-    ("b", "**Mới nhất** – xếp theo thời điểm mở dự án, không cá nhân hoá."),
-    ("b", "**G1** – công thức ở mục b với tham số mặc định (thẻ khám phá mỗi 10 thẻ, ngưỡng dự án mới 200 người thấy, hồi phục phạt "
-          "lướt qua 3 ngày)."),
-    ("b", "**Logistic** – chạy G1 10 ngày đầu để lấy dữ liệu, học hồi quy logistic trên dữ liệu đó, từ ngày 11 dùng mô hình học được."),
-    ("p", "Kết quả giai đoạn ngày 11–30, lúc Logistic thực sự khác G1, nằm ở {B:bang_mo_phong_goi_y}; diễn biến theo ngày ở {H:goi_y_ti_le}. \"Tiền thực nhận mỗi phút\" là tổng "
-          "tiền thưởng các bài đạt chia cho tổng phút công sức, tính cả bài trượt và bài bỏ dở. Độ phủ dự án mới tính trên các dự án mở từ "
-          "ngày 11 đến hết ngày 29; dự án đã đủ suất trong 24 giờ được coi là đã phủ."),
+    ("lb", "g) Đánh giá bằng mô phỏng"),
+    ("p", "Do hệ thống chưa có người dùng thật, hiệu quả của thuật toán được đánh giá bằng mô phỏng với các thiết lập sau:"),
+    ("b", "Có 2.000 người gán nhãn ảo, mỗi người có sở thích, kỹ năng, mức quan tâm tới tiền thưởng và tốc độ làm bài riêng. Các "
+          "thuộc tính này bị ẩn với thuật toán; thuật toán chỉ biết được qua hành vi của người dùng."),
+    ("b", "Mỗi ngày có khoảng 100 dự án mới, luôn có khoảng 300–500 dự án đang mở. Mô phỏng kéo dài 30 ngày, mỗi người mở chợ dự án "
+          "trung bình hai lần mỗi ngày."),
+    ("b", "Xác suất một người bắt đầu làm một dự án tăng theo mức phù hợp sở thích và thu nhập mỗi phút, giảm theo vị trí thẻ, cộng "
+          "thêm nhiễu ngẫu nhiên riêng cho từng cặp (người dùng, dự án)."),
+    ("b", "Mô phỏng chạy đúng mã nguồn chấm điểm, cập nhật hồ sơ, xếp lại của dịch vụ Reco và mã huấn luyện của dịch vụ ML."),
+    ("p", "Ba chính sách được so sánh trên cùng một môi trường mô phỏng; mỗi chính sách chạy với 3 giá trị khởi tạo ngẫu nhiên khác "
+          "nhau và lấy trung bình:"),
+    ("b", "**Mới nhất:** xếp theo thời điểm mở dự án, không cá nhân hoá."),
+    ("b", "**G1:** dùng công thức ở mục b với tham số mặc định (thẻ khám phá mỗi 10 thẻ, ngưỡng dự án mới 200 người thấy, hệ số phạt "
+          "hồi phục sau 3 ngày)."),
+    ("b", "**Logistic:** dùng G1 trong 10 ngày đầu để thu dữ liệu, huấn luyện hồi quy logistic trên dữ liệu đó và dùng mô hình này từ "
+          "ngày thứ 11."),
+    ("p", "Kết quả từ ngày 11 đến ngày 30, giai đoạn chính sách Logistic khác G1, được trình bày ở {B:bang_mo_phong_goi_y}; diễn biến "
+          "theo ngày được thể hiện ở {H:goi_y_ti_le}. Thu nhập thực nhận mỗi phút bằng tổng tiền thưởng của các bài đạt chia cho tổng "
+          "số phút làm bài, kể cả bài trượt và bài bỏ dở. Độ phủ dự án mới tính trên các dự án mở từ ngày 11 đến ngày 29; dự án đã đủ "
+          "suất trong 24 giờ được tính là đã phủ."),
     ("tbl", "bang_mo_phong_goi_y", "Kết quả mô phỏng ba chính sách gợi ý, ngày 11–30 (trung bình 3 hạt ngẫu nhiên)",
      ["Chỉ số", "Mới nhất", "G1", "Logistic"], [
         ["Thấy → bắt đầu", "5,9 %", "8,9 %", "11,2 %"],
@@ -541,98 +569,119 @@ KHOI = [
         ["AUC dự đoán \"bắt đầu\"", "–", "0,636", "0,688"],
         ["AUC dự đoán \"đạt\"", "–", "0,635", "0,669"],
     ], [4200, 1800, 1800, 1800], [1, 2, 3]),
-    ("p", "Hai dòng AUC tính trên các lượt hiện thật từ ngày 11 đến ngày 29 do chính sách G1 sinh ra, nên không có cột \"Mới nhất\" "
-          "(chính sách này không dùng mô hình). Khoảng thấp nhất–cao nhất giữa ba hạt của từng ô nằm ở experiments/goi-y/ket-qua/bang.md."),
+    ("p", "Chỉ số AUC được tính trên dữ liệu do chính sách G1 sinh ra từ ngày 11 đến ngày 29. Chính sách \"Mới nhất\" không dùng mô "
+          "hình nên không có giá trị AUC."),
     ("img", "h3_30_goi_y_ti_le_bat_dau.png", 5.6, "goi_y_ti_le", "Tỉ lệ thấy → bắt đầu và tiền thực nhận mỗi phút theo ngày trong mô phỏng"),
-    ("p", "Nhận xét rút ra từ kết quả:"),
-    ("b", "**G1 hơn \"Mới nhất\"** ở cả tỉ lệ bắt đầu (8,9 % so với 5,9 %) lẫn tiền kiếm được mỗi phút (4.353 so với 3.037 đồng, "
-          "cao hơn khoảng 43 %), hơn ngay từ ngày đầu và cả ba hạt cùng chiều. Phần lớn lợi thế đến từ việc xếp theo tiền kỳ vọng mỗi "
-          "phút, trong khi thế giới ảo được đặt là người làm nhạy với tiền – nên mức hơn này phụ thuộc giả định đó. Tỉ lệ bắt đầu của G1 "
-          "không đi lên theo ngày (khoảng 8,5–9,2 % suốt 30 ngày), tức phần học hồ sơ sở thích đóng góp ít trong mô phỏng này; nguyên nhân chưa "
-          "được kiểm chứng."),
-    ("b", "**Logistic hơn G1 ở khả năng đoán người bắt đầu, không hơn ở tiền kiếm được.** Tỉ lệ thấy → bắt đầu 11,2 % so với 8,9 % (khoảng "
-          "giữa các hạt không chồng nhau), AUC 0,67–0,69 so với 0,61–0,64. Nhưng tiền mỗi phút thấp hơn khoảng 3 % (4.217 so với 4.353, "
-          "khoảng giữa các hạt chồng nhau một phần): mô hình học cách đoán \"bấm làm\", còn phần \"kiếm nhiều\" vẫn do công thức tiền "
-          "R × P(đạt) × P(lọt suất) / m, không được học. AUC chỉ 0,6–0,7 vì thế giới có nhiễu riêng từng cặp mà không mô hình nào "
-          "thấy được. LightGBM chưa được chạy trong mô phỏng (máy chạy chưa cài thư viện), nên nhánh chọn mô hình theo lượng dữ liệu "
-          "ở mục c mới được thử đến phần logistic."),
-    ("b", "**Dự án mới là chỗ G1 và Logistic thua rõ.** \"Mới nhất\" cho 95 % dự án mới được ≥ 100 người thấy và 99,8 % có người "
-          "bắt đầu trong 24 giờ; G1 chỉ 42 % và 63 %, Logistic 37 % và 58 %. Lý do: dự án mới chưa có số liệu nên điểm chỉ dựa vào mức "
-          "hợp trung tính và tiền mỗi phút, hút người xem về các dự án trả cao đã có tiếng; chỉ hệ số dự án mới 1,5 và thẻ khám phá kéo "
-          "dự án mới lên."),
+    ("p", "Từ kết quả mô phỏng rút ra các nhận xét sau:"),
+    ("b", "**G1 tốt hơn \"Mới nhất\"** ở cả tỉ lệ bắt đầu (8,9 % so với 5,9 %) và thu nhập mỗi phút (4.353 so với 3.037 đồng, cao "
+          "hơn khoảng 43 %); kết quả nhất quán ở cả ba lần chạy. Phần lớn chênh lệch đến từ việc xếp theo thu nhập kỳ vọng mỗi phút, "
+          "nên mức chênh lệch phụ thuộc vào giả định người dùng quan tâm tới tiền thưởng. Tỉ lệ bắt đầu của G1 gần như không đổi trong "
+          "30 ngày (8,5–9,2 %), cho thấy phần học hồ sơ sở thích đóng góp ít trong mô phỏng này."),
+    ("b", "**Logistic dự đoán việc bắt đầu làm tốt hơn G1 nhưng không tăng thu nhập.** Tỉ lệ thấy → bắt đầu đạt 11,2 % so với 8,9 %, "
+          "AUC đạt 0,67–0,69 so với 0,61–0,64. Tuy nhiên thu nhập mỗi phút thấp hơn khoảng 3 % (4.217 so với 4.353 đồng), vì mô hình "
+          "chỉ học dự đoán việc bắt đầu làm, còn phần thu nhập vẫn tính theo công thức. AUC chỉ ở mức 0,6–0,7 do môi trường có nhiễu "
+          "riêng từng cặp mà không mô hình nào quan sát được. LightGBM chưa được đánh giá trong mô phỏng."),
+    ("b", "**Độ phủ dự án mới là điểm yếu của G1 và Logistic.** Với \"Mới nhất\", 95 % dự án mới có ít nhất 100 người thấy và 99,8 % "
+          "có người bắt đầu làm trong 24 giờ; con số tương ứng của G1 là 42 % và 63 %, của Logistic là 37 % và 58 %. Nguyên nhân là "
+          "dự án mới chưa có số liệu nên có điểm thấp hơn các dự án trả thưởng cao đã có lịch sử; chỉ hệ số ưu tiên dự án mới và thẻ "
+          "khám phá giúp dự án mới được hiển thị."),
     ("img", "h3_31_goi_y_do_phu_du_an_moi.png", 6.4, "goi_y_do_phu", "Độ phủ dự án mới trong 24 giờ đầu: ba chính sách và các biến thể của G1"),
-    ("p", "Trong {H:goi_y_do_phu}, nửa bên phải tắt từng thành phần của G1 (số liệu tính từ ngày 4): **tắt hệ số dự án mới 1,5** làm độ phủ sụp "
-          "(dự án mới được ≥ 100 người thấy trong 24 giờ giảm từ 40 % xuống 23 %, có người bắt đầu từ 61 % xuống 28 %, dự án hết hạn mà "
-          "chưa ai bắt đầu tăng từ 20 % lên 58 %, trung vị số người thấy trong 24 giờ từ 27 xuống 0); **tắt thẻ khám phá** ít đổi số "
-          "người thấy nhưng giảm dự án có người bắt đầu từ 61 % xuống 57 % và tăng dự án hết hạn chưa ai làm từ 20 % lên 31 %, trong khi "
-          "tỉ lệ bắt đầu và tiền mỗi phút gần như không đổi; **tắt phạt lướt qua** giảm độ phủ (≥ 100 người thấy còn 33 %) và tỉ lệ "
-          "bắt đầu (8,4 %). Như vậy hệ số dự án mới là tham số quyết định độ phủ của người đăng mới; đồ án giữ giá trị 1,5 và ngưỡng 200 "
-          "người thấy mà chưa thử giá trị khác, chỉ thử bật / tắt. Trong sản phẩm, tab \"Mới nhất\" nằm cạnh tab \"Dành cho bạn\" nên hai kênh "
-          "bù nhau; mô phỏng này cho mỗi chính sách chạy một mình để đo riêng từng cái."),
-    ("p", "**Hạn chế.** Thế giới do ta đặt (sở thích, kỹ năng, độ nhạy với tiền, thiên vị vị trí đều là giả định; ba hằng số của thế giới được "
-          "chỉnh một lần theo lượt chạy thử của \"Mới nhất\" rồi không chỉnh thêm), nên số tuyệt đối không dự báo hệ thống thật – chỉ chiều so "
-          "sánh giữa các chính sách trong cùng thế giới là có ý nghĩa, và chỉ với 3 hạt. Quy mô nhỏ (2.000 người, ngưỡng 200 người thấy "
-          "tương đương 10 % dân số ảo; ở hệ thống lớn tỉ lệ này khác). Hành vi được đơn giản hoá: chỉ trang đầu 20 thẻ, mỗi phiên tối đa một "
-          "lần bắt đầu, không tìm kiếm, uy tín cố định, chấm xong ngay. Mô hình chỉ học một lần sau 10 ngày (reco-svc thật học mỗi đêm và "
-          "chỉ lên bản chính thức sau thử A/B tối thiểu 14 ngày). Mô phỏng chỉ để chọn hướng trước khi có người dùng thật, không thay thế thử "
-          "nghiệm A/B."),
+    ("p", "{H:goi_y_do_phu} còn so sánh các biến thể của G1 khi tắt từng thành phần (số liệu tính từ ngày 4):"),
+    ("b", "*Tắt hệ số ưu tiên dự án mới:* độ phủ giảm mạnh. Tỉ lệ dự án mới có ít nhất 100 người thấy trong 24 giờ giảm từ 40 % "
+          "xuống 23 %, tỉ lệ có người bắt đầu giảm từ 61 % xuống 28 %, tỉ lệ dự án hết hạn mà chưa ai làm tăng từ 20 % lên 58 %."),
+    ("b", "*Tắt thẻ khám phá:* số người thấy ít thay đổi, nhưng tỉ lệ dự án có người bắt đầu giảm từ 61 % xuống 57 %, tỉ lệ dự án hết "
+          "hạn chưa ai làm tăng từ 20 % lên 31 %; tỉ lệ bắt đầu và thu nhập mỗi phút gần như không đổi."),
+    ("b", "*Tắt hệ số phạt:* tỉ lệ dự án mới có ít nhất 100 người thấy giảm còn 33 %, tỉ lệ bắt đầu giảm còn 8,4 %."),
+    ("p", "Như vậy, hệ số ưu tiên dự án mới là tham số quyết định khả năng tiếp cận người làm của các dự án mới đăng. Đồ án dùng giá "
+          "trị 1,5 và ngưỡng 200 người thấy, chưa thử nghiệm các giá trị khác. Trên giao diện, tab \"Mới nhất\" được đặt cạnh tab "
+          "\"Dành cho bạn\" để hai cách xếp bổ sung cho nhau."),
+    ("li", "- Hạn chế của mô phỏng:"),
+    ("b", "Môi trường mô phỏng dựa trên các giả định về sở thích, kỹ năng, mức quan tâm tới tiền thưởng và thói quen chọn thẻ đầu "
+          "trang, nên các con số tuyệt đối không dự báo được hệ thống thật; kết quả chỉ có ý nghĩa khi so sánh giữa các chính sách."),
+    ("b", "Quy mô nhỏ: 2.000 người dùng và 3 lần chạy. Ngưỡng 200 người thấy tương đương 10 % số người dùng, tỉ lệ này sẽ khác ở hệ "
+          "thống lớn."),
+    ("b", "Hành vi được đơn giản hoá: chỉ xét trang đầu 20 thẻ, mỗi phiên bắt đầu tối đa một dự án, không có tìm kiếm, điểm uy tín "
+          "cố định, bài được chấm ngay."),
+    ("b", "Mô hình chỉ được huấn luyện một lần sau 10 ngày, trong khi hệ thống thật huấn luyện hằng đêm và thử nghiệm A/B tối thiểu 14 "
+          "ngày. Vì vậy mô phỏng chỉ dùng để chọn hướng thiết kế, không thay thế thử nghiệm A/B với người dùng thật."),
 
     ("h3", "3.3.6. Xử lý lỗi của việc nền theo từng luồng nghiệp vụ"),
-    ("p", "Phần lớn việc phối hợp giữa các dịch vụ là việc nền chạy theo sự kiện (mục 2.2). Mục này đi qua sáu luồng nghiệp vụ chính, "
-          "mỗi luồng theo thứ tự: luồng bình thường → chỗ có thể hỏng → người dùng thấy gì → hệ thống xử lý ra sao. Nguyên tắc chung: "
-          "mỗi việc nền được thử lại 5 lần giãn cách (1, 3, 9, 27, 30 giây – khoảng 70 giây); vẫn hỏng thì sự kiện vào hàng lỗi, đội "
-          "kỹ thuật nhận email; sự kiện **không bao giờ mất** và chạy lại bao nhiêu lần cũng chỉ có tác dụng một lần (Idempotent "
-          "Consumer, khoá duy nhất trên bút toán). Các kết quả nghiệp vụ dự kiến (ví thiếu tiền, hết ngân sách) không phải lỗi mà là "
-          "nhánh bình thường."),
+    ("p", "Phần lớn việc phối hợp giữa các dịch vụ là việc nền chạy theo sự kiện (mục 2.2). Mục này trình bày sáu luồng nghiệp vụ "
+          "chính; với mỗi luồng, trình bày luồng xử lý bình thường, các sự cố có thể xảy ra và cách hệ thống xử lý. Các nguyên tắc "
+          "chung áp dụng cho mọi luồng:"),
+    ("b", "Việc nền bị lỗi được thử lại 5 lần với khoảng cách tăng dần (1, 3, 9, 27 và 30 giây, tổng khoảng 70 giây). Nếu vẫn lỗi, "
+          "sự kiện được chuyển vào hàng lỗi và đội kỹ thuật nhận email cảnh báo."),
+    ("b", "Sự kiện không bị mất. Một sự kiện được xử lý lại nhiều lần vẫn chỉ có tác dụng một lần (mẫu Idempotent Consumer), nên "
+          "không xảy ra trường hợp cộng hoặc trừ tiền hai lần."),
+    ("b", "Các kết quả nghiệp vụ dự kiến như ví không đủ tiền hoặc hết ngân sách không được coi là lỗi mà là một nhánh xử lý bình "
+          "thường."),
+    ("b", "Khi hai dịch vụ được triển khai lệch phiên bản, sự kiện sai định dạng được chuyển ngay vào hàng lỗi thay vì bị xử lý sai; "
+          "quy tắc triển khai là luôn cập nhật dịch vụ nhận trước dịch vụ gửi."),
 
     ("lb", "a) Đăng dự án và ký quỹ"),
-    ("p", "Luồng bình thường: người thuê bấm Đăng → project-svc chuyển dự án sang \"Đang ký quỹ\" và phát yêu cầu → ledger-svc trừ ví, "
-          "giữ tiền trong két ký quỹ của lần gửi duyệt đó → project-svc nhận kết quả, chuyển sang \"Chờ duyệt\" (hoặc tự duyệt). Ví "
-          "không đủ tiền là nhánh bình thường: dự án về Nháp kèm lý do. Chỗ có thể hỏng: cơ sở dữ liệu của sổ tiền sập quá 70 giây "
-          "đúng lúc đó – dự án đứng ở \"Đang ký quỹ\" cho tới khi đội kỹ thuật chạy lại hàng lỗi; người thuê vẫn bấm \"Huỷ gửi duyệt\" "
-          "được. Nếu kết quả giữ tiền đến sau khi người thuê đã huỷ gửi duyệt, ledger-svc tự hoàn tiền của lần gửi đó khi nhận sự kiện "
-          "\"dự án về Nháp\"; mỗi lần gửi duyệt có két riêng nên tiền của lần cũ không bao giờ lẫn sang lần mới."),
+    ("li", "- Luồng bình thường:"),
+    ("p", "Người thuê bấm Đăng dự án; dịch vụ Project chuyển dự án sang trạng thái \"Đang ký quỹ\" và gửi yêu cầu giữ tiền. Dịch vụ "
+          "Ledger trừ ví người thuê, giữ tiền trong tài khoản ký quỹ riêng của lần gửi duyệt đó và gửi kết quả. Dịch vụ Project nhận "
+          "kết quả và chuyển dự án sang \"Chờ duyệt\". Nếu ví không đủ tiền, dự án trở về trạng thái Nháp kèm lý do."),
+    ("li", "- Sự cố và cách xử lý:"),
+    ("b", "Cơ sở dữ liệu của dịch vụ Ledger ngừng hoạt động quá 70 giây: dự án dừng ở trạng thái \"Đang ký quỹ\" cho tới khi đội kỹ "
+          "thuật xử lý lại hàng lỗi; trong thời gian đó người thuê vẫn huỷ gửi duyệt được."),
+    ("b", "Kết quả giữ tiền đến sau khi người thuê đã huỷ gửi duyệt: dịch vụ Ledger tự hoàn lại tiền của lần gửi duyệt đó. Mỗi lần "
+          "gửi duyệt có tài khoản ký quỹ riêng nên tiền của các lần không bị lẫn với nhau."),
 
     ("lb", "b) Chấm điểm và trả thưởng"),
-    ("p", "Luồng bình thường: đợt thu bài đóng → quality-svc đọc bài nộp qua gRPC, chấm, phát kết quả → ledger-svc chuyển tiền từ két "
-          "ký quỹ vào ví những người đạt trong số suất, project-svc ghi đạt / trượt vào từng bài. Hai bên nhận cùng một sự kiện qua hai "
-          "hàng đợi riêng, nên project-svc chậm không làm người làm chậm nhận tiền. Chỗ có thể hỏng: (1) cơ sở dữ liệu của sổ tiền sập "
-          "– người làm đạt mà ví chưa tăng; chạy lại thì mỗi bài chỉ được cộng một lần nhờ khoá duy nhất theo bài; (2) két đã đóng hoặc "
-          "đã trả đủ suất mà còn bài đạt – không phải lỗi kỹ thuật, thử lại vô ích, nên hệ thống ghi nhận đúng một lần và báo đội kỹ "
-          "thuật kiểm tra thay vì quay vòng trong hàng lỗi; (3) két không đủ tiền trả một bài – chỉ xảy ra khi sổ đã lệch vì lỗi "
-          "phần mềm, hệ thống chọn dừng (vào hàng lỗi) thay vì để két âm. Thứ tự sự kiện \"trả thưởng\" và \"dự án kết thúc\" có thể "
-          "đảo do đi qua hai hàng đợi; két ở trạng thái \"đang đóng\" và chỉ hoàn phần dư khi đã trả đủ."),
+    ("li", "- Luồng bình thường:"),
+    ("p", "Khi đợt thu bài kết thúc, dịch vụ Quality đọc các bài nộp, chấm điểm và gửi kết quả. Dịch vụ Ledger nhận kết quả và chuyển "
+          "tiền từ tài khoản ký quỹ vào ví những người đạt trong số suất thưởng; dịch vụ Project ghi kết quả đạt hoặc trượt vào từng "
+          "bài. Hai dịch vụ nhận kết quả qua hai hàng đợi riêng, nên dịch vụ Project xử lý chậm không làm chậm việc trả tiền."),
+    ("li", "- Sự cố và cách xử lý:"),
+    ("b", "Cơ sở dữ liệu của dịch vụ Ledger ngừng hoạt động: người làm đã đạt nhưng ví chưa được cộng tiền. Khi xử lý lại, mỗi bài "
+          "chỉ được cộng tiền một lần."),
+    ("b", "Tài khoản ký quỹ đã đóng hoặc đã trả đủ suất nhưng vẫn còn bài đạt: đây không phải lỗi kỹ thuật nên thử lại không có tác "
+          "dụng; hệ thống ghi nhận một lần và báo đội kỹ thuật kiểm tra."),
+    ("b", "Tài khoản ký quỹ không đủ tiền trả một bài: trường hợp này chỉ xảy ra khi sổ cái bị sai lệch do lỗi phần mềm; hệ thống "
+          "dừng xử lý và chuyển sự kiện vào hàng lỗi thay vì để số dư ký quỹ bị âm."),
+    ("b", "Sự kiện trả thưởng và sự kiện kết thúc dự án đến không đúng thứ tự: tài khoản ký quỹ chuyển sang trạng thái \"đang đóng\" "
+          "và chỉ hoàn phần tiền dư cho người thuê sau khi đã trả thưởng đủ."),
 
     ("lb", "c) Cổng link"),
-    ("p", "Luồng bình thường: khách mở link rút gọn, trả lời một câu → gate-svc chấm ngay, ghi lượt hợp lệ vào Redis Stream bằng một "
-          "script nguyên tử (trừ ngân sách, đếm nhãn mỗi mẫu) rồi chuyển khách tới link đích → tiến trình relay đẩy lượt sang Kafka → "
-          "ledger-svc trả tiền cho người tạo link, project-svc thêm nhãn vào kết quả. Khách không bao giờ phải chờ cơ sở dữ liệu. Chỗ "
-          "có thể hỏng: Kafka hoặc cơ sở dữ liệu bên nhận sập – lượt nằm lại trong stream / topic, bên nhận chỉ commit offset sau khi "
-          "ghi xong, sống lại thì đọc tiếp, không mất lượt nào; một gate-svc chết giữa chừng thì instance khác nhận lại các mục chờ "
-          "quá lâu. Một lượt xử lý mãi không được trong khi cơ sở dữ liệu vẫn sống (dữ liệu hỏng) được để riêng sang topic lỗi kèm "
-          "email cho đội kỹ thuật, các lượt khác vẫn chạy. Gửi lại không trả tiền hai lần nhờ khoá duy nhất theo mã lượt (clickId)."),
+    ("li", "- Luồng bình thường:"),
+    ("p", "Khách mở link rút gọn và trả lời một câu hỏi. Dịch vụ Gate chấm ngay, ghi nhận lượt hợp lệ trong Redis (trừ ngân sách, đếm "
+          "nhãn) rồi chuyển khách tới link đích. Sau đó lượt hợp lệ được gửi qua Kafka tới dịch vụ Ledger để trả tiền cho người tạo "
+          "link và tới dịch vụ Project để thêm nhãn vào kết quả. Khách không phải chờ cơ sở dữ liệu ở bất kỳ bước nào."),
+    ("li", "- Sự cố và cách xử lý:"),
+    ("b", "Kafka hoặc cơ sở dữ liệu của dịch vụ nhận ngừng hoạt động: các lượt được giữ lại trong Redis hoặc Kafka; dịch vụ nhận chỉ "
+          "đánh dấu đã đọc sau khi ghi xong, nên khi hoạt động trở lại sẽ đọc tiếp mà không mất lượt nào."),
+    ("b", "Một bản chạy của dịch vụ Gate dừng giữa chừng: bản chạy khác nhận lại các lượt đã chờ quá lâu."),
+    ("b", "Một lượt không xử lý được do dữ liệu hỏng: lượt đó được tách sang hàng lỗi riêng kèm email cho đội kỹ thuật, các lượt "
+          "khác vẫn được xử lý bình thường. Gửi lại một lượt không làm trả tiền hai lần."),
 
     ("lb", "d) Thông báo"),
-    ("p", "Luồng bình thường: mọi dịch vụ phát sự kiện nghiệp vụ → notification-svc ghi thông báo trong ứng dụng và ghi \"cần gửi "
-          "email\" → tiến trình gửi thư chạy riêng, tự thử lại. Máy chủ email sập không làm việc nền nào kẹt. Chỗ có thể hỏng: cơ sở "
-          "dữ liệu thông báo sập quá 70 giây – thông báo trong lúc đó vào hàng lỗi, kể cả thư xác thực email và đặt lại mật khẩu "
-          "(người dùng bấm \"Gửi lại\" là nhận được khi cơ sở dữ liệu lên). Thông báo gửi cho cả một nhóm người dùng được lưu **một "
-          "dòng** và ghép theo vai trò lúc đọc, nên gửi cho một triệu người không sinh một triệu dòng ghi trong một việc nền."),
+    ("li", "- Luồng bình thường:"),
+    ("p", "Các dịch vụ gửi sự kiện nghiệp vụ; dịch vụ Notification ghi thông báo trong ứng dụng và đánh dấu các thông báo cần gửi "
+          "email; tiến trình gửi email chạy riêng và tự thử lại, nên máy chủ email ngừng hoạt động không làm kẹt việc nền nào. Thông "
+          "báo gửi cho cả một nhóm người dùng chỉ được lưu một dòng và được ghép theo vai trò khi đọc, nên gửi cho một triệu người "
+          "không sinh ra một triệu dòng dữ liệu."),
+    ("li", "- Sự cố và cách xử lý:"),
+    ("b", "Cơ sở dữ liệu của dịch vụ Notification ngừng hoạt động quá 70 giây: các thông báo trong thời gian đó vào hàng lỗi, kể cả "
+          "email xác thực và email đặt lại mật khẩu; người dùng bấm \"Gửi lại\" để nhận email khi cơ sở dữ liệu hoạt động trở lại."),
 
     ("lb", "e) Hành vi gợi ý"),
-    ("p", "Luồng bình thường: giao diện gom lượt hiện / mở / bỏ qua theo lô gửi lên reco-svc (mỗi lượt kèm mã sự kiện để bỏ trùng) → "
-          "Redis Stream → relay cộng vào hồ sơ sở thích và ghi ClickHouse; các hành vi phía backend (bắt đầu, nộp, đạt, trượt) đi qua "
-          "RabbitMQ. Chỗ có thể hỏng: cơ sở dữ liệu hoặc Redis của reco-svc sập – hồ sơ tạm thiếu vài hành vi và chợ dự án báo lỗi; "
-          "giao diện tự chuyển sang danh sách dự phòng của project-svc nên người gán nhãn vẫn tìm được việc. Mất một ít tín hiệu sở "
-          "thích chỉ làm gợi ý kém chính xác một chút, không ảnh hưởng tiền hay nhãn."),
+    ("li", "- Luồng bình thường:"),
+    ("p", "Giao diện gom các hành vi xem, mở, bỏ qua thẻ dự án theo lô và gửi lên dịch vụ Reco; mỗi hành vi có mã riêng để loại bản "
+          "trùng. Dịch vụ Reco cộng hành vi vào hồ sơ sở thích và lưu vào ClickHouse. Các hành vi phát sinh ở backend (bắt đầu, nộp "
+          "bài, đạt, trượt) được nhận qua RabbitMQ."),
+    ("li", "- Sự cố và cách xử lý:"),
+    ("b", "Cơ sở dữ liệu hoặc Redis của dịch vụ Reco ngừng hoạt động: hồ sơ sở thích tạm thiếu một số hành vi và danh sách gợi ý báo "
+          "lỗi; giao diện tự chuyển sang danh sách dự phòng do dịch vụ Project cung cấp nên người gán nhãn vẫn tìm được việc. Thiếu "
+          "một số hành vi chỉ làm gợi ý kém chính xác hơn, không ảnh hưởng tới tiền hay nhãn."),
 
     ("lb", "f) Bản xem trước dữ liệu"),
-    ("p", "Luồng bình thường: dự án bắt đầu chạy → project-svc phát yêu cầu tạo bản xem trước → media-svc tạo ảnh thu nhỏ hoặc clip "
-          "15 giây dùng chung cho mọi người lướt và lưu vào MinIO. Chỗ có thể hỏng: kho file sập – thư viện kho file tự thử thêm, "
-          "kho phải sập quá khoảng 4–5 phút mới làm việc này vào hàng lỗi. Hậu quả nhẹ: thẻ dự án tạm không có hình xem trước; lần "
-          "đầu có người xem, media-svc tự tạo tại chỗ."),
-
-    ("p", "Ngoài sự cố hạ tầng, việc nền chỉ còn kẹt khi triển khai hai dịch vụ lệch phiên bản (bên gửi lên bản mới có thêm trường "
-          "trước bên nhận). Hợp đồng sự kiện có số phiên bản và bên nhận kiểm chặt, nên tin sai khuôn vào hàng lỗi ngay thay vì bị "
-          "hiểu sai; quy tắc triển khai là luôn đưa bên nhận lên trước."),
+    ("li", "- Luồng bình thường:"),
+    ("p", "Khi dự án bắt đầu chạy, dịch vụ Project gửi yêu cầu tạo bản xem trước; dịch vụ Media tạo ảnh thu nhỏ hoặc đoạn video 15 "
+          "giây dùng chung cho mọi người xem và lưu vào MinIO."),
+    ("li", "- Sự cố và cách xử lý:"),
+    ("b", "Kho file MinIO ngừng hoạt động: việc tạo bản xem trước tự thử lại và chỉ vào hàng lỗi khi kho ngừng quá khoảng 4–5 phút. "
+          "Trong thời gian đó thẻ dự án tạm thời không có hình xem trước; khi có người mở xem lần đầu, dịch vụ Media tự tạo bản xem "
+          "trước."),
 ]

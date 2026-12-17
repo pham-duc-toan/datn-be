@@ -126,20 +126,24 @@ KHOI = [
     ("img", "ss35_android_vi_du_an_admin.jpg", 6.0, "ss_android_vi", "Giao diện Ví, Chi tiết dự án của người thuê và Tổng quan của quản trị viên trên ứng dụng Android"),
 
     ("h3", "3.4.8. Giám sát hệ thống và vận hành trên Kubernetes"),
-    ("p", "Ngoài cách chạy bằng Docker Compose, mười ba dịch vụ (trừ trợ lý trò chuyện) được đóng gói bằng một chart Helm dùng chung và chạy trên cụm Kubernetes ba "
-          "nút (kind) trên cùng máy. Các kho dữ liệu (PostgreSQL, RabbitMQ, Kafka, Redis, ClickHouse, MinIO, Elasticsearch) vẫn chạy bằng Docker "
-          "Compose, đóng vai trò dịch vụ dữ liệu nằm ngoài cụm như ở môi trường thật. Mỗi dịch vụ chạy tối thiểu hai bản (trừ dịch vụ học máy), "
-          "có kiểm tra sống và kiểm tra sẵn sàng (kết nối được cơ sở dữ liệu của mình), cập nhật cuốn chiếu không giảm số bản đang phục vụ; "
-          "API Gateway, dịch vụ dự án, cổng vượt link và hệ gợi ý tự tăng từ hai lên bốn bản theo mức dùng CPU. Trước khi chạy nhiều bản, toàn bộ "
-          "việc chạy nền của hệ thống đã được rà và sửa để hai bản cùng chạy không làm một việc hai lần: mỗi việc định kỳ chỉ một bản thực hiện "
-          "nhờ khoá tư vấn của PostgreSQL, việc nạp mẫu có hạn thuê, email gửi theo từng thư, yêu cầu đối soát của quản trị viên được lưu bền."),
-    ("p", "Hệ thống giám sát gồm: mỗi dịch vụ xuất số liệu và dấu vết theo chuẩn OpenTelemetry; Prometheus đọc số liệu mỗi 15 giây từ các dịch "
-          "vụ trong Compose lẫn các pod trong cụm (tự tìm pod mới khi cụm thêm bản); OpenTelemetry Collector giữ toàn bộ dấu vết lỗi hoặc chậm hơn "
-          "1 giây và 10 % dấu vết bình thường rồi lưu vào Tempo; Grafana dựng bốn bảng theo dõi; Alertmanager gửi email cảnh báo cho đội kỹ thuật. "
-          "Log vẫn đi qua bộ ELK, mỗi dòng log mang mã vết để chuyển qua lại giữa log và dấu vết. Các số liệu không gắn mã người dùng hay mã dự án "
-          "nên số chuỗi số liệu không tăng theo số người dùng."),
-    ("d", "Bảng Tổng quan dịch vụ cho biết số dịch vụ đang chạy, lượng yêu cầu, tỉ lệ lỗi hệ thống và độ trễ p95, p99 của từng dịch vụ. Ảnh lấy "
-          "trong ba giờ kiểm thử trên cụm; các đỉnh lỗi là lúc kịch bản kiểm thử cố ý tắt dịch vụ để thử khả năng chịu lỗi:"),
+    ("p", "Ngoài Docker Compose, mười ba dịch vụ (trừ trợ lý trò chuyện) được đóng gói bằng một chart Helm dùng chung và chạy trên "
+          "cụm Kubernetes ba nút (kind) trên cùng một máy. Các kho dữ liệu (PostgreSQL, RabbitMQ, Kafka, Redis, ClickHouse, MinIO, "
+          "Elasticsearch) vẫn chạy bằng Docker Compose, đóng vai trò dịch vụ dữ liệu nằm ngoài cụm như ở môi trường thật. Cách triển "
+          "khai trên cụm:"),
+    ("b", "Mỗi dịch vụ chạy tối thiểu hai bản (trừ dịch vụ ML), có kiểm tra sống và kiểm tra sẵn sàng; khi cập nhật phiên bản, các "
+          "bản được thay lần lượt nên số bản đang phục vụ không giảm."),
+    ("b", "API Gateway và các dịch vụ Project, Gate, Reco tự tăng từ hai lên bốn bản theo mức sử dụng CPU."),
+    ("b", "Các việc chạy nền được thiết kế để nhiều bản cùng chạy không làm một việc hai lần: mỗi việc định kỳ chỉ do một bản thực "
+          "hiện (dùng khoá tư vấn của PostgreSQL), việc nạp dữ liệu mẫu có thời hạn nhận việc, email được gửi theo từng thư."),
+    ("p", "Hệ thống giám sát gồm các thành phần sau:"),
+    ("b", "Mỗi dịch vụ xuất số liệu và dấu vết (trace) theo chuẩn OpenTelemetry."),
+    ("b", "Prometheus thu số liệu mỗi 15 giây từ các dịch vụ trong Docker Compose và trong cụm, tự phát hiện bản chạy mới khi cụm "
+          "tăng số bản."),
+    ("b", "OpenTelemetry Collector giữ toàn bộ dấu vết lỗi hoặc chậm hơn 1 giây và 10 % dấu vết bình thường, lưu vào Tempo."),
+    ("b", "Grafana hiển thị bốn bảng theo dõi; Alertmanager gửi email cảnh báo cho đội kỹ thuật."),
+    ("b", "Log được thu tập trung qua bộ ELK; mỗi dòng log mang mã dấu vết để chuyển qua lại giữa log và dấu vết."),
+    ("d", "Bảng Tổng quan dịch vụ cho biết số dịch vụ đang chạy, lượng yêu cầu, tỉ lệ lỗi và độ trễ p95, p99 của từng dịch vụ. Các "
+          "đỉnh lỗi trong hình là thời điểm dịch vụ bị cố ý tắt để thử khả năng chịu lỗi:"),
     ("img", "ss24_grafana_tong_quan.png", 6.3, "ss_gs_tong_quan", "Bảng theo dõi Tổng quan dịch vụ"),
     ("d", "Bảng Luồng nghiệp vụ theo dõi các con số do chính hệ thống đếm: bài nộp theo kết quả, bài chờ chấm, sự kiện còn chờ gửi trong outbox "
           "và tuổi của sự kiện cũ nhất, tin nhận được xử lý xong, phải thử lại hay vào hàng lỗi, độ dài hàng đợi RabbitMQ và độ trễ tiêu thụ Kafka:"),
@@ -162,56 +166,6 @@ KHOI = [
           "vụ – 99,5 % lượt nộp bài, 95 % lượt nạp tiền và 99,9 % lượt vượt link thành công – được cảnh báo theo tốc độ tiêu hao ngân sách lỗi "
           "trên bốn cặp cửa sổ thời gian. Mỗi cảnh báo có tài liệu hướng dẫn: nghĩa nghiệp vụ, kiểm tra gì trước, xử lý thế nào."),
 
-    ("h3", "3.4.9. Kiểm thử hệ thống"),
-    ("p", "Hệ thống được kiểm thử ở hai mức. Kiểm thử đơn vị kiểm tra các quy tắc nghiệp vụ không cần cơ sở dữ liệu (máy trạng thái dự án, "
-          "công thức ký quỹ, ghi kép, kiểm tra nhãn theo tập nhãn, thuật toán chấm và gộp nhãn). Kiểm thử đầu-cuối gọi API thật qua gateway "
-          "trên hệ thống chạy bằng Docker Compose với cơ sở dữ liệu, RabbitMQ, Kafka, MinIO thật."),
-    ("tbl", "bang_kiem_thu", "Tổng hợp kết quả kiểm thử tự động", ["Loại kiểm thử", "Phạm vi", "Kết quả"], KQ.get("tong_hop", [
-        ["Kiểm thử đơn vị .NET", "Các project *.Tests", "(chưa cập nhật)"],
-    ]), [2700, 4300, 2600]),
-    ("p", "Bộ kiểm thử đầu-cuối gồm nhiều kịch bản, mỗi kịch bản tự tạo tài khoản và dữ liệu riêng (trừ các kịch bản kiểm tra dữ liệu mẫu). "
-          "Một số kịch bản tiêu biểu được liệt kê trong {B:bang_e2e}."),
-    ("tbl", "bang_e2e", "Một số kịch bản kiểm thử đầu-cuối", ["Kịch bản", "Nội dung kiểm tra", "Số kiểm tra đạt"], _bang_e2e() or [
-        ["(chưa cập nhật)", "", ""],
-    ], [2500, 5600, 1500], [2]),
-    ("p", "Trên cụm Kubernetes, toàn bộ các bộ kịch bản đầu-cuối được chạy lại với hai bản mỗi dịch vụ và đều đạt; riêng các tình huống "
-          "chỉ có trên cụm được kiểm bằng một bộ kịch bản riêng, kết quả ở {B:bang_k8s}."),
-    ("tbl", "bang_k8s", "Kết quả kiểm thử trên cụm Kubernetes", ["Tình huống", "Kết quả"], [
-        ["Tắt cơ sở dữ liệu của cổng link", "Pod link chuyển sang chưa sẵn sàng và bị gỡ khỏi Service nhưng không bị khởi động lại; "
-                                            "các API khác vẫn chạy; bật lại cơ sở dữ liệu thì cả hai pod sẵn sàng trở lại"],
-        ["Xoá pod dịch vụ dự án khi 20 labeler đang nộp bài vào 6 dự án", "Xoá mềm và xoá cứng đều cho 120/120 lượt nộp thành công; "
-                                                                         "không mất, không trùng bài nộp"],
-        ["Cập nhật cuốn chiếu lần lượt bốn dịch vụ (dự án, gateway, định danh, sổ cái) giữa lúc có tải đọc và ghi",
-         "Cả bốn dịch vụ cập nhật xong và đủ bản sẵn sàng; 317 lượt nạp tiền trong lúc cập nhật cộng đúng số dư, đối soát sổ cái khớp"],
-        ["Tạo tải bằng k6 (khoảng 67 request mỗi giây)", "Dịch vụ dự án và hệ gợi ý tăng từ hai lên bốn bản sau 38 giây, gateway sau 58 giây; "
-                                                        "hết tải khoảng 200 giây thì về hai bản; tỉ lệ lỗi 0 %; p95 của feed 51 ms lúc thường, 699 ms khi tăng tải"],
-        ["Giới hạn đăng nhập sai theo IP khi đi qua ingress", "Hai khách khác IP được đếm riêng; dịch vụ phía sau ghi đúng IP thật của khách"],
-        ["Đổi mật khẩu khi có nhiều pod gateway", "Token cũ bị từ chối ở mọi pod, kể cả pod vừa khởi động"],
-        ["Kafka và cơ sở dữ liệu tạm ngừng giữa lúc khách vượt link", "28/28 kiểm tra đạt: không mất lượt, không trả tiền hai lần"],
-    ], [3600, 6000]),
-    ("p", "Với ứng dụng Android, mỗi lần thay đổi mã nguồn đều được biên dịch và kiểm tra tĩnh bằng Android Lint (mọi cảnh báo đều phải "
-          "được xử lý) và ktlint; các luồng chính của ba vai trò (đăng nhập, tìm và xem dự án, làm bài, nộp bài, ví, quản lý dự án, duyệt "
-          "hồ sơ) được kiểm thử thủ công trên ứng dụng kết nối với hệ thống thật."),
-    ("p", "Trợ lý trò chuyện được đánh giá thêm bằng một bộ 30 câu hỏi (mỗi vai 10 câu, 15 câu gửi kèm trang đang đứng) chạy qua gateway "
-          "với mô hình qwen3.5:4b trên GPU 4 GB của máy cá nhân, mỗi câu một cuộc trò chuyện mới. Công cụ đúng khi trợ lý gọi đủ công cụ "
-          "mong đợi; số liệu đúng khi câu trả lời nhắc đúng con số mà script đọc trực tiếp từ API của dịch vụ chủ bằng cùng token. Lần "
-          "đánh giá đầu tìm ra sáu lỗi (nhận nhầm câu hỏi số liệu là yêu cầu làm việc, bỏ công cụ khi đã biết trang, tự đặt điều kiện lọc, "
-          "còn ký hiệu markdown, nói sai trạng thái dự án đã đăng, lặp số liệu khi được hỏi trang dùng để làm gì); sau khi sửa, kết quả ở "
-          "{B:bang_tro_ly}."),
-    ("tbl", "bang_tro_ly", "Kết quả đánh giá trợ lý trò chuyện trên 30 câu hỏi", ["Chỉ số", "Trước khi sửa", "Sau khi sửa"], [
-        ["Chọn đúng công cụ", "27/30 (90 %)", "29/30 (97 %)"],
-        ["Chọn đúng công cụ ở câu có gửi trang đang đứng", "12/15 (80 %)", "14/15 (93 %)"],
-        ["Dẫn đúng trang bằng thẻ hành động", "21/23 (91 %)", "23/23 (100 %)"],
-        ["Số liệu khớp dữ liệu thật (câu có bộ kiểm)", "8/8", "8/8"],
-        ["Câu trả lời còn ký hiệu markdown", "13/30", "0/30"],
-        ["Thời gian trả lời trung vị / p95 / lớn nhất", "7,2 / 16,2 / 32,4 giây", "12,2 / 27,4 / 38,0 giây"],
-        ["Câu lỗi (quá tải hoặc quá hạn)", "0/30", "0/30"],
-    ], [4600, 2500, 2500]),
-    ("p", "Thời gian tăng vì các câu hỏi số liệu nay thật sự đọc dữ liệu qua công cụ (có câu gọi ba, bốn công cụ). Mô hình nhỏ có độ "
-          "ngẫu nhiên: chạy lại nhiều lần thì số câu chọn đúng công cụ dao động 28 – 30/30; câu còn sai là câu hỏi \"khoá tài khoản thì ảnh "
-          "hưởng gì\" của quản trị viên, đôi khi trợ lý vẫn đưa nút mở trang kèm lời giải thích. Với mô hình lớn hơn ở môi trường thật, "
-          "các lỗi dạng này dự kiến giảm mà không phải sửa mã, vì trợ lý gọi mô hình qua API chuẩn."),
-
 ] + nd_c35.KHOI + [
     ("h2", "3.6. Kết luận chương"),
     ("p", "Chương 3 đã trình bày các bước xây dựng nền tảng gán nhãn dữ liệu cộng đồng theo kiến trúc microservice. Đầu tiên, các yêu "
@@ -221,10 +175,10 @@ KHOI = [
     ("p", "Phần thiết kế đã trình bày kiến trúc tổng thể và cách các dịch vụ giao tiếp qua REST, gRPC, sự kiện RabbitMQ và Kafka (cho lịch sử request và hai sự kiện khối lượng lớn của cổng link); thiết kế lớp "
           "thực thể và cơ sở dữ liệu của từng dịch vụ; biểu đồ lớp thiết kế và biểu đồ tuần tự của bốn chức năng chính – đăng nhập, "
           "tạo và đăng dự án, làm bài gán nhãn, chấm điểm và trả thưởng – trong đó thể hiện rõ các mẫu outbox, saga và idempotent "
-          "consumer, cùng biểu đồ tuần tự của chức năng hỏi trợ lý. Cuối cùng, kết quả cài đặt với dữ liệu thật trên cả giao diện web và ứng dụng Android, cùng kết quả kiểm thử tự động cho thấy hệ thống đã hoạt động đúng các luồng "
+          "consumer, cùng biểu đồ tuần tự của chức năng hỏi trợ lý. Cuối cùng, kết quả cài đặt với dữ liệu thật trên cả giao diện web và ứng dụng Android, cho thấy hệ thống đã hoạt động đúng các luồng "
           "nghiệp vụ đề ra; hệ thống giám sát và cụm Kubernetes cho thấy các dịch vụ chạy được nhiều bản, tự tăng số bản theo tải và "
           "phát hiện được sự cố qua số liệu, dấu vết và cảnh báo."),
-    ("p", "Phần đánh giá (mục 3.5) đo sáu đường nóng trên một máy duy nhất: đường tiền và cổng link chịu tải tốt nhất (cổng link không lỗi tới "
+    ("p", "Phần đánh giá (mục 3.5) đo sáu thao tác chịu tải chính trên một máy duy nhất: luồng tiền và cổng link chịu tải tốt nhất (cổng link không lỗi tới "
           "290 request mỗi giây), còn đăng nhập (băm mật khẩu), feed, thông báo và tìm kiếm bão hoà trước và đều mở rộng được bằng cách thêm "
           "bản chạy; nộp bài là đường duy nhất cần tối ưu thiết kế vì tranh khoá trong cơ sở dữ liệu. Ước tính dung lượng theo số người dùng "
           "cho thấy cơ sở dữ liệu của project-svc là kho khó mở rộng nhất sẽ đầy trước (" + (
@@ -248,10 +202,10 @@ KHOI = [
           "về ngân hàng, thống kê chi tiêu kèm bảng kê PDF; tích hợp cổng thanh toán VNPay, MoMo, ZaloPay ở môi trường thử nghiệm."),
     ("b", "Mở thêm kênh thu thập nhãn qua cổng vượt link với kho dữ liệu riêng (Redis, ClickHouse); bảo vệ dữ liệu bằng chế độ làm bài "
           "chỉ hiện nội dung khi bật toàn màn hình, ẩn nội dung khi rời trang hoặc mở công cụ nhà phát triển, chặn chụp và quay màn hình trên ứng dụng di động; bảo mật tài khoản bằng JWT RS256, xác thực hai lớp, thu hồi phiên tức thì và giới hạn tần suất."),
-    ("b", "Xây dựng quy trình kiểm thử và vận hành: kiểm thử đơn vị, kiểm thử đầu-cuối trên hệ thống thật, "
+    ("b", "Xây dựng hạ tầng vận hành: "
           "log tập trung bằng ELK; giám sát bằng Prometheus, Grafana, OpenTelemetry và Tempo với cảnh báo qua email theo mục tiêu mức dịch "
           "vụ; chạy trên cụm Kubernetes bằng Helm, nhiều bản mỗi dịch vụ, tự tăng số bản theo tải; dữ liệu mẫu là dữ liệu thật từ các bộ dữ liệu công khai."),
-    ("b", "Đo hiệu năng sáu đường nóng bằng k6 trên một máy (số đo dùng để tìm điểm nghẽn và thứ tự mở rộng), kèm mô hình ước tính dung lượng dữ liệu "
+    ("b", "Đo hiệu năng sáu thao tác chịu tải chính bằng k6 trên một máy (số đo dùng để tìm điểm nghẽn và thứ tự mở rộng), kèm mô hình ước tính dung lượng dữ liệu "
           "của từng kho theo số người dùng và thời gian."),
     ("b", "Xây dựng trợ lý trò chuyện cho cả ba vai: hiểu trang người dùng đang đứng, đọc đúng dữ liệu của người hỏi qua các API chỉ đọc "
           "bằng token của chính họ, dẫn tới trang cần thao tác thay vì tự thay đổi dữ liệu; mô hình ngôn ngữ chạy trên máy riêng qua Ollama, "
@@ -262,7 +216,7 @@ KHOI = [
     ("b", "Chế độ gán nhãn cộng tác thời gian thực và các chức năng học máy hỗ trợ gán nhãn (gán nhãn trước, học chủ động, phân vùng "
           "tương tác) chưa được xây dựng."),
     ("b", "Cổng thanh toán mới chạy ở môi trường thử nghiệm; hệ thống chưa được thử với người dùng thật ở quy mô lớn."),
-    ("b", "Ứng dụng di động mới có bản Android, chưa có bản iOS, chưa phát hành trên Google Play và chưa có kiểm thử giao diện tự động; "
+    ("b", "Ứng dụng di động mới có bản Android, chưa có bản iOS, chưa phát hành trên Google Play; "
           "thông báo trên điện thoại chỉ nhận được khi ứng dụng đang mở (qua WebSocket), chưa có thông báo đẩy khi ứng dụng đã tắt."),
     ("b", "Số đo hiệu năng lấy trên một máy với mỗi thành phần một bản, chưa đo khi nhân bản nhiều bản hay trên cụm thật, và đo cổng link trước khi "
           "chuyển sang Kafka; dung lượng theo số người dùng mới là ước tính từ bảng giả định, chưa kiểm chứng bằng dữ liệu thật."),

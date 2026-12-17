@@ -177,7 +177,7 @@ KHOI = [
           "commit offset sau khi đã ghi vào ClickHouse; (2) hai sự kiện có khối lượng lớn nhất của cổng link: lượt vượt link được ghi "
           "nhận (click.validated, khoá theo người tạo link) và câu trả lời được ghi nhận (gate.solved, khoá theo dự án). Hai sự kiện "
           "này phát sinh theo từng lượt truy cập của người ngoài nên khối lượng có thể gấp hàng trăm lần mọi sự kiện khác; phần phân "
-          "tích chọn kênh cho từng luồng được trình bày ở 2.2.7; việc chọn Kafka cho hai sự kiện của cổng link được phân tích tiếp ở mục 3.5.3."),
+          "tích chọn kênh cho từng luồng được trình bày ở 2.2.7."),
 
     ("h3", "2.2.6. Redis Stream"),
     ("p", "Redis Stream là cấu trúc log chỉ nối thêm nằm trong Redis [24]: lệnh XADD thêm một mục và trả mã mục tăng dần; nhóm đọc "
@@ -415,14 +415,6 @@ KHOI = [
           "câu cho kết quả kém tin cậy nên chỉ kéo điểm một chút; bài nhiều câu kéo mạnh hơn; bài gần đây nặng hơn bài cũ nên điểm phản "
           "ánh phong độ hiện tại. Cách cập nhật này chỉ cần điểm cũ và kết quả của bài vừa chấm, không phải đọc lại toàn bộ lịch sử bài "
           "làm. Trọng số w, điểm khởi đầu, ba hệ số α và hai mốc số câu là cài đặt hệ thống quản trị viên chỉnh được."),
-    ("h3", "2.7.3. Các mô hình đã cân nhắc nhưng không dùng"),
-    ("p", "Mô hình Dawid–Skene [30] ước lượng đồng thời nhãn đúng của từng mẫu và ma trận nhầm lẫn của từng người gán nhãn bằng thuật "
-          "toán Expectation–Maximization; thư viện Crowd-Kit [22] có sẵn cài đặt. Hệ số Krippendorff's alpha [31] α = 1 − Do / De đo mức "
-          "đồng thuận đã trừ phần trùng hợp ngẫu nhiên. Đồ án đã cài đặt thử cả hai cùng Fleiss' kappa và STAPLE, sau đó bỏ khỏi bản "
-          "cuối vì: (1) chúng không ảnh hưởng tới việc chấm và trả thưởng, chỉ để báo cáo; (2) Dawid–Skene chỉ áp dụng cho công cụ chọn "
-          "một giá trị và cần mỗi người có đủ nhãn mới ước lượng ổn định, trong khi một bài làm thường ngắn; (3) các con số này khó "
-          "giải thích cho người thuê và người gán nhãn so với tỉ lệ câu có đa số, tỉ lệ đúng câu vàng và tỉ lệ giống đa số."),
-
     ("h2", "2.8. Cơ sở lý thuyết về hệ gợi ý"),
     ("p", "Chợ dự án của nền tảng có thể có hàng nghìn dự án đang mở cùng lúc, trong khi mỗi người gán nhãn chỉ lướt qua vài chục "
           "thẻ trong một lần mở ứng dụng. Hệ gợi ý (recommender system) [35] có nhiệm vụ chọn và xếp thứ tự những dự án mà người đó "
@@ -551,15 +543,18 @@ KHOI = [
           "với cùng trang, và không thể lấy nhầm tri thức của vai khác."),
 
     ("h3", "2.9.4. Chạy mô hình trên máy chủ riêng"),
-    ("p", "Mô hình có thể dùng qua API của nhà cung cấp hoặc chạy trên máy chủ riêng. Chạy riêng giữ dữ liệu người dùng trong hệ "
-          "thống và không tốn phí theo token, đổi lại phải có máy đủ bộ nhớ. Để mô hình vừa bộ nhớ, trọng số được **lượng tử hoá** "
-          "(quantization) từ 16 bit xuống khoảng 4 – 8 bit, chấp nhận giảm chất lượng một chút; llama.cpp [53] là thư viện suy luận "
-          "phổ biến cho mô hình lượng tử hoá, chia các lớp của mô hình giữa GPU và CPU khi GPU không đủ bộ nhớ."),
-    ("p", "**Ollama** [52] đóng gói llama.cpp thành một máy chủ có API chuẩn OpenAI, tự tải mô hình và giữ mô hình trong bộ nhớ một "
-          "khoảng thời gian (keep-alive) sau lần gọi cuối. Lần gọi đầu tiên phải nạp mô hình từ ổ đĩa nên chậm hơn hẳn các lần sau; "
-          "cách khắc phục là nạp sẵn mô hình khi khởi động và gọi nhắc định kỳ để mô hình không bị giải phóng. Khi phục vụ nhiều người "
-          "cùng lúc trên máy chủ GPU, vLLM [54] quản lý bộ nhớ đệm khoá – giá trị theo trang (PagedAttention) và gộp nhiều yêu cầu "
-          "vào một lượt tính, cho thông lượng cao hơn nhiều; vLLM cũng có API chuẩn OpenAI nên có thể thay Ollama mà không sửa mã."),
+    ("p", "Mô hình ngôn ngữ có thể dùng qua API của nhà cung cấp bên ngoài hoặc tự chạy trên máy chủ của hệ thống. Đồ án chọn tự "
+          "chạy mô hình vì các lợi ích sau:"),
+    ("b", "*Bảo mật dữ liệu*: câu hỏi và dữ liệu của người dùng (số dư ví, dự án, bài làm) không rời khỏi hệ thống, không phải gửi "
+          "sang bên thứ ba."),
+    ("b", "*Không phụ thuộc dịch vụ bên ngoài*: trợ lý không bị ảnh hưởng khi nhà cung cấp gặp sự cố, đổi giá, giới hạn số lần gọi "
+          "hoặc ngừng hỗ trợ một mô hình."),
+    ("b", "*Chi phí ổn định*: không trả phí theo token, chi phí không tăng theo số câu hỏi của người dùng."),
+    ("b", "*Chủ động chọn mô hình*: chọn mô hình mã nguồn mở phù hợp với tiếng Việt và với nghiệp vụ, đổi sang mô hình khác khi cần."),
+    ("p", "**Ollama** [52] là máy chủ chạy mô hình mã nguồn mở, xây dựng trên thư viện suy luận llama.cpp [53]. Ollama tự tải và quản "
+          "lý mô hình, cung cấp API theo chuẩn OpenAI nên dịch vụ trợ lý gọi mô hình giống như gọi một API bên ngoài. Khi số người hỏi "
+          "cùng lúc tăng, có thể thay Ollama bằng vLLM [54], máy chủ suy luận tối ưu cho phục vụ đồng thời trên GPU; vLLM cũng có API "
+          "chuẩn OpenAI nên không phải sửa mã dịch vụ."),
 
     ("h2", "2.10. Kết luận chương"),
     ("p", "Chương 2 đã trình bày các cơ sở lý thuyết và công nghệ để xây dựng nền tảng gán nhãn dữ liệu cộng đồng theo kiến trúc "
