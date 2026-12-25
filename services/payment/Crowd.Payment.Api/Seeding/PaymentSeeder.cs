@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Crowd.BuildingBlocks.Settings;
@@ -56,12 +58,11 @@ namespace Crowd.Payment.Api.Seeding
 
         public async Task ChayAsync(CancellationToken ct)
         {
-            Guid moc = KichBanSeed.Deposits[0].IntentId;
-            if (await _db.Intents.AnyAsync(i => i.Id == moc, ct))
-            {
-                _logger.LogInformation("Seed payment: da co du lieu seed — bo qua");
-                return;
-            }
+            // Idempotent THEO TUNG LENH NAP: DB cu da co lenh seed thi chi them lenh moi cua kich ban.
+            List<Guid> ids = KichBanSeed.Deposits.Select(d => d.IntentId).ToList();
+            HashSet<Guid> daCo = new HashSet<Guid>(
+                await _db.Intents.Where(i => ids.Contains(i.Id)).Select(i => i.Id).ToListAsync(ct));
+            int soTao = 0;
 
             DateTimeOffset bayGio = _clock.GetUtcNow();
             QuyDinhNap quyDinh = new QuyDinhNap
@@ -72,6 +73,11 @@ namespace Crowd.Payment.Api.Seeding
 
             foreach (SeedDeposit d in KichBanSeed.Deposits)
             {
+                if (daCo.Contains(d.IntentId))
+                {
+                    continue;
+                }
+
                 DateTimeOffset lucTao = bayGio - d.CreatedAgo;
 
                 PaymentIntent lenh = PaymentIntent.TaoChuyenKhoan(d.BusinessId, d.AmountVnd, d.IdempotencyKey, quyDinh, lucTao);
@@ -86,12 +92,19 @@ namespace Crowd.Payment.Api.Seeding
                 }
 
                 _db.Intents.Add(lenh);
+                soTao++;
+            }
+
+            if (soTao == 0)
+            {
+                _logger.LogInformation("Seed payment: da du lenh nap seed — bo qua");
+                return;
             }
 
             SeedOutbox.BoEventChuaGui(_db);
             await _db.SaveChangesAsync(ct);
 
-            _logger.LogInformation("Seed payment: tao {So} lenh nap", KichBanSeed.Deposits.Count);
+            _logger.LogInformation("Seed payment: tao {So} lenh nap", soTao);
         }
     }
 }

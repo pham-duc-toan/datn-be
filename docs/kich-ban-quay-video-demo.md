@@ -17,7 +17,7 @@ phần chuẩn bị máy, tài khoản, cửa sổ trình duyệt dùng lại ng
 | Các ca cố tình gây lỗi (tắt CSDL, tắt Kafka, xoá pod, bơm tải), Kubernetes | **Không quay**; mỗi công cụ vận hành xem ở trạng thái chạy bình thường. Kubernetes là hướng phát triển trong báo cáo nên không đưa vào video |
 | Phần kiểm thử, TLA+, đo tải, ước tính dung lượng | **Bỏ khỏi video** (đã có trong báo cáo) |
 
-**Dữ liệu chỉ dùng seed thật** (14 dự án lấy từ bộ dữ liệu công khai, xem `shared/seeding/du-lieu-that/NGUON-DU-LIEU.md`):
+**Dữ liệu chỉ dùng seed thật** (37 dự án lấy từ bộ dữ liệu công khai, xem `shared/seeding/du-lieu-that/NGUON-DU-LIEU.md`):
 trên hình không gõ chữ thử, không tải ảnh lạ, không tạo bản ghi giả; màn nào cần nhập thông tin cá nhân (đăng ký, CCCD, mã mời)
 thì **chỉ mở cho thấy, không gửi**. Chỗ nào cần nhập thì nhập nội dung thật ghi sẵn trong kịch bản. Quay xong thì seed lại (drop + reseed).
 

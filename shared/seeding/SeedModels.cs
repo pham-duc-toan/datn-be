@@ -56,8 +56,8 @@ namespace Crowd.Seeding
     }
 
     /// <summary>
-    /// Mot mau. Anh / am thanh la file THAT tai tu bo du lieu cong khai (DataFile, xem DuLieuThat);
-    /// text / pair thi noi dung nam san trong ContentJson.
+    /// Mot mau. Anh / am thanh / video la file THAT tai tu bo du lieu cong khai (DataFile, xem DuLieuThat);
+    /// text / pair / list thi noi dung nam san trong ContentJson.
     /// </summary>
     public sealed class SeedSample
     {
@@ -77,7 +77,7 @@ namespace Crowd.Seeding
         /// </summary>
         public string? StorageKey { get; init; }
 
-        /// <summary>Noi dung text / pair: {"text"} hoac {"a","b"}.</summary>
+        /// <summary>Noi dung text / pair / list: {"text"}, {"a","b"} hoac {"items":[...]}.</summary>
         public string? ContentJson { get; init; }
 
         /// <summary>Ngu canh / cau hoi rieng cua mau (samples.question, tuy chon). null = chi co cau hoi cua tung cong cu.</summary>
@@ -100,10 +100,10 @@ namespace Crowd.Seeding
         /// <summary>Anh / audio: file du lieu that (duong dan trong du-lieu-that/, vd "anh/rac-thai/glass11.jpg").</summary>
         public string? DataFile { get; init; }
 
-        /// <summary>Anh / audio: MIME cua file du lieu that (image/jpeg, audio/wav).</summary>
+        /// <summary>Anh / audio: MIME cua file du lieu that (image/jpeg, audio/wav, video/mp4).</summary>
         public string? ContentType { get; init; }
 
-        /// <summary>Audio: do dai CA FILE (giay) — cac doan cat tu cung mot file khong vuot qua moc nay.</summary>
+        /// <summary>Audio / video: do dai CA FILE (giay) — cac doan cat tu cung mot file khong vuot qua moc nay.</summary>
         public double FileSeconds { get; init; }
     }
 
@@ -209,7 +209,7 @@ namespace Crowd.Seeding
 
         public required string Description { get; init; }
 
-        /// <summary>image | text | audio | video | pair.</summary>
+        /// <summary>image | text | audio | video | pair | list.</summary>
         public required string Modality { get; init; }
 
         private string _labelSchemaJson = string.Empty;
@@ -225,6 +225,9 @@ namespace Crowd.Seeding
 
         /// <summary>Ma the ngon ngu cua du lieu (danh muc admin: "vi", "en"...). Rong = khong gan the.</summary>
         public IReadOnlyList<string> Languages { get; init; } = Array.Empty<string>();
+
+        /// <summary>Ma the linh vuc (danh muc admin: "y-te", "giao-thong"...). Rong = khong gan the.</summary>
+        public IReadOnlyList<string> Domains { get; init; } = Array.Empty<string>();
 
         public required bool IsPrivate { get; init; }
 

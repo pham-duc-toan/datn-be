@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Crowd.Labeling;
 
 namespace Crowd.Seeding.Tests
@@ -209,6 +210,14 @@ namespace Crowd.Seeding.Tests
                         Assert.Equal(new byte[] { 0xFF, 0xD8, 0xFF }, b.Take(3).ToArray());
                         Assert.EndsWith(".jpg", s.StorageKey, StringComparison.Ordinal);
                     }
+                    else if (s.Modality == Modalities.Video)
+                    {
+                        // MP4: hop "ftyp" nam ngay sau 4 byte do dai.
+                        Assert.Equal("video/mp4", s.ContentType);
+                        Assert.Equal("ftyp", Encoding.ASCII.GetString(b, 4, 4));
+                        Assert.EndsWith(".mp4", s.StorageKey, StringComparison.Ordinal);
+                        Assert.True(s.Metadata.Fps > 0 && s.Metadata.Width > 0 && s.Metadata.Height > 0, p.Key + ": video thieu kich thuoc / fps");
+                    }
                     else
                     {
                         Assert.Equal("audio/wav", s.ContentType);
@@ -245,7 +254,7 @@ namespace Crowd.Seeding.Tests
                         Assert.True(s.Metadata.Width > 0 && s.Metadata.Height > 0, p.Key + ": thieu kich thuoc anh");
                     }
 
-                    if (s.Modality == Modalities.Pair)
+                    if (s.Modality == Modalities.Pair && tapNhan.Tools[0].Kind == ToolKinds.Pairwise)
                     {
                         Assert.Contains(s.TrueLabel, HaiPhia);
                         Assert.False(string.IsNullOrWhiteSpace(s.Question), p.Key + ": cap thieu yeu cau");
@@ -335,6 +344,103 @@ namespace Crowd.Seeding.Tests
             }
         }
 
+        [Fact]
+        public void Lenh_nap_va_du_an_khong_co_truoc_tai_khoan()
+        {
+            // IdentitySeeder tao tai khoan luc now - 228 gio.
+            TimeSpan tuoiTaiKhoan = TimeSpan.FromHours(228);
+            Assert.All(KichBanSeed.Projects, p => Assert.True(p.CreatedAgo < tuoiTaiKhoan, p.Key));
+            Assert.All(KichBanSeed.Deposits, d => Assert.True(d.CreatedAgo < tuoiTaiKhoan, d.IdempotencyKey));
+
+            // Ky quy phai sau lan nap tien cua chinh chu du an.
+            foreach (SeedProject p in KichBanSeed.Projects.Skip(14).Where(x => x.DaKyQuy))
+            {
+                Assert.Contains(KichBanSeed.Deposits, d => d.BusinessId == p.OwnerId && d.DaThanhToan && d.CreatedAgo > p.EscrowedAgo);
+            }
+        }
+
+        [Fact]
+        public void Kich_ban_co_du_sau_loai_du_lieu_va_du_cong_cu()
+        {
+            Assert.Equal(37, KichBanSeed.Projects.Count);
+
+            string[] loai = new string[] { Modalities.Image, Modalities.Text, Modalities.Audio, Modalities.Video, Modalities.Pair, Modalities.List };
+            foreach (string l in loai)
+            {
+                Assert.Contains(KichBanSeed.Projects, p => p.Modality == l && p.DaChay);
+            }
+
+            string[] congCu = new string[]
+            {
+                ToolKinds.Classification, ToolKinds.Bbox, ToolKinds.Polygon, ToolKinds.Span, ToolKinds.Transcription, ToolKinds.TemporalSegment,
+                ToolKinds.Pairwise, ToolKinds.FreeText, ToolKinds.Number, ToolKinds.Keypoint, ToolKinds.Polyline, ToolKinds.Mask, ToolKinds.Track,
+                ToolKinds.Ranking,
+            };
+            foreach (string c in congCu)
+            {
+                Assert.Contains(KichBanSeed.Projects, p => p.DaChay && p.TapNhan().Tools.Any(t => t.Kind == c));
+            }
+        }
+
+        [Fact]
+        public void Du_an_them_co_linh_vuc_va_moi_doan_nam_trong_file()
+        {
+            foreach (SeedProject p in KichBanSeed.Projects.Skip(14))
+            {
+                Assert.NotEmpty(p.Domains);
+                Assert.NotEmpty(p.Samples);
+                int? seg = p.TapNhan().SegmentSeconds;
+
+                foreach (SeedSample s in p.Samples.Where(x => x.Modality == Modalities.Audio || x.Modality == Modalities.Video))
+                {
+                    Assert.True(s.Metadata.DurationSec > 0, p.Key + ": thieu thoi luong");
+                    if (s.Modality == Modalities.Audio)
+                    {
+                        byte[] wav = DuLieuThat.DocTep(s.DataFile!);
+                        double giay = (double)(wav.Length - 44) / BitConverter.ToInt32(wav, 28);
+                        Assert.InRange(giay, s.FileSeconds - 0.05, s.FileSeconds + 0.05);
+                    }
+
+                    if (s.Metadata.SegmentStart.HasValue)
+                    {
+                        Assert.NotNull(seg);
+                        Assert.True(s.Metadata.DurationSec <= seg.Value + 0.001, p.Key + ": doan dai hon segmentSeconds");
+                        Assert.True(s.Metadata.SegmentEnd <= s.Metadata.SourceDurationSec, p.Key + ": doan vuot qua file");
+                    }
+                }
+            }
+        }
+
+        /// <summary>Du an phan loai da cham: ket qua ghi trong kich ban = dem lai theo da so, va da so = nhan goc.</summary>
+        [Theory]
+        [InlineData("p25")]
+        [InlineData("p35")]
+        public void Du_an_da_cham_dem_lai_khop_ket_qua(string khoa)
+        {
+            SeedProject p = KichBanSeed.Project(khoa);
+            Dictionary<Guid, string> daSo = new Dictionary<Guid, string>();
+            foreach (SeedSample s in p.Samples)
+            {
+                daSo[s.Id] = p.Attempts.Select(b => LopChon(b, s.Id)).GroupBy(x => x).Single(g => g.Count() >= 2).Key;
+                Assert.Equal(s.TrueLabel, daSo[s.Id]);
+            }
+
+            foreach (SeedAttempt b in p.Attempts)
+            {
+                int giong = p.Samples.Count(s => LopChon(b, s.Id) == daSo[s.Id]);
+                Assert.Equal(p.Samples.Count, b.Result!.ComparableCount);
+                Assert.Equal(giong, b.Result.MatchedCount);
+            }
+        }
+
+        private static string LopChon(SeedAttempt b, Guid mau)
+        {
+            using JsonDocument d = JsonDocument.Parse(b.Answers.Single(a => a.SampleId == mau).PayloadJson);
+            // {"cong_cu":{"labelIds":["Dao on"]}} — du an cham mau chi co mot cong cu phan loai.
+            JsonProperty congCu = d.RootElement.EnumerateObject().Single();
+            return congCu.Value.GetProperty("labelIds")[0].GetString()!;
+        }
+
         private static string DauVanTay(SeedSample s)
         {
             if (s.Modality == Modalities.Image)
@@ -342,7 +448,7 @@ namespace Crowd.Seeding.Tests
                 return Bam(DuLieuThat.DocTep(s.DataFile!));
             }
 
-            if (s.Modality == Modalities.Audio)
+            if (s.Modality == Modalities.Audio || s.Modality == Modalities.Video)
             {
                 string sha = Bam(DuLieuThat.DocTep(s.DataFile!));
                 return s.Metadata.SegmentStart.HasValue

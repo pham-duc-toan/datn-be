@@ -23,11 +23,13 @@ namespace Crowd.Seeding
     ///   - lab3 chua tham gia du an nao — de test tham gia / bai test dau vao.
     ///   - rev1 (tai khoan labeler) lam bai o P7.
     ///
+    ///   - Nguoi thue 5, 6, 7 va labeler 4 - 8: P15 - P37 (KichBanSeed.DuAnThem.cs) — du sau loai du lieu, du 14 cong cu.
+    ///
     /// Du lieu cua moi du an la DU LIEU THAT tai tu bo du lieu cong khai (DuLieuThat, du-lieu-that/NGUON-DU-LIEU.md):
     /// anh rac thai TrashNet, anh la dau Beans, anh cho meo Oxford-IIIT Pet, tieu de bao tieng Viet, binh luan
     /// Thegioididong, ghi am VLSP2020, cap cau tra loi Orca DPO (ban goc tieng Anh). Dap an (cau vang, bai lam cua labeler seed) lay tu NHAN GOC cua bo du lieu.
     /// </summary>
-    public static class KichBanSeed
+    public static partial class KichBanSeed
     {
         /// <summary>Mat khau chung cho MOI tai khoan seed. Chi dung o Development.</summary>
         public const string MatKhauChung = "Matkhau@123";
@@ -179,6 +181,16 @@ namespace Crowd.Seeding
             // Reviewer la VAI TRO TRONG DU AN, khong phai vai tro he thong: tai
             // khoan van la labeler, chu du an moi vao P1 voi vai tro reviewer.
             ds.Add(TaiKhoan("rev1", "reviewer1@crowd.local", "Phạm Thị Dung", "labeler"));
+
+            // P15 tro di. Them o CUOI danh sach: so CCCD gia cua nguoi thue sinh theo thu tu (IdentitySeeder).
+            ds.Add(TaiKhoan("biz5", "nguoithue5@crowd.local", "Nguyễn Hoàng Long", "business"));
+            ds.Add(TaiKhoan("biz6", "nguoithue6@crowd.local", "Trần Khánh Linh", "business"));
+            ds.Add(TaiKhoan("biz7", "nguoithue7@crowd.local", "Lý Gia Bảo", "business"));
+            ds.Add(TaiKhoan("lab4", "labeler4@crowd.local", "Võ Thu Trang", "labeler"));
+            ds.Add(TaiKhoan("lab5", "labeler5@crowd.local", "Đặng Quốc Việt", "labeler"));
+            ds.Add(TaiKhoan("lab6", "labeler6@crowd.local", "Bùi Ngọc Hân", "labeler"));
+            ds.Add(TaiKhoan("lab7", "labeler7@crowd.local", "Ngô Đức Thịnh", "labeler"));
+            ds.Add(TaiKhoan("lab8", "labeler8@crowd.local", "Hồ Thanh Tâm", "labeler"));
             return ds;
         }
 
@@ -215,6 +227,7 @@ namespace Crowd.Seeding
             ds.Add(TaoP12());
             ds.Add(TaoP13());
             ds.Add(TaoP14());
+            ds.AddRange(TaoDuAnThem());
             return ds;
         }
 
@@ -508,6 +521,20 @@ namespace Crowd.Seeding
                 ProviderTxnId = "VCB-SEED-0004",
                 CreatedAgo = NgayGio(4, 2),
             });
+
+            // biz5, biz6, biz7: ky quy P15 - P37 (moi nguoi 1,1 - 1,4 trieu).
+            foreach (string so in new string[] { "5", "6", "7" })
+            {
+                ds.Add(new SeedDeposit
+                {
+                    IntentId = SeedIds.Tu("deposit:biz" + so + "-1"),
+                    BusinessId = User("biz" + so).Id,
+                    AmountVnd = 2000000,
+                    IdempotencyKey = "seed-nap-biz" + so + "-1",
+                    ProviderTxnId = "VCB-SEED-000" + so,
+                    CreatedAgo = NgayGio(8, 20),
+                });
+            }
 
             return ds;
         }

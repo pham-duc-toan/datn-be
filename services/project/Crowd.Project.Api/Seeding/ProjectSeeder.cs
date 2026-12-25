@@ -29,8 +29,8 @@ using Microsoft.Extensions.Logging;
 namespace Crowd.Project.Api.Seeding
 {
     /// <summary>
-    /// Seed DU AN cua kich ban: du an, thanh vien, dataset + mau (anh JPEG / ghi am
-    /// WAV THAT tu bo du lieu cong khai len MinIO; van ban / cap luu noi dung), cau hoi
+    /// Seed DU AN cua kich ban: du an, thanh vien, dataset + mau (anh JPEG / ghi am WAV /
+    /// video MP4 THAT tu bo du lieu cong khai len MinIO; van ban / cap / danh sach luu noi dung), cau hoi
     /// vang, dot thu bai, bai lam (nhap / da nop), nhan cua bai da nop va lich su bai.
     ///
     /// Truoc khi gop, task-svc va annotation-svc moi ben tu seed ban sao rieng (phat
@@ -187,9 +187,9 @@ namespace Crowd.Project.Api.Seeding
                 sp.EntranceQuestionCount,
                 sp.EntrancePassPercent,
                 lucTao, QuyDinhTuSetting.DuAn(_settings));
-            if (sp.Languages.Count > 0)
+            if (sp.Domains.Count > 0 || sp.Languages.Count > 0)
             {
-                duAn.DatNhan(null, sp.Languages, lucTao);
+                duAn.DatNhan(sp.Domains, sp.Languages, lucTao);
             }
 
             _db.Projects.Add(duAn);
@@ -376,23 +376,24 @@ namespace Crowd.Project.Api.Seeding
                 }
 
                 case Modalities.Audio:
+                case Modalities.Video:
                 {
-                    // Ghi am THAT (WAV). Cac doan cat tu MOT file dung chung khoa — chi day file mot lan.
-                    byte[] wav = DuLieuThat.DocTep(s.DataFile!);
+                    // Ghi am (WAV) / video (MP4) THAT. Cac doan cat tu MOT file dung chung khoa — chi day file mot lan.
+                    byte[] tep = DuLieuThat.DocTep(s.DataFile!);
                     if (fileDaDay.Add(s.StorageKey!))
                     {
-                        await _storage.LuuAsync(s.StorageKey!, wav, s.ContentType!, ct);
+                        await _storage.LuuAsync(s.StorageKey!, tep, s.ContentType!, ct);
                     }
 
                     // Dau van tay doan = bam(file + "#" + diem bat dau) — cung cong thuc SampleIngestor.
-                    string sha = Bam(wav);
+                    string sha = Bam(tep);
                     if (s.Metadata.SegmentStart.HasValue)
                     {
                         sha = Bam(Encoding.UTF8.GetBytes(sha + "#" + s.Metadata.SegmentStart.Value.ToString("0.###", CultureInfo.InvariantCulture)));
                     }
 
                     return Sample.TaoTuFile(
-                        sp.Id, Modalities.Audio, s.StorageKey!, s.FileName, s.ContentType!, wav.Length, sha, s.Metadata, luc, QuyDinhTuSetting.DuLieu(_settings));
+                        sp.Id, s.Modality, s.StorageKey!, s.FileName, s.ContentType!, tep.Length, sha, s.Metadata, luc, QuyDinhTuSetting.DuLieu(_settings));
                 }
 
                 default:

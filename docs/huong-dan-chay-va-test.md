@@ -361,18 +361,26 @@ tài khoản   dự án, ảnh   task,      nhãn +          ký quỹ,     lệ
 | biz2 | `nguoithue2@crowd.local` | `d3b5a5c5-0232-5935-9e4a-55812983f1a6` | business (Đỗ Thu Hà) | **Chưa có tiền**, có một lệnh nạp 1.000.000đ chưa trả. Chủ P8 |
 | biz3 | `nguoithue3@crowd.local` | `486d104d-d5e8-56d0-b86c-cb66afaa58b0` | business (Vũ Quang Huy) | Đã nạp 1.500.000đ (chuyển khoản `VCB-SEED-0003`). Chủ P9, P10, P14 |
 | biz4 | `nguoithue4@crowd.local` | `9aaa0415-8b76-5e26-818b-03ee8d60d412` | business (Phan Thị Mai Anh) | Đã nạp 1.000.000đ (`VCB-SEED-0004`). Chủ P11, P12, P13 |
+| biz5 | `nguoithue5@crowd.local` | `e707f9a3-0f0f-5671-9b09-e5d753043142` | business (Nguyễn Hoàng Long) | Đã nạp 2.000.000đ. Chủ P15, P18, P21, P23, P31, P32, P33 |
+| biz6 | `nguoithue6@crowd.local` | `24bb5aa0-25fb-5f95-a839-219ade97a74f` | business (Trần Khánh Linh) | Đã nạp 2.000.000đ. Chủ P16, P19, P20, P26, P27, P29, P35, P37 |
+| biz7 | `nguoithue7@crowd.local` | `f1089c78-83d0-5a5e-a8a9-71a78bd59992` | business (Lý Gia Bảo) | Đã nạp 2.000.000đ. Chủ P17, P22, P24, P25, P28, P30, P34, P36 |
 | lab1 | `labeler1@crowd.local` | `1f5e19a7-9f58-589b-8c74-45334ff35d05` | labeler | Có **63.000đ rút được ngay**, 2 nhãn P1 chờ duyệt. Thành viên P1, P5, P6, P7 |
 | lab2 | `labeler2@crowd.local` | `0398f264-d694-5176-9614-844201175b74` | labeler | Ở P1: 1 nhãn được duyệt, 1 bị từ chối, 1 đang khiếu nại. Thành viên P1, P5, P7 |
 | lab3 | `labeler3@crowd.local` | `14299c5f-f7c3-5075-b65a-cd4fbc2aa194` | labeler | Chưa vào dự án nào, dùng để test tham gia và bài test đầu vào |
 | rev1 | `reviewer1@crowd.local` | `0d352aaf-338d-5930-8bd7-e737a04e3ba3` | labeler (**reviewer của P1**) | Duyệt nhãn với tư cách reviewer |
+| lab4 | `labeler4@crowd.local` | `c75e294c-683b-5a8b-8c88-51d4bb7621f3` | labeler (Võ Thu Trang) | Có 30.000đ từ P25; bài chờ chấm ở P15, P19, P22, P28, P37 |
+| lab5 | `labeler5@crowd.local` | `40ffa716-4503-5f04-bb40-44d802d99fed` | labeler (Đặng Quốc Việt) | Có 65.000đ từ P25 và P35; bài chờ chấm ở P15, P17, P20, P24, P30 |
+| lab6 | `labeler6@crowd.local` | `1c500d3e-4d13-5feb-bde1-6c3448490c07` | labeler (Bùi Ngọc Hân) | Có 35.000đ từ P35, trượt P25; bài chờ chấm ở P16, P21, P22, P27, P30, P31 |
+| lab7 | `labeler7@crowd.local` | `d8a6a4a4-45ce-5ba5-967b-1aed251180a4` | labeler (Ngô Đức Thịnh) | Có 35.000đ từ P35; bài chờ chấm ở P17, P21, P23, P32, P36 |
+| lab8 | `labeler8@crowd.local` | `d5970aaf-0548-5ebf-b24a-92d6739a9ce6` | labeler (Hồ Thanh Tâm) | Bài chờ chấm ở P18, P20, P24, P31, P37 |
 
 `rev1` có vai trò hệ thống là `labeler`. "Reviewer" là vai trò *trong dự án*, do chủ dự án gán.
 
-Bốn người thuê seed đã được **xác minh danh tính** sẵn (`verified`), nên publish được ngay. Người thuê đăng ký mới phải nộp CCCD và chờ admin duyệt (mục 6.18).
+Bảy người thuê seed đã được **xác minh danh tính** sẵn (`verified`), nên publish được ngay. Người thuê đăng ký mới phải nộp CCCD và chờ admin duyệt (mục 6.18).
 
 ### 4.3 Dự án (dữ liệu thật)
 
-Ảnh, ghi âm và văn bản của mọi dự án seed là **dữ liệu thật** lấy từ các bộ dữ liệu công khai (TrashNet, Beans, Oxford-IIIT Pet, VLSP 2020, tiêu đề báo tiếng Việt, bình luận Thế Giới Di Động, cặp câu trả lời Orca DPO bản gốc tiếng Anh). Script [tai_du_lieu.py](../shared/seeding/du-lieu-that/tai_du_lieu.py) tải một lần, file được commit trong `shared/seeding/du-lieu-that/` (~2,6 MB) và **nhúng vào assembly** `Crowd.Seeding`, nên seed chạy được khi không có mạng. Nguồn, giấy phép và cách chọn mẫu: [NGUON-DU-LIEU.md](../shared/seeding/du-lieu-that/NGUON-DU-LIEU.md). Đáp án của câu vàng và bài làm của labeler seed lấy từ **nhãn gốc** của bộ dữ liệu.
+Ảnh, ghi âm và văn bản của mọi dự án seed là **dữ liệu thật** lấy từ các bộ dữ liệu công khai (TrashNet, Beans, Oxford-IIIT Pet, VLSP 2020, tiêu đề báo tiếng Việt, bình luận Thế Giới Di Động, cặp câu trả lời Orca DPO bản gốc tiếng Anh). Script [tai_du_lieu.py](../shared/seeding/du-lieu-that/tai_du_lieu.py) (P1–P14) và [tai_du_lieu_them.py](../shared/seeding/du-lieu-that/tai_du_lieu_them.py) (P15–P37) tải một lần, file được commit trong `shared/seeding/du-lieu-that/` (~26 MB) và **nhúng vào assembly** `Crowd.Seeding`, nên seed chạy được khi không có mạng. Nguồn, giấy phép và cách chọn mẫu: [NGUON-DU-LIEU.md](../shared/seeding/du-lieu-that/NGUON-DU-LIEU.md). Đáp án của câu vàng và bài làm của labeler seed lấy từ **nhãn gốc** của bộ dữ liệu.
 
 Tên dự án là tên tiếng Việt thật (không còn tiền tố `[Seed]`); E2E tìm dự án seed theo ID tất định (`seed_id("project:p1")` trong [moi_truong.py](../tests/e2e/moi_truong.py)).
 
@@ -401,16 +409,46 @@ Từ đợt **dự án làm trung tâm** (kiến trúc mục 3.18) mỗi dự á
 | **P13** | `40bf1f64-4ea8-5780-8228-1cab91291297` | biz4 | `draft` | âm thanh | 20.000 × 3 | 70% | — | *Chép lời ghi âm tiếng Việt chủ đề đời sống* — 6 ghi âm VLSP 2020 nguyên file (4,6–7,3 giây), chép lời cả file |
 | **P14** | `0f2b2835-2be6-594c-bb89-b7369e91327b` | biz3 | `running` | cặp | 30.000 × 3 | 80% | 117.000 | *So sánh câu trả lời của trợ lý AI – đợt 2* — 6 cặp Orca DPO tiếng Anh khác P7 |
 
+**P15–P37** — ba người thuê (biz5–biz7) và năm labeler (lab4–lab8), phỏng theo các bài toán gán nhãn thật đã công bố. Cùng P1–P14, kịch bản có đủ **6 loại dữ liệu và 14 công cụ**. Kịch bản nằm ở [KichBanSeed.DuAnThem.cs](../shared/seeding/KichBanSeed.DuAnThem.cs).
+
+| Key | ID | Chủ | Trạng thái | Loại | Thưởng × suất | `t` | Ký quỹ | Đặc điểm | Bài đã nộp |
+|---|---|---|---|---|---|---|---|---|---|
+| **P15** | `85fbc42b-4e19-5fdc-9be3-a5c25a4d5916` | biz5 | `running` | ảnh | 40.000 × 4 | 75% | 208.000 | *Khoanh biển báo trên ảnh đường phố Việt Nam* — 8 ảnh; `bien` (bbox + thuộc tính `tinh_trang`) | lab4, lab5 |
+| **P16** | `ce5d8c79-41a1-52fd-8125-9e8e1d7bd32d` | biz6 | `running` | ảnh | 50.000 × 3 | 75% | 195.000 | *Khoanh và đếm tế bào máu trên ảnh kính hiển vi* — 8 ảnh BCCD; `te_bao` (bbox) + `so_hong_cau` (number) | lab6 |
+| **P17** | `58b38959-062c-5e87-a935-1d77ebac65d3` | biz7 | `running` | ảnh | 60.000 × 3 | 70% | 234.000 | *Tô vùng từng món trên đĩa thức ăn* — 8 ảnh FoodSeg103; `mon` (mask) | lab5, lab7 |
+| **P18** | `9eb573a0-f43c-5ac1-9618-72417c753946` | biz5 | `running` | ảnh | 35.000 × 3 | 70% | 136.500 | *Vẽ vạch kẻ đường và mép đường* — 7 ảnh BDD100K; `vach` (polyline) | lab8 |
+| **P19** | `82951bfc-68ee-5f8f-9886-ed204c71e682` | biz6 | `running` | ảnh | 45.000 × 3 | 75% | 175.500 | *Lấy thông tin trên hoá đơn mua hàng* — 5 hoá đơn SROIE; `truong` (bbox + thuộc tính chữ `noi_dung`) | lab4 |
+| **P20** | `6a050fe3-58bb-5789-8215-afb5d1a34356` | biz6 | `running` | ảnh | 30.000 × 3 | 80% | 117.000 | *Chép lại chữ viết tay tiếng Việt* — 10 dòng chữ; `chu` (transcription trên ảnh) | lab5, lab8 |
+| **P21** | `94ab6124-98fb-57fd-9f32-eb8c141f3c3c` | biz5 | `running` | ảnh | 45.000 × 5 | 70% | 292.500 | *Mô tả cảnh đường phố cho người khiếm thị* — 8 ảnh; `mo_ta` (freeText) | lab6, lab7 |
+| **P22** | `d3886860-789d-5ea5-8e4d-b2bdca87eb3c` | biz7 | `running` | ảnh | 40.000 × 3 | 75% | 156.000 | *Đánh dấu điểm mốc trên cơ thể hổ* — 8 ảnh Tiger-Pose; `diem` (keypoint, 12 điểm) | lab4, lab6 |
+| **P23** | `093e196a-b786-5fdb-b429-8f5edccb56dc` | biz5 | `running` | ảnh | 50.000 × 3 | 70% | 195.000 | *Khoanh máy bay, tàu thuyền, xe trên ảnh vệ tinh* — 8 ảnh DOTA; `vat_the` (bbox xoay) | lab7 |
+| **P24** | `c089e0ab-ba4e-59f0-b5c2-1790e0e3ab48` | biz7 | `running` | ảnh | 45.000 × 3 | 70% | 175.500 | *Khoanh mái nhà trên ảnh vệ tinh* — 6 ảnh; `mai_nha` (polygon) | lab5, lab8 |
+| **P25** | `2c4930ac-26fa-5ccf-88fb-885039b156b6` | biz7 | `completed` | ảnh | 30.000 × 3 | 80% | 117.000 | *Nhận diện bệnh trên lá lúa* — 12 ảnh; `tinh_trang` (classification). lab4, lab5 **đạt** (100%, 91%), lab6 **trượt** (50%) | đã chấm |
+| **P26** | `06c008b2-2be0-518d-a8ff-e9ca7e696111` | biz6 | `running` | văn bản | 25.000 × 5 | 75% | 162.500 | *Phân loại ý kiến sinh viên về giảng dạy* — 12 ý kiến UIT-VSFC + 3 câu test đầu vào; `cam_xuc` + `chu_de` (classification) | — |
+| **P27** | `cffb7f32-212a-57d1-9be2-df1e2a46c16e` | biz6 | `running` | văn bản | 30.000 × 3 | 75% | 117.000 | *Đánh dấu thông tin trong tin tức y tế* — 8 câu PhoNER; `thuc_the` (span) | lab6 |
+| **P28** | `4ca3fa21-b021-5370-9adc-ec3d795f085c` | biz7 | `running` | văn bản | 50.000 × 3 | 70% | 195.000 | *Dịch câu về máy tính từ tiếng Anh sang tiếng Việt* — 8 câu PhoMT; `ban_dich` (freeText) | lab4 |
+| **P29** | `487ea898-fd4d-5391-9476-56b77d1f0309` | biz6 | `pendingApproval` | văn bản | 40.000 × 3 | 70% | 156.000 | *Tóm tắt bài viết tiếng Việt* — 6 bài; `tom_tat` (freeText). Chờ admin duyệt | — |
+| **P30** | `b3bb31d3-136c-5b32-8d83-f97a65f6bb8c` | biz7 | `running` | cặp | 20.000 × 5 | 70% | 130.000 | *Chấm độ giống nghĩa của hai câu* — 12 cặp STS; `do_giong` (number 0–5) | lab5, lab6 |
+| **P31** | `af091e14-9f8a-5188-9b79-198292510349` | biz5 | `running` | âm thanh | 25.000 × 3 | 75% | 97.500 | *Chép lời và phân loại câu nói hằng ngày* — 10 ghi âm FOSD; `loi_noi` (transcription) + `kieu_cau` (classification) | lab6, lab8 |
+| **P32** | `70d77e41-9bf2-562b-9088-b7bc932fb56a` | biz5 | `running` | âm thanh | 30.000 × 3 | 75% | 117.000 | *Nhận diện tiếng động trong nhà và ngoài phố* — 12 ghi âm ESC-50; `loai` (classification) + `doan` (temporalSegment) | lab7 |
+| **P33** | `1274a4c3-1834-5f2e-bda5-eb9e90bcd46f` | biz5 | `running` | video | 80.000 × 3 | 65% | 312.000 | *Theo dõi xe cộ trong video giao thông* — 2 video cắt 6 đoạn 10 giây; `xe` (track) + `so_xe_may` (number) | — |
+| **P34** | `d6ea03d3-3de7-5f2c-94f5-96fb0c371d3f` | biz7 | `running` | video | 60.000 × 3 | 65% | 234.000 | *Đánh dấu hành vi động vật trong video* — 4 video cắt 6 đoạn 20 giây; `hanh_vi` (temporalSegment) + `mo_ta` (freeText) | — |
+| **P35** | `e5b94ea8-c614-5b96-a795-d0e3e5624917` | biz6 | `completed` | video | 35.000 × 3 | 80% | 136.500 | *Nhận diện môn thể thao trong video ngắn* — 12 video UCF101; `mon` (classification). Cả ba **đạt** (100%, 100%, 83%) | đã chấm |
+| **P36** | `6f86c89c-6baf-570b-b151-c834db85cf1e` | biz7 | `running` | danh sách | 40.000 × 3 | 70% | 156.000 | *Xếp hạng câu trả lời của trợ lý AI* — 5 nhóm UltraFeedback tiếng Anh; `xep_hang` (ranking) | lab7 |
+| **P37** | `f3ed1d47-2549-52c9-a4ac-4a19cfe4ae20` | biz6 | `running` | danh sách | 20.000 × 3 | 70% | 78.000 | *Xếp hạng bình luận điện thoại theo mức hài lòng* — 5 nhóm bình luận; `xep_hang` (ranking) | lab4, lab8 |
+
 P1 và P4 dùng tập nhãn có một công cụ phân loại tên `label` với các lớp `giay`, `nhua`, `kim_loai`, `thuy_tinh`. Tên file hiển thị là tên trung tính (`rac-thai-01.jpg`) — tên gốc của TrashNet (`glass11.jpg`) để lộ đáp án.
 
 ### 4.4 Bài làm và nhãn lúc vừa seed
 
 - **P1**: bài của lab1 đã nộp → bảng `annotations` (project-svc) có nhãn `submitted` (chờ chấm) cho 11 câu; bài của lab2 `inProgress`. Dự án chưa đóng thu bài (còn suất) — muốn xem chấm điểm thì cho rev1 làm và nộp bài (đủ 3 suất là tự đóng) hoặc người thuê bấm **Kết thúc sớm**.
+- **P15–P37**: cột “Bài đã nộp” ở bảng trên; bài ở dự án `running` chờ chấm tới khi đủ suất hoặc người thuê kết thúc sớm.
+- **P25, P35**: đã chấm và chốt, ba bài mỗi dự án.
 - **P7**: đã chấm và chốt — nhãn của lab1, lab2 `accepted` (vào kết quả gộp), của rev1 `excluded`; quality-svc có kết quả chấm từng bài.
 
 ### 4.5 Tiền lúc vừa seed
 
-Ký quỹ của từng dự án ở bảng trên (P7 đã hoàn suất thừa). lab1 và lab2 mỗi người có 30.000 khả dụng từ P7 (thưởng vào thẳng số dư khả dụng — không treo, kiến trúc 3.52). Đối soát `GET /ledger/admin/reconciliation` phải `healthy: true`.
+Ký quỹ của từng dự án ở bảng trên (P7 đã hoàn suất thừa). lab1 và lab2 mỗi người có 30.000 khả dụng từ P7 (thưởng vào thẳng số dư khả dụng — không treo, kiến trúc 3.52). Labeler của P25 và P35 có số dư như bảng tài khoản. Đối soát `GET /ledger/admin/reconciliation` phải `healthy: true`.
 
 > **DB demo có từ trước đợt 3.18** (đã seed theo kịch bản cũ) thì seed **không chạy lại** (mỗi service bỏ qua dự án đã có) — migration đã chuyển dữ liệu cũ sang mô hình mới nhưng số liệu không giống bảng trên. Muốn đúng kịch bản mới: `docker compose -f docker-compose.demo.yml down -v` rồi `up -d` (**xoá toàn bộ dữ liệu demo**).
 

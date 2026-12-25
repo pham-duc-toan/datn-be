@@ -16,6 +16,9 @@ namespace Crowd.Seeding
     ///   - seed chay khong can mang (demo khong co Internet van seed duoc);
     ///   - khong phu thuoc thu muc lam viec: container Docker, dotnet test, dotnet run deu doc duoc.
     ///
+    /// P1 - P14 dung danh-muc.json (cac truong co kieu ben duoi). P15 tro di dung danh-muc-them.json (tai_du_lieu_them.py):
+    /// moi bo la mot danh sach MauThem — du sau loai du lieu, kem san dap an theo dinh dang cong cu.
+    ///
     /// Nguon va giay phep: du-lieu-that/NGUON-DU-LIEU.md.
     /// </summary>
     public static class DuLieuThat
@@ -47,6 +50,43 @@ namespace Crowd.Seeding
 
         /// <summary>Cap cau tra loi cua mo hinh ngon ngu, ban goc tieng Anh cua Orca DPO — P7, P14.</summary>
         public static readonly IReadOnlyList<CapThat> CapTraLoi = DocCap();
+
+        private static readonly JsonObject DanhMucThem = DocObject("danh-muc-them.json");
+
+        /// <summary>Cac mau cua mot bo trong danh-muc-them.json, vd "bien_bao", theo thu tu trong file.</summary>
+        public static IReadOnlyList<MauThem> Bo(string ten)
+        {
+            JsonArray? m = DanhMucThem[ten] as JsonArray;
+            if (m == null)
+            {
+                throw new InvalidOperationException("danh-muc-them.json thieu bo '" + ten + "'. Chay du-lieu-that/tai_du_lieu_them.py.");
+            }
+
+            List<MauThem> ds = new List<MauThem>();
+            foreach (JsonNode? n in m)
+            {
+                JsonArray? doan = n!["segment"] as JsonArray;
+                ds.Add(new MauThem
+                {
+                    Id = Chuoi(n, "id"),
+                    Source = Chuoi(n, "source"),
+                    File = n["file"]?.GetValue<string>(),
+                    Width = n["width"]?.GetValue<int>(),
+                    Height = n["height"]?.GetValue<int>(),
+                    Seconds = n["seconds"]?.GetValue<double>(),
+                    Fps = n["fps"]?.GetValue<double>(),
+                    SegmentStart = doan == null ? null : doan[0]!.GetValue<double>(),
+                    SegmentEnd = doan == null ? null : doan[1]!.GetValue<double>(),
+                    Content = n["content"] as JsonObject,
+                    Question = n["question"]?.GetValue<string>(),
+                    Label = n["label"]?.GetValue<string>(),
+                    AnswerJson = n["answer"]?.ToJsonString(),
+                    SecondAnswerJson = (n["answer2"] ?? n["answer"])?.ToJsonString(),
+                });
+            }
+
+            return ds;
+        }
 
         /// <summary>Doc noi dung mot file du lieu theo duong dan trong danh muc, vd "anh/rac-thai/glass11.jpg".</summary>
         public static byte[] DocTep(string tep)
@@ -181,12 +221,17 @@ namespace Crowd.Seeding
 
         private static JsonObject DocDanhMuc()
         {
-            byte[] b = DocTep("danh-muc.json");
+            return DocObject("danh-muc.json");
+        }
+
+        private static JsonObject DocObject(string tep)
+        {
+            byte[] b = DocTep(tep);
             JsonNode? goc = JsonNode.Parse(b);
             JsonObject? o = goc as JsonObject;
             if (o == null)
             {
-                throw new InvalidOperationException("danh-muc.json khong phai object JSON.");
+                throw new InvalidOperationException(tep + " khong phai object JSON.");
             }
 
             return o;
@@ -307,6 +352,48 @@ namespace Crowd.Seeding
 
         /// <summary>Vi tri trong bo du lieu goc — de doi chieu / trich dan.</summary>
         public required string Source { get; init; }
+    }
+
+    /// <summary>
+    /// Mot mau cua danh-muc-them.json (P15 tro di), chung cho sau loai du lieu: file (anh / ghi am / video) HOAC noi dung
+    /// (van ban / cap / danh sach), kem dap an theo dung dinh dang cong cu cua tap nhan du an.
+    /// </summary>
+    public sealed class MauThem
+    {
+        public required string Id { get; init; }
+
+        /// <summary>Vi tri trong bo du lieu goc — de doi chieu / trich dan.</summary>
+        public required string Source { get; init; }
+
+        /// <summary>Duong dan trong du-lieu-that/; null voi van ban, cap, danh sach.</summary>
+        public string? File { get; init; }
+
+        public int? Width { get; init; }
+
+        public int? Height { get; init; }
+
+        /// <summary>Do dai CA FILE (giay) — ghi am, video.</summary>
+        public double? Seconds { get; init; }
+
+        public double? Fps { get; init; }
+
+        /// <summary>Doan cua file ma mau nay chiem; null = ca file.</summary>
+        public double? SegmentStart { get; init; }
+
+        public double? SegmentEnd { get; init; }
+
+        public JsonObject? Content { get; init; }
+
+        public string? Question { get; init; }
+
+        /// <summary>Lop dung cua bo du lieu goc (bo phan loai mot nhan).</summary>
+        public string? Label { get; init; }
+
+        /// <summary>Dap an {"ten_cong_cu": ket qua} doi tu chu giai goc; null = bo goc khong co chu giai.</summary>
+        public string? AnswerJson { get; init; }
+
+        /// <summary>Ban lam cua nguoi thu hai: cung doi tuong nhung tay ve / cach noi lech nhe. Khong co ban rieng thi bang AnswerJson.</summary>
+        public string? SecondAnswerJson { get; init; }
     }
 
     /// <summary>Mot cau van ban that + nhan cam xuc cua bo du lieu goc (binh luan: suy tu so sao).</summary>

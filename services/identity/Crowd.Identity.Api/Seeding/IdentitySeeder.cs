@@ -63,21 +63,23 @@ namespace Crowd.Identity.Api.Seeding
 
         public async Task ChayAsync(CancellationToken ct)
         {
-            // Dau moc: admin seed da co → da seed roi, khong lam gi (chay lai an toan).
-            Guid adminId = KichBanSeed.User("admin").Id;
-            if (await _db.Users.AnyAsync(u => u.Id == adminId, ct))
-            {
-                _logger.LogInformation("Seed identity: da co du lieu seed — bo qua");
-                await DamBaoXacMinhNguoiThueSeedAsync(ct);
-                return;
-            }
+            // Idempotent THEO TUNG TAI KHOAN: DB cu da co tai khoan seed thi chi them nguoi moi cua kich ban.
+            List<Guid> ids = KichBanSeed.Users.Select(u => u.Id).ToList();
+            HashSet<Guid> daCo = new HashSet<Guid>(
+                await _db.Users.Where(u => ids.Contains(u.Id)).Select(u => u.Id).ToListAsync(ct));
 
-            DateTimeOffset lucTao = _clock.GetUtcNow() - TimeSpan.FromDays(10);
+            // 9,5 ngay truoc: som hon moi lenh nap / du an cua kich ban (du an cu nhat tao 9 ngay truoc).
+            DateTimeOffset lucTao = _clock.GetUtcNow() - TimeSpan.FromHours(228);
             int soTao = 0;
 
             HashSet<string> daDung = new HashSet<string>(StringComparer.Ordinal);
             foreach (SeedUser su in KichBanSeed.Users)
             {
+                if (daCo.Contains(su.Id))
+                {
+                    continue;
+                }
+
                 string email = User.ChuanHoaEmail(su.Email);
 
                 // Email da bi dang ky tay tu truoc (khac ID) → UNIQUE email se chan.
@@ -114,13 +116,20 @@ namespace Crowd.Identity.Api.Seeding
                 }
             }
 
-            SeedOutbox.BoEventChuaGui(_db);
-            await _db.SaveChangesAsync(ct);
+            if (soTao == 0)
+            {
+                _logger.LogInformation("Seed identity: da du tai khoan seed — bo qua");
+            }
+            else
+            {
+                SeedOutbox.BoEventChuaGui(_db);
+                await _db.SaveChangesAsync(ct);
 
-            _logger.LogInformation(
-                "Seed identity: tao {SoTao} tai khoan, mat khau chung '{MatKhau}'",
-                soTao,
-                KichBanSeed.MatKhauChung);
+                _logger.LogInformation(
+                    "Seed identity: tao {SoTao} tai khoan, mat khau chung '{MatKhau}'",
+                    soTao,
+                    KichBanSeed.MatKhauChung);
+            }
 
             await DamBaoXacMinhNguoiThueSeedAsync(ct);
         }
@@ -132,7 +141,7 @@ namespace Crowd.Identity.Api.Seeding
         /// </summary>
         private async Task DamBaoXacMinhNguoiThueSeedAsync(CancellationToken ct)
         {
-            DateTimeOffset luc = _clock.GetUtcNow() - TimeSpan.FromDays(10);
+            DateTimeOffset luc = _clock.GetUtcNow() - TimeSpan.FromHours(228);
             int soTao = 0;
             int thuTu = 0;
 
